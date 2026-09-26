@@ -78,7 +78,7 @@ SQL tracking or supply an isolated Redis backend when exercising the new default
 assume the full suite is independent of external services. The smoke script
 requires a running stack and deliberately creates real task history. Shell syntax can be
 checked per file with `bash -n`; Shellcheck is optional. Pre-Commit is not configured.
-VS Code settings select the virtualenv, Ruff, Pytest and API/agent debug entry points.
+VS Code settings select the virtualenv, Ruff and Pytest. See the debug profiles below.
 
 ### Schema checks
 
@@ -311,3 +311,44 @@ false. Stop/restart can interrupt longer jobs, so allow required work to finish 
 These commands use `DATABASE_URL` and `SCHEMA_MODULES` from configuration. Running
 `./scripts/migrate.sh` without arguments is equivalent to the last command. A deliberate
 rollback uses `./scripts/migrate.sh downgrade -1` only after reviewing data loss and backups.
+
+
+## VS Code debugging
+
+Open the repository root, install the Python and Python Debugger extensions, then choose
+a configuration in **Run and Debug** and press F5. `.vscode/launch.json` explicitly uses
+`.venv/bin/python`, the repository working directory and `.env`. Bootstrap the environment
+first. Profiles start application processes only; they do not start infrastructure or run
+migrations. Start Valkey with `./scripts/compose.sh up -d valkey` and apply required SQL
+migrations separately. Stop shell-managed processes before launching profiles on the same
+ports or queues; do not run `start.sh` alongside an equivalent debug compound.
+
+| Profile | Purpose |
+| --- | --- |
+| FastAPI | HTTP, WebSocket and optionally mounted Flask using `.env` |
+| Flask (standalone) | Flask/Jinja on its configured port; forwarded-prefix trust disabled |
+| Example Agent | Agent using `AGENT_URL` and other `.env` values |
+| Worker (.env configuration) | Configured task set, queues, concurrency and application context |
+| FastAPI (routing demo) | Port 8000, mounted Flask/static frontend, explicit routes for all four tasks |
+| Worker (primary routing demo) | Three original tasks, `celery` queue, one execution process |
+| Worker (second routing demo) | Reverse task only, `routing-demo` queue, one execution process |
+| Alembic (current revision) | Inspect installed schema revision without applying migrations |
+
+The **Local API + worker + agent (.env)** compound starts the regular profiles together.
+The **Routing demo (API + two workers)** compound supplies matching task routes and distinct
+worker names. Its FastAPI profile also passes that configuration to mounted Flask. All
+processes inherit the same tracking/broker settings from `.env`; demo overrides control
+only modules, routing and the documented profile-specific settings. Stop other consumers
+of these queues to make worker attribution unambiguous. A compound starts processes
+concurrently; it does not impose readiness order. Agent reconnect behavior handles API
+startup delays. Stopping a compound stops its debug processes, not Valkey.
+
+Worker profiles set `subProcess=true` because task bodies execute in Celery prefork
+children. Put task breakpoints in `modules/tasks/execution.py` or its worker adapters.
+A paused process can delay heartbeat/events and requests; account for configured timeouts.
+FastAPI/Flask profiles enable Jinja debugging. Profiles use the project's real entry points,
+not a different Flask development server or an alternate Celery application.
+
+The debug profiles target the local Unix-style virtual environment. See the official
+[Python debugger configuration](https://code.visualstudio.com/docs/python/debugging) for
+subprocess, environment and template-debugging options.

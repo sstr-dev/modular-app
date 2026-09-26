@@ -5,17 +5,148 @@
       "name": "FastAPI",
       "type": "debugpy",
       "request": "launch",
-      "module": "app.api.fastapi.main",
+      "python": "${workspaceFolder}/.venv/bin/python",
       "cwd": "${workspaceFolder}",
-      "envFile": "${workspaceFolder}/.env"
+      "envFile": "${workspaceFolder}/.env",
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "module": "app.api.fastapi.main",
+      "jinja": true
+    },
+    {
+      "name": "Flask (standalone)",
+      "type": "debugpy",
+      "request": "launch",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "cwd": "${workspaceFolder}",
+      "envFile": "${workspaceFolder}/.env",
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "module": "app.flask_app.main",
+      "jinja": true,
+      "env": {
+        "FLASK_PROXY_PREFIX": "false"
+      }
     },
     {
       "name": "Example Agent",
       "type": "debugpy",
       "request": "launch",
-      "module": "app.agents.example",
+      "python": "${workspaceFolder}/.venv/bin/python",
       "cwd": "${workspaceFolder}",
-      "envFile": "${workspaceFolder}/.env"
+      "envFile": "${workspaceFolder}/.env",
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "module": "app.agents.example"
+    },
+    {
+      "name": "Worker (.env configuration)",
+      "type": "debugpy",
+      "request": "launch",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "cwd": "${workspaceFolder}",
+      "envFile": "${workspaceFolder}/.env",
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "module": "app.workers.main",
+      "subProcess": true
+    },
+    {
+      "name": "FastAPI (routing demo)",
+      "type": "debugpy",
+      "request": "launch",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "cwd": "${workspaceFolder}",
+      "envFile": "${workspaceFolder}/.env",
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "module": "app.api.fastapi.main",
+      "jinja": true,
+      "env": {
+        "TASK_ROUTES": "{\"app.tasks.example\":{\"queue\":\"celery\"},\"app.tasks.add\":{\"queue\":\"celery\"},\"app.tasks.progress\":{\"queue\":\"celery\"},\"app.tasks.reverse\":{\"queue\":\"routing-demo\"}}",
+        "APP_MODULES": "[\"app.modules.tasks.module\"]",
+        "API_HOST": "127.0.0.1",
+        "API_PORT": "8000",
+        "SERVE_FRONTEND": "true",
+        "MOUNT_FLASK": "true",
+        "FLASK_PROXY_PREFIX": "false"
+      }
+    },
+    {
+      "name": "Worker (primary routing demo)",
+      "type": "debugpy",
+      "request": "launch",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "cwd": "${workspaceFolder}",
+      "envFile": "${workspaceFolder}/.env",
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "module": "app.workers.main",
+      "subProcess": true,
+      "env": {
+        "TASK_ROUTES": "{\"app.tasks.example\":{\"queue\":\"celery\"},\"app.tasks.add\":{\"queue\":\"celery\"},\"app.tasks.progress\":{\"queue\":\"celery\"},\"app.tasks.reverse\":{\"queue\":\"routing-demo\"}}",
+        "APP_MODULES": "[\"app.modules.tasks.module\"]",
+        "WORKER_NAME": "debug-primary@%h",
+        "WORKER_CONCURRENCY": "1",
+        "WORKER_QUEUES": "[\"celery\"]",
+        "WORKER_TASKS": "[\"app.tasks.example\",\"app.tasks.add\",\"app.tasks.progress\"]",
+        "WORKER_CONTEXT": "worker"
+      }
+    },
+    {
+      "name": "Worker (second routing demo)",
+      "type": "debugpy",
+      "request": "launch",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "cwd": "${workspaceFolder}",
+      "envFile": "${workspaceFolder}/.env",
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "module": "app.workers.main",
+      "subProcess": true,
+      "env": {
+        "TASK_ROUTES": "{\"app.tasks.example\":{\"queue\":\"celery\"},\"app.tasks.add\":{\"queue\":\"celery\"},\"app.tasks.progress\":{\"queue\":\"celery\"},\"app.tasks.reverse\":{\"queue\":\"routing-demo\"}}",
+        "APP_MODULES": "[\"app.modules.tasks.module\"]",
+        "WORKER_NAME": "debug-routing@%h",
+        "WORKER_CONCURRENCY": "1",
+        "WORKER_QUEUES": "[\"routing-demo\"]",
+        "WORKER_TASKS": "[\"app.tasks.reverse\"]",
+        "WORKER_CONTEXT": "worker"
+      }
+    },
+    {
+      "name": "Alembic (current revision)",
+      "type": "debugpy",
+      "request": "launch",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "cwd": "${workspaceFolder}",
+      "envFile": "${workspaceFolder}/.env",
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "module": "alembic",
+      "args": [
+        "current"
+      ]
+    }
+  ],
+  "compounds": [
+    {
+      "name": "Local API + worker + agent (.env)",
+      "configurations": [
+        "FastAPI",
+        "Worker (.env configuration)",
+        "Example Agent"
+      ],
+      "stopAll": true
+    },
+    {
+      "name": "Routing demo (API + two workers)",
+      "configurations": [
+        "FastAPI (routing demo)",
+        "Worker (primary routing demo)",
+        "Worker (second routing demo)"
+      ],
+      "stopAll": true
     }
   ]
 }
