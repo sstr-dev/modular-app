@@ -10,6 +10,9 @@ migrations, builds, startup, Flask/Jinja, and task execution contexts.
 Configuration: [complete settings reference](docs/settings.md) and the commented
 [.env.example](.env.example). Existing `.env` files are not updated by bootstrap.
 
+Full [documentation index](docs/README.md), including
+[release management](docs/releases.md).
+
 Documentation starting points: [architecture](docs/architecture.md),
 [declaring and using tasks](docs/celery.md#declare-a-celery-task-directly),
 [adding a module](docs/adding-a-module.md), and

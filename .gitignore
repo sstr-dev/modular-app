@@ -13,3 +13,4 @@ data/
 .tools/
 build/
 dist/
+.ideas/
