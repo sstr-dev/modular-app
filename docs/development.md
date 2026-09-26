@@ -1,0 +1,313 @@
+# Development
+
+Python 3.14 is the minimum supported version. `.python-version` helps version managers;
+`PYTHON=python3.14 ./scripts/bootstrap.sh` explicitly selects the interpreter. Bash
+process management requires Linux `/proc` and `fcntl`. On other supported hosts use the
+individual process entry points or containers.
+
+## Local workflow
+
+Bootstrap creates the virtualenv, installs pinned packages and the editable project,
+preserves existing `.env`, builds CSS and applies migrations. Start launches Valkey,
+worker, API and agent with bounded readiness checks. Newly started Python processes are
+stopped if startup fails; Valkey remains available for diagnosis. PID records include
+process start ticks so stale records cannot target an unrelated reused PID. Lifecycle
+commands use a shared file lock to prevent overlapping start/stop operations.
+
+```bash
+./scripts/bootstrap.sh
+./scripts/migrate.sh
+./scripts/start.sh
+./scripts/status.sh
+./scripts/logs.sh api
+./scripts/restart.sh
+./scripts/stop.sh
+```
+
+Stop shuts down agent, API and worker, allowing a 15-second worker grace period before
+forcing termination, then stops Valkey. Longer jobs may remain STARTED after a forced
+stop. Volumes are retained. Optional manually started PostgreSQL is not stopped.
+The container deployment gives workers a longer shutdown grace period.
+
+Settings read `.env` as data, never shell code. Environment variables override the file.
+Relative database paths assume the repository root; scripts change into it automatically.
+Changing `API_PORT` requires updating `AGENT_URL` consistently. `APP_MODULES` changes
+require API/worker restart; new ORM models require an explicit reviewed migration.
+
+Separate terminals, useful on macOS and for debugging:
+
+```bash
+./scripts/compose.sh up -d valkey
+python -m app.api.fastapi.main
+python -m app.workers.main
+python -m app.agents.example
+# Optional separate Flask, with MOUNT_FLASK=false on the API:
+python -m app.flask_app.main
+```
+
+See [container deployment](containers.md) for independently deployable API, Flask, worker, frontend and agent images, plus migration tooling.
+
+## Task manager development
+
+The frontend starts uppercase-message and addition examples and fetches task pages from the HTTP API.
+WebSocket events trigger immediate refresh; polling recovers missed events. Requests that
+would render outdated filters/pages are aborted. Controls are guarded server-side as well
+as in the UI. User input and result strings are inserted using textContent, not HTML.
+
+Rebuild styles after changing Tailwind classes with `python scripts/frontend.py`. No npm
+is needed. The CLI version and download digests are pinned; cached binaries are checked
+before execution. All product descriptions, documentation and interface labels are English.
+
+## Manual checks
+
+Activate the development environment with `source .venv/bin/activate`. Keep Redis test
+instances and namespaces isolated from development task history.
+
+```bash
+ruff check .
+ruff format --check .
+pytest
+mypy src
+python scripts/smoke.py
+# Against the separated frontend proxy:
+API_PORT=8080 AGENT_URL=ws://127.0.0.1:8080/ws python scripts/smoke.py
+```
+
+SQL repository tests use temporary databases. API/service tests must explicitly choose
+SQL tracking or supply an isolated Redis backend when exercising the new default; do not
+assume the full suite is independent of external services. The smoke script
+requires a running stack and deliberately creates real task history. Shell syntax can be
+checked per file with `bash -n`; Shellcheck is optional. Pre-Commit is not configured.
+VS Code settings select the virtualenv, Ruff, Pytest and API/agent debug entry points.
+
+### Schema checks
+
+Use a disposable database for migration upgrade/downgrade checks. A downgrade can remove
+stored data. `alembic current` reads the installed revision; `alembic check` compares the
+configured schema inventory with the database. Keep `SCHEMA_MODULES` complete.
+
+### Functional review
+
+- Submit uppercase, addition and progress tasks; inspect result and worker attribution.
+- Cancel a running progress task; verify late updates do not overwrite cancellation.
+- Retry eligible tasks and confirm a new ID with the original input.
+- Exercise both Redis and SQL tracking in separate configurations, including Redis expiry.
+- Check active-only worker discovery, `active_only=false`, lease expiry and stored snapshots.
+- Use `rpc.discover` and invoke internal handlers through `/websocket`.
+- Check both static and Flask/Jinja forms, errors, pagination and progress display.
+- Verify module enable/disable configuration, schema ownership and queue compatibility.
+
+## Coding and dependency updates
+
+[Project coding standards](coding-standards.md) use Google-style docstrings where detail
+is needed, 100-character lines, Ruff and strict mypy for source code. Runtime dependencies
+come from `pyproject.toml`; the development dependency resolution is pinned in
+`requirements-dev.lock`, including transitive packages and the build tool.
+
+### Upgrade Python dependencies
+
+`pyproject.toml` defines supported version ranges; `requirements-dev.lock` records the
+resolved versions for development, including transitive dependencies and setuptools.
+Bootstrap installs that file directly. Docker installs runtime dependencies with the
+same file as constraints; it does not install all development tools into runtime images.
+
+1. Choose the packages and target versions. Read their release notes and migration guides.
+   Update ranges in `pyproject.toml` only when the intended versions require it. Include
+   `[build-system].requires` when changing the supported build backend.
+2. Resolve in a fresh Python 3.14 environment, from the repository root. The directory
+   below must be new; reusing a populated environment can retain obsolete packages.
+
+```bash
+python3.14 -m venv /tmp/modular-app-dependency-upgrade
+/tmp/modular-app-dependency-upgrade/bin/python -m pip install --upgrade pip 'setuptools>=80'
+/tmp/modular-app-dependency-upgrade/bin/python -m pip install --no-build-isolation -e '.[dev]'
+/tmp/modular-app-dependency-upgrade/bin/python -m pip check
+/tmp/modular-app-dependency-upgrade/bin/python -m pip freeze --exclude-editable > /tmp/modular-app-requirements.candidate
+```
+
+This resolves the whole dependency set within the manifest's bounds. For a targeted
+update, additionally constrain packages that must remain unchanged in a temporary
+constraints file; remove the selected package's old pin and any intentionally updated
+transitive pins, then pass `-c PATH` to the installation command. Do not install the old
+lock unchanged when trying to resolve newer versions.
+
+3. Compare the candidate with `requirements-dev.lock`. Review every changed, added and
+   removed package; ensure setuptools remains pinned, and no local project path or
+   unintended direct URL is present. Copy the reviewed candidate to `requirements-dev.lock`.
+   Commit the manifest and lock together when both change.
+4. Install the resulting lock in another fresh environment, install this project with
+   `--no-deps --no-build-isolation -e .`, and use `pip check` plus the manual checks above.
+   Include integration checks for affected HTTP, worker, Redis and SQL behavior.
+5. Rebuild affected Python images and recreate the services as described in
+   [partial builds](containers.md#partial-builds-and-targeted-replacement). A local
+   process restart alone does not install the new dependency versions.
+
+The lock is an installed-environment snapshot, not a cross-platform resolver lock or
+hash-verified artifact manifest. Generate it on the deployment Python/platform baseline
+and check other supported environments separately. `freeze --exclude-editable` omits the
+editable application; on Python 3.14 it retains setuptools while omitting pip by default.
+See the official [pip freeze documentation](https://pip.pypa.io/en/stable/cli/pip_freeze/).
+
+For local adoption, stop the stack before changing its environment. Bootstrap can install
+the reviewed lock, but also builds CSS and applies SQL migrations; use a fresh virtual
+environment and explicit install commands when those additional operations are unwanted.
+Installing into an existing environment does not remove packages dropped from the lock.
+Rollback requires the previous manifest/lock and a fresh environment or previous images;
+any database migration rollback must be assessed separately.
+
+### Upgrade Tailwind CSS
+
+This repository uses the [standalone CLI](https://tailwindcss.com/blog/standalone-cli),
+not an npm dependency. `scripts/tailwind-lock.json` pins a release tag, download URLs and
+SHA-256 digests for Linux/macOS on x64/arm64. `scripts/frontend.py` selects the host binary,
+verifies it and builds `src/app/frontend/static/app.css` from `src/app/frontend/input.css`.
+
+1. Select an explicit release from the official
+   [Tailwind releases](https://github.com/tailwindlabs/tailwindcss/releases). Read release
+   notes and the [upgrade guide](https://tailwindcss.com/docs/upgrade-guide), especially
+   for major changes to CSS syntax, utilities and browser support.
+2. Obtain every supported standalone asset for that release. Verify published release
+   digests when available, then calculate each downloaded file's SHA-256 with
+   `sha256sum FILE` on Linux or `shasum -a 256 FILE` on macOS. A locally calculated digest
+   pins the downloaded bytes; it does not independently prove their provenance.
+3. Update `version`, every asset URL and its matching `sha256` in
+   `scripts/tailwind-lock.json` together. Use versioned release URLs, not `latest`.
+   Do not reuse checksums from another version or platform. If asset names or supported
+   platforms change, update the mapping in `scripts/frontend.py` as well.
+4. Adjust `input.css` and frontend class usage if required by the selected release, then
+   regenerate the CSS from the repository root:
+
+```bash
+.venv/bin/python scripts/frontend.py
+```
+
+The CLI is cached at `.tools/<asset-name>-<version>`. A new version gets a new cache entry;
+there is no need to delete unrelated cached binaries. A checksum mismatch stops the build.
+Remove only the affected cached file and investigate the release URL/digest before retrying;
+do not bypass verification. Node/npm and an npm lockfile are not required for this flow.
+
+5. Review the generated CSS and inspect forms, task tables, progress bars, worker panels,
+   focus states and responsive layouts in the browser. Commit the Tailwind lock, generated
+   CSS and any source/script adjustments together; do not commit downloaded executables.
+6. Rebuild and replace the container frontend:
+
+```bash
+./scripts/compose.sh -f compose.app.yml build frontend
+./scripts/compose.sh -f compose.app.yml up -d --no-deps --force-recreate frontend
+```
+
+For a Python image configured to serve bundled static assets, rebuild that image too so
+its wheel contains the regenerated CSS. The default container API disables static serving.
+The standalone Flask/Jinja page has its own inline CSS and does not use Tailwind.
+
+Rollback restores the previous lock, CSS sources and generated CSS, then rebuilds/replaces
+the affected image. Keep the old release's URLs and checksums together. A Tailwind-only
+upgrade does not require a SQL migration or worker restart.
+
+## Troubleshooting
+
+503 on submit: check broker connectivity and inspect the task ID returned in the response.
+PENDING: check worker/module configuration. STARTED after a crash: investigate side effects
+before manually reconciling. SQLite locked: shorten transactions or switch to PostgreSQL.
+409 on retry: only failed/cancelled records with retained input are eligible. A task can
+complete between rendering a button and clicking it; refresh after a conflict.
+`/health` checks process liveness, not all infrastructure dependencies.
+
+
+For missing task history after configuration changes, compare `TASK_TRACKING_BACKEND`,
+Redis URL and prefix across API, Flask and workers. Switching stores does not migrate
+records; Redis TTL can also expire them. For tasks remaining PENDING, compare `TASK_ROUTES`
+with `WORKER_QUEUES` and the worker registry's `task_types`. A newly registered plain
+Celery task does not automatically appear in the tracked task manager.
+
+New task declaration and producer examples are in [Celery](celery.md#declare-a-celery-task-directly).
+Use [partial builds](containers.md#partial-builds-and-targeted-replacement) for targeted
+image updates; rebuilding does not replace a running container until recreation.
+
+## Shell script reference
+
+The scripts manage the **local development stack**, not the services in
+`compose.app.yml`. They use `.venv/bin/python` or `.venv/bin/alembic` explicitly, so
+activating the virtual environment is not required to invoke them. Bootstrap must run
+first. Python 3.14+, Bash and the configured container/Compose commands are required; process
+management uses Linux `/proc` and `fcntl`.
+
+Call scripts from the repository root as shown below, or use their absolute paths.
+`common.sh` changes the working directory to the repository root. Scripts stop on command
+errors and return a nonzero exit status; inspect the relevant logs before retrying.
+
+| Script | Invocation | Effect |
+| --- | --- | --- |
+| `bootstrap.sh` | `PYTHON=python3.14 ./scripts/bootstrap.sh` | Creates `.venv`, installs locked dependencies and the editable package, creates `.env` if absent, builds CSS and applies migrations |
+| `start.sh` | `./scripts/start.sh` | Starts local Valkey, worker, API and agent; waits for worker/API readiness and reuses already-running owned processes |
+| `status.sh` | `./scripts/status.sh` | Prints managed process state and Compose status; exits nonzero if a managed Python process is absent |
+| `logs.sh` | `./scripts/logs.sh [api\|worker\|agent\|valkey\|all]` | Follows the last 100 log lines; default `all` covers Python processes |
+| `stop.sh` | `./scripts/stop.sh` | Stops managed agent/API/worker processes and local Valkey; retains data volumes |
+| `restart.sh` | `./scripts/restart.sh` | Runs stop followed by start using current settings |
+| `migrate.sh` | `./scripts/migrate.sh [ALEMBIC_ARGUMENTS...]` | Runs Alembic against the configured database; no arguments means `upgrade head` |
+| `container.sh` | `./scripts/container.sh [ARGUMENTS...]` | Runs `CONTAINER_COMMAND` from configuration |
+| `compose.sh` | `./scripts/compose.sh [ARGUMENTS...]` | Runs `COMPOSE_COMMAND` from configuration |
+| `common.sh` | Sourced by the other scripts | Resolves the repository root and enables unbuffered Python output; not a standalone management command |
+
+`start`, `stop`, `restart` and `status` have no supported service-selection arguments.
+Only `logs.sh` accepts a service name; `migrate.sh` forwards its arguments to Alembic.
+Flask is mounted in the local API by default. A separately started Flask process is not
+managed by these scripts. Local PostgreSQL started separately is also not stopped.
+
+### First use
+
+```bash
+PYTHON=python3.14 ./scripts/bootstrap.sh
+# Edit .env for your local ports, modules, queues and tracking backend.
+./scripts/start.sh
+./scripts/status.sh
+./scripts/logs.sh worker
+```
+
+Bootstrap downloads Python dependencies and the pinned Tailwind CLI and changes the
+configured SQL schema. An existing `.env` is preserved. Ensure the configured database is
+reachable before bootstrap, especially when using PostgreSQL instead of local SQLite.
+Press Ctrl+C to leave log following; the application continues running.
+
+### Logs and troubleshooting
+
+```bash
+./scripts/logs.sh       # API, worker and agent logs together
+./scripts/logs.sh api
+./scripts/logs.sh worker
+./scripts/logs.sh agent
+./scripts/logs.sh valkey
+```
+
+Python logs and process ownership records live in `.run/`. Lifecycle operations share
+`.run/manager.lock`. Do not delete ownership files while their processes are running.
+If startup fails, newly launched Python processes are stopped and Valkey remains available
+for diagnosis. `status.sh` reports process liveness, not full end-to-end task health.
+
+### Apply changes
+
+```bash
+./scripts/stop.sh
+./scripts/migrate.sh
+./scripts/start.sh
+```
+
+Use that sequence for reviewed schema changes. For configuration or Python changes without
+schema changes, use `./scripts/restart.sh`. Rebuild static CSS separately when needed with
+`.venv/bin/python scripts/frontend.py`. A restart does not install dependencies or rebuild
+container images. `AUTO_MIGRATE=true` makes local startup apply migrations; the default is
+false. Stop/restart can interrupt longer jobs, so allow required work to finish first.
+
+### Migration arguments
+
+```bash
+./scripts/migrate.sh current
+./scripts/migrate.sh history
+./scripts/migrate.sh revision --autogenerate -m "Add module table"
+# Review the generated migration before applying it.
+./scripts/migrate.sh upgrade head
+```
+
+These commands use `DATABASE_URL` and `SCHEMA_MODULES` from configuration. Running
+`./scripts/migrate.sh` without arguments is equivalent to the last command. A deliberate
+rollback uses `./scripts/migrate.sh downgrade -1` only after reviewing data loss and backups.

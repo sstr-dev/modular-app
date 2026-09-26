@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Modular App · Task Manager</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-200 antialiased">
+  <div class="mx-auto max-w-7xl px-6 py-10 md:py-14">
+    <header class="mb-10 flex flex-wrap items-center justify-between gap-6 border-b border-slate-800 pb-6">
+      <a href="/" class="text-lg font-semibold tracking-tight text-white">◈ Modular App</a>
+      <nav aria-label="Navigation" class="flex gap-6 text-sm text-slate-400">
+        <a href="/docs" class="hover:text-teal-300">API documentation ↗</a>
+        <a href="/legacy/health" class="hover:text-teal-300">Flask ↗</a>
+      </nav>
+    </header>
+    <main>
+      <div class="flex flex-wrap items-end justify-between gap-6">
+        <div>
+          <p class="mb-3 text-xs font-semibold uppercase tracking-widest text-teal-400">Development workspace</p>
+          <h1 class="text-4xl font-semibold tracking-tight text-white">Task manager</h1>
+          <p class="mt-3 text-slate-400">Run an example, follow its progress, and manage your task history.</p>
+        </div>
+        <div class="text-right text-xs text-slate-400" aria-live="polite">
+          <p id="api-status">Checking API…</p>
+          <p id="ws-status" class="mt-2">Connecting to live updates…</p>
+        </div>
+      </div>
+      <section class="my-8 rounded-xl border border-slate-800 bg-slate-900 p-6">
+        <h2 class="text-lg font-semibold text-white">Example task</h2>
+        <p class="mt-1 text-sm text-slate-400">Convert a message to uppercase after an optional delay. Cancel while it runs to try the controls.</p>
+        <form id="task-form" class="mt-5 grid gap-4 md:grid-cols-[1fr_10rem_auto] md:items-end">
+          <div>
+            <label for="message" class="mb-2 block text-sm">Message</label>
+            <input id="message" name="message" required maxlength="1000" value="Hello from the task manager"
+              class="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 outline-none focus:border-teal-400">
+          </div>
+          <div>
+            <label for="duration" class="mb-2 block text-sm">Duration (seconds)</label>
+            <input id="duration" name="duration" type="number" min="0" max="60" step="1" required value="5"
+              class="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 outline-none focus:border-teal-400">
+          </div>
+          <button id="submit" type="submit" class="rounded-lg bg-teal-300 px-5 py-3 font-semibold text-slate-950 hover:bg-teal-200 disabled:opacity-50">Start task →</button>
+        </form>
+        <h3 class="mt-4 text-lg font-semibold text-white">Addition task</h3>
+        <form id="add-form" class="mt-5 grid gap-4 md:grid-cols-[1fr_10rem_auto] md:items-end">
+          <div><label for="add-a" class="mb-2 block text-sm">First number</label>
+            <input id="add-a" type="number" step="any" min="-1e100" max="1e100" value="2" required
+              class="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3"></div>
+          <div><label for="add-b" class="mb-2 block text-sm">Second number</label>
+            <input id="add-b" type="number" step="any" min="-1e100" max="1e100" value="3" required
+              class="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3"></div>
+          <button id="add-submit" class="rounded-lg bg-teal-300 px-5 py-3 font-semibold text-slate-950 disabled:opacity-50">Add numbers</button>
+        </form>
+        <h3 class="mt-4 text-lg font-semibold text-white">Progress task: sum of squares</h3>
+        <form id="progress-form" class="mt-5 grid gap-4">
+          <label>Steps (1–60) <input id="progress-steps" type="number" min="1" max="60" value="20" required class="rounded-lg bg-slate-950 p-4"></label>
+          <label>Delay per step (seconds) <input id="progress-delay" type="number" min="0.1" max="1" step="0.1" value="0.5" required class="rounded-lg bg-slate-950 p-4"></label>
+          <label><input id="progress-report" type="checkbox" checked> Report progress in percent</label>
+          <button id="progress-submit" class="rounded-lg bg-teal-300 px-5 py-3 font-semibold text-slate-950 disabled:opacity-50">Start progress task</button>
+        </form>
+        <h3 class="mt-4 text-lg font-semibold text-white">Routing demo: reverse text</h3>
+        <p class="mt-1 text-sm text-slate-400">In the container routing demo, only the second worker handles this task.</p>
+        <form id="reverse-form" class="mt-5 grid gap-4">
+          <label>Text <input id="reverse-text" value="routing works" maxlength="1000" required class="rounded-lg bg-slate-950 p-4"></label>
+          <button id="reverse-submit" class="rounded-lg bg-teal-300 px-5 py-3 font-semibold text-slate-950 disabled:opacity-50">Reverse on routing worker</button>
+        </form>
+        <p id="feedback" role="status" class="mt-4 text-sm text-slate-400">Ready to start a task.</p>
+      </section>
+      <section aria-labelledby="workers-title" class="mb-8 rounded-xl border border-slate-800 bg-slate-900 p-5">
+        <h2 id="workers-title" class="text-lg font-semibold text-white">Workers</h2>
+        <p id="worker-feedback" role="status" class="mt-1 text-sm text-slate-400">Loading worker registrations…</p>
+        <div id="worker-list" class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3"></div>
+        <details id="worker-history" class="mt-4">
+          <summary>Saved worker metadata</summary>
+          <p class="mt-2 text-sm text-slate-400">Historical snapshots are not live presence.</p>
+          <button id="worker-history-refresh" type="button" class="mt-2 rounded-lg border border-slate-800 p-4">Refresh saved metadata</button>
+          <p id="worker-history-feedback" role="status" class="mt-2 text-sm text-slate-400"></p>
+          <div id="worker-history-list" class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3"></div>
+        </details>
+      </section>
+      <section aria-labelledby="history-title" class="overflow-hidden rounded-xl border border-slate-800 bg-slate-900">
+        <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 p-5">
+          <h2 id="history-title" class="text-lg font-semibold text-white">Task history <span id="task-count" class="ml-2 text-sm font-normal text-slate-400"></span></h2>
+          <div class="flex items-center gap-3">
+            <label for="status-filter" class="text-sm text-slate-400">Status</label>
+            <select id="status-filter" class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm">
+              <option value="">All statuses</option><option>PENDING</option><option>STARTED</option>
+              <option>SUCCESS</option><option>FAILURE</option><option>RETRY</option><option>CANCELLED</option>
+            </select>
+            <button id="refresh" type="button" class="rounded-lg border border-slate-700 px-3 py-2 text-sm hover:border-teal-400">Refresh</button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <caption class="sr-only">Persisted task history with cancellation and retry controls</caption>
+            <thead class="border-b border-slate-800 text-xs uppercase tracking-wide text-slate-500">
+              <tr><th scope="col" class="p-4">Task / created</th><th scope="col" class="p-4">Status</th><th scope="col" class="p-4">Worker</th><th scope="col" class="p-4">Message / result</th><th scope="col" class="p-4 text-right">Controls</th></tr>
+            </thead>
+            <tbody id="task-list"></tbody>
+          </table>
+          <p id="empty-state" role="status" class="p-8 text-center text-slate-400">Loading tasks…</p>
+        </div>
+        <div class="flex items-center justify-between border-t border-slate-800 px-5 py-4 text-sm">
+          <p id="page-info" class="text-slate-400">Page 1</p>
+          <div class="flex gap-2">
+            <button id="previous" type="button" disabled class="rounded-lg border border-slate-700 px-3 py-2 disabled:opacity-40">Previous</button>
+            <button id="next" type="button" disabled class="rounded-lg border border-slate-700 px-3 py-2 disabled:opacity-40">Next</button>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer class="mt-8 text-xs text-slate-500">Live events with automatic status refresh · Cancellation is cooperative · Retrying creates a new task</footer>
+  </div>
+</body>
+</html>

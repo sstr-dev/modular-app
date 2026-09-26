@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Flask task manager</title>
+  <style>
+    body { font: 16px system-ui; max-width: 1100px; margin: 2rem auto; padding: 1rem; }
+    table { width: 100%; border-collapse: collapse; } th, td { text-align: left; padding: .7rem; border-bottom: 1px solid #ccc; }
+    input, button { padding: .5rem; margin: .3rem; } .scroll { overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <h1>Flask task manager</h1>
+  <p>Server-rendered Jinja frontend. Refresh to see current task and worker assignments.</p>
+  <form id="submit" data-url="{{ url_for('tasks.create_task') }}">
+    <label>Message <input name="message" value="Hello" maxlength="1000" required></label>
+    <label>Duration (seconds) <input name="duration_seconds" type="number" min="0" max="60" value="0" required></label>
+    <button>Submit example task</button>
+  </form>
+  <form id="add" data-url="{{ url_for('tasks.create_addition') }}">
+    <label>First number <input name="a" type="number" step="any" min="-1e100" max="1e100" value="2" required></label>
+    <label>Second number <input name="b" type="number" step="any" min="-1e100" max="1e100" value="3" required></label>
+    <button>Add numbers</button>
+  </form>
+  <form id="progress" data-url="{{ url_for('tasks.create_progress') }}">
+    <label>Steps <input name="steps" type="number" min="1" max="60" value="20" required></label>
+    <label>Delay per step <input name="delay_seconds" type="number" min="0.1" max="1" step="0.1" value="0.5" required></label>
+    <label><input name="report_progress" type="checkbox" checked> Report progress in percent</label>
+    <button>Start sum-of-squares task</button>
+  </form>
+  <form id="reverse" data-url="{{ url_for('tasks.create_reverse') }}">
+    <label>Routing demo text <input name="text" value="routing works" maxlength="1000" required></label>
+    <button>Reverse on routing worker</button>
+  </form>
+  <p id="feedback" role="status"></p>
+  <div class="scroll"><table>
+    <thead><tr><th>Task</th><th>Status</th><th>Worker</th><th>Result / error</th><th>Controls</th></tr></thead>
+    <tbody>{% for task in page.items %}<tr>
+      <td>{{ task.id }}</td><td>{{ task.status.value }}{% if task.progress is not none %}<br><progress max="100" value="{{ task.progress }}" aria-label="Task progress"></progress> {{ task.progress }}%{% endif %}</td><td>{{ task.worker_name or 'Unassigned' }}<br>{{ task.worker_id or '' }}</td>
+      <td>{{ task.error or task.result or '' }}</td>
+      <td>{% if task.can_cancel %}<button data-action="{{ url_for('tasks.cancel_task', task_id=task.id) }}">Cancel</button>{% endif %}
+      {% if task.can_retry %}<button data-action="{{ url_for('tasks.retry_task', task_id=task.id) }}">Retry</button>{% endif %}</td>
+    </tr>{% else %}<tr><td colspan="5">No tasks found.</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <p>{{ page.total }} tasks · <a href="{{ url_for('tasks.index', offset=page.offset, limit=page.limit) }}">Refresh</a>
+  {% if page.offset > 0 %}<a href="{{ url_for('tasks.index', offset=[0, page.offset-page.limit]|max, limit=page.limit) }}">Previous</a>{% endif %}
+  {% if page.offset+page.limit < page.total %}<a href="{{ url_for('tasks.index', offset=page.offset+page.limit, limit=page.limit) }}">Next</a>{% endif %}</p>
+  <script>
+    async function send(url, payload) {
+      const feedback = document.querySelector('#feedback');
+      try {
+        const response = await fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload || {})});
+        if (!response.ok) { const data = await response.json(); throw new Error(data.error || 'Request failed'); }
+        location.reload();
+      } catch (error) { feedback.textContent = error.message; }
+    }
+    document.querySelector('#submit').addEventListener('submit', event => {
+      event.preventDefault(); const form = event.currentTarget;
+      send(form.dataset.url, {message: form.elements.message.value, duration_seconds: Number(form.elements.duration_seconds.value)});
+    });
+    document.querySelector('#add').addEventListener('submit', event => {
+      event.preventDefault(); const form = event.currentTarget;
+      send(form.dataset.url, {a: Number(form.elements.a.value), b: Number(form.elements.b.value)});
+    });
+    document.querySelector('#progress').addEventListener('submit', event => {
+      event.preventDefault(); const form = event.currentTarget;
+      send(form.dataset.url, {steps: Number(form.elements.steps.value),
+        delay_seconds: Number(form.elements.delay_seconds.value),
+        report_progress: form.elements.report_progress.checked});
+    });
+    document.querySelector('#reverse').addEventListener('submit', event => {
+      event.preventDefault(); const form = event.currentTarget;
+      send(form.dataset.url, {text: form.elements.text.value});
+    });
+    document.querySelectorAll('[data-action]').forEach(button => button.addEventListener('click', () => send(button.dataset.action)));
+  </script>
+</body>
+</html>
