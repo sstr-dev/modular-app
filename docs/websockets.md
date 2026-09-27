@@ -28,10 +28,8 @@ The development service broadcasts task state events to every connected local pe
 
 ## JSON-RPC function calls
 
-Connect to `/websocket` for JSON-RPC 2.0 requests and notifications. The protocol follows
-the request/result/error shape used by [Moonraker's WebSocket API](https://moonraker.readthedocs.io/en/latest/external_api/introduction/).
-This is not a complete Moonraker implementation and uses this application's method names.
-The Nginx frontend proxies both WebSocket paths.
+Connect to `/websocket` for JSON-RPC 2.0 requests and notifications using the application
+method names below. The Nginx frontend proxies both WebSocket paths.
 
 Discover loaded modules and all callable functions:
 

@@ -1,0 +1,123 @@
+{% extends "index.html" %}
+{% block scripts %}{% endblock %}
+{% block footer %}{% endblock %}
+{% block content %}
+<h1 class="text-3xl sm:text-4xl font-semibold text-white">WebSocket client</h1>
+<p class="mt-3 text-slate-400">Discover module functions and call internal JSON-RPC handlers.</p>
+<section id="connection" class="my-8 rounded-xl border border-slate-800 bg-slate-900 p-4 sm:p-6">
+  <h2 class="text-lg font-semibold">Connection</h2>
+  <div class="mt-5 flex flex-wrap gap-4">
+    <button id="connect" class="rounded-lg border border-slate-700 px-4 py-3">Connect</button>
+    <button id="disconnect" disabled class="rounded-lg border border-slate-700 px-4 py-3 disabled:opacity-40">Disconnect</button>
+    <button id="discover" disabled class="rounded-lg border border-slate-700 px-4 py-3 disabled:opacity-40">Discover methods</button>
+  </div>
+  <p id="connection-status" role="status" class="mt-3 text-slate-400">Disconnected</p>
+  <p id="modules" class="mt-3 text-sm text-slate-400"></p>
+</section>
+<section id="messages" class="my-8 rounded-xl border border-slate-800 bg-slate-900 p-4 sm:p-6">
+  <h2 class="text-lg font-semibold">Request</h2>
+  <p class="mt-3 text-sm text-slate-400">Calls execute real application functions, including task submission and cancellation.</p>
+  <form id="rpc-form" class="mt-5 grid gap-4">
+    <label for="method">Method</label>
+    <input id="method" list="methods" value="rpc.discover" required class="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3">
+    <datalist id="methods"><option value="rpc.discover"></option></datalist>
+    <label for="params">Parameters (JSON object)</label>
+    <textarea id="params" rows="6" spellcheck="false" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3">{}</textarea>
+    <details><summary>Selected method metadata</summary><pre id="method-info" class="overflow-auto text-sm"></pre></details>
+    <button id="send" disabled class="rounded-lg border border-slate-700 px-4 py-3 disabled:opacity-40">Send request</button>
+  </form>
+  <p id="client-error" role="alert" class="mt-3 text-slate-400"></p>
+  <div class="mt-5 flex items-center justify-between gap-4">
+    <h2 class="text-lg font-semibold">Messages (latest 100)</h2>
+    <button id="clear" class="rounded-lg border border-slate-700 px-3 py-2">Clear</button>
+  </div>
+  <pre id="message-log" class="websocket-message-log mt-3 overflow-auto rounded-lg bg-slate-950 p-6 text-sm" aria-label="WebSocket messages"></pre>
+</section>
+<script>
+(() => {
+  const element = (id) => document.getElementById(id);
+  let socket = null;
+  let nextId = 1;
+  let discoveryId = null;
+  let methods = [];
+  const entries = [];
+  const log = (direction, message) => {
+    entries.push(`${new Date().toISOString()} ${direction}\n${typeof message === "string" ? message : JSON.stringify(message, null, 2)}`);
+    if (entries.length > 100) entries.shift();
+    element("message-log").textContent = entries.join("\n\n");
+  };
+  const update = (status) => {
+    element("connection-status").textContent = status;
+    const open = socket?.readyState === WebSocket.OPEN;
+    element("connect").disabled = socket !== null;
+    element("disconnect").disabled = socket === null;
+    element("send").disabled = !open;
+    element("discover").disabled = !open;
+  };
+  const send = (method, params) => {
+    if (socket?.readyState !== WebSocket.OPEN) throw new Error("Connect before sending requests.");
+    const request = {jsonrpc: "2.0", method, params, id: nextId++};
+    socket.send(JSON.stringify(request));
+    log("SENT", request);
+    return request.id;
+  };
+  const discover = () => {
+    try { discoveryId = send("rpc.discover", {}); }
+    catch (error) { element("client-error").textContent = error.message; }
+  };
+  element("connect").addEventListener("click", () => {
+    if (socket) return;
+    element("client-error").textContent = "";
+    const url = new URL("/websocket", location.href);
+    url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
+    try { socket = new WebSocket(url); }
+    catch (error) { element("client-error").textContent = error.message; return; }
+    update("Connecting…");
+    socket.addEventListener("open", () => { update(`Connected to ${url}`); discover(); });
+    socket.addEventListener("close", (event) => {
+      socket = null;
+      discoveryId = null;
+      update(`Disconnected (code ${event.code})`);
+    });
+    socket.addEventListener("error", () => { element("client-error").textContent = "WebSocket connection failed."; });
+    socket.addEventListener("message", (event) => {
+      let message;
+      try { message = JSON.parse(event.data); }
+      catch { log("RECEIVED", String(event.data)); return; }
+      log("RECEIVED", message);
+      if (message?.id === discoveryId && Array.isArray(message.result?.methods)) {
+        methods = message.result.methods;
+        element("modules").textContent = `Modules: ${(message.result.modules || []).join(", ")}`;
+        element("methods").replaceChildren();
+        for (const name of ["rpc.discover", ...methods.map((method) => method.name)]) {
+          const option = document.createElement("option");
+          option.value = name;
+          element("methods").append(option);
+        }
+        element("method").dispatchEvent(new Event("input"));
+      }
+    });
+  });
+  element("disconnect").addEventListener("click", () => socket?.close(1000));
+  element("discover").addEventListener("click", discover);
+  element("method").addEventListener("input", () => {
+    const method = methods.find((item) => item.name === element("method").value);
+    element("method-info").textContent = JSON.stringify(method || {}, null, 2);
+  });
+  element("rpc-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    element("client-error").textContent = "";
+    try {
+      const params = JSON.parse(element("params").value);
+      if (!params || Array.isArray(params) || typeof params !== "object") throw new Error("Parameters must be a JSON object.");
+      const method = element("method").value.trim();
+      if (!method) throw new Error("Enter a method name.");
+      const id = send(method, params);
+      if (method === "rpc.discover") discoveryId = id;
+    } catch (error) { element("client-error").textContent = error.message; }
+  });
+  element("clear").addEventListener("click", () => { entries.length = 0; element("message-log").textContent = ""; });
+  window.addEventListener("pagehide", () => socket?.close(1000));
+})();
+</script>
+{% endblock %}

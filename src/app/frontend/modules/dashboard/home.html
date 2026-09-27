@@ -1,0 +1,84 @@
+{% extends "index.html" %}
+{% block content %}
+<h1 class="text-3xl font-semibold text-white">Dashboard</h1>
+<p class="mt-3 text-slate-400">System overview and quick access to your applications.</p>
+<div class="my-8 flex flex-wrap items-center gap-4">
+  <button id="dashboard-refresh" class="rounded-lg border border-slate-700 px-3 py-2">Refresh</button>
+  <p id="dashboard-updated" role="status" class="text-sm text-slate-400">Loading…</p>
+</div>
+<div class="grid gap-4 lg:grid-cols-2">
+  <section class="rounded-xl border border-slate-800 bg-slate-900 p-4">
+    <h2 class="text-lg font-semibold text-white">System</h2>
+    <p id="api-status" class="mt-3 text-slate-400">Checking API…</p>
+    <p id="dashboard-modules" class="mt-3 text-sm text-slate-400"></p>
+    <a href="/tools/docs" class="mt-3 block text-teal-300">API documentation →</a>
+  </section>
+  <section class="rounded-xl border border-slate-800 bg-slate-900 p-4">
+    <h2 class="text-lg font-semibold text-white">Active workers</h2>
+    <p id="dashboard-workers" class="mt-3 text-slate-400">Loading…</p>
+    {% if 'tasks' in request.app.state.modules %}<a href="/tasks/workers" class="mt-3 block text-teal-300">Manage workers →</a>{% endif %}
+  </section>
+  {% if 'tasks' in request.app.state.modules %}
+  <section class="rounded-xl border border-slate-800 bg-slate-900 p-4">
+    <h2 class="text-lg font-semibold text-white">Recent tasks</h2>
+    <ul id="dashboard-tasks" class="mt-3 grid list-none gap-4 text-sm"></ul>
+    <div class="mt-4 flex flex-wrap gap-4"><a href="/tasks/history" class="text-teal-300">History →</a><a href="/tasks/examples" class="text-teal-300">Run example task →</a></div>
+  </section>
+  {% endif %}
+  {% if 'webapps' in request.app.state.modules %}
+  <section class="rounded-xl border border-slate-800 bg-slate-900 p-4">
+    <h2 class="text-lg font-semibold text-white">Applications</h2>
+    <ul id="dashboard-apps" class="mt-3 grid list-none gap-4 text-sm"></ul>
+    <a href="/settings/menu" class="mt-4 block text-teal-300">Configure apps and navigation →</a>
+  </section>
+  {% endif %}
+</div>
+<script>
+(() => {
+  const el = id => document.getElementById(id);
+  const request = async path => {
+    const response = await fetch(path, {signal: AbortSignal.timeout(10000)});
+    if (!response.ok) throw new Error("Unavailable");
+    return response.json();
+  };
+  const item = text => { const li = document.createElement("li"); li.textContent = text; return li; };
+  const button = el("dashboard-refresh");
+  const refresh = async () => {
+    if (button.disabled) return;
+    button.disabled = true;
+    const jobs = [
+      request("/api/v1/status").then(data => {
+        el("api-status").textContent = `API available · ${data.environment}`;
+        el("dashboard-modules").textContent = `Modules: ${data.modules.join(", ") || "None"}`;
+      }).catch(() => { el("api-status").textContent = "API unavailable"; el("dashboard-modules").textContent = ""; }),
+      request("/api/v1/workers?active_only=true&limit=1000").then(data => {
+        el("dashboard-workers").textContent = `${data.items.length}${data.items.length === 1000 ? "+" : ""} active workers · ${data.items.reduce((sum, worker) => sum + worker.active_tasks, 0)} running tasks on listed workers`;
+      }).catch(() => { el("dashboard-workers").textContent = "Worker registry unavailable"; }),
+    ];
+    if (el("dashboard-tasks")) jobs.push(request("/api/v1/tasks?limit=5").then(data => {
+      el("dashboard-tasks").replaceChildren(...(data.items.length ? data.items.map(task => item(`${task.task_type} · ${task.status} · ${new Date(task.created_at).toLocaleString()}`)) : [item("No tasks yet. Run an example task to get started.")]));
+    }).catch(() => el("dashboard-tasks").replaceChildren(item("Task history unavailable"))));
+    if (el("dashboard-apps")) jobs.push(Promise.all([request("/api/v1/webapps"), request("/api/v1/menu")]).then(([apps, links]) => {
+      const rows = Object.entries(apps).map(([id, app]) => {
+        const row = item(""); const link = document.createElement("a");
+        const menu = links.find(entry => entry.application_id === id && entry.enabled);
+        const ready = app.install.type === "link" ? Boolean(app.url) : app.installed;
+        link.textContent = `${app.name}${ready ? "" : " · Setup needed"}`;
+        link.className = "text-teal-300";
+        link.href = !ready ? `/settings/menu?application=${encodeURIComponent(id)}` : menu?.embedded ? `/links/${menu.id}` : app.iframe ? `/webapps?app=${encodeURIComponent(id)}` : app.open_url;
+        if (ready && !app.iframe) { link.target = "_blank"; link.rel = "noopener noreferrer"; }
+        row.append(link); return row;
+      });
+      el("dashboard-apps").replaceChildren(...(rows.length ? rows : [item("No applications configured.")]));
+    }).catch(() => el("dashboard-apps").replaceChildren(item("Applications unavailable"))));
+    await Promise.all(jobs);
+    el("dashboard-updated").textContent = `Last checked: ${new Date().toLocaleTimeString()}`;
+    button.disabled = false;
+  };
+  button.addEventListener("click", refresh);
+  const timer = setInterval(() => { if (!document.hidden) refresh(); }, 30000);
+  window.addEventListener("pagehide", () => clearInterval(timer));
+  refresh();
+})();
+</script>
+{% endblock %}

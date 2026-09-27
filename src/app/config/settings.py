@@ -1,5 +1,6 @@
 """Shared configuration for API, workers, agents and migration commands."""
 
+from pathlib import Path
 from typing import Literal, Self
 
 from pydantic import Field, model_validator
@@ -16,6 +17,7 @@ class Settings(BaseSettings):
     compose_command: tuple[str, ...] = Field(default=("docker", "compose"), min_length=1)
     api_host: str = "127.0.0.1"
     api_port: int = Field(default=8000, ge=1, le=65535)
+    webapps_root: Path = Path("./data/webapps")
     database_url: str = "sqlite+aiosqlite:///./data/app.db"
     task_tracking_backend: Literal["redis", "database"] = "redis"
     task_tracking_url: str = "redis://127.0.0.1:6379/4"
@@ -44,7 +46,8 @@ class Settings(BaseSettings):
     flask_proxy_prefix: bool = False
     auto_migrate: bool = False
     modules: tuple[str, ...] = Field(
-        default=("app.modules.tasks.module",), validation_alias="APP_MODULES"
+        default=("app.modules.tasks.module", "app.modules.webapps.module"),
+        validation_alias="APP_MODULES",
     )
     schema_modules: tuple[str, ...] = ("app.modules.tasks.module",)
     serve_frontend: bool = True

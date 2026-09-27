@@ -1,5 +1,6 @@
 """Download a pinned official Tailwind CLI, verify its digest, then build local CSS."""
 
+import argparse
 import hashlib
 import json
 import platform
@@ -12,6 +13,13 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def main() -> None:
     """Use the standalone CLI so frontend builds need neither npm nor a CDN."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--watch",
+        action="store_true",
+        help="Rebuild CSS automatically when frontend sources change",
+    )
+    args = parser.parse_args()
     system = {"Linux": "linux", "Darwin": "macos"}.get(platform.system())
     machine = {"x86_64": "x64", "AMD64": "x64", "aarch64": "arm64", "arm64": "arm64"}.get(
         platform.machine()
@@ -40,6 +48,7 @@ def main() -> None:
             "-o",
             "src/app/frontend/static/app.css",
             "--minify",
+            *(["--watch"] if args.watch else []),
         ],
         cwd=ROOT,
         check=True,

@@ -93,7 +93,11 @@ Migration history:
 | `0002_task_payload` | Nullable retained input for retries |
 | `0003_task_worker` | Actual claiming worker UUID/name |
 | `0004_worker_records` | Optional worker metadata snapshots |
-| `0005_task_progress` | Nullable task percentage; current head |
+| `0005_task_progress` | Nullable task percentage |
+| `0006_menu_links` | Persistent custom navigation |
+| `0007_menu_icons` | Symbols and icon-only presentation |
+| `0008_application_catalog` | SQL app catalog, install state and menu references |
+| `0009_application_menu` | Initial app menu entries; current head |
 
 Migration 0002 preserves legacy rows with `payload=NULL` because their original input
 cannot be reconstructed reliably. They remain readable but cannot be retried. Downgrading
@@ -145,3 +149,15 @@ Task tracking now defaults to Redis/Valkey. Select `TASK_TRACKING_BACKEND=databa
 to use the SQL task repository described above. Schema registration remains stable when
 Redis is selected, so switching does not drop SQL history. See [Celery and task tracking](celery.md)
 for retention, backend switching and the addition example.
+
+## Navigation and application catalog
+
+Navigation and webapp installation state use SQL even when task tracking uses Valkey.
+`menu_links.application_id` optionally references `applications`; custom URL links remain
+supported. Application records store the install method, configuration, release metadata
+and active/previous generation pointers. Actual app files live under `WEBAPPS_ROOT`.
+
+Migrations `0006`–`0009` add menu entries, symbols, the normalized app catalog and initial
+app navigation. Run `./scripts/migrate.sh upgrade head`; existing JSON catalogs additionally
+need the [catalog import command](webapps.md#migrate-the-previous-json-catalog). Back up SQL
+and release files together with writes stopped.

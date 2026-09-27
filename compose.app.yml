@@ -2,6 +2,7 @@ name: modular-app-containers
 
 x-app-environment: &app-environment
   APP_ENV: development
+  WEBAPPS_ROOT: /app/data/webapps
   DATABASE_URL: ${CONTAINER_DATABASE_URL:-sqlite+aiosqlite:////app/data/app.db}
   TASK_TRACKING_BACKEND: ${TASK_TRACKING_BACKEND:-redis}
   TASK_TRACKING_URL: redis://valkey:6379/4
@@ -14,7 +15,7 @@ x-app-environment: &app-environment
   WORKER_REGISTRY_ENABLED: ${WORKER_REGISTRY_ENABLED:-true}
   WORKER_REGISTRY_PREFIX: ${WORKER_REGISTRY_PREFIX:-app.workers.v1}
   WORKER_REGISTRY_URL: redis://valkey:6379/3
-  APP_MODULES: ${APP_MODULES:-["app.modules.tasks.module"]}
+  APP_MODULES: ${APP_MODULES:-["app.modules.tasks.module","app.modules.webapps.module"]}
   TASK_ROUTES: '{"app.tasks.example":{"queue":"${EXAMPLE_TASK_QUEUE:-celery}"},"app.tasks.reverse":{"queue":"routing-demo"}}'
   SCHEMA_MODULES: ${SCHEMA_MODULES:-["app.modules.tasks.module"]}
 

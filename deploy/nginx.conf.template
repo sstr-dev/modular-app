@@ -10,8 +10,30 @@ server {
   index index.html;
   client_max_body_size 32k;
 
+  location /static/ {
+    try_files $uri =404;
+  }
+
   location / {
-    try_files $uri $uri/ =404;
+    proxy_pass http://${API_UPSTREAM};
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+  }
+
+  location ~ ^/api/v1/webapps/[^/]+/zip$ {
+    client_max_body_size 100m;
+    proxy_request_buffering off;
+    proxy_read_timeout 300s;
+    proxy_pass http://${API_UPSTREAM};
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+  }
+
+  location /api/v1/webapps/ {
+    proxy_read_timeout 300s;
+    proxy_pass http://${API_UPSTREAM};
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
   }
 
   location /api/ {

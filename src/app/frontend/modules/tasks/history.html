@@ -1,0 +1,38 @@
+{% extends "index.html" %}
+{% block scripts %}<script src="{{ assets['app.js'] }}" defer></script>{% endblock %}
+{% block content %}
+<h1 class="text-3xl sm:text-4xl font-semibold tracking-tight text-white">History</h1>
+<p id="api-status" role="status" class="mt-3 text-sm text-slate-400">Checking API…</p>
+<p id="ws-status" role="status" class="mt-2 text-sm text-slate-400">Connecting to live updates…</p>
+<p id="feedback" role="status" class="mt-4 text-sm text-slate-400"></p>
+      <section aria-labelledby="history-title" class="overflow-hidden rounded-xl border border-slate-800 bg-slate-900">
+        <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 p-5">
+          <h2 id="history-title" class="text-lg font-semibold text-white">Task history <span id="task-count" class="ml-2 text-sm font-normal text-slate-400"></span></h2>
+          <div class="flex flex-wrap items-center gap-3">
+            <label for="status-filter" class="text-sm text-slate-400">Status</label>
+            <select id="status-filter" class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm">
+              <option value="">All statuses</option><option>PENDING</option><option>STARTED</option>
+              <option>SUCCESS</option><option>FAILURE</option><option>RETRY</option><option>CANCELLED</option>
+            </select>
+            <button id="refresh" type="button" class="rounded-lg border border-slate-700 px-3 py-2 text-sm hover:border-teal-400">Refresh</button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <caption class="sr-only">Persisted task history with cancellation and retry controls</caption>
+            <thead class="border-b border-slate-800 text-xs uppercase tracking-wide text-slate-500">
+              <tr><th scope="col" class="p-4">Task / created</th><th scope="col" class="p-4">Status</th><th scope="col" class="p-4">Worker</th><th scope="col" class="p-4">Message / result</th><th scope="col" class="p-4 text-right">Controls</th></tr>
+            </thead>
+            <tbody id="task-list"></tbody>
+          </table>
+          <p id="empty-state" role="status" class="p-8 text-center text-slate-400">Loading tasks…</p>
+        </div>
+        <div class="flex flex-wrap items-center justify-between border-t border-slate-800 px-5 py-4 text-sm">
+          <p id="page-info" class="text-slate-400">Page 1</p>
+          <div class="flex gap-2">
+            <button id="previous" type="button" disabled class="rounded-lg border border-slate-700 px-3 py-2 disabled:opacity-40">Previous</button>
+            <button id="next" type="button" disabled class="rounded-lg border border-slate-700 px-3 py-2 disabled:opacity-40">Next</button>
+          </div>
+        </div>
+      </section>
+{% endblock %}

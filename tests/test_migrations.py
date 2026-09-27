@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
+from alembic.script import ScriptDirectory
 from sqlalchemy import create_engine, inspect, text
 
 
@@ -20,7 +21,17 @@ def test_migration_roundtrip_and_model_parity(
         assert "task_records" in inspect(engine).get_table_names()
         with engine.connect() as connection:
             assert connection.scalar(text("SELECT version_num FROM alembic_version")) == (
-                "0003_task_worker"
+                ScriptDirectory.from_config(config).get_current_head()
+            )
+        assert {"icon", "icon_only"} <= {
+            column["name"] for column in inspect(engine).get_columns("menu_links")
+        }
+        with engine.connect() as connection:
+            assert (
+                connection.scalar(
+                    text("SELECT count(*) FROM menu_links WHERE application_id IS NOT NULL")
+                )
+                == 9
             )
         command.check(config)
         command.downgrade(config, "base")

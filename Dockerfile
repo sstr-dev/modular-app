@@ -19,7 +19,7 @@ COPY migrations ./migrations
 USER app
 
 FROM runtime AS api
-ENV API_HOST=0.0.0.0 SERVE_FRONTEND=false MOUNT_FLASK=false
+ENV API_HOST=0.0.0.0 SERVE_FRONTEND=true MOUNT_FLASK=false
 EXPOSE 8000
 CMD ["python", "-m", "app.api.fastapi.main"]
 
@@ -46,6 +46,5 @@ RUN python scripts/frontend.py
 FROM docker.io/nginxinc/nginx-unprivileged:1.28-alpine AS frontend
 ENV API_UPSTREAM=api:8000 FLASK_UPSTREAM=flask:8001
 COPY deploy/nginx.conf.template /etc/nginx/templates/default.conf.template
-COPY --from=frontend-build /build/src/app/frontend/index.html /usr/share/nginx/html/index.html
 COPY --from=frontend-build /build/src/app/frontend/static /usr/share/nginx/html/static
 EXPOSE 8080

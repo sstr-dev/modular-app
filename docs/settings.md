@@ -43,7 +43,7 @@ Use trusted executable paths. Bootstrap must provide `.venv` before invoking wra
 | `APP_ENV` | `development` | Environment label |
 | `API_HOST` | `127.0.0.1` | FastAPI bind address |
 | `API_PORT` | `8000` | FastAPI port, 1–65535 |
-| `SERVE_FRONTEND` | `true` | Serve static frontend from FastAPI |
+| `SERVE_FRONTEND` | `true` | Render Jinja pages and serve frontend assets from FastAPI |
 | `MOUNT_FLASK` | `true` | Mount Flask at `/legacy` in FastAPI |
 | `FLASK_HOST` | `127.0.0.1` | Standalone Flask bind address |
 | `FLASK_PORT` | `8001` | Standalone Flask port, 1–65535 |
@@ -56,7 +56,7 @@ Flask settings also apply when constructing Flask contexts inside a worker. Chan
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `APP_MODULES` | `["app.modules.tasks.module"]` | Installed runtime factories, loaded per process role |
+| `APP_MODULES` | `["app.modules.tasks.module", "app.modules.webapps.module"]` | Installed runtime factories, loaded per process role |
 | `SCHEMA_MODULES` | `["app.modules.tasks.module"]` | Persistent model inventory for migrations |
 | `DATABASE_URL` | `sqlite+aiosqlite:///./data/app.db` | Async SQLAlchemy URL for SQL-backed features |
 | `AUTO_MIGRATE` | `false` | Apply migrations from the local start script |
@@ -165,4 +165,15 @@ The reverse task stays queued if no routing worker is running.
 
 Frontend upstreams, agent endpoint, Flask proxy-prefix trust and image HTTP defaults
 are also set for the container topology. Local `SERVE_FRONTEND`/`MOUNT_FLASK` entries do
-not replace the API image's disabled defaults. See [container operations](containers.md).
+not replace the API image defaults (`SERVE_FRONTEND=true`, `MOUNT_FLASK=false`). See [container operations](containers.md).
+
+
+## Static web apps
+
+`APP_MODULES` includes `app.modules.webapps.module` by default alongside the tasks module.
+`WEBAPPS_ROOT` defaults to `./data/webapps` and contains immutable installed releases
+and the previous release retained for rollback. Catalog configuration, install methods and
+release metadata use `DATABASE_URL`, even when task tracking uses Redis. Compose sets it to
+`/app/data/webapps` in the shared persistent data volume. Use a local filesystem with POSIX
+file-lock support; Linux and macOS are supported. No extra Python dependency is required.
+See [Web apps](webapps.md) for the operator import command and release installation API.

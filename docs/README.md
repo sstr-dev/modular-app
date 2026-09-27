@@ -10,7 +10,8 @@ Start with [architecture](architecture.md) for system boundaries, then use
 | Setup, shell scripts, checks and dependency/Tailwind upgrades | [Development](development.md) |
 | Database, migrations, builds and startup | [Operations](operations.md) |
 | Docker/Podman targets, partial builds and deployment | [Containers](containers.md) |
-| Module loading, ownership and limitations | [Modules](modules.md) |
+| App configuration, workspace, themes, installation and data import | [Web apps](webapps.md) |
+| Dashboard, modular pages, menu editor and module ownership | [Modules](modules.md) |
 | Implementing a module and its adapters | [Adding a module](adding-a-module.md) |
 | Declaring/submitting tasks, tracking, progress and retries | [Celery tasks](celery.md) |
 | Worker discovery, leases, filters and stored metadata | [Workers](workers.md) |

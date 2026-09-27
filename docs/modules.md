@@ -3,7 +3,7 @@
 ## Startup contract
 
 `APP_MODULES` is a JSON array of installed Python import paths. The default is
-`["app.modules.tasks.module"]`. Each path exports `create_module(role)` and returns a
+`["app.modules.tasks.module", "app.modules.webapps.module"]`. Each path exports `create_module(role)` and returns a
 `Module` descriptor with a unique name, optional API router, optional worker-registration
 hook, optional Flask blueprint, required module names, and a tuple of SQLAlchemy model classes.
 
@@ -61,3 +61,105 @@ See [operations](operations.md) for Flask/Jinja, queue routing and execution con
   HTTP middleware or dependencies. Flask registers its own blueprint separately.
 - Disabling runtime modules does not remove stored state or queued tasks. Keep schema
   owners installed and drain affected queues before changing worker capabilities.
+
+## Modular FastAPI frontend
+
+With `SERVE_FRONTEND=true`, FastAPI renders Jinja templates. API-role module descriptors
+can register `frontend_pages`, a tuple of `FrontendPage` values from `app.modules.registry`.
+Each page declares a title, an absolute HTTP path, a template `Path`, an optional `group`,
+and optional `sidebar` pairs of link title and section anchor. Pages sharing a group appear
+under one expandable top-level navbar entry. Its dropdown contains the subpage links,
+with the current page highlighted. Click or keyboard activation opens the dropdown;
+Escape, moving focus outside, or clicking outside closes it. Ungrouped pages get their
+own main-menu link;
+sidebar links appear only on the owning page. Disabled modules contribute no pages or links.
+Duplicate page paths and collisions with existing routes fail startup.
+
+Templates receive `request`, `page`, `pages`, `menu_tree`, `assets`, and `mount_flask`. Template lookup checks the
+page's directory first, then the shared frontend directory. Extend `index.html` and override
+`content`, `scripts`, and optionally `footer` to reuse navigation without loading the task
+manager script. Jinja HTML autoescaping remains enabled. Templates and navigation metadata
+are trusted module code, not client-provided input. Package module templates as package data.
+
+The tasks module supplies the `Taskmanager` main menu with separate pages: `Example tasks`
+at `/tasks/examples`, `Workers` at `/tasks/workers`, and `History` at `/tasks/history`. The shared
+`frontend/index.html` is the shared base layout. Module templates live in
+`frontend/modules/<module-name>/`; the tasks directory contains `examples.html`,
+`workers.html`, `history.html`, and `websocket.html`, which extend the shared layout.
+The navbar stays visible on every screen size, with links wrapping when space is limited.
+There is no separate mobile menu button.
+Top-level dropdowns float below their entry and are constrained to the viewport on desktop
+and mobile. Nested groups expand inside their parent dropdown. Sidebars
+stack above content on small screens; history tables scroll within their own container. Each page loads only its relevant data and controls. The separate WebSocket client
+menu entry opens `/tools/websocket`. The WebSocket client connects to the
+same host at `/websocket`, discovers installed module methods through `rpc.discover`, shows
+method metadata, and submits JSON-object parameters to internal handlers. It displays
+responses and notifications, retaining the latest 100 messages. Calls can change application
+state. Connections are manual and close when leaving the page.
+
+The standalone frontend container serves compiled static assets and proxies Jinja page
+requests to FastAPI. Keep `SERVE_FRONTEND=true` on that API. Build the frontend image target
+for updated Tailwind assets; rebuild the API image for updated templates and module code.
+For local CSS generation, run `.venv/bin/python scripts/frontend.py` from the repository root.
+The Tailwind input scans shared HTML, module templates recursively, and task-manager
+JavaScript, including module JavaScript. Templates in `frontend/modules/<module-name>/` are included in Python packages
+and the Docker frontend build. Templates outside this directory need package-data entries,
+Tailwind `@source` entries, and corresponding copies in the Docker frontend-build stage. See [containers](containers.md).
+
+Use `.venv/bin/python scripts/frontend.py --watch` during template development for automatic
+CSS generation. Application-specific CSS lives separately in `frontend/static/custom.css`.
+
+## Embedded pages and custom navigation
+
+API documentation opens at `/tools/docs` inside the shared layout. When `MOUNT_FLASK=true`,
+Flask opens at `/tools/flask`, embedding `/legacy/`. The raw application URLs remain
+available. Embedded pages fill the area below the navbar. Its ↗ action opens the page
+in a new tab when framing is blocked. Remote pages load directly in the browser; there is no server-side URL
+proxy. HTTPS deployments cannot embed HTTP pages when the browser blocks mixed content.
+
+The Menu editor at `/settings/menu` manages SQL-backed custom links independently of
+the task-tracking backend. App-linked entries are hidden when the webapps module is disabled.
+Apply all migrations through `0009_application_menu` with
+`./scripts/migrate.sh upgrade head` before using it. This also applies earlier pending
+migrations. The `menu_links` table is registered as core schema metadata. If the menu
+storage is unavailable, built-in pages still render and the editor reports an error.
+
+Each entry has a title, URL, optional group, numeric position, visibility and embedding
+flag. Slash-separated groups such as `Apps / Utilities` create nested menus. Equal group names share a dropdown, including groups supplied by modules. Custom
+entries are ordered by position then title, after built-in entries. Without a group they
+appear directly in the navbar. Edits apply on the next page request without a restart;
+saving or deleting reloads the editor and its menu. Disabled entries disappear and their
+embedded route returns 404. Built-in module entries are not editable in the database.
+
+The editor uses GET/POST `/api/v1/menu` and PUT/DELETE `/api/v1/menu/{id}`. Only absolute
+local paths and HTTP(S) URLs without credentials are accepted. New-tab links use
+`noopener noreferrer`; embedded pages cannot navigate the top-level page through the
+iframe sandbox. Store only trusted destinations, especially same-origin applications.
+Browser cross-origin writes are rejected. Menu management inherits the application's
+existing deployment access controls; it adds no user authentication or administrator role.
+Protect the application at the deployment boundary when exposing the editor to others.
+
+Templates live in `frontend/modules/menu/`. Custom CSS stays in `static/custom.css` and
+is not overwritten by Tailwind builds. Rebuild/restart the API image to include the new
+routes and templates; rebuild the frontend image to ship updated static assets.
+
+
+Menu entries support an optional Unicode/emoji `icon` and an `icon_only` flag. Icon-only
+entries retain their title as an accessible label and tooltip. A symbol is required when
+hiding text; HTML and SVG are never interpreted from stored icon values. Apply migration
+`0007_menu_icons` before using these fields. Module `FrontendPage` descriptors support the
+same fields. For grouped entries, the first entry supplies the group's symbol.
+
+The optional `app.modules.webapps.module` adds the Apps workspace, release installation,
+ZIP imports and SQL-backed catalog management. Menu entries may reference an
+`application_id` instead of copying a URL; the shared application form configures install
+methods directly from the menu editor. Apply migration `0008_application_catalog`. See [Web apps](webapps.md) for storage, migration and
+operation. Removing the runtime module hides its routes; it does not delete installed apps.
+
+## Start dashboard
+
+The core frontend serves `/` as a dashboard with API status, active workers, the five
+latest tasks and application shortcuts. Example task forms are at `/tasks/examples`.
+Task and app panels appear only when their modules are enabled. Each panel reports its
+own unavailable or empty state. Data refreshes every 30 seconds while the page is visible
+and on Refresh; the dashboard does not start tasks or install applications.

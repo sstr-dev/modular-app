@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 from importlib import import_module
+from pathlib import Path
 from typing import Literal, cast
 
 from celery import Celery
@@ -11,10 +12,27 @@ from flask import Blueprint
 from sqlalchemy import MetaData
 
 from app.config.settings import Settings
+from app.core.database.applications import ApplicationRecord
 from app.core.database.base import Base
+from app.core.database.menu import MenuLink
 from app.core.workers.history import WorkerRecord
 
 ModuleRole = Literal["api", "flask", "worker", "metadata"]
+
+
+@dataclass(frozen=True)
+class FrontendPage:
+    """A module-owned Jinja page; sidebar links are optional section anchors."""
+
+    title: str
+    path: str
+    template: Path
+    sidebar: tuple[tuple[str, str], ...] = ()
+    group: str | None = None
+    frame_url: str | None = None
+    external: bool = False
+    icon: str | None = None
+    icon_only: bool = False
 
 
 @dataclass(frozen=True)
@@ -27,6 +45,7 @@ class Module:
     models: tuple[type[Base], ...] = ()
     blueprint: Blueprint | None = None
     requires: tuple[str, ...] = ()
+    frontend_pages: tuple[FrontendPage, ...] = ()
 
 
 def installed_modules(
@@ -80,7 +99,8 @@ class DatabaseRegistry:
         self.owners: dict[str, str] = {}
         self.metadata = MetaData(naming_convention=Base.metadata.naming_convention)
         core = Module(name="core.workers", models=(WorkerRecord,))
-        for module in (core, *modules):
+        navigation = Module(name="core.navigation", models=(ApplicationRecord, MenuLink))
+        for module in (core, navigation, *modules):
             for model in module.models:
                 if model.metadata is not Base.metadata:
                     raise ValueError(f"Model {model.__name__} must use the shared Base")

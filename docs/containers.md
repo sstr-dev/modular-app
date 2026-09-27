@@ -39,12 +39,12 @@ Base images use release-series tags; pin approved digests for a production relea
 
 ## Routing and separation
 
-The API target sets `SERVE_FRONTEND=false` and `MOUNT_FLASK=false`. It serves API, health,
-OpenAPI and WebSocket endpoints only. Flask runs `python -m app.flask_app.main` on port
+The API target sets `SERVE_FRONTEND=true` and `MOUNT_FLASK=false`. It renders Jinja pages
+and serves API, health, OpenAPI and WebSocket endpoints. Flask runs `python -m app.flask_app.main` on port
 8001, using a2wsgi/Uvicorn rather than Flask's development server. The worker runs its
 own module-loading entry point and never hosts HTTP.
 
-Nginx serves the frontend and proxies `/api/`, `/health`, `/docs`, `/openapi.json` and
+Nginx serves `/static/` assets, proxies page and installed-app requests to FastAPI, and forwards `/api/`, `/health`, `/docs`, `/openapi.json` and
 `/ws` and `/websocket` to `API_UPSTREAM` (default `api:8000`). `/legacy/` strips the prefix and forwards
 to `FLASK_UPSTREAM` (default `flask:8001`). WebSocket upgrade headers and timeouts are
 configured. The browser uses same-origin URLs, so separate services do not require CORS
@@ -127,8 +127,6 @@ SQL worker snapshots are enabled separately with `WORKER_METADATA_PERSIST=true`.
 remain development defaults: no public authentication/TLS, no outbox or crash recovery.
 Use PostgreSQL and appropriate security before external deployment. Dynamic modules must
 be installed in the images and configured consistently on producer and consumer roles.
-The [Docker multi-stage documentation](https://docs.docker.com/build/building/multi-stage/)
-describes building individual targets from a shared file.
 
 ## Partial builds and targeted replacement
 
@@ -140,7 +138,9 @@ wheel or image. Only the frontend target compiles Tailwind CSS.
 
 | Changed content | Images to rebuild |
 | --- | --- |
-| Static frontend HTML/JS/CSS or Nginx template | `frontend` |
+| Jinja frontend templates | `api`; also `frontend` when Tailwind classes change |
+| Frontend JS/CSS | `api` for direct serving; `frontend` for proxied assets |
+| Nginx template | `frontend` |
 | Flask templates or Flask-only adapter | `flask`; also `api` if mounting Flask locally in that image |
 | FastAPI/WebSocket adapters | `api`; also `worker` when using FastAPI task context |
 | Shared domain/task code or module contracts | Every Python role using that code, normally `api`, `flask`, `worker` |

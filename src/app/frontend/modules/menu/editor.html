@@ -1,0 +1,154 @@
+{% extends "index.html" %}
+{% block content %}
+<h1 class="text-3xl font-semibold text-white">Menu editor</h1>
+<p class="mt-3 text-slate-400">Manage navigation and application settings here, including installation, updates, rollback and ZIP uploads.</p>
+<p id="editor-status" role="status" class="mt-3 text-sm text-slate-400"></p>
+<form id="menu-form" class="my-8 grid gap-4 rounded-xl border border-slate-800 bg-slate-900 p-4">
+  <label>Title <input name="title" required maxlength="100" class="w-full rounded-lg bg-slate-950 p-4"></label>
+  <label>Symbol (Unicode or emoji) <input name="icon" maxlength="32" placeholder="⚙" class="w-full rounded-lg bg-slate-950 p-4"></label>
+  <label><input name="icon_only" type="checkbox"> Show symbol only (title remains accessible)</label>
+  <label>Target application <select name="application_id" class="w-full rounded-lg bg-slate-950 p-4"><option value="">Custom URL</option></select></label>
+  <button id="edit-application" type="button" class="rounded-lg border border-slate-700 px-3 py-2">Create / edit application</button>
+  <label id="menu-url-label">URL <input name="url" required maxlength="2048" placeholder="/docs or https://example.com" class="w-full rounded-lg bg-slate-950 p-4"></label>
+  <label>Menu group (optional) <input name="group" maxlength="100" placeholder="Apps / Category" class="w-full rounded-lg bg-slate-950 p-4"></label>
+  <label>Position <input name="position" type="number" min="0" max="10000" value="0" required class="w-full rounded-lg bg-slate-950 p-4"></label>
+  <label><input name="embedded" type="checkbox" checked> Open inside the application</label>
+  <label><input name="enabled" type="checkbox" checked> Visible in navigation</label>
+  <div class="flex flex-wrap gap-4">
+    <button id="save-link" class="rounded-lg bg-teal-300 px-4 py-3 font-semibold text-slate-950">Add link</button>
+    <button id="reset-link" type="button" class="rounded-lg border border-slate-700 px-4 py-3">Clear form</button>
+  </div>
+</form>
+<div id="menu-entries" class="grid gap-4"></div>
+{% include "modules/menu/application_form.html" %}
+<script>
+(() => {
+  const form = document.getElementById("menu-form");
+  const status = document.getElementById("editor-status");
+  const entries = document.getElementById("menu-entries");
+  const save = document.getElementById("save-link");
+  let selected = null;
+  let apps = {};
+  const updateTarget = () => {
+    const app = apps[field("application_id").value];
+    const linked = Boolean(field("application_id").value);
+    document.getElementById("menu-url-label").hidden = linked;
+    field("url").required = !linked;
+    if (app && !field("title").value) field("title").value = app.name;
+    if (app && !selected && !field("group").value) field("group").value = `Apps / ${app.category || "Other"}`.slice(0, 100);
+  };
+  const loadApps = async () => {
+    const selectedApp = field("application_id").value;
+    try { apps = await request("/api/v1/webapps"); }
+    catch { apps = {}; }
+    field("application_id").replaceChildren(new Option("Custom URL", ""));
+    for (const [id, app] of Object.entries(apps)) field("application_id").add(new Option(`${app.name} (${app.install.type})`, id));
+    field("application_id").value = selectedApp;
+    updateTarget();
+  };
+  const field = (name) => form.elements.namedItem(name);
+  const reset = () => { selected = null; form.reset(); updateTarget(); save.textContent = "Add link"; };
+  const request = async (path, options = {}) => {
+    const response = await fetch(path, options);
+    if (response.status === 204) return;
+    const body = await response.json();
+    if (!response.ok) throw new Error(typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail));
+    return body;
+  };
+  const node = (tag, value, classes = "") => {
+    const result = document.createElement(tag);
+    result.textContent = value;
+    result.className = classes;
+    return result;
+  };
+  const load = async () => {
+    try {
+      const links = await request("/api/v1/menu");
+      entries.replaceChildren();
+      status.textContent = `${links.length} custom links. Built-in pages are managed by their modules.`;
+      for (const link of links) {
+        const card = node("article", "", "rounded-lg border border-slate-800 p-4");
+        card.append(node("h2", link.title, "text-lg font-semibold"));
+        card.append(node("p", `${link.group || "Main menu"} · Position ${link.position} · ${link.embedded ? "Embedded" : "New tab"} · ${link.enabled ? "Visible" : "Hidden"}`, "text-sm text-slate-400"));
+        card.append(node("p", link.url, "break-all text-sm text-slate-400"));
+        const edit = node("button", "Edit", "mt-3 rounded-lg border border-slate-700 px-3 py-2");
+        edit.type = "button";
+        edit.addEventListener("click", () => {
+          selected = link.id;
+          for (const key of ["title", "url", "group", "position", "icon"]) field(key).value = link[key] ?? "";
+          for (const key of ["embedded", "enabled", "icon_only"]) field(key).checked = link[key];
+          field("application_id").value = link.application_id || "";
+          updateTarget();
+          save.textContent = "Save changes";
+          field("title").focus();
+        });
+        const remove = node("button", "Delete", "ml-2 rounded-lg border border-slate-700 px-3 py-2");
+        remove.type = "button";
+        remove.addEventListener("click", async () => {
+          if (!window.confirm(`Delete menu link “${link.title}”?`)) return;
+          remove.disabled = true;
+          try { await request(`/api/v1/menu/${link.id}`, {method: "DELETE"}); location.reload(); }
+          catch (error) { status.textContent = error.message; remove.disabled = false; }
+        });
+        card.append(edit, remove);
+        if (link.application_id && apps[link.application_id]) {
+          const configure = node("button", "Configure app", "ml-2 rounded-lg border border-slate-700 px-3 py-2");
+          configure.type = "button";
+          configure.dataset.application = link.application_id;
+          configure.addEventListener("click", () => {
+            edit.click();
+            window.applicationEditor.open(link.application_id, apps[link.application_id]);
+            document.getElementById("application-editor").scrollIntoView({block: "start"});
+          });
+          card.append(configure);
+        }
+        entries.append(card);
+      }
+    } catch (error) { status.textContent = error.message; }
+  };
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    save.disabled = true;
+    const payload = {
+      icon: field("icon").value || null, icon_only: field("icon_only").checked,
+      application_id: field("application_id").value || null,
+      title: field("title").value, url: field("application_id").value ? "" : field("url").value,
+      group: field("group").value || null, position: Number(field("position").value),
+      embedded: field("embedded").checked, enabled: field("enabled").checked,
+    };
+    try {
+      await request(selected ? `/api/v1/menu/${selected}` : "/api/v1/menu", {
+        method: selected ? "PUT" : "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(payload),
+      });
+      location.reload();
+    } catch (error) { status.textContent = error.message; save.disabled = false; }
+  });
+  document.getElementById("reset-link").addEventListener("click", reset);
+  field("application_id").addEventListener("change", updateTarget);
+  document.getElementById("edit-application").addEventListener("click", () => {
+    const id = field("application_id").value;
+    window.applicationEditor.open(id || null, apps[id] || null);
+    document.getElementById("application-editor").scrollIntoView({block: "start"});
+  });
+  document.addEventListener("application-saved", async (event) => {
+    await loadApps();
+    field("application_id").value = event.detail.id;
+    updateTarget();
+    await load();
+  });
+  window.addEventListener("DOMContentLoaded", async () => {
+    await loadApps(); await load();
+    const id = new URL(location.href).searchParams.get("application");
+    if (id && apps[id]) {
+      field("application_id").value = id; updateTarget();
+      const existing = [...entries.querySelectorAll("[data-application]")].find(button => button.dataset.application === id);
+      if (existing) existing.click();
+      else {
+        window.applicationEditor.open(id, apps[id]);
+        document.getElementById("application-editor").scrollIntoView({block: "start"});
+      }
+    }
+  });
+})();
+</script>
+{% endblock %}

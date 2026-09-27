@@ -55,7 +55,9 @@ async def test_lease_determines_presence_without_losing_identity(
     )
     with patch("app.core.workers.registry.AsyncRedis.from_url", return_value=client):
         registry = WorkerRegistry(Settings(_env_file=None))
-    page = await registry.list()
+    active = await registry.list()
+    assert len(active.items) == (1 if lease else 0)
+    page = await registry.list(active_only=False)
     assert page.items[0].id == status.id
     assert page.items[0].name == status.name
     assert page.items[0].state == expected

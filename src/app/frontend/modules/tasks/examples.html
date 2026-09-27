@@ -1,0 +1,49 @@
+{% extends "index.html" %}
+{% block scripts %}<script src="{{ assets['app.js'] }}" defer></script>{% endblock %}
+{% block content %}
+<h1 class="text-3xl sm:text-4xl font-semibold tracking-tight text-white">Example tasks</h1>
+<p id="api-status" role="status" class="mt-3 text-sm text-slate-400">Checking API…</p>
+<p id="feedback" role="status" class="mt-4 text-sm text-slate-400"></p>
+<p class="mt-3 text-sm text-slate-400">Run a task, then open <a href="/tasks/history" class="text-teal-300 hover:underline">History</a> to follow progress and results.</p>
+      <section class="my-8 rounded-xl border border-slate-800 bg-slate-900 p-4 sm:p-6">
+        <h2 class="text-lg font-semibold text-white">Example task</h2>
+        <p class="mt-1 text-sm text-slate-400">Convert a message to uppercase after an optional delay. Cancel while it runs to try the controls.</p>
+        <form id="task-form" class="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_10rem_auto] lg:items-end">
+          <div>
+            <label for="message" class="mb-2 block text-sm">Message</label>
+            <input id="message" name="message" required maxlength="1000" value="Hello from the task manager"
+              class="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 outline-none focus:border-teal-400">
+          </div>
+          <div>
+            <label for="duration" class="mb-2 block text-sm">Duration (seconds)</label>
+            <input id="duration" name="duration" type="number" min="0" max="60" step="1" required value="5"
+              class="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 outline-none focus:border-teal-400">
+          </div>
+          <button id="submit" type="submit" class="rounded-lg bg-teal-300 px-5 py-3 font-semibold text-slate-950 hover:bg-teal-200 disabled:opacity-50">Start task →</button>
+        </form>
+        <h3 class="mt-4 text-lg font-semibold text-white">Addition task</h3>
+        <form id="add-form" class="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_10rem_auto] lg:items-end">
+          <div><label for="add-a" class="mb-2 block text-sm">First number</label>
+            <input id="add-a" type="number" step="any" min="-1e100" max="1e100" value="2" required
+              class="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3"></div>
+          <div><label for="add-b" class="mb-2 block text-sm">Second number</label>
+            <input id="add-b" type="number" step="any" min="-1e100" max="1e100" value="3" required
+              class="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3"></div>
+          <button id="add-submit" class="rounded-lg bg-teal-300 px-5 py-3 font-semibold text-slate-950 disabled:opacity-50">Add numbers</button>
+        </form>
+        <h3 class="mt-4 text-lg font-semibold text-white">Progress task: sum of squares</h3>
+        <form id="progress-form" class="mt-5 grid gap-4">
+          <label>Steps (1–60) <input id="progress-steps" type="number" min="1" max="60" value="20" required class="w-full min-w-0 rounded-lg bg-slate-950 p-4"></label>
+          <label>Delay per step (seconds) <input id="progress-delay" type="number" min="0.1" max="1" step="0.1" value="0.5" required class="w-full min-w-0 rounded-lg bg-slate-950 p-4"></label>
+          <label><input id="progress-report" type="checkbox" checked> Report progress in percent</label>
+          <button id="progress-submit" class="rounded-lg bg-teal-300 px-5 py-3 font-semibold text-slate-950 disabled:opacity-50">Start progress task</button>
+        </form>
+        <h3 class="mt-4 text-lg font-semibold text-white">Routing demo: reverse text</h3>
+        <p class="mt-1 text-sm text-slate-400">In the container routing demo, only the second worker handles this task.</p>
+        <form id="reverse-form" class="mt-5 grid gap-4">
+          <label>Text <input id="reverse-text" value="routing works" maxlength="1000" required class="w-full min-w-0 rounded-lg bg-slate-950 p-4"></label>
+          <button id="reverse-submit" class="rounded-lg bg-teal-300 px-5 py-3 font-semibold text-slate-950 disabled:opacity-50">Reverse on routing worker</button>
+        </form>
+
+      </section>
+{% endblock %}

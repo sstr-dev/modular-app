@@ -61,9 +61,7 @@ python -m app.workers.main
 ```
 
 Default worker concurrency and prefetch are one, appropriate for SQLite development.
-When SQL tracking is selected, use PostgreSQL for larger concurrency. See the official
-[Celery worker controls](https://docs.celeryq.dev/en/stable/userguide/workers.html) for the
-distinction between revoking messages and forcibly terminating worker processes.
+When SQL tracking is selected, use PostgreSQL for larger concurrency.
 
 ## Worker presence and attribution
 

@@ -6,7 +6,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any, cast
 
-from fastapi import WebSocket
+from fastapi import WebSocket, routing
 from fastapi.encoders import jsonable_encoder
 from fastapi.routing import APIRoute
 from pydantic import BaseModel, ValidationError
@@ -47,8 +47,9 @@ class RpcRegistry:
     def __init__(self, routes: list[Any], modules: list[str]) -> None:
         self.modules = modules
         self.methods: dict[str, APIRoute] = {}
-        for route in routes:
-            if not isinstance(route, APIRoute):
+        contexts = getattr(routing, "iter_route_contexts", None)
+        for route in contexts(routes) if contexts is not None else routes:
+            if not isinstance(getattr(route, "original_route", route), APIRoute):
                 continue
             name = (route.openapi_extra or {}).get("x-websocket-method")
             if name is None:
@@ -59,7 +60,7 @@ class RpcRegistry:
                 raise ValueError(f"Duplicate or ambiguous WebSocket method: {name}")
             if not isinstance(getattr(route.endpoint, "websocket_binding", None), RpcBinding):
                 raise ValueError(f"WebSocket method {name} needs an internal handler")
-            self.methods[name] = route
+            self.methods[name] = cast(APIRoute, route)
 
     def discover(self) -> dict[str, Any]:
         """Describe enabled modules and their opt-in callable methods."""

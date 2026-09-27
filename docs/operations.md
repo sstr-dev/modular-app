@@ -2,11 +2,8 @@
 
 ## Components and database tables
 
-The backend owns database models and operations; frontends consume APIs. This separation
-is inspired by [Moonraker components](https://moonraker.readthedocs.io/en/latest/components/)
-and its [database API](https://moonraker.readthedocs.io/en/latest/external_api/database/).
-It is not a Moonraker API implementation. Runtime namespace/key storage and arbitrary
-client-created SQL tables are not provided.
+The backend owns database models and operations; frontends consume APIs. Runtime
+namespace/key storage and arbitrary client-created SQL tables are not provided.
 
 Each trusted Python module exports `create_module(role)` and returns a `Module`:
 
@@ -59,7 +56,8 @@ To add or change a table:
 
 Use `alembic current` and `alembic history` for inspection. A reviewed, reversible
 migration can be undone with `alembic downgrade -1`; backups remain necessary for
-removed data. Existing revisions must not be rewritten after deployment. The current schema revision is `0005_task_progress`, adding nullable task progress.
+removed data. Existing revisions must not be rewritten after deployment. The current schema revision is `0009_application_menu`, adding editable menu entries
+for existing applications. Task progress was introduced by `0005_task_progress`.
 Revision `0004_worker_records` provides optional worker snapshot storage. Enable writes with `WORKER_METADATA_PERSIST=true` after applying migrations.
 
 ## Task tracking backend

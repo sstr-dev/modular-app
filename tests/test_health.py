@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 
 def test_health_and_status_are_available(client: TestClient) -> None:
     assert client.get("/health").json() == {"status": "ok"}
-    assert client.get("/api/v1/status").json()["modules"] == ["tasks"]
+    assert client.get("/api/v1/status").json()["modules"] == ["tasks", "webapps"]
     assert client.get("/docs").status_code == 200
     assert client.get("/openapi.json").status_code == 200
 

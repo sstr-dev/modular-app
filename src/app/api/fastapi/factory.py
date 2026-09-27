@@ -1,16 +1,21 @@
 """Application assembly and resource lifecycle; imports have no startup side effects."""
 
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable, Coroutine
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
+from typing import Any
+from uuid import UUID
 
 from a2wsgi import WSGIMiddleware
-from fastapi import FastAPI
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
+from app.api.fastapi.navigation import create_router as navigation_router
+from app.api.fastapi.navigation import list_links
 from app.api.fastapi.workers import create_router as workers_router
 from app.api.websocket.manager import ConnectionManager
 from app.api.websocket.router import create_router as websocket_router
@@ -22,7 +27,7 @@ from app.core.events.transport import ValkeyEvents
 from app.core.lifecycle.container import Container
 from app.core.workers.registry import WorkerRegistry
 from app.flask_app.factory import create_flask_app
-from app.modules.registry import DatabaseRegistry, installed_modules, register_modules
+from app.modules.registry import DatabaseRegistry, FrontendPage, installed_modules, register_modules
 from app.modules.tasks.domain import TaskDispatcher
 from app.modules.tasks.service import TaskService
 from app.modules.tasks.tracking import create_tracking
@@ -106,10 +111,112 @@ def create_app(
         return StatusResponse(environment=settings.environment, modules=[m.name for m in modules])
 
     if settings.serve_frontend:
+        application.include_router(navigation_router())
+        frame_template = frontend / "modules" / "menu" / "frame.html"
+        pages = (
+            FrontendPage("Dashboard", "/", frontend / "modules/dashboard/home.html"),
+            *(page for module in modules for page in module.frontend_pages),
+            FrontendPage("API", "/tools/docs", frame_template, frame_url="/docs"),
+            FrontendPage("Menu editor", "/settings/menu", frontend / "modules/menu/editor.html"),
+        )
+        if settings.mount_flask:
+            pages += (FrontendPage("Flask", "/tools/flask", frame_template, frame_url="/legacy/"),)
 
-        @application.get("/", include_in_schema=False)
-        async def frontend_index() -> FileResponse:
-            return FileResponse(frontend / "index.html")
+        async def custom_pages(request: Request) -> tuple[FrontendPage, ...]:
+            links = await list_links(request)
+            return tuple(
+                FrontendPage(
+                    link.title,
+                    f"/links/{link.id}" if link.embedded else link.url,
+                    frame_template,
+                    group=link.group or None,
+                    frame_url=link.url if link.embedded else None,
+                    external=not link.embedded,
+                    icon=link.icon,
+                    icon_only=link.icon_only,
+                )
+                for link in links
+                if link.enabled
+                and (not link.application_id or "webapps" in application.state.modules)
+            )
+
+        occupied = {getattr(route, "path", "") for route in application.routes}
+        for page in pages:
+            if (
+                not page.path.startswith("/")
+                or page.path.startswith("//")
+                or any(char in page.path for char in "?#{}")
+                or page.path in occupied
+                or page.path.startswith(("/static/", "/legacy/"))
+            ):
+                raise ValueError(f"Invalid or duplicate frontend path: {page.path}")
+            occupied.add(page.path)
+
+        def page_handler(
+            page: FrontendPage,
+        ) -> Callable[[Request], Coroutine[Any, Any, HTMLResponse]]:
+            templates = Jinja2Templates(directory=[page.template.parent, frontend])
+            templates.get_template(page.template.name)
+
+            async def render(request: Request) -> HTMLResponse:
+                try:
+                    navigation = pages + await custom_pages(request)
+                except HTTPException:
+                    navigation = pages
+                menu_tree: list[dict[str, Any]] = []
+                for entry in navigation:
+                    branch = menu_tree
+                    for title in (part.strip() for part in (entry.group or "").split("/")):
+                        if not title:
+                            continue
+                        group = next((node for node in branch if node.get("title") == title), None)
+                        if group is None:
+                            group = {"title": title, "children": [], "item": entry}
+                            branch.append(group)
+                        branch = group["children"]
+                    branch.append({"item": entry})
+                return templates.TemplateResponse(
+                    request=request,
+                    name=page.template.name,
+                    context={
+                        "page": page,
+                        "pages": navigation,
+                        "menu_tree": menu_tree,
+                        "mount_flask": settings.mount_flask,
+                        "assets": {
+                            name: (
+                                f"/static/{name}?v="
+                                f"{(frontend / 'static' / name).stat().st_mtime_ns}"
+                            )
+                            for name in (
+                                "app.js",
+                                "app.css",
+                                "custom.css",
+                                "webapps.js",
+                                "application_editor.js",
+                            )
+                        },
+                    },
+                )
+
+            return render
+
+        for page in pages:
+            application.add_api_route(
+                page.path,
+                page_handler(page),
+                methods=["GET"],
+                response_class=HTMLResponse,
+                include_in_schema=False,
+            )
+
+        @application.get("/links/{link_id}", include_in_schema=False)
+        async def embedded_link(link_id: UUID, request: Request) -> HTMLResponse:
+            entries = await custom_pages(request)
+            selected = next((entry for entry in entries if entry.path == f"/links/{link_id}"), None)
+            if selected is None:
+                raise HTTPException(404, "Embedded menu entry not found")
+            return await page_handler(selected)(request)
 
     application.state.rpc = RpcRegistry(application.routes, [module.name for module in modules])
     return application

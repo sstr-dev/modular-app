@@ -146,7 +146,6 @@ The lock is an installed-environment snapshot, not a cross-platform resolver loc
 hash-verified artifact manifest. Generate it on the deployment Python/platform baseline
 and check other supported environments separately. `freeze --exclude-editable` omits the
 editable application; on Python 3.14 it retains setuptools while omitting pip by default.
-See the official [pip freeze documentation](https://pip.pypa.io/en/stable/cli/pip_freeze/).
 
 For local adoption, stop the stack before changing its environment. Bootstrap can install
 the reviewed lock, but also builds CSS and applies SQL migrations; use a fresh virtual
@@ -157,15 +156,13 @@ any database migration rollback must be assessed separately.
 
 ### Upgrade Tailwind CSS
 
-This repository uses the [standalone CLI](https://tailwindcss.com/blog/standalone-cli),
+This repository uses the standalone Tailwind CLI,
 not an npm dependency. `scripts/tailwind-lock.json` pins a release tag, download URLs and
 SHA-256 digests for Linux/macOS on x64/arm64. `scripts/frontend.py` selects the host binary,
 verifies it and builds `src/app/frontend/static/app.css` from `src/app/frontend/input.css`.
 
-1. Select an explicit release from the official
-   [Tailwind releases](https://github.com/tailwindlabs/tailwindcss/releases). Read release
-   notes and the [upgrade guide](https://tailwindcss.com/docs/upgrade-guide), especially
-   for major changes to CSS syntax, utilities and browser support.
+1. Select an explicit Tailwind release. Identify required changes to CSS syntax,
+   utilities and browser support before updating the pinned version.
 2. Obtain every supported standalone asset for that release. Verify published release
    digests when available, then calculate each downloaded file's SHA-256 with
    `sha256sum FILE` on Linux or `shasum -a 256 FILE` on macOS. A locally calculated digest
@@ -197,12 +194,22 @@ do not bypass verification. Node/npm and an npm lockfile are not required for th
 ```
 
 For a Python image configured to serve bundled static assets, rebuild that image too so
-its wheel contains the regenerated CSS. The default container API disables static serving.
+its wheel contains the regenerated CSS. The default container API serves Jinja pages and bundled static assets.
 The standalone Flask/Jinja page has its own inline CSS and does not use Tailwind.
 
 Rollback restores the previous lock, CSS sources and generated CSS, then rebuilds/replaces
 the affected image. Keep the old release's URLs and checksums together. A Tailwind-only
 upgrade does not require a SQL migration or worker restart.
+
+Application-specific CSS belongs in `src/app/frontend/static/custom.css`, loaded after
+the generated Tailwind stylesheet. The frontend build only writes `app.css`; custom
+styles are preserved across builds and version updates. Both files are packaged into
+Python wheels and copied into the frontend container.
+
+There is no automated version-update command: changing the lock and rebuilding is the
+explicit update procedure. The existing script verifies SHA-256 on downloaded and cached
+binaries and uses a separate cache entry for each pinned version. It does not check for
+new releases or verify release provenance independently of the configured digest.
 
 ## Troubleshooting
 
@@ -349,6 +356,19 @@ A paused process can delay heartbeat/events and requests; account for configured
 FastAPI/Flask profiles enable Jinja debugging. Profiles use the project's real entry points,
 not a different Flask development server or an alternate Celery application.
 
-The debug profiles target the local Unix-style virtual environment. See the official
-[Python debugger configuration](https://code.visualstudio.com/docs/python/debugging) for
-subprocess, environment and template-debugging options.
+The debug profiles target the local Unix-style virtual environment.
+
+### Automatic Tailwind rebuilds during development
+
+Run `.venv/bin/python scripts/frontend.py --watch` from the repository root in a separate
+terminal. Leave it running while editing templates or frontend JavaScript; stop it with
+Ctrl+C. New utility classes regenerate `static/app.css` automatically. Reload the browser
+to see changes. Normal builds, bootstrap, and containers still use the one-shot command.
+No development watcher is started by the API or worker processes.
+
+Tailwind has no complete static stylesheet covering all possible classes: arbitrary values
+and variants are generated from source. The watcher removes manual rebuild steps, but the
+output CSS still changes when utilities change. Source scanning covers shared templates,
+module HTML/JavaScript and static JavaScript. Write full class names rather than assembling
+fragments at runtime. Keep custom CSS in `static/custom.css`; it is served directly and does
+not need Tailwind compilation. Version updates continue to use the pinned-lock procedure.

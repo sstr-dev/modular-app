@@ -101,9 +101,7 @@ require a deliberate reconciliation policy to avoid duplicated external side eff
 No database foreign key points into the ephemeral Valkey registry.
 
 The container configuration uses `redis://valkey:6379/3` and the same namespace on API
-and worker. Separate applications sharing Valkey should use distinct prefixes. See
-[Valkey SET expiration](https://valkey.io/commands/set/) and
-[Celery bootsteps](https://docs.celeryq.dev/en/stable/userguide/extending.html).
+and worker. Separate applications sharing Valkey should use distinct prefixes.
 
 ## Optional database snapshots
 

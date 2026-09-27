@@ -66,10 +66,10 @@ async function refreshWorkerHistory() {
     historyLoading = false;
   }
 }
-element("worker-history").addEventListener("toggle", () => {
+element("worker-history")?.addEventListener("toggle", () => {
   if (element("worker-history").open) refreshWorkerHistory();
 });
-element("worker-history-refresh").addEventListener("click", refreshWorkerHistory);
+element("worker-history-refresh")?.addEventListener("click", refreshWorkerHistory);
 
 async function refreshWorkers(signal) {
   try {
@@ -77,6 +77,7 @@ async function refreshWorkers(signal) {
     if (signal.aborted) return;
     workers = new Map(page.items.map((worker) => [worker.id, worker]));
     registryAvailable = true;
+    if (!element("worker-list")) return;
     element("worker-feedback").textContent = page.items.length
       ? `${page.items.length} active workers · heartbeat presence`
       : "No active workers.";
@@ -85,6 +86,7 @@ async function refreshWorkers(signal) {
     if (error.name === "AbortError") return;
     registryAvailable = false;
     workers = new Map();
+    if (!element("worker-list")) return;
     element("worker-list").replaceChildren();
     element("worker-feedback").textContent = "Worker registry unavailable · presence unknown";
   }
@@ -135,16 +137,20 @@ function renderTask(task) {
 }
 
 async function refreshTasks() {
-  if (stopped) return;
+  if (stopped || (!element("task-list") && !element("worker-list"))) return;
   clearTimeout(pollTimer);
   inFlight?.abort();
   const controller = new AbortController();
   inFlight = controller;
   const sequence = ++requestSequence;
   const query = new URLSearchParams({limit: pageSize, offset});
-  const status = element("status-filter").value;
+  const status = element("status-filter")?.value;
   if (status) query.set("status", status);
   try {
+    if (!element("task-list")) {
+      await refreshWorkers(controller.signal);
+      return;
+    }
     const [page] = await Promise.all([
       request(`/api/v1/tasks?${query}`, {signal: controller.signal}),
       refreshWorkers(controller.signal),
@@ -176,7 +182,7 @@ async function controlTask(taskId, action) {
     element("feedback").textContent = action === "cancel"
       ? `Task ${taskId.slice(0, 8)} cancelled.`
       : `New attempt ${task.id.slice(0, 8)} created.`;
-    if (action === "retry") { offset = 0; element("status-filter").value = ""; }
+    if (action === "retry") { offset = 0; if (element("status-filter")) element("status-filter").value = ""; }
   } catch (error) {
     element("feedback").textContent = error.message;
   } finally {
@@ -208,7 +214,7 @@ function connect() {
   };
 }
 
-element("task-form").addEventListener("submit", async (event) => {
+element("task-form")?.addEventListener("submit", async (event) => {
   event.preventDefault();
   element("submit").disabled = true;
   try {
@@ -218,7 +224,7 @@ element("task-form").addEventListener("submit", async (event) => {
     });
     element("feedback").textContent = `Task ${task.id.slice(0, 8)} accepted.`;
     offset = 0;
-    element("status-filter").value = "";
+    if (element("status-filter")) element("status-filter").value = "";
   } catch (error) {
     element("feedback").textContent = error.message;
   } finally {
@@ -226,7 +232,7 @@ element("task-form").addEventListener("submit", async (event) => {
     await refreshTasks();
   }
 });
-element("add-form").addEventListener("submit", async (event) => {
+element("add-form")?.addEventListener("submit", async (event) => {
   event.preventDefault();
   element("add-submit").disabled = true;
   try {
@@ -236,7 +242,7 @@ element("add-form").addEventListener("submit", async (event) => {
     });
     element("feedback").textContent = `Addition task ${task.id.slice(0, 8)} accepted.`;
     offset = 0;
-    element("status-filter").value = "";
+    if (element("status-filter")) element("status-filter").value = "";
   } catch (error) {
     element("feedback").textContent = error.message;
   } finally {
@@ -244,7 +250,7 @@ element("add-form").addEventListener("submit", async (event) => {
     await refreshTasks();
   }
 });
-element("progress-form").addEventListener("submit", async (event) => {
+element("progress-form")?.addEventListener("submit", async (event) => {
   event.preventDefault();
   element("progress-submit").disabled = true;
   try {
@@ -255,7 +261,7 @@ element("progress-form").addEventListener("submit", async (event) => {
         report_progress: element("progress-report").checked}),
     });
     element("feedback").textContent = `Progress task ${task.id.slice(0, 8)} accepted.`;
-    offset = 0; element("status-filter").value = "";
+    offset = 0; if (element("status-filter")) element("status-filter").value = "";
   } catch (error) {
     element("feedback").textContent = error.message;
   } finally {
@@ -263,7 +269,7 @@ element("progress-form").addEventListener("submit", async (event) => {
     await refreshTasks();
   }
 });
-element("reverse-form").addEventListener("submit", async (event) => {
+element("reverse-form")?.addEventListener("submit", async (event) => {
   event.preventDefault(); element("reverse-submit").disabled = true;
   try {
     const task = await request("/api/v1/tasks/reverse", {
@@ -271,22 +277,28 @@ element("reverse-form").addEventListener("submit", async (event) => {
       body: JSON.stringify({text: element("reverse-text").value}),
     });
     element("feedback").textContent = `Routing task ${task.id.slice(0, 8)} accepted.`;
-    offset = 0; element("status-filter").value = "";
+    offset = 0; if (element("status-filter")) element("status-filter").value = "";
   } catch (error) {
     element("feedback").textContent = error.message;
   } finally {
     element("reverse-submit").disabled = false; await refreshTasks();
   }
 });
-element("refresh").addEventListener("click", refreshTasks);
-element("status-filter").addEventListener("change", () => { offset = 0; refreshTasks(); });
-element("previous").addEventListener("click", () => { offset = Math.max(0, offset - pageSize); refreshTasks(); });
-element("next").addEventListener("click", () => { offset += pageSize; refreshTasks(); });
+element("refresh")?.addEventListener("click", refreshTasks);
+element("status-filter")?.addEventListener("change", () => { offset = 0; refreshTasks(); });
+element("previous")?.addEventListener("click", () => { offset = Math.max(0, offset - pageSize); refreshTasks(); });
+element("next")?.addEventListener("click", () => { offset += pageSize; refreshTasks(); });
 request("/api/v1/status").then((status) => {
   element("api-status").textContent = `API available · ${status.environment}`;
 }).catch(() => { element("api-status").textContent = "API unavailable"; });
 window.addEventListener("pagehide", () => {
   stopped = true; clearTimeout(pollTimer); clearTimeout(reconnectTimer); inFlight?.abort(); socket?.close();
 });
+window.addEventListener("pageshow", (event) => {
+  if (!event.persisted) return;
+  stopped = false;
+  refreshTasks();
+  if (element("task-list")) connect();
+});
 refreshTasks();
-connect();
+if (element("task-list")) connect();

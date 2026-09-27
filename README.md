@@ -41,7 +41,9 @@ frontend and mounts Flask by default. `AUTO_MIGRATE=false` keeps startup migrati
 explicit; enable it only when you intentionally want the development script to migrate.
 
 Existing checkouts must run `./scripts/migrate.sh` before restarting after schema updates.
-The current head is **`0005_task_progress`**; existing task history is retained.
+The current head is **`0009_application_menu`**; existing task history is retained.
+For installations using the previous JSON app catalog, also follow the
+[app catalog migration](docs/webapps.md#migrate-the-previous-json-catalog).
 
 ```bash
 ./scripts/migrate.sh
@@ -52,6 +54,18 @@ The current head is **`0005_task_progress`**; existing task history is retained.
 
 Logs support `api`, `worker`, `agent`, `valkey`, or all Python processes with no argument.
 Stop preserves databases and volumes. Optional PostgreSQL is managed separately.
+
+## Dashboard and navigation
+
+The start page `/` shows API status, active workers, recent tasks and application shortcuts.
+It refreshes every 30 seconds while visible. Example forms are at `/tasks/examples`;
+worker details and history are at `/tasks/workers` and `/tasks/history`.
+
+Use `/settings/menu` to configure menu entries and applications, including installation,
+updates, ZIP uploads and rollback. Apps are grouped as **Apps → Category → Entry**;
+**Apps → Manager** opens the optional session workspace at `/webapps`.
+Embedded views use the area below the navbar; ↗ opens them in a new tab. The navbar offers
+Auto, Dark and White themes, saved per browser. See [Web apps](docs/webapps.md).
 
 ## Task manager and example tasks
 

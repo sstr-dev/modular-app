@@ -1,0 +1,163 @@
+/* Application styles: kept separate from generated Tailwind utilities. */
+.navbar-summary {
+  cursor: pointer;
+  padding-block: .75rem;
+}
+
+.websocket-message-log {
+  max-height: 32rem;
+}
+
+.app-navbar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  width: 100%;
+  background: var(--color-slate-950, #020617);
+}
+
+.app-content {
+  padding-block: 2rem;
+}
+
+html {
+  scroll-padding-top: 7rem;
+}
+
+/* Full-width compact navigation, independent of the content container. */
+.navbar-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  min-height: 3.25rem;
+  padding-inline: 1.25rem;
+}
+
+.navbar-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.navbar-links {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: .25rem 1.5rem;
+  margin-left: auto;
+}
+
+.navbar-links > a,
+.navbar-summary {
+  display: block;
+  padding-block: 1rem;
+  line-height: 1.25rem;
+  white-space: nowrap;
+}
+
+.navbar-summary {
+  list-style: none;
+}
+
+.navbar-summary::-webkit-details-marker {
+  display: none;
+}
+
+.navbar-summary::after {
+  content: "⌄";
+  margin-left: .4rem;
+}
+
+.navbar-links > [data-navbar-dropdown] {
+  position: relative;
+}
+
+.navbar-dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 1;
+  width: 14rem;
+  max-width: calc(100vw - 2rem);
+  max-height: 65dvh;
+  overflow-y: auto;
+  box-shadow: 0 .75rem 2rem #0006;
+}
+
+@media (width < 40rem) {
+  .navbar-inner {
+    flex-wrap: wrap;
+    gap: 0;
+    padding: .5rem 1rem;
+  }
+
+  .navbar-links {
+    width: 100%;
+    gap: 0 1rem;
+  }
+
+  .navbar-links > a,
+  .navbar-summary {
+    padding-block: .5rem;
+  }
+}
+
+.embedded-page {
+  display: block;
+  width: 100%;
+  height: calc(100dvh - 14rem);
+  min-height: 24rem;
+  margin-top: 1rem;
+  border: 1px solid var(--color-slate-800, #1e293b);
+  border-radius: .75rem;
+  background: white;
+}
+
+.webapp-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 1rem;
+}
+
+.embedded-page[hidden] {
+  display: none;
+}
+
+/* Embedded routes reserve only the actual navbar height, including mobile wrapping. */
+.frame-layout {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.frame-layout > .app-navbar {
+  flex-shrink: 0;
+}
+
+.frame-layout > .embedded-page {
+  flex: 1;
+  height: 0;
+  min-height: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+/* Light surfaces preserve the contrast of accent buttons and status colors. */
+:root[data-theme="white"] .bg-slate-950,
+:root[data-theme="white"] .app-navbar { background-color: #fff; }
+:root[data-theme="white"] .bg-slate-900 { background-color: #f1f5f9; }
+:root[data-theme="white"] .text-slate-200,
+:root[data-theme="white"] .text-white { color: #0f172a; }
+:root[data-theme="white"] .text-slate-400,
+:root[data-theme="white"] .text-slate-500 { color: #475569; }
+:root[data-theme="white"] .text-teal-300,
+:root[data-theme="white"] .hover\:text-teal-300:hover { color: #0f766e; }
+:root[data-theme="white"] .border-slate-700,
+:root[data-theme="white"] .border-slate-800 { border-color: #cbd5e1; }

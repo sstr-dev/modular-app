@@ -4,8 +4,8 @@
 
 FastAPI owns async HTTP and WebSockets. Flask has an independent WSGI factory and
 Jinja task manager; local development mounts it through a2wsgi at `/legacy`, while
-Compose runs it as a separate process. The static Tailwind frontend is served by
-FastAPI locally or by Nginx in containers. External agents connect over WebSockets.
+Compose runs it as a separate process. FastAPI renders the modular Jinja frontend with Tailwind assets.
+Nginx serves static assets and proxies page requests to FastAPI in containers. External agents connect over WebSockets.
 Celery workers execute queued jobs in separate prefork processes.
 
 ```mermaid
@@ -70,7 +70,7 @@ result state, is authoritative for the task manager.
 | Valkey DB 2 | Best-effort event Pub/Sub |
 | Valkey DB 3 | Worker metadata and heartbeat leases |
 | Valkey DB 4 | Task tracking, seven-day retention from creation |
-| SQL | Optional task tracking, optional worker snapshots, module tables |
+| SQL | Navigation, application catalog/install state, optional task tracking and worker snapshots, module tables |
 
 Redis uses optimistic transactions for state changes and sorted indexes for history.
 SQL uses short session transactions. Backend selection is deployment-wide; switching
@@ -79,12 +79,12 @@ does not transfer records. [Celery](celery.md) explains retention and safe switc
 ## Modules and dependency direction
 
 Factories return `Module` descriptors for `api`, `flask`, `worker` and `metadata` roles.
-Adapters call services, which use repositories and injected transport contracts. Router
-code does not perform SQL. Registration imports trusted configured packages; it does
+Adapters call services, which use repositories and injected transport contracts. Task and installation routers delegate persistence to services; core navigation CRUD
+owns short SQL transactions directly. Registration imports trusted configured packages; it does
 not download plugins, hot-reload code, generate migrations or expose arbitrary functions.
 
 `APP_MODULES` selects runtime capabilities. `SCHEMA_MODULES` retains schema ownership
-independently. The core worker snapshot model is always registered. A module can register
+independently. Core worker snapshot, menu and application catalog models are always registered. A module can register
 Celery tasks without gaining task-manager endpoints automatically: those require explicit
 payload/result contracts, services and adapters. See [module guide](adding-a-module.md).
 
@@ -100,3 +100,16 @@ clients refresh from the selected tracking store.
 Worker leases report observed presence, not guaranteed scheduling readiness. Persisted
 worker snapshots are historical observations, never a fallback for live liveness.
 The supplied endpoints are local development defaults without application authentication.
+
+## Frontend and installed applications
+
+The core dashboard owns `/`; modules register additional Jinja pages. Navigation combines
+module pages and SQL menu entries, with slash-separated groups for nested categories.
+Application references resolve their current URL at request time. The menu editor owns
+application configuration and installation controls; the optional workspace retains frames
+while switching apps. A saved browser preference selects Auto, Dark or White appearance.
+
+The application repository stores normalized catalog records and current/previous release
+pointers in SQL. Files remain under `WEBAPPS_ROOT/releases`; downloads and extraction run
+outside database transactions. A revision-checked transaction activates a prepared release.
+See [Web apps](webapps.md) for migration, backups and operational limits.
