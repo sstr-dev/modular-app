@@ -6,20 +6,23 @@
   <button id="dashboard-refresh" class="rounded-lg border border-slate-700 px-3 py-2">Refresh</button>
   <p id="dashboard-updated" role="status" class="text-sm text-slate-400">Loading…</p>
 </div>
-<div class="grid gap-4 lg:grid-cols-2">
+<div class="dashboard-grid grid gap-4 lg:grid-cols-2">
   <section class="rounded-xl border border-slate-800 bg-slate-900 p-4">
+    <span class="card-icon" aria-hidden="true">◈</span>
     <h2 class="text-lg font-semibold text-white">System</h2>
     <p id="api-status" class="mt-3 text-slate-400">Checking API…</p>
     <p id="dashboard-modules" class="mt-3 text-sm text-slate-400"></p>
     <a href="/tools/docs" class="mt-3 block text-teal-300">API documentation →</a>
   </section>
   <section class="rounded-xl border border-slate-800 bg-slate-900 p-4">
+    <span class="card-icon" aria-hidden="true">◷</span>
     <h2 class="text-lg font-semibold text-white">Active workers</h2>
     <p id="dashboard-workers" class="mt-3 text-slate-400">Loading…</p>
     {% if 'tasks' in request.app.state.modules %}<a href="/tasks/workers" class="mt-3 block text-teal-300">Manage workers →</a>{% endif %}
   </section>
   {% if 'tasks' in request.app.state.modules %}
   <section class="rounded-xl border border-slate-800 bg-slate-900 p-4">
+    <span class="card-icon" aria-hidden="true">≡</span>
     <h2 class="text-lg font-semibold text-white">Recent tasks</h2>
     <ul id="dashboard-tasks" class="mt-3 grid list-none gap-4 text-sm"></ul>
     <div class="mt-4 flex flex-wrap gap-4"><a href="/tasks/history" class="text-teal-300">History →</a><a href="/tasks/examples" class="text-teal-300">Run example task →</a></div>
@@ -27,6 +30,7 @@
   {% endif %}
   {% if 'webapps' in request.app.state.modules %}
   <section class="rounded-xl border border-slate-800 bg-slate-900 p-4">
+    <span class="card-icon" aria-hidden="true">▦</span>
     <h2 class="text-lg font-semibold text-white">Applications</h2>
     <ul id="dashboard-apps" class="mt-3 grid list-none gap-4 text-sm"></ul>
     <a href="/settings/menu" class="mt-4 block text-teal-300">Configure apps and navigation →</a>

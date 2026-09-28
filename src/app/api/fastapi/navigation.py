@@ -1,5 +1,6 @@
 """Validated navigation CRUD and shared database access for server-rendered menus."""
 
+from typing import Literal
 from urllib.parse import urlsplit
 from uuid import UUID, uuid4
 
@@ -10,7 +11,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database.applications import ApplicationRecord
-from app.core.database.menu import MenuLink
+from app.core.database.menu import MenuLink, MenuOrdering
 from app.core.lifecycle.container import get_container
 
 
@@ -121,9 +122,52 @@ async def list_links(request: Request) -> list[LinkResponse]:
         ) from error
 
 
+class OrderingInput(BaseModel):
+    """Editor preferences override environment defaults without altering links."""
+
+    model_config = ConfigDict(extra="forbid")
+    mode: Literal["manual", "name"] = "manual"
+    priorities: dict[str, int] = Field(default_factory=dict, max_length=2000)
+
+
+async def get_ordering(request: Request) -> OrderingInput:
+    container = get_container(request.app)
+    try:
+        async with container.database.transaction() as session:
+            row = await session.get(MenuOrdering, 1)
+            if row is not None:
+                return OrderingInput.model_validate(
+                    {"mode": row.mode, "priorities": row.priorities}
+                )
+    except SQLAlchemyError as error:
+        raise HTTPException(503, "Menu ordering unavailable; check migrations") from error
+    return OrderingInput(
+        mode=container.settings.menu_sort, priorities=container.settings.menu_order
+    )
+
+
 def create_router() -> APIRouter:
     """Expose explicit editor operations, not generic database access."""
     router = APIRouter(prefix="/api/v1/menu", tags=["navigation"])
+
+    @router.get("/ordering", response_model=OrderingInput)
+    async def read_ordering(request: Request) -> OrderingInput:
+        return await get_ordering(request)
+
+    @router.put("/ordering", response_model=OrderingInput)
+    async def save_ordering(payload: OrderingInput, request: Request) -> OrderingInput:
+        check_write_origin(request)
+        try:
+            async with get_container(request.app).database.transaction() as session:
+                row = await session.get(MenuOrdering, 1)
+                if row is None:
+                    row = MenuOrdering(id=1)
+                    session.add(row)
+                row.mode = payload.mode
+                row.priorities = payload.priorities
+            return payload
+        except SQLAlchemyError as error:
+            raise HTTPException(503, "Could not save menu ordering; check migrations") from error
 
     @router.get("", response_model=list[LinkResponse])
     async def get_links(request: Request) -> list[LinkResponse]:

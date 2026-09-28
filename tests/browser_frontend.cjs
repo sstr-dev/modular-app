@@ -68,10 +68,16 @@ async function main() {
   };
   await navigate("/", "document.getElementById('api-status')?.textContent.includes('API available')");
   const systemTheme = async (value) => command("Emulation.setEmulatedMedia", {features:[{name:"prefers-color-scheme",value}]},sessionId);
-  const chooseTheme = async (value) => evaluate(`document.getElementById('theme-switcher').value=${JSON.stringify(value)};document.getElementById('theme-switcher').dispatchEvent(new Event('change'))`);
+  const chooseTheme = async (value) => evaluate(`(() => {const button=document.getElementById('theme-switcher');for(let i=0;i<3 && button.value!==${JSON.stringify(value)};i++) button.click();})()`);
+  for (const [mode, label] of [['white', 'Day'], ['dark', 'Night'], ['auto', 'Auto']]) {
+    await evaluate(`document.getElementById('theme-switcher').click()`);
+    assert.equal(await evaluate(`document.getElementById('theme-switcher').value`), mode);
+    assert.ok((await evaluate(`document.getElementById('theme-switcher').getAttribute('aria-label')`)).startsWith(`Theme: ${label}.`));
+    await wait(`document.querySelector('#theme-switcher use').getBBox().width > 0`);
+  }
   await systemTheme('light');
   await wait(`document.documentElement.dataset.theme==='white'`);
-  assert.equal(await evaluate(`getComputedStyle(document.body).backgroundColor`),'rgb(255, 255, 255)');
+  assert.equal(await evaluate(`getComputedStyle(document.body).backgroundColor`),'rgb(249, 250, 251)');
   await systemTheme('dark');
   await wait(`document.documentElement.dataset.theme==='dark'`);
   await chooseTheme('white');
@@ -96,16 +102,78 @@ async function main() {
 
   for (const width of [1440,390]) {
     await command("Emulation.setDeviceMetricsOverride",{width,height:900,deviceScaleFactor:1,mobile:false},sessionId);
+    if (width < 1024) {
+      await evaluate(`document.getElementById('menu-toggle').click()`);
+      assert.equal(await evaluate(`document.getElementById('menu-toggle').getAttribute('aria-expanded')`), 'true');
+    }
     await evaluate(`document.querySelector('[data-navbar-dropdown]').open=true`);
     await wait(`document.querySelector('.navbar-dropdown').getBoundingClientRect().height > 0`);
     await new Promise(resolve=>setTimeout(resolve,100));
     const rect=await evaluate(`(() => {const d=document.querySelector('[data-navbar-dropdown]'); const p=d.querySelector('ul').getBoundingClientRect(),s=d.querySelector('summary').getBoundingClientRect();return {left:p.left,right:p.right,top:p.top,bottom:s.bottom,width:innerWidth,overflow:document.documentElement.scrollWidth};})()`);
     assert.ok(rect.left>=0 && rect.right<=rect.width && Math.abs(rect.top-rect.bottom)<3,JSON.stringify(rect));
     assert.ok(rect.overflow<=width,JSON.stringify(rect));
+    if (width < 1024) {
+      await evaluate(`document.querySelector('.menu-backdrop').click()`);
+      assert.equal(await evaluate(`getComputedStyle(document.getElementById('main-menu')).visibility`), 'hidden');
+      assert.equal(await evaluate(`document.getElementById('menu-toggle').getAttribute('aria-expanded')`), 'false');
+    }
   }
+  await evaluate(`document.getElementById('menu-toggle').click()`);
+  await evaluate(`document.getElementById('menu-toggle').click()`);
+  assert.equal(await evaluate(`document.documentElement.dataset.sidebar`), 'icons');
+  assert.equal(await evaluate(`document.getElementById('main-menu').getBoundingClientRect().width`), 80);
+  await navigate('/tasks/history', "document.getElementById('menu-toggle')");
+  assert.equal(await evaluate(`document.documentElement.dataset.sidebar`), 'icons');
+  await evaluate(`document.getElementById('menu-toggle').click()`);
+  assert.equal(await evaluate(`getComputedStyle(document.getElementById('main-menu')).visibility`), 'hidden');
   console.log("PASS desktop/mobile dropdown positioning");
   await command("Emulation.setDeviceMetricsOverride",{width:1440,height:900,deviceScaleFactor:1,mobile:false},sessionId);
   await navigate("/settings/menu", "document.getElementById('editor-status')?.textContent.includes('custom links')");
+  await wait(`document.getElementById('icon-results').textContent.includes('1288')`);
+  assert.equal((await (await fetch(origin + '/static/heroicons.json')).json()).length, 1288);
+  for (const theme of ['white', 'dark']) {
+    await chooseTheme(theme);
+    const control = await evaluate(`(() => {const s=getComputedStyle(document.getElementById('menu-form').elements.title);return {border:s.borderTopWidth,style:s.borderTopStyle,color:s.borderTopColor,background:s.backgroundColor};})()`);
+    assert.equal(control.border, '1px'); assert.equal(control.style, 'solid'); assert.notEqual(control.color, control.background);
+  }
+  await chooseTheme('auto');
+  await evaluate(`document.getElementById('icon-variant').value='16-solid';document.getElementById('icon-variant').dispatchEvent(new Event('change'));document.getElementById('icon-search').value='academic-cap';document.getElementById('icon-search').dispatchEvent(new Event('input'))`);
+  assert.equal(await evaluate(`document.querySelectorAll('.icon-picker-options button').length`), 2);
+  await evaluate(`document.querySelector('.icon-picker-options button:not([data-icon=""])').click()`);
+  const fullIcon = await evaluate(`document.getElementById('menu-form').elements.icon.value`);
+  assert.ok(fullIcon.startsWith('hi:16-solid-'));
+  await evaluate(`(() => {const f=document.getElementById('menu-form');f.elements.title.value='Full set icon';f.elements.url.value='/docs';f.requestSubmit();})()`);
+  await wait(`document.querySelector('a[aria-label="Full set icon"] use')?.getBBox().width > 0`);
+  await wait(`document.getElementById('menu-entries').textContent.includes('Full set icon')`);
+  await evaluate(`Array.from(document.querySelectorAll('#menu-entries article')).find(card => card.querySelector('h2').textContent === 'Full set icon').querySelector('button').click()`);
+  assert.equal(await evaluate(`document.getElementById('menu-form').elements.icon.value`), fullIcon);
+  assert.equal(await evaluate(`document.getElementById('icon-source').value`), 'heroicons');
+  await evaluate(`document.getElementById('reset-link').click();document.getElementById('icon-source').value='css';document.getElementById('icon-source').dispatchEvent(new Event('change'));document.getElementById('icon-custom').value='fa-solid fa-house';document.getElementById('icon-custom').dispatchEvent(new Event('input'))`);
+  assert.equal(await evaluate(`document.querySelector('#icon-preview i').className`), 'fa-solid fa-house');
+  await evaluate(`(() => {const f=document.getElementById('menu-form');f.elements.title.value='CSS icon';f.elements.url.value='/docs';f.requestSubmit();})()`);
+  await wait(`document.querySelector('a[aria-label="CSS icon"] i.fa-solid.fa-house')`);
+  await wait(`document.getElementById('menu-entries').textContent.includes('CSS icon')`);
+  await evaluate(`Array.from(document.querySelectorAll('#menu-entries article')).find(card => card.querySelector('h2').textContent === 'CSS icon').querySelector('button').click()`);
+  assert.equal(await evaluate(`document.getElementById('icon-source').value`), 'css');
+  assert.equal(await evaluate(`document.getElementById('icon-custom').value`), 'fa-solid fa-house');
+  await evaluate(`document.getElementById('reset-link').click();document.getElementById('icon-source').value='unicode';document.getElementById('icon-source').dispatchEvent(new Event('change'));document.getElementById('icon-custom').value='★';document.getElementById('icon-custom').dispatchEvent(new Event('input'))`);
+  assert.equal(await evaluate(`document.getElementById('menu-form').elements.icon.value`), '★');
+  assert.equal(await evaluate(`document.getElementById('icon-preview').textContent`), '★');
+  await evaluate(`document.getElementById('reset-link').click()`);
+  await wait(`document.querySelector('[data-icon="heroicons:cog-6-tooth"]')`);
+  await evaluate(`document.querySelector('[data-icon="heroicons:cog-6-tooth"]').click()`);
+  assert.equal(await evaluate(`document.getElementById('menu-form').elements.icon.value`), 'heroicons:cog-6-tooth');
+  await wait(`document.querySelector('#icon-preview use').getBBox().width > 0`);
+  await evaluate(`(() => {const f=document.getElementById('menu-form');f.elements.title.value='Picked icon';f.elements.url.value='/docs';f.elements.icon_only.checked=true;f.requestSubmit();})()`);
+  await wait(`document.querySelector('a[aria-label="Picked icon"] use')`);
+  await wait(`document.querySelector('a[aria-label="Picked icon"] use').getBBox().width > 0`);
+  assert.equal(await evaluate(`document.querySelector('a[aria-label="Picked icon"] use').getAttribute('href')`), '/static/heroicons.svg#cog-6-tooth');
+  await wait(`document.getElementById('menu-entries').textContent.includes('Picked icon')`);
+  await evaluate(`Array.from(document.querySelectorAll('#menu-entries article')).find(card => card.querySelector('h2').textContent === 'Picked icon').querySelector('button').click()`);
+  assert.equal(await evaluate(`document.querySelector('[data-icon="heroicons:cog-6-tooth"]').getAttribute('aria-pressed')`), 'true');
+  await evaluate(`document.getElementById('reset-link').click()`);
+  assert.equal(await evaluate(`document.querySelector('[data-icon=""]').getAttribute('aria-pressed')`), 'true');
+  assert.equal(await evaluate(`document.getElementById('icon-preview').textContent`), '');
   await evaluate(`(() => {const f=document.getElementById('menu-form');f.elements.title.value='Browser icon';f.elements.url.value='/docs';f.elements.icon.value='⚙';f.elements.icon_only.checked=true;f.requestSubmit();})()`);
   await wait(`document.querySelector('a[aria-label="Browser icon"]')`);
   assert.equal(await evaluate(`document.querySelector('a[aria-label="Browser icon"]').textContent.trim()`),"⚙");
@@ -119,15 +187,46 @@ async function main() {
   assert.ok(await evaluate(`!!document.querySelector('nav[aria-label="Main menu"]')`));
   for (const width of [1440, 390]) {
     await command("Emulation.setDeviceMetricsOverride", {width,height:900,deviceScaleFactor:1,mobile:false},sessionId);
-    const geometry = await evaluate(`(() => {const f=document.querySelector('iframe').getBoundingClientRect();const h=document.querySelector('header').getBoundingClientRect();const a=document.querySelector('nav a[aria-label="Open in new tab"]');return {left:f.left,right:f.right,top:f.top,bottom:f.bottom,header:h.bottom,width:innerWidth,height:innerHeight,external:a?.getAttribute('href'),overflow:document.documentElement.scrollHeight};})()`);
+    const geometry = await evaluate(`(() => {const f=document.querySelector('iframe').getBoundingClientRect();const h=document.querySelector('header').getBoundingClientRect();const a=document.querySelector('a[aria-label="Open in new tab"]');return {left:f.left,right:f.right,top:f.top,bottom:f.bottom,header:h.bottom,width:innerWidth,height:innerHeight,external:a?.getAttribute('href'),overflow:document.documentElement.scrollHeight};})()`);
     assert.ok(Math.abs(geometry.top-geometry.header)<1 && Math.abs(geometry.bottom-geometry.height)<1,JSON.stringify(geometry));
-    assert.equal(geometry.left,0); assert.equal(geometry.right,width);
+    assert.equal(geometry.left,width >= 1024 ? 290 : 0); assert.equal(geometry.right,width);
     assert.equal(geometry.external,'/docs'); assert.ok(geometry.overflow<=900);
   }
   await command("Emulation.setDeviceMetricsOverride", {width:1440,height:900,deviceScaleFactor:1,mobile:false},sessionId);
+  await wait(`document.documentElement.dataset.sidebar === "expanded"`);
   console.log("PASS full-viewport embedded page and navbar new-tab action on desktop/mobile");
+  await evaluate(`document.getElementById('menu-toggle').click()`);
+  assert.equal(await evaluate(`document.documentElement.dataset.sidebar`), 'icons');
+  assert.equal(await evaluate(`document.querySelector('iframe').getBoundingClientRect().left`), 80);
+  assert.equal(await evaluate(`getComputedStyle(document.querySelector('#main-menu .nav-label')).display`), 'none');
+  assert.ok(await evaluate(`Array.from(document.querySelectorAll('#main-menu a, #main-menu summary')).every(node => node.querySelector('.nav-icon') && node.getAttribute('aria-label'))`));
+  assert.equal((await fetch(origin + '/static/heroicons.svg')).status, 200);
+  assert.equal(await evaluate(`(async () => {
+    const response = await fetch('/static/heroicons.svg');
+    const svg = new DOMParser().parseFromString(await response.text(), 'image/svg+xml');
+    return svg.querySelector('parsererror') === null;
+  })()`), true);
+  await wait(`document.querySelector('#menu-toggle use').getBBox().width > 0`);
+  await wait(`Array.from(document.querySelectorAll('#main-menu > a use, #main-menu > details > summary use')).every(icon => icon.getBBox().width > 0)`);
+  await navigate('/tools/docs', "document.querySelector('iframe')?.contentDocument?.getElementById('swagger-ui')");
+  assert.equal(await evaluate(`document.documentElement.dataset.sidebar`), 'icons');
+  assert.equal(await evaluate(`document.querySelector('iframe').getBoundingClientRect().left`), 80);
+  await evaluate(`document.getElementById('menu-toggle').click()`);
+  assert.equal(await evaluate(`document.querySelector('iframe').getBoundingClientRect().left`), 0);
+  await navigate('/', "document.getElementById('dashboard-refresh')");
+  assert.equal(await evaluate(`document.getElementById('menu-toggle').getAttribute('aria-expanded')`), 'false');
+  assert.equal(await evaluate(`getComputedStyle(document.getElementById('main-menu')).visibility`), 'hidden');
+  await evaluate(`document.getElementById('menu-toggle').click()`);
   await navigate("/tools/flask", "document.querySelector('iframe')?.contentDocument?.body.textContent.includes('Task')");
-  console.log("PASS menu editor, icon-only entry, docs and Flask frames");
+  assert.equal(await evaluate(`document.getElementById('menu-toggle').getAttribute('aria-expanded')`), 'true');
+  assert.equal(await evaluate(`document.querySelector('iframe').getBoundingClientRect().left`), 290);
+  await command("Emulation.setDeviceMetricsOverride", {width:390,height:900,deviceScaleFactor:1,mobile:false},sessionId);
+  await evaluate(`document.getElementById('menu-toggle').click()`);
+  assert.equal(await evaluate(`getComputedStyle(document.getElementById('main-menu')).visibility`), 'visible');
+  await evaluate(`document.querySelector('.menu-backdrop').click()`);
+  assert.equal(await evaluate(`document.getElementById('menu-toggle').getAttribute('aria-expanded')`), 'false');
+  await command("Emulation.setDeviceMetricsOverride", {width:1440,height:900,deviceScaleFactor:1,mobile:false},sessionId);
+  console.log("PASS consistent sidebar, persisted desktop toggle and mobile frame navigation");
 
   await navigate("/tools/websocket", "document.getElementById('connect')");
   await evaluate(`document.getElementById('connect').click()`);
@@ -157,6 +256,33 @@ async function main() {
   assert.equal(await evaluate(`document.querySelector('iframe[title="Alpha"]').contentDocument.getElementById('note').value`),"retained");
   await evaluate(`document.getElementById('close-app').click()`);
   assert.equal(await evaluate(`!!document.querySelector('iframe[title="Alpha"]')`),false);
+  for (const title of ['Beta', 'Alpha']) {
+    const response = await fetch(origin + '/api/v1/menu', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({title, url:'/docs', group:`Sorting / ${title}`})});
+    assert.equal(response.status, 201);
+  }
+  await navigate('/settings/menu', "document.getElementById('menu-order-form')");
+  const topKeys = () => evaluate(`Array.from(document.querySelector('#menu-order-form > [data-order-list]').children).map(item => item.dataset.orderKey)`);
+  const beforeOrder = await topKeys();
+  await evaluate(`document.querySelector('#menu-order-form > [data-order-list]').children[1].querySelector('[data-move="up"]').click()`);
+  const afterOrder = await topKeys();
+  assert.deepEqual(afterOrder.slice(0,2), [beforeOrder[1], beforeOrder[0]]);
+  await evaluate(`Array.from(document.querySelectorAll('[data-order-key]')).find(item => item.dataset.orderKey === 'Sorting / Beta').querySelector('[data-move="up"]').click()`);
+  await evaluate(`document.getElementById('menu-order-form').requestSubmit()`);
+  await wait(`document.getElementById('menu-order-status')?.textContent === ''`);
+  const savedOrder = await (await fetch(origin + '/api/v1/menu/ordering')).json();
+  assert.equal(savedOrder.priorities[afterOrder[0]], 0);
+  assert.equal(savedOrder.priorities['Sorting / Beta'], 0);
+  assert.equal(savedOrder.priorities['Sorting / Alpha'], 1);
+  assert.deepEqual(await topKeys(), afterOrder);
+  await evaluate(`document.getElementById('menu-order-mode').value='name';document.getElementById('menu-order-mode').dispatchEvent(new Event('change'))`);
+  assert.equal(await evaluate(`Array.from(document.querySelectorAll('[data-move]')).every(button => button.disabled)`), true);
+  await evaluate(`document.getElementById('menu-order-form').requestSubmit()`);
+  await wait(`document.getElementById('menu-order-status')?.textContent === '' && document.getElementById('menu-order-mode').value === 'name'`);
+  assert.deepEqual((await (await fetch(origin + '/api/v1/menu/ordering')).json()).priorities, savedOrder.priorities);
+  await evaluate(`document.getElementById('menu-order-mode').value='manual';document.getElementById('menu-order-mode').dispatchEvent(new Event('change'));document.getElementById('menu-order-form').requestSubmit()`);
+  await wait(`document.getElementById('menu-order-status')?.textContent === '' && document.getElementById('menu-order-mode').value === 'manual'`);
+  assert.deepEqual(await topKeys(), afterOrder);
+  console.log('PASS editor group and nested-group ordering, save, automatic mode and restoration');
   assert.deepEqual(errors,[]);
   console.log("PASS workspace switching, state retention and closing sessions; no JavaScript exceptions");
 }

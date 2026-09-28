@@ -1,6 +1,19 @@
+{% set menu_icons = [("home", "Home"), ("squares-2x2", "Applications"), ("queue-list", "Tasks"), ("cog-6-tooth", "Settings"), ("code-bracket", "Code"), ("link", "Link"), ("bars-3", "Menu")] %}
+{% macro nav_icon(name) -%}
+<svg class="nav-icon" aria-hidden="true" focusable="false"><use href="/static/heroicons.svg#{{ name }}"></use></svg>
+{%- endmacro %}
 {% macro menu_label(item, title) -%}
-{% if item.icon %}<span aria-hidden="true">{{ item.icon }}</span>{% endif %}
-{% if not item.icon_only %}{{ title }}{% endif %}
+{% if item.icon and item.icon.startswith('hi:') %}
+{{ nav_icon(item.icon[3:]) }}
+{% elif item.icon and item.icon.startswith('css:') %}
+<span class="nav-icon" aria-hidden="true"><i class="{{ item.icon[4:] }}"></i></span>
+{% elif item.icon and item.icon.startswith('heroicons:') and item.icon[10:] in menu_icons|map(attribute=0)|list %}
+{{ nav_icon(item.icon[10:]) }}
+{% elif item.icon %}<span class="nav-icon" aria-hidden="true">{{ item.icon }}</span>{% else %}
+{% set name = 'home' if item.path == '/' else 'cog-6-tooth' if item.path.startswith('/settings') else 'queue-list' if item.path.startswith('/tasks') else 'code-bracket' if item.path.startswith('/tools') else 'squares-2x2' if item.path.startswith('/webapps') else 'link' %}
+{{ nav_icon(name) }}
+{% endif %}
+{% if not item.icon_only %}<span class="nav-label">{{ title }}</span>{% endif %}
 {%- endmacro %}
 {% macro menu_nodes(nodes, nested=false) -%}
 {% for node in nodes %}
@@ -36,19 +49,32 @@
       const theme = preference === "auto" ? (system.matches ? "dark" : "white") : preference;
       document.documentElement.dataset.theme = theme;
       document.documentElement.style.colorScheme = theme === "white" ? "light" : "dark";
-      const select = document.getElementById("theme-switcher");
-      if (select) select.value = preference;
+      const button = document.getElementById("theme-switcher");
+      if (button) {
+        const modes = ["auto", "white", "dark"];
+        const labels = {auto: "Auto", white: "Day", dark: "Night"};
+        const icons = {auto: "24-outline-135", white: "24-outline-296", dark: "24-outline-234"};
+        button.value = preference;
+        button.title = `Theme: ${labels[preference]}. Switch to ${labels[modes[(modes.indexOf(preference) + 1) % modes.length]]}`;
+        button.setAttribute("aria-label", button.title);
+        button.querySelector("use").setAttribute("href", `/static/heroicons.svg#${icons[preference]}`);
+      }
     };
     apply();
+    const desktop = window.matchMedia("(min-width: 64rem)").matches;
+    let sidebar = desktop ? "expanded" : "collapsed";
+    try { sidebar = localStorage.getItem(desktop ? "modular-app.sidebar" : "modular-app.sidebar.mobile") || sidebar; } catch {}
+    document.documentElement.dataset.sidebar = ["collapsed", "expanded", "icons"].includes(sidebar) ? sidebar : (desktop ? "expanded" : "collapsed");
     system.addEventListener("change", apply);
     window.addEventListener("storage", event => {
       if (event.key === key || event.key === null) { preference = valid(event.newValue); apply(); }
     });
     document.addEventListener("DOMContentLoaded", () => {
-      const select = document.getElementById("theme-switcher");
+      const button = document.getElementById("theme-switcher");
       apply();
-      select.addEventListener("change", () => {
-        preference = valid(select.value);
+      button.addEventListener("click", () => {
+        const modes = ["auto", "white", "dark"];
+        preference = modes[(modes.indexOf(preference) + 1) % modes.length];
         try { localStorage.setItem(key, preference); } catch {}
         apply();
       });
@@ -64,19 +90,20 @@
   <header class="app-navbar border-b border-slate-800">
     <div class="navbar-inner">
       <a href="/" class="navbar-brand text-lg font-semibold tracking-tight text-white"><span aria-hidden="true" class="text-teal-300">◈</span> Modular App</a>
+      <button type="button" id="menu-toggle" class="menu-toggle" aria-controls="main-menu" aria-expanded="false" aria-label="Toggle navigation">{{ nav_icon("bars-3") }}</button>
+      <span class="header-title">{{ page.title }}</span>
       <nav id="main-menu" aria-label="Main menu" class="navbar-links text-sm text-slate-400">
         {{ menu_nodes(menu_tree) }}
-        <select id="theme-switcher" aria-label="Theme" title="Theme" class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm">
-          <option value="auto">Auto</option>
-          <option value="dark">Dark</option>
-          <option value="white">White</option>
-        </select>
+      </nav>
+      <div class="header-actions">
+        <button type="button" id="theme-switcher" class="theme-switcher" value="auto" aria-label="Theme: Auto. Switch to Day" title="Theme: Auto. Switch to Day">{{ nav_icon("24-outline-135") }}</button>
         {% if page.frame_url %}
         <a href="{{ page.frame_url }}" target="_blank" rel="noopener noreferrer" aria-label="Open in new tab" title="Open in new tab" class="hover:text-teal-300"><span aria-hidden="true">↗</span></a>
         {% endif %}
-      </nav>
+      </div>
     </div>
   </header>
+  <button type="button" class="menu-backdrop" aria-label="Close navigation" hidden></button>
   {% block layout %}
   <div class="app-content mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
     <div class="flex flex-col gap-6 lg:flex-row lg:items-start">
@@ -97,41 +124,56 @@
   {% endblock %}
 <script>
 (() => {
-  const dropdowns = [...document.querySelectorAll("[data-navbar-dropdown]")];
-  const positionDropdown = (dropdown) => {
-    const panel = dropdown.querySelector(".navbar-dropdown");
-    panel.style.transform = "";
-    const bounds = panel.getBoundingClientRect();
-    const shift = Math.max(8 - bounds.left, Math.min(0, document.documentElement.clientWidth - 8 - bounds.right));
-    panel.style.transform = `translateX(${shift}px)`;
+  const toggle = document.getElementById("menu-toggle");
+  const backdrop = document.querySelector(".menu-backdrop");
+  const desktop = window.matchMedia("(min-width: 64rem)");
+  const root = document.documentElement;
+  const states = ["collapsed", "expanded", "icons"];
+  const labels = {collapsed: "Off", expanded: "On", icons: "Icons only"};
+  const syncMenu = () => {
+    const state = root.dataset.sidebar;
+    toggle.setAttribute("aria-expanded", String(state !== "collapsed"));
+    const next = states[(states.indexOf(state) + 1) % states.length];
+    toggle.title = `Navigation: ${labels[state]}. Switch to ${labels[next]}`;
+    toggle.setAttribute("aria-label", toggle.title);
+    backdrop.hidden = desktop.matches || state === "collapsed";
   };
-  window.addEventListener("resize", () => {
-    for (const dropdown of dropdowns) if (dropdown.open) positionDropdown(dropdown);
+  const setMenu = state => {
+    root.dataset.sidebar = state;
+    try { localStorage.setItem(desktop.matches ? "modular-app.sidebar" : "modular-app.sidebar.mobile", state); } catch {}
+    syncMenu();
+  };
+  toggle.addEventListener("click", () => setMenu(states[(states.indexOf(root.dataset.sidebar) + 1) % states.length]));
+  backdrop.addEventListener("click", () => setMenu("collapsed"));
+  desktop.addEventListener("change", () => {
+    let state = desktop.matches ? "expanded" : "collapsed";
+    try { state = localStorage.getItem(desktop.matches ? "modular-app.sidebar" : "modular-app.sidebar.mobile") || state; } catch {}
+    root.dataset.sidebar = states.includes(state) ? state : (desktop.matches ? "expanded" : "collapsed");
+    syncMenu();
   });
-  for (const dropdown of dropdowns) {
-    dropdown.addEventListener("toggle", () => {
-      if (dropdown.open) {
-        positionDropdown(dropdown);
-        for (const other of dropdowns) if (other !== dropdown) other.open = false;
-      }
-    });
-    dropdown.addEventListener("keydown", (event) => {
+  new ResizeObserver(([entry]) => {
+    document.documentElement.style.setProperty("--header-height", `${entry.target.getBoundingClientRect().height}px`);
+  }).observe(document.querySelector(".app-navbar"));
+  syncMenu();
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && !desktop.matches && root.dataset.sidebar !== "collapsed") {
+      setMenu("collapsed");
+      toggle.focus();
+    }
+  });
+  document.querySelectorAll("#main-menu [aria-current]").forEach(link => {
+    for (let parent = link.parentElement; parent; parent = parent.parentElement) {
+      if (parent.tagName === "DETAILS") parent.open = true;
+    }
+  });
+  for (const dropdown of document.querySelectorAll("[data-navbar-dropdown]")) {
+    dropdown.addEventListener("keydown", event => {
       if (event.key === "Escape") {
         dropdown.open = false;
         dropdown.querySelector("summary").focus();
       }
     });
   }
-  document.addEventListener("click", (event) => {
-    for (const dropdown of dropdowns) {
-      if (!dropdown.contains(event.target)) dropdown.open = false;
-    }
-  });
-  document.addEventListener("focusin", (event) => {
-    for (const dropdown of dropdowns) {
-      if (!dropdown.contains(event.target)) dropdown.open = false;
-    }
-  });
 })();
 </script>
 </body>

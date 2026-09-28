@@ -51,6 +51,8 @@ class Settings(BaseSettings):
     )
     schema_modules: tuple[str, ...] = ("app.modules.tasks.module",)
     serve_frontend: bool = True
+    menu_sort: Literal["manual", "name"] = "manual"
+    menu_order: dict[str, int] = Field(default_factory=dict)
     mount_flask: bool = True
     flask_host: str = "127.0.0.1"
     flask_port: int = Field(default=8001, ge=1, le=65535)

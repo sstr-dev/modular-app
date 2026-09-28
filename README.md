@@ -41,7 +41,7 @@ frontend and mounts Flask by default. `AUTO_MIGRATE=false` keeps startup migrati
 explicit; enable it only when you intentionally want the development script to migrate.
 
 Existing checkouts must run `./scripts/migrate.sh` before restarting after schema updates.
-The current head is **`0009_application_menu`**; existing task history is retained.
+The current head is **`0010_menu_ordering`**; existing task history is retained.
 For installations using the previous JSON app catalog, also follow the
 [app catalog migration](docs/webapps.md#migrate-the-previous-json-catalog).
 
@@ -66,6 +66,20 @@ updates, ZIP uploads and rollback. Apps are grouped as **Apps → Category → E
 **Apps → Manager** opens the optional session workspace at `/webapps`.
 Embedded views use the area below the navbar; ↗ opens them in a new tab. The navbar offers
 Auto, Dark and White themes, saved per browser. See [Web apps](docs/webapps.md).
+
+The menu editor's **Menu order** section lets you move groups, nested groups and pages
+with arrow buttons. Choose manual or name sorting and click **Save order**. Preferences
+are stored in the database and apply to all users and embedded pages immediately.
+
+Navigation ordering is configured with `MENU_SORT=manual` (default) or `MENU_SORT=name`.
+Name sorting ignores case and applies independently at every level, including groups and
+built-in pages. Manual mode preserves module order and the editor's saved **Position**
+values for custom links. `MENU_ORDER` is a JSON object of explicit priorities (lower first),
+keyed by page path or full group name separated by ` / `. These priorities take precedence
+in manual mode; unlisted nodes retain their existing order after listed nodes. Embedded
+custom pages use their `/links/<id>` path; external links use their destination URL.
+Restart the app after configuration changes. Name mode leaves manual priorities and saved
+positions intact, so switching back restores them.
 
 ## Task manager and example tasks
 

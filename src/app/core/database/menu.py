@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from sqlalchemy import Boolean, ForeignKey, Integer, String, Uuid
+from sqlalchemy import JSON, Boolean, ForeignKey, Integer, String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database.base import Base
@@ -26,3 +26,13 @@ class MenuLink(Base):
     application_id: Mapped[str | None] = mapped_column(
         String(64), ForeignKey("applications.id", ondelete="RESTRICT"), nullable=True, index=True
     )
+
+
+class MenuOrdering(Base):
+    """Shared navigation preferences; the editor owns the singleton row with id 1."""
+
+    __tablename__ = "menu_ordering"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    mode: Mapped[str] = mapped_column(String(16))
+    priorities: Mapped[dict[str, int]] = mapped_column(JSON)

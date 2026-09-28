@@ -385,3 +385,91 @@ def test_application_menu_has_manager_and_nested_category(feature_client: TestCl
     assert 'aria-label="Tools pages"' in html
     assert 'aria-label="Manager"' in html
     assert 'aria-label="Apps / Tools"' not in html
+
+
+def test_navigation_sort_modes_and_nested_manual_priorities(feature_client: TestClient) -> None:
+    client = feature_client
+    settings = client.app.state.container.settings
+    paths = {}
+    for title, group, position in [
+        ("Zulu", "Zoo / Nested", 1),
+        ("alpha", "Zoo / Nested", 20),
+        ("Beta", "Zoo", 10),
+        ("First", "Apple", 0),
+    ]:
+        response = client.post(
+            "/api/v1/menu",
+            json={"title": title, "url": "/docs", "group": group, "position": position},
+        )
+        assert response.status_code == 201
+        paths[title] = f"/links/{response.json()['id']}"
+
+    def labels(nodes: list[dict]) -> list[str]:
+        return [node.get("title", node["item"].title) for node in nodes]
+
+    def group(nodes: list[dict], title: str) -> list[dict]:
+        return next(node["children"] for node in nodes if node.get("title") == title)
+
+    tree = client.get("/").context["menu_tree"]
+    assert labels(group(group(tree, "Zoo"), "Nested")) == ["Zulu", "alpha"]
+    settings.menu_order = {"Zoo": -1, "Zoo / Nested": 0, paths["alpha"]: 0, "/": 5}
+    tree = client.get("/").context["menu_tree"]
+    assert labels(tree)[:2] == ["Zoo", "Dashboard"]
+    assert labels(group(tree, "Zoo")) == ["Nested", "Beta"]
+    assert labels(group(group(tree, "Zoo"), "Nested")) == ["alpha", "Zulu"]
+
+    settings.menu_sort = "name"
+    for route in ["/", "/tasks/history", "/tools/docs", paths["Zulu"]]:
+        tree = client.get(route).context["menu_tree"]
+        assert labels(tree) == sorted(labels(tree), key=str.casefold)
+        assert labels(group(tree, "Zoo")) == ["Beta", "Nested"]
+        assert labels(group(group(tree, "Zoo"), "Nested")) == ["alpha", "Zulu"]
+    assert "sorted automatically by name" in client.get("/settings/menu").text
+
+    settings.menu_sort = "manual"
+    tree = client.get("/").context["menu_tree"]
+    assert labels(tree)[0] == "Zoo"
+    assert labels(group(tree, "Zoo")) == ["Nested", "Beta"]
+    settings.menu_order = {}
+    tree = client.get("/").context["menu_tree"]
+    assert labels(group(group(tree, "Zoo"), "Nested")) == ["Zulu", "alpha"]
+    assert "Manual sorting" in client.get("/settings/menu").text
+
+
+def test_navigation_sort_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("MENU_SORT", "name")
+    monkeypatch.setenv("MENU_ORDER", '{"Apps":1,"/":0}')
+    settings = Settings(_env_file=None)
+    assert settings.menu_sort == "name"
+    assert settings.menu_order == {"Apps": 1, "/": 0}
+
+
+def test_menu_editor_order_is_shared_and_preserves_manual_priorities(
+    feature_client: TestClient,
+) -> None:
+    client = feature_client
+    assert client.get("/api/v1/menu/ordering").json() == {"mode": "manual", "priorities": {}}
+    payload = {"mode": "manual", "priorities": {"Apps": 0, "Taskmanager": 1, "/": 2}}
+    assert client.put("/api/v1/menu/ordering", json=payload).status_code == 200
+    assert client.get("/api/v1/menu/ordering").json() == payload
+    for route in ["/", "/settings/menu", "/tools/docs"]:
+        tree = client.get(route).context["menu_tree"]
+        assert [node["key"] for node in tree][:3] == ["Apps", "Taskmanager", "/"]
+    assert client.put(
+        "/api/v1/menu/ordering", json={**payload, "mode": "name"}
+    ).status_code == 200
+    tree = client.get("/").context["menu_tree"]
+    labels = [node.get("title", node["item"].title) for node in tree]
+    assert labels == sorted(labels, key=str.casefold)
+    assert client.get("/api/v1/menu/ordering").json()["priorities"] == payload["priorities"]
+    assert client.put("/api/v1/menu/ordering", json=payload).status_code == 200
+    assert client.get("/").context["menu_tree"][0]["key"] == "Apps"
+    assert client.put(
+        "/api/v1/menu/ordering", json=payload, headers={"Origin": "https://untrusted.test"}
+    ).status_code == 403
+    assert client.put("/api/v1/menu/ordering", json={"mode": "invalid"}).status_code == 422
+    assert client.get("/api/v1/menu/ordering").json() == payload
+    # A fresh application instance reads the saved database preferences.
+    with TestClient(create_app(client.app.state.container.settings, Queue())) as other:
+        assert other.get("/api/v1/menu/ordering").json() == payload
+        assert other.get("/").context["menu_tree"][0]["key"] == "Apps"

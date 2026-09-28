@@ -1,11 +1,67 @@
 {% extends "index.html" %}
+{% macro order_nodes(nodes) -%}
+<ul class="menu-order-list" data-order-list>
+  {% for node in nodes %}
+  <li data-order-key="{{ node.key }}">
+    <div class="menu-order-row">
+      <span>{{ node.title if node.children is defined else node.item.title }}{% if node.children is defined %} <small>Group</small>{% endif %}</span>
+      <div>
+        <button type="button" data-move="up" aria-label="Move {{ node.key }} up" title="Move up">↑</button>
+        <button type="button" data-move="down" aria-label="Move {{ node.key }} down" title="Move down">↓</button>
+      </div>
+    </div>
+    {% if node.children is defined %}{{ order_nodes(node.children) }}{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{%- endmacro %}
 {% block content %}
 <h1 class="text-3xl font-semibold text-white">Menu editor</h1>
 <p class="mt-3 text-slate-400">Manage navigation and application settings here, including installation, updates, rollback and ZIP uploads.</p>
+<p class="mt-3 text-sm text-slate-400">{% if menu_sort == 'name' %}Navigation is sorted automatically by name within each group. Position values are saved for manual mode.{% else %}Manual sorting: lower position values appear first within a group. Use Menu order below to arrange groups and built-in pages; saved priorities take precedence.{% endif %}</p>
+<form id="menu-order-form" class="my-8 rounded-xl border border-slate-800 bg-slate-900 p-4">
+  <h2 class="text-lg font-semibold">Menu order</h2>
+  <label>Sorting <select id="menu-order-mode" class="rounded-lg px-3 py-2">
+    <option value="manual"{% if menu_sort == 'manual' %} selected{% endif %}>Manual</option>
+    <option value="name"{% if menu_sort == 'name' %} selected{% endif %}>By name</option>
+  </select></label>
+  <p class="mt-3 text-sm text-slate-400">Move groups and pages within their level, then save for all users. Name sorting is applied when saved.</p>
+  {{ order_nodes(menu_tree) }}
+  <button id="save-menu-order" class="rounded-lg border border-slate-700 px-4 py-3">Save order</button>
+  <p id="menu-order-status" role="status" class="mt-3 text-sm text-slate-400"></p>
+</form>
 <p id="editor-status" role="status" class="mt-3 text-sm text-slate-400"></p>
 <form id="menu-form" class="my-8 grid gap-4 rounded-xl border border-slate-800 bg-slate-900 p-4">
   <label>Title <input name="title" required maxlength="100" class="w-full rounded-lg bg-slate-950 p-4"></label>
-  <label>Symbol (Unicode or emoji) <input name="icon" maxlength="32" placeholder="⚙" class="w-full rounded-lg bg-slate-950 p-4"></label>
+  <fieldset class="icon-picker">
+    <legend>Navigation icon</legend>
+    <input type="hidden" name="icon">
+    <label>Icon source
+      <select id="icon-source" class="w-full rounded-lg p-4">
+        <option value="auto">Automatic</option><option value="heroicons">Heroicons</option>
+        <option value="css">CSS classes</option><option value="unicode">Unicode / emoji</option>
+      </select>
+    </label>
+    <div id="heroicon-controls">
+      <label>Search icons <input id="icon-search" type="search" placeholder="Search by name…" class="w-full rounded-lg p-4"></label>
+      <label>Style <select id="icon-variant" class="w-full rounded-lg p-4">
+        <option value="24-outline">24px Outline</option><option value="24-solid">24px Solid</option>
+        <option value="20-solid">20px Solid</option><option value="16-solid">16px Solid</option>
+      </select></label>
+      <div class="icon-picker-options" aria-label="Choose an icon">
+        <button type="button" data-icon="" aria-pressed="true" title="Automatic icon">Auto</button>
+        {% for name, label in menu_icons %}
+        <button type="button" data-icon="heroicons:{{ name }}" aria-label="{{ label }} icon" title="{{ label }}" aria-pressed="false">{{ nav_icon(name) }}</button>
+        {% endfor %}
+      </div>
+      <p id="icon-results" role="status">Loading full Heroicons set…</p>
+    </div>
+    <label id="icon-custom-label" hidden><span id="icon-custom-title">Unicode / emoji</span>
+      <input id="icon-custom" maxlength="32" class="w-full rounded-lg p-4" aria-describedby="icon-help">
+    </label>
+    <p id="icon-help" class="text-sm text-slate-400"></p>
+    <p class="icon-picker-preview" aria-live="polite">Preview: <span id="icon-preview"></span><span id="icon-description"></span></p>
+  </fieldset>
   <label><input name="icon_only" type="checkbox"> Show symbol only (title remains accessible)</label>
   <label>Target application <select name="application_id" class="w-full rounded-lg bg-slate-950 p-4"><option value="">Custom URL</option></select></label>
   <button id="edit-application" type="button" class="rounded-lg border border-slate-700 px-3 py-2">Create / edit application</button>
@@ -23,6 +79,61 @@
 {% include "modules/menu/application_form.html" %}
 <script>
 (() => {
+  const orderForm = document.getElementById("menu-order-form");
+  const orderMode = document.getElementById("menu-order-mode");
+  const orderStatus = document.getElementById("menu-order-status");
+  const saveOrder = document.getElementById("save-menu-order");
+  const priorities = {{ menu_order|tojson }};
+  let orderChanged = false;
+  let savingOrder = false;
+  const updateOrderControls = () => {
+    for (const list of orderForm.querySelectorAll("[data-order-list]")) {
+      [...list.children].forEach((item, index) => {
+        item.querySelector('[data-move="up"]').disabled = savingOrder || orderMode.value !== "manual" || index === 0;
+        item.querySelector('[data-move="down"]').disabled = savingOrder || orderMode.value !== "manual" || index === list.children.length - 1;
+      });
+    }
+  };
+  orderForm.addEventListener("click", event => {
+    const button = event.target.closest("button[data-move]");
+    if (!button || button.disabled) return;
+    const item = button.closest("li");
+    const neighbor = button.dataset.move === "up" ? item.previousElementSibling : item.nextElementSibling;
+    if (!neighbor) return;
+    if (button.dataset.move === "up") neighbor.before(item);
+    else neighbor.after(item);
+    orderChanged = true;
+    updateOrderControls();
+    (button.disabled ? item.querySelector('button:not(:disabled)') : button)?.focus();
+    orderStatus.textContent = "Order changed. Save to apply for all users.";
+  });
+  orderMode.addEventListener("change", updateOrderControls);
+  orderForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (savingOrder) return;
+    if (orderChanged) {
+      for (const list of orderForm.querySelectorAll("[data-order-list]")) {
+        [...list.children].forEach((item, index) => { priorities[item.dataset.orderKey] = index; });
+      }
+    }
+    savingOrder = true; saveOrder.disabled = true; orderMode.disabled = true; updateOrderControls();
+    orderStatus.textContent = "Saving…";
+    try {
+      const response = await fetch("/api/v1/menu/ordering", {
+        method: "PUT", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({mode: orderMode.value, priorities}),
+      });
+      if (!response.ok) {
+        const body = await response.json();
+        throw new Error(typeof body.detail === "string" ? body.detail : "Could not save menu order.");
+      }
+      location.reload();
+    } catch (error) {
+      orderStatus.textContent = error.message;
+      savingOrder = false; saveOrder.disabled = false; orderMode.disabled = false; updateOrderControls();
+    }
+  });
+  updateOrderControls();
   const form = document.getElementById("menu-form");
   const status = document.getElementById("editor-status");
   const entries = document.getElementById("menu-entries");
@@ -47,7 +158,97 @@
     updateTarget();
   };
   const field = (name) => form.elements.namedItem(name);
-  const reset = () => { selected = null; form.reset(); updateTarget(); save.textContent = "Add link"; };
+  const source = document.getElementById("icon-source");
+  const custom = document.getElementById("icon-custom");
+  const options = form.querySelector(".icon-picker-options");
+  const search = document.getElementById("icon-search");
+  const variant = document.getElementById("icon-variant");
+  let icons = [];
+  const makeIcon = id => {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("class", "nav-icon");
+    svg.setAttribute("aria-hidden", "true");
+    const use = document.createElementNS(svg.namespaceURI, "use");
+    use.setAttribute("href", `/static/heroicons.svg#${id}`);
+    svg.append(use);
+    return svg;
+  };
+  const updateIcon = () => {
+    const value = field("icon").value;
+    source.value = !value ? "auto" : value.startsWith("heroicons:") || value.startsWith("hi:") ? "heroicons" : value.startsWith("css:") ? "css" : "unicode";
+    const css = source.value === "css";
+    // Keep the catalogue immediately available for automatic icons too.
+    document.getElementById("heroicon-controls").hidden = !["auto", "heroicons"].includes(source.value);
+    document.getElementById("icon-custom-label").hidden = !["css", "unicode"].includes(source.value);
+    custom.disabled = !["css", "unicode"].includes(source.value);
+    custom.maxLength = css ? 28 : 32;
+    custom.value = css ? value.slice(4) : source.value === "unicode" ? value : "";
+    custom.setCustomValidity(css && !/^[a-zA-Z_][a-zA-Z0-9_-]*( +[a-zA-Z_][a-zA-Z0-9_-]*)*$/.test(custom.value) ? "Enter CSS class names separated by spaces." : "");
+    document.getElementById("icon-custom-title").textContent = css ? "CSS classes" : "Unicode / emoji";
+    custom.placeholder = css ? "fa-solid fa-house" : "⚙";
+    document.getElementById("icon-help").textContent = css ? "Requires the matching icon stylesheet to be loaded in this app. Up to 28 characters." : "";
+    const selectedIcon = icons.find(icon => icon.value === value);
+    if (selectedIcon) variant.value = selectedIcon.variant;
+    for (const button of options.querySelectorAll("[data-icon]")) button.setAttribute("aria-pressed", String(button.dataset.icon === value));
+    const preview = document.getElementById("icon-preview");
+    if (source.value === "heroicons") preview.replaceChildren(makeIcon(selectedIcon?.id || value.split(":")[1]));
+    else if (css) {
+      const icon = document.createElement("i");
+      icon.className = custom.value;
+      icon.setAttribute("aria-hidden", "true");
+      preview.replaceChildren(icon);
+    } else preview.textContent = value;
+    document.getElementById("icon-description").textContent = selectedIcon?.name || (value ? source.value === "css" ? custom.value : "Custom icon" : "Automatic icon");
+  };
+  const renderIcons = () => {
+    if (!icons.length) return;
+    const matches = icons.filter(icon => icon.variant === variant.value && icon.name.includes(search.value.trim().toLowerCase().replaceAll(" ", "-")));
+    const automatic = document.createElement("button");
+    automatic.type = "button"; automatic.dataset.icon = ""; automatic.textContent = "Auto"; automatic.title = "Automatic icon";
+    options.replaceChildren(automatic, ...matches.map(icon => {
+      const button = document.createElement("button");
+      button.type = "button"; button.dataset.icon = icon.value; button.title = icon.name;
+      button.setAttribute("aria-label", `${icon.name} icon`);
+      button.append(makeIcon(icon.id));
+      return button;
+    }));
+    for (const button of options.children) button.setAttribute("aria-pressed", String(button.dataset.icon === field("icon").value));
+    document.getElementById("icon-results").textContent = `${matches.length} icons · ${icons.length} across all styles`;
+  };
+  options.addEventListener("click", event => {
+    const button = event.target.closest("button[data-icon]");
+    if (!button) return;
+    field("icon").value = button.dataset.icon;
+    if (!button.dataset.icon) field("icon_only").checked = false;
+    updateIcon();
+  });
+  source.addEventListener("change", () => {
+    const mode = source.value;
+    field("icon").value = mode === "heroicons" ? "heroicons:home" : mode === "css" ? "css:" : mode === "unicode" ? "⚙" : "";
+    if (mode === "auto") field("icon_only").checked = false;
+    updateIcon(); renderIcons();
+    if (mode === "css" || mode === "unicode") custom.focus();
+  });
+  custom.addEventListener("input", () => {
+    const css = source.value === "css";
+    const value = custom.value;
+    field("icon").value = css ? `css:${value}` : value;
+    if (!value && !css) {
+      document.getElementById("icon-preview").textContent = "";
+    } else updateIcon();
+    custom.setCustomValidity(css && !/^[a-zA-Z_][a-zA-Z0-9_-]*( +[a-zA-Z_][a-zA-Z0-9_-]*)*$/.test(value) ? "Enter CSS class names separated by spaces." : "");
+  });
+  search.addEventListener("input", renderIcons);
+  variant.addEventListener("change", renderIcons);
+  field("icon").addEventListener("input", updateIcon);
+  updateIcon();
+  fetch("/static/heroicons.json").then(response => {
+    if (!response.ok) throw new Error("Icon catalogue unavailable");
+    return response.json();
+  }).then(data => { icons = data; updateIcon(); renderIcons(); }).catch(() => {
+    document.getElementById("icon-results").textContent = "Full catalogue unavailable. Reload to retry; basic icons remain available.";
+  });
+  const reset = () => { selected = null; form.reset(); field("icon").value = ""; updateIcon(); renderIcons(); updateTarget(); save.textContent = "Add link"; };
   const request = async (path, options = {}) => {
     const response = await fetch(path, options);
     if (response.status === 204) return;
@@ -77,6 +278,7 @@
           selected = link.id;
           for (const key of ["title", "url", "group", "position", "icon"]) field(key).value = link[key] ?? "";
           for (const key of ["embedded", "enabled", "icon_only"]) field(key).checked = link[key];
+          updateIcon(); search.value = ""; renderIcons();
           field("application_id").value = link.application_id || "";
           updateTarget();
           save.textContent = "Save changes";

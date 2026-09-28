@@ -14,7 +14,7 @@ from sqlalchemy import MetaData
 from app.config.settings import Settings
 from app.core.database.applications import ApplicationRecord
 from app.core.database.base import Base
-from app.core.database.menu import MenuLink
+from app.core.database.menu import MenuLink, MenuOrdering
 from app.core.workers.history import WorkerRecord
 
 ModuleRole = Literal["api", "flask", "worker", "metadata"]
@@ -99,7 +99,9 @@ class DatabaseRegistry:
         self.owners: dict[str, str] = {}
         self.metadata = MetaData(naming_convention=Base.metadata.naming_convention)
         core = Module(name="core.workers", models=(WorkerRecord,))
-        navigation = Module(name="core.navigation", models=(ApplicationRecord, MenuLink))
+        navigation = Module(
+            name="core.navigation", models=(ApplicationRecord, MenuLink, MenuOrdering)
+        )
         for module in (core, navigation, *modules):
             for model in module.models:
                 if model.metadata is not Base.metadata:

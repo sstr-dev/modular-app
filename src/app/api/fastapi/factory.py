@@ -14,8 +14,8 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
+from app.api.fastapi.navigation import OrderingInput, get_ordering, list_links
 from app.api.fastapi.navigation import create_router as navigation_router
-from app.api.fastapi.navigation import list_links
 from app.api.fastapi.workers import create_router as workers_router
 from app.api.websocket.manager import ConnectionManager
 from app.api.websocket.router import create_router as websocket_router
@@ -163,6 +163,12 @@ def create_app(
                     navigation = pages + await custom_pages(request)
                 except HTTPException:
                     navigation = pages
+                try:
+                    ordering = await get_ordering(request)
+                except HTTPException:
+                    ordering = OrderingInput(
+                        mode=settings.menu_sort, priorities=settings.menu_order
+                    )
                 menu_tree: list[dict[str, Any]] = []
                 for entry in navigation:
                     branch = menu_tree
@@ -175,6 +181,24 @@ def create_app(
                             branch.append(group)
                         branch = group["children"]
                     branch.append({"item": entry})
+                def sort_nodes(nodes: list[dict[str, Any]], parents: tuple[str, ...] = ()) -> None:
+                    for node in nodes:
+                        node["key"] = (
+                            " / ".join((*parents, node["title"]))
+                            if "children" in node else node["item"].path
+                        )
+                    if ordering.mode == "name":
+                        nodes.sort(
+                            key=lambda node: str(node.get("title", node["item"].title)).casefold()
+                        )
+                    else:
+                        nodes.sort(key=lambda node: ordering.priorities.get(node["key"], max_rank))
+                    for node in nodes:
+                        if "children" in node:
+                            sort_nodes(node["children"], (*parents, node["title"]))
+
+                max_rank = max(ordering.priorities.values(), default=0) + 1
+                sort_nodes(menu_tree)
                 return templates.TemplateResponse(
                     request=request,
                     name=page.template.name,
@@ -182,6 +206,8 @@ def create_app(
                         "page": page,
                         "pages": navigation,
                         "menu_tree": menu_tree,
+                        "menu_sort": ordering.mode,
+                        "menu_order": ordering.priorities,
                         "mount_flask": settings.mount_flask,
                         "assets": {
                             name: (
