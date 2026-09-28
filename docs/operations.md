@@ -56,9 +56,8 @@ To add or change a table:
 
 Use `alembic current` and `alembic history` for inspection. A reviewed, reversible
 migration can be undone with `alembic downgrade -1`; backups remain necessary for
-removed data. Existing revisions must not be rewritten after deployment. The current schema revision is `0009_application_menu`, adding editable menu entries
-for existing applications. Task progress was introduced by `0005_task_progress`.
-Revision `0004_worker_records` provides optional worker snapshot storage. Enable writes with `WORKER_METADATA_PERSIST=true` after applying migrations.
+removed data. Existing revisions must not be rewritten after deployment. Inspect individual
+changes in the [migration files](../migrations/versions/).
 
 ## Task tracking backend
 

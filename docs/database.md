@@ -85,23 +85,8 @@ settings. Additional models imported into `Base.metadata` are not implicitly reg
 Keep disabled runtime modules in the schema list to prevent accidental drop suggestions.
 Schema changes occur only through migrations; `create_all()` is restricted to isolated tests.
 
-Migration history:
-
-| Revision | Change |
-| --- | --- |
-| `0001_task_records` | Initial table, unique Celery ID and status index |
-| `0002_task_payload` | Nullable retained input for retries |
-| `0003_task_worker` | Actual claiming worker UUID/name |
-| `0004_worker_records` | Optional worker metadata snapshots |
-| `0005_task_progress` | Nullable task percentage |
-| `0006_menu_links` | Persistent custom navigation |
-| `0007_menu_icons` | Symbols and icon-only presentation |
-| `0008_application_catalog` | SQL app catalog, install state and menu references |
-| `0009_application_menu` | Initial app menu entries; current head |
-
-Migration 0002 preserves legacy rows with `payload=NULL` because their original input
-cannot be reconstructed reliably. They remain readable but cannot be retried. Downgrading
-0002 discards retained inputs; downgrading 0001 destroys task history.
+Use `alembic history` to inspect the migration sequence. Individual changes are documented
+in the [migration files](../migrations/versions/).
 
 ## Schema change workflow
 

@@ -473,3 +473,97 @@ def test_menu_editor_order_is_shared_and_preserves_manual_priorities(
     with TestClient(create_app(client.app.state.container.settings, Queue())) as other:
         assert other.get("/api/v1/menu/ordering").json() == payload
         assert other.get("/").context["menu_tree"][0]["key"] == "Apps"
+
+
+@pytest.mark.parametrize(
+    ("kind", "logo", "expected"),
+    [
+        ("unicode", "★", "★"),
+        ("icon", "home", '/static/heroicons.svg#home'),
+        ("icon", "24-solid:home", '/static/heroicons.svg#24-solid-'),
+        ("class", "fa-solid fa-house", '<i class="fa-solid fa-house"></i>'),
+        ("svg", "/static/company.svg", 'src="/static/company.svg"'),
+        ("image", "/static/company.png", 'src="/static/company.png"'),
+        ("data", "data:image/png;base64,aGVsbG8=", 'src="data:image/png;base64,aGVsbG8="'),
+        (
+            "data", "data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22/%3E",
+            'src="data:image/svg+xml,',
+        ),
+        (
+            "svg",
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">'
+            '<path d="M0 0h10v10"/></svg>',
+            'src="data:image/svg+xml;base64,',
+        ),
+    ],
+)
+def test_brand_configuration_on_all_pages(
+    feature_client: TestClient, kind: str, logo: str, expected: str
+) -> None:
+    values = feature_client.app.state.container.settings.model_dump()
+    settings = Settings(
+        _env_file=None,
+        **{**values, "brand_name": "Example & Team", "brand_logo_type": kind, "brand_logo": logo},
+    )
+    with TestClient(create_app(settings, Queue())) as client:
+        for route in ["/", "/settings/menu", "/tools/docs"]:
+            html = client.get(route).text
+            assert '<title>Example &amp; Team · ' in html
+            assert 'aria-label="Example &amp; Team"' in html
+            assert expected in html
+            assert '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">' not in html
+
+
+@pytest.mark.parametrize(
+    ("kind", "logo"),
+    [
+        ("svg", "javascript:alert(1)"),
+        ("svg", "//example.com/logo.svg"),
+        ("svg", "<svg>broken"),
+        ("svg", '<!DOCTYPE svg><svg xmlns="http://www.w3.org/2000/svg"/>'),
+        ("class", 'fa-house" onclick="alert(1)'),
+        ("icon", "<script>"),
+        ("data", "data:text/html;base64,PHNjcmlwdD4="),
+        ("data", "data:image/png;base64,%%%"),
+        ("data", "https://example.com/logo.png"),
+        ("file", "settings.env"),
+        ("image", "javascript:alert(1)"),
+    ],
+)
+def test_brand_rejects_invalid_configuration(kind: str, logo: str) -> None:
+    with pytest.raises(ValueError):
+        Settings(_env_file=None, brand_logo_type=kind, brand_logo=logo)
+
+
+def test_brand_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("BRAND_NAME", "  Company  ")
+    monkeypatch.setenv("BRAND_LOGO_TYPE", "icon")
+    monkeypatch.setenv("BRAND_LOGO", "sun")
+    settings = Settings(_env_file=None)
+    assert settings.brand_name == "Company"
+    assert settings.brand_logo == "sun"
+
+
+
+def test_brand_local_file_embedding(feature_client: TestClient, tmp_path: Path) -> None:
+    import base64
+
+    logo = tmp_path / "brand.png"
+    image = base64.b64decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aZ1sAAAAASUVORK5CYII="
+    )
+    logo.write_bytes(image)
+    values = feature_client.app.state.container.settings.model_dump()
+    settings = Settings(
+        _env_file=None, **{**values, "brand_logo_type": "file", "brand_logo": str(logo)}
+    )
+    with TestClient(create_app(settings, Queue())) as client:
+        html = client.get("/tools/docs").text
+        assert f'src="data:image/png;base64,{base64.b64encode(image).decode()}"' in html
+        assert str(logo) not in html
+    logo.write_bytes(b"x" * 1048577)
+    with pytest.raises(ValueError, match="1 MiB"):
+        create_app(settings, Queue())
+    logo.unlink()
+    with pytest.raises(ValueError, match="Could not read brand image"):
+        create_app(settings, Queue())

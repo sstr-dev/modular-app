@@ -11,7 +11,9 @@ const directory = fs.mkdtempSync(path.join(os.tmpdir(), "modular-browser-"));
 let server, browser;
 const errors = [];
 async function main() {
-  server = spawn(path.join(root, ".venv/bin/python"), ["tests/frontend_server.py", directory], {cwd:root, stdio:["ignore", "pipe", "inherit"]});
+  const brandLogoFile = path.join(directory, 'brand.png');
+  fs.writeFileSync(brandLogoFile, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aZ1sAAAAASUVORK5CYII=', 'base64'));
+  server = spawn(path.join(root, ".venv/bin/python"), ["tests/frontend_server.py", directory], {cwd:root, env:{...process.env, BRAND_NAME:"Example Company with a long brand name", BRAND_LOGO_TYPE:"file", BRAND_LOGO:brandLogoFile}, stdio:["ignore", "pipe", "inherit"]});
   const info = await new Promise((resolve, reject) => {
     let output = "";
     const timeout = setTimeout(() => reject(new Error("Server startup timed out")), 15000);
@@ -67,6 +69,9 @@ async function main() {
     await wait(`location.pathname === ${JSON.stringify(route.split("?")[0])} && document.readyState === 'complete' && (${condition})`);
   };
   await navigate("/", "document.getElementById('api-status')?.textContent.includes('API available')");
+  await wait(`document.querySelector('.brand-logo img')?.complete && document.querySelector('.brand-logo img').naturalWidth > 0`);
+  assert.equal(await evaluate(`document.querySelector('.brand-name').textContent`), 'Example Company with a long brand name');
+  assert.ok((await evaluate(`document.title`)).startsWith('Example Company with a long brand name ·'));
   const systemTheme = async (value) => command("Emulation.setEmulatedMedia", {features:[{name:"prefers-color-scheme",value}]},sessionId);
   const chooseTheme = async (value) => evaluate(`(() => {const button=document.getElementById('theme-switcher');for(let i=0;i<3 && button.value!==${JSON.stringify(value)};i++) button.click();})()`);
   for (const [mode, label] of [['white', 'Day'], ['dark', 'Night'], ['auto', 'Auto']]) {

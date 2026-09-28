@@ -52,6 +52,10 @@ Use trusted executable paths. Bootstrap must provide `.venv` before invoking wra
 Flask settings also apply when constructing Flask contexts inside a worker. Changing
 `API_PORT` requires a matching `AGENT_URL`. Container bind addresses are set by the images.
 
+For `BRAND_NAME`, `BRAND_LOGO_TYPE`, `BRAND_LOGO`, `MENU_SORT` and `MENU_ORDER`, see the
+[dashboard and branding guide](dashboard.md). Menu order saved in the editor takes
+precedence over configuration defaults.
+
 ## Modules and SQL
 
 | Variable | Default | Meaning |

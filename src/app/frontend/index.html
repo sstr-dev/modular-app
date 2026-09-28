@@ -81,7 +81,7 @@
     });
   })();
   </script>
-  <title>Modular App · {{ page.title }}</title>
+  <title>{{ brand_name }} · {{ page.title }}</title>
   <link rel="stylesheet" href="{{ assets['app.css'] }}">
   <link rel="stylesheet" href="{{ assets['custom.css'] }}">
   {% block scripts %}{% endblock %}
@@ -89,7 +89,15 @@
 <body class="min-h-screen bg-slate-950 text-slate-200 antialiased{% if page.frame_url %} frame-layout{% endif %}">
   <header class="app-navbar border-b border-slate-800">
     <div class="navbar-inner">
-      <a href="/" class="navbar-brand text-lg font-semibold tracking-tight text-white"><span aria-hidden="true" class="text-teal-300">◈</span> Modular App</a>
+      <a href="/" class="navbar-brand text-lg font-semibold tracking-tight text-white" aria-label="{{ brand_name }}" title="{{ brand_name }}">
+        <span class="brand-logo{% if brand_logo_type in ['svg', 'file', 'image', 'data'] %} brand-logo-image{% endif %}" aria-hidden="true">
+          {% if brand_logo_type in ['svg', 'file', 'image', 'data'] %}<img src="{{ brand_logo }}" alt="" width="36" height="36">
+          {% elif brand_logo_type == 'icon' %}{{ nav_icon(brand_logo) }}
+          {% elif brand_logo_type == 'class' %}<i class="{{ brand_logo }}"></i>
+          {% else %}{{ brand_logo }}{% endif %}
+        </span>
+        <span class="brand-name">{{ brand_name }}</span>
+      </a>
       <button type="button" id="menu-toggle" class="menu-toggle" aria-controls="main-menu" aria-expanded="false" aria-label="Toggle navigation">{{ nav_icon("bars-3") }}</button>
       <span class="header-title">{{ page.title }}</span>
       <nav id="main-menu" aria-label="Main menu" class="navbar-links text-sm text-slate-400">

@@ -1,9 +1,14 @@
 """Shared configuration for API, workers, agents and migration commands."""
 
+import base64
+import binascii
+import re
 from pathlib import Path
 from typing import Literal, Self
+from urllib.parse import unquote_to_bytes, urlsplit
+from xml.etree import ElementTree
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -51,6 +56,9 @@ class Settings(BaseSettings):
     )
     schema_modules: tuple[str, ...] = ("app.modules.tasks.module",)
     serve_frontend: bool = True
+    brand_name: str = Field(default="Modular App", min_length=1, max_length=80)
+    brand_logo_type: Literal["svg", "icon", "class", "unicode", "file", "image", "data"] = "unicode"
+    brand_logo: str = Field(default="◈", min_length=1, max_length=1500000)
     menu_sort: Literal["manual", "name"] = "manual"
     menu_order: dict[str, int] = Field(default_factory=dict)
     mount_flask: bool = True
@@ -60,6 +68,66 @@ class Settings(BaseSettings):
     websocket_send_timeout: float = Field(default=5.0, gt=0)
     agent_heartbeat_seconds: float = Field(default=15.0, gt=0)
     agent_backoff_max: float = Field(default=30.0, ge=1)
+
+    @field_validator("brand_name", "brand_logo", mode="before")
+    @classmethod
+    def strip_brand_text(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
+
+    @model_validator(mode="after")
+    def validate_brand(self) -> Self:
+        if self.brand_logo_type == "class":
+            if len(self.brand_logo) > 256 or not re.fullmatch(
+                r"[A-Za-z_][A-Za-z0-9_-]*(?: +[A-Za-z_][A-Za-z0-9_-]*)*", self.brand_logo
+            ):
+                raise ValueError("BRAND_LOGO must contain CSS class names separated by spaces")
+        elif self.brand_logo_type == "icon":
+            if not re.fullmatch(r"[a-z0-9:-]{1,100}", self.brand_logo):
+                raise ValueError("BRAND_LOGO must be a Heroicons name or variant:name")
+        elif self.brand_logo_type == "unicode":
+            if len(self.brand_logo) > 32:
+                raise ValueError("Unicode BRAND_LOGO must be at most 32 characters")
+        elif self.brand_logo_type == "file":
+            if Path(self.brand_logo).suffix.lower() not in {
+                ".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".svg", ".ico", ".bmp"
+            }:
+                raise ValueError("BRAND_LOGO must point to a supported image file")
+        elif self.brand_logo.startswith("data:"):
+            match = re.fullmatch(
+                r"data:image/(?:png|jpeg|gif|webp|avif|svg\+xml|x-icon|vnd\.microsoft\.icon|bmp)"
+                r"(?:;charset=[A-Za-z0-9_-]+)?(;base64)?,(.+)", self.brand_logo, re.DOTALL
+            )
+            if match is None:
+                raise ValueError("BRAND_LOGO must be an image data URL")
+            try:
+                payload = (
+                    base64.b64decode(match[2], validate=True) if match[1]
+                    else unquote_to_bytes(match[2])
+                )
+            except (ValueError, binascii.Error) as error:
+                raise ValueError("BRAND_LOGO contains invalid base64 image data") from error
+            if not payload or len(payload) > 1048576:
+                raise ValueError("BRAND_LOGO image data must be between 1 byte and 1 MiB")
+        elif self.brand_logo_type == "data":
+            raise ValueError("BRAND_LOGO must start with data:image/")
+        elif self.brand_logo_type == "svg" and self.brand_logo.startswith("<"):
+            if "<!DOCTYPE" in self.brand_logo.upper() or "<!ENTITY" in self.brand_logo.upper():
+                raise ValueError("SVG declarations and entities are not supported")
+            try:
+                svg = ElementTree.fromstring(self.brand_logo)
+            except ElementTree.ParseError as error:
+                raise ValueError("BRAND_LOGO must contain valid SVG") from error
+            if svg.tag != "{http://www.w3.org/2000/svg}svg":
+                raise ValueError("BRAND_LOGO must be an SVG with the SVG namespace")
+        else:
+            url = urlsplit(self.brand_logo)
+            local = self.brand_logo.startswith("/") and not self.brand_logo.startswith("//")
+            remote = url.scheme == "https" and bool(url.hostname) and not url.username
+            if not (local or remote) or "\\" in self.brand_logo or any(
+                char.isspace() or ord(char) < 32 for char in self.brand_logo
+            ):
+                raise ValueError("Image BRAND_LOGO must be a local absolute URL or HTTPS URL")
+        return self
 
     @model_validator(mode="after")
     def validate_worker_timeouts(self) -> Self:

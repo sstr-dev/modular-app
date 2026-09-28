@@ -1,6 +1,8 @@
 """Application assembly and resource lifecycle; imports have no startup side effects."""
 
 import asyncio
+import base64
+import json
 from collections.abc import AsyncIterator, Callable, Coroutine
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
@@ -99,6 +101,39 @@ def create_app(
     if settings.mount_flask:
         application.mount("/legacy", WSGIMiddleware(create_flask_app(settings)))  # type: ignore[arg-type]
     frontend = Path(__file__).resolve().parents[2] / "frontend"
+    brand_logo = settings.brand_logo
+    if settings.serve_frontend and settings.brand_logo_type == "icon":
+        icons = json.loads((frontend / "static" / "heroicons.json").read_text())
+        brand_icon = next((
+            icon for icon in icons
+            if brand_logo in (icon["id"], icon["value"], f"{icon['variant']}:{icon['name']}")
+            or (icon["variant"] == "24-outline" and icon["name"] == brand_logo)
+        ), None)
+        if brand_icon is None:
+            raise ValueError(f"Unknown Heroicons brand logo: {brand_logo}")
+        brand_logo = brand_icon["id"]
+    elif settings.serve_frontend and settings.brand_logo_type == "file":
+        image_path = Path(brand_logo).expanduser()
+        media_types = {
+            ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+            ".gif": "image/gif", ".webp": "image/webp", ".avif": "image/avif",
+            ".svg": "image/svg+xml", ".ico": "image/x-icon", ".bmp": "image/bmp",
+        }
+        try:
+            with image_path.open("rb") as image_file:
+                image_data = image_file.read(1048577)
+        except OSError as error:
+            raise ValueError(f"Could not read brand image: {image_path}") from error
+        if not image_data or len(image_data) > 1048576:
+            raise ValueError("Brand image must be between 1 byte and 1 MiB")
+        brand_logo = (
+            f"data:{media_types[image_path.suffix.lower()]};base64,"
+            + base64.b64encode(image_data).decode("ascii")
+        )
+    elif settings.brand_logo_type == "svg" and brand_logo.startswith("<"):
+        brand_logo = "data:image/svg+xml;base64," + base64.b64encode(
+            brand_logo.encode("utf-8")
+        ).decode("ascii")
     if settings.serve_frontend:
         application.mount("/static", StaticFiles(directory=frontend / "static"), name="static")
 
@@ -206,6 +241,9 @@ def create_app(
                         "page": page,
                         "pages": navigation,
                         "menu_tree": menu_tree,
+                        "brand_name": settings.brand_name,
+                        "brand_logo_type": settings.brand_logo_type,
+                        "brand_logo": brand_logo,
                         "menu_sort": ordering.mode,
                         "menu_order": ordering.priorities,
                         "mount_flask": settings.mount_flask,
