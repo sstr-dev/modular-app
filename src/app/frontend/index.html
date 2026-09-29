@@ -9,10 +9,7 @@
 <span class="nav-icon" aria-hidden="true"><i class="{{ item.icon[4:] }}"></i></span>
 {% elif item.icon and item.icon.startswith('heroicons:') and item.icon[10:] in menu_icons|map(attribute=0)|list %}
 {{ nav_icon(item.icon[10:]) }}
-{% elif item.icon %}<span class="nav-icon" aria-hidden="true">{{ item.icon }}</span>{% else %}
-{% set name = 'home' if item.path == '/' else 'cog-6-tooth' if item.path.startswith('/settings') else 'queue-list' if item.path.startswith('/tasks') else 'code-bracket' if item.path.startswith('/tools') else 'squares-2x2' if item.path.startswith('/webapps') else 'link' %}
-{{ nav_icon(name) }}
-{% endif %}
+{% elif item.icon %}<span class="nav-icon" aria-hidden="true">{{ item.icon }}</span>{% endif %}
 {% if not item.icon_only %}<span class="nav-label">{{ title }}</span>{% endif %}
 {%- endmacro %}
 {% macro menu_nodes(nodes, nested=false) -%}

@@ -1,0 +1,87 @@
+{% macro page_choices(nodes) -%}
+  {% for node in nodes %}
+    {% if node.children is defined %}
+      {% set children %}{{ page_choices(node.children) }}{% endset %}
+      <details class="menu-page-group">
+        <summary>{{ node.title }}</summary>
+        <div class="menu-page-children">
+          <button type="button" data-page-path="group:{{ node.key }}" aria-pressed="false" disabled>Edit group: {{ node.title }}</button>
+          {{ children }}
+        </div>
+      </details>
+    {% elif node.item in builtin_pages %}
+      <button type="button" data-page-path="{{ node.item.path }}" aria-pressed="false" disabled>{{ node.item.title }}</button>
+    {% endif %}
+  {% endfor %}
+{%- endmacro %}
+<p id="editor-status" role="status" class="mt-3 text-sm text-slate-400"></p>
+<h2 id="menu-edit-heading" class="text-lg font-semibold">Create a new link</h2>
+<p class="mt-3 text-sm text-slate-400">Rename built-in pages or add custom links. Existing custom links are listed below the form.</p>
+<form id="menu-form" class="my-8 grid gap-4 rounded-xl border border-slate-800 bg-slate-900 p-4">
+  <span id="menu-entry-label">What would you like to edit?</span>
+  <select id="menu-entry-type" hidden aria-label="Selected menu entry"><option value="">Create a custom link</option></select>
+  <details id="menu-entry-picker" class="menu-entry-picker">
+    <summary aria-labelledby="menu-entry-label menu-entry-selection"><span id="menu-entry-selection">Create a custom link</span></summary>
+    <div class="menu-page-options">
+      <button type="button" data-page-path="" aria-pressed="true">Create a custom link</button>
+      <details class="menu-page-group" open>
+        <summary>Pages and menu groups</summary>
+        <div class="menu-page-children">{{ page_choices(menu_tree) }}</div>
+      </details>
+    </div>
+  </details>
+  <p id="builtin-page-info" class="text-sm text-slate-400" hidden></p>
+  <label>Menu label <input name="title" required maxlength="100" class="w-full rounded-lg bg-slate-950 p-4"></label>
+  <details class="menu-icon-details">
+    <summary>Icon and display options</summary>
+  <fieldset class="icon-picker">
+    <legend>Navigation icon</legend>
+    <input type="hidden" name="icon">
+    <label>Icon source
+      <select id="icon-source" class="w-full rounded-lg p-4">
+        <option value="auto">Automatic</option><option value="heroicons">Heroicons</option>
+        <option value="css">CSS classes</option><option value="unicode">Unicode / emoji</option>
+      </select>
+    </label>
+    <div id="heroicon-controls">
+      <label>Search icons <input id="icon-search" type="search" placeholder="Search by name…" class="w-full rounded-lg p-4"></label>
+      <label>Style <select id="icon-variant" class="w-full rounded-lg p-4">
+        <option value="24-outline">24px Outline</option><option value="24-solid">24px Solid</option>
+        <option value="20-solid">20px Solid</option><option value="16-solid">16px Solid</option>
+      </select></label>
+      <div class="icon-picker-options" aria-label="Choose an icon">
+        <button type="button" data-icon="" aria-pressed="true" title="Automatic icon">Auto</button>
+        {% for name, label in menu_icons %}
+        <button type="button" data-icon="heroicons:{{ name }}" aria-label="{{ label }} icon" title="{{ label }}" aria-pressed="false">{{ nav_icon(name) }}</button>
+        {% endfor %}
+      </div>
+      <p id="icon-results" role="status">Loading full Heroicons set…</p>
+    </div>
+    <label id="icon-custom-label" hidden><span id="icon-custom-title">Unicode / emoji</span>
+      <input id="icon-custom" maxlength="32" class="w-full rounded-lg p-4" aria-describedby="icon-help">
+    </label>
+    <p id="icon-help" class="text-sm text-slate-400"></p>
+    <p class="icon-picker-preview" aria-live="polite">Preview: <span id="icon-preview"></span><span id="icon-description"></span></p>
+  </fieldset>
+  <label><input name="icon_only" type="checkbox"> Show symbol only (title remains accessible)</label>
+  </details>
+  <fieldset id="custom-menu-fields" class="grid gap-4">
+  <label>Target application <select name="application_id" class="w-full rounded-lg bg-slate-950 p-4"><option value="">Custom URL</option></select></label>
+  <button id="edit-application" type="button" class="rounded-lg border border-slate-700 px-3 py-2">Create / edit application</button>
+  <label id="menu-url-label">URL <input name="url" required maxlength="2048" placeholder="/docs or https://example.com" class="w-full rounded-lg bg-slate-950 p-4"></label>
+  <label>Menu group (optional) <input name="group" maxlength="100" placeholder="Apps / Category" class="w-full rounded-lg bg-slate-950 p-4"></label>
+  <p class="text-sm text-slate-400">Use the Order tab to arrange entries precisely.</p>
+  <label>Position <input name="position" type="number" min="0" max="10000" value="0" required class="w-full rounded-lg bg-slate-950 p-4"></label>
+  <label><input name="embedded" type="checkbox" checked> Open inside the application</label>
+  <label><input name="enabled" type="checkbox" checked> Visible in navigation</label>
+  </fieldset>
+  <p id="menu-save-state" role="status" class="text-sm text-slate-400">No unsaved changes.</p>
+  <div class="flex flex-wrap gap-4">
+    <button id="save-link" class="rounded-lg bg-teal-300 px-4 py-3 font-semibold text-slate-950">Add link</button>
+    <button id="reset-page" type="button" hidden class="rounded-lg border border-slate-700 px-4 py-3">Restore module defaults</button>
+    <button id="reset-link" type="button" class="rounded-lg border border-slate-700 px-4 py-3">Discard changes</button>
+  </div>
+</form>
+<h2 class="text-lg font-semibold">Existing custom links</h2>
+<p class="mt-3 text-sm text-slate-400">Edit loads a link into the form. Deleting a link does not delete its application.</p>
+<div id="menu-entries" class="grid gap-4"></div>

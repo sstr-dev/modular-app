@@ -44,7 +44,7 @@
       field("interval").value = app.update.interval;
       field("embedded").checked = app.iframe;
     }
-    status.textContent = app ? `Installed: ${app.version || "No"}` : "New application";
+    status.textContent = app ? (app.install.type === "link" ? "Existing service: no installation needed." : `Installed version: ${app.version || "Not installed yet"}`) : "New application: fill in the details and save.";
     panel.open = true; updateFields();
   };
   const refreshed = async (message) => {
@@ -67,7 +67,7 @@
     };
     try {
       await request(`/api/v1/webapps/${encodeURIComponent(id)}`, {method: "PUT", headers: {"Content-Type": "application/json"}, body: JSON.stringify(payload)});
-      selected = id; await refreshed("Application saved in the database.");
+      selected = id; await refreshed("Application saved.");
     } catch (error) { status.textContent = error.message; }
     finally { button.disabled = false; }
   });
@@ -76,7 +76,7 @@
     if (!button || !selected) return;
     const buttons = [...actions.querySelectorAll("button")];
     buttons.forEach((item) => { item.disabled = true; });
-    status.textContent = "Operation running…";
+    status.textContent = "Operation in progress…";
     try {
       await request(`/api/v1/webapps/${selected}/actions/${button.dataset.appAction}?force=true`, {method: "POST"});
       await refreshed("Operation completed.");
@@ -86,7 +86,7 @@
   upload.addEventListener("submit", async (event) => {
     event.preventDefault();
     const file = upload.elements.namedItem("archive").files[0];
-    if (!selected || !file || file.size > 100 * 1024 * 1024) { status.textContent = "Select a ZIP no larger than 100 MiB."; return; }
+    if (!selected || !file || file.size > 100 * 1024 * 1024) { status.textContent = "Select a ZIP file no larger than 100 MiB."; return; }
     const button = upload.querySelector("button"); button.disabled = true;
     try {
       await request(`/api/v1/webapps/${selected}/zip?name=${encodeURIComponent(current.name)}`, {method: "POST", headers: {"Content-Type": "application/zip"}, body: file});

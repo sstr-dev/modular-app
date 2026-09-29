@@ -168,7 +168,9 @@ def test_postgres_sqlite_roundtrip(tmp_path: Path, monkeypatch: pytest.MonkeyPat
             roundtrip = Database(target_url)
             try:
                 async with roundtrip.engine.connect() as connection:
-                    items = (await connection.execute(select(tables["datastore_items"]))).mappings()
+                    items = (await connection.execute(select(tables["datastore_items"]).where(
+                        tables["datastore_items"].c.namespace == "notes"
+                    ))).mappings()
                     assert {item["key"]: item["value"] for item in items} == {
                         "json": {"text": "ä", "nested": [1, True, None]},
                         "null": None,

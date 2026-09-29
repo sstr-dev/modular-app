@@ -5,6 +5,7 @@ import base64
 import json
 from collections.abc import AsyncIterator, Callable, Coroutine
 from contextlib import asynccontextmanager, suppress
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -17,7 +18,14 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
 from app.api.fastapi.datastore import create_router as datastore_router
-from app.api.fastapi.navigation import OrderingInput, get_ordering, list_links
+from app.api.fastapi.navigation import (
+    OrderingInput,
+    get_icon_defaults,
+    get_ordering,
+    get_page_overrides,
+    list_links,
+    override_page,
+)
 from app.api.fastapi.navigation import create_router as navigation_router
 from app.api.fastapi.workers import create_router as workers_router
 from app.api.websocket.manager import ConnectionManager
@@ -162,6 +170,8 @@ def create_app(
         if settings.mount_flask:
             pages += (FrontendPage("Flask", "/tools/flask", frame_template, frame_url="/legacy/"),)
 
+        application.state.frontend_pages = pages
+
         async def custom_pages(request: Request) -> tuple[FrontendPage, ...]:
             links = await list_links(request)
             return tuple(
@@ -200,9 +210,21 @@ def create_app(
 
             async def render(request: Request) -> HTMLResponse:
                 try:
-                    navigation = pages + await custom_pages(request)
+                    overrides = await get_page_overrides(request)
                 except HTTPException:
-                    navigation = pages
+                    overrides = {}
+                try:
+                    defaults = await get_icon_defaults(request)
+                except HTTPException:
+                    defaults = {}
+                resolved_pages = tuple(override_page(entry, overrides, defaults) for entry in pages)
+                display_page = override_page(page, overrides, defaults) if page in pages else page
+                try:
+                    navigation = resolved_pages + tuple(
+                        override_page(entry, {}) for entry in await custom_pages(request)
+                    )
+                except HTTPException:
+                    navigation = resolved_pages
                 try:
                     ordering = await get_ordering(request)
                 except HTTPException:
@@ -217,16 +239,26 @@ def create_app(
                             continue
                         group = next((node for node in branch if node.get("title") == title), None)
                         if group is None:
-                            group = {"title": title, "children": [], "item": entry}
+                            group = {
+                                "title": title, "source_title": title,
+                                "children": [], "item": entry,
+                            }
                             branch.append(group)
                         branch = group["children"]
                     branch.append({"item": entry})
                 def sort_nodes(nodes: list[dict[str, Any]], parents: tuple[str, ...] = ()) -> None:
                     for node in nodes:
                         node["key"] = (
-                            " / ".join((*parents, node["title"]))
+                            " / ".join((*parents, node["source_title"]))
                             if "children" in node else node["item"].path
                         )
+                        if "children" in node:
+                            group_page = replace(
+                                node["item"], path="group:" + node["key"],
+                                title=node["source_title"], icon=None, icon_only=False,
+                            )
+                            node["item"] = override_page(group_page, overrides, defaults)
+                            node["title"] = node["item"].title
                     if ordering.mode == "name":
                         nodes.sort(
                             key=lambda node: str(node.get("title", node["item"].title)).casefold()
@@ -235,7 +267,7 @@ def create_app(
                         nodes.sort(key=lambda node: ordering.priorities.get(node["key"], max_rank))
                     for node in nodes:
                         if "children" in node:
-                            sort_nodes(node["children"], (*parents, node["title"]))
+                            sort_nodes(node["children"], (*parents, node["source_title"]))
 
                 max_rank = max(ordering.priorities.values(), default=0) + 1
                 sort_nodes(menu_tree)
@@ -243,9 +275,10 @@ def create_app(
                     request=request,
                     name=page.template.name,
                     context={
-                        "page": page,
+                        "page": display_page,
                         "pages": navigation,
                         "menu_tree": menu_tree,
+                        "builtin_pages": resolved_pages,
                         "brand_name": settings.brand_name,
                         "brand_logo_type": settings.brand_logo_type,
                         "brand_logo": brand_logo,
@@ -263,6 +296,7 @@ def create_app(
                                 "custom.css",
                                 "webapps.js",
                                 "application_editor.js",
+                                "menu_editor.js",
                                 "datastore.js",
                             )
                         },

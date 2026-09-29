@@ -153,7 +153,7 @@ async function main() {
   await evaluate(`Array.from(document.querySelectorAll('#menu-entries article')).find(card => card.querySelector('h2').textContent === 'Full set icon').querySelector('button').click()`);
   assert.equal(await evaluate(`document.getElementById('menu-form').elements.icon.value`), fullIcon);
   assert.equal(await evaluate(`document.getElementById('icon-source').value`), 'heroicons');
-  await evaluate(`document.getElementById('reset-link').click();document.getElementById('icon-source').value='css';document.getElementById('icon-source').dispatchEvent(new Event('change'));document.getElementById('icon-custom').value='fa-solid fa-house';document.getElementById('icon-custom').dispatchEvent(new Event('input'))`);
+  await evaluate(`window.confirm=()=>true;document.getElementById('reset-link').click();document.getElementById('icon-source').value='css';document.getElementById('icon-source').dispatchEvent(new Event('change'));document.getElementById('icon-custom').value='fa-solid fa-house';document.getElementById('icon-custom').dispatchEvent(new Event('input'))`);
   assert.equal(await evaluate(`document.querySelector('#icon-preview i').className`), 'fa-solid fa-house');
   await evaluate(`(() => {const f=document.getElementById('menu-form');f.elements.title.value='CSS icon';f.elements.url.value='/docs';f.requestSubmit();})()`);
   await wait(`document.querySelector('a[aria-label="CSS icon"] i.fa-solid.fa-house')`);
@@ -161,10 +161,10 @@ async function main() {
   await evaluate(`Array.from(document.querySelectorAll('#menu-entries article')).find(card => card.querySelector('h2').textContent === 'CSS icon').querySelector('button').click()`);
   assert.equal(await evaluate(`document.getElementById('icon-source').value`), 'css');
   assert.equal(await evaluate(`document.getElementById('icon-custom').value`), 'fa-solid fa-house');
-  await evaluate(`document.getElementById('reset-link').click();document.getElementById('icon-source').value='unicode';document.getElementById('icon-source').dispatchEvent(new Event('change'));document.getElementById('icon-custom').value='★';document.getElementById('icon-custom').dispatchEvent(new Event('input'))`);
+  await evaluate(`window.confirm=()=>true;document.getElementById('reset-link').click();document.getElementById('icon-source').value='unicode';document.getElementById('icon-source').dispatchEvent(new Event('change'));document.getElementById('icon-custom').value='★';document.getElementById('icon-custom').dispatchEvent(new Event('input'))`);
   assert.equal(await evaluate(`document.getElementById('menu-form').elements.icon.value`), '★');
   assert.equal(await evaluate(`document.getElementById('icon-preview').textContent`), '★');
-  await evaluate(`document.getElementById('reset-link').click()`);
+  await evaluate(`window.confirm=()=>true;document.getElementById('reset-link').click()`);
   await wait(`document.querySelector('[data-icon="heroicons:cog-6-tooth"]')`);
   await evaluate(`document.querySelector('[data-icon="heroicons:cog-6-tooth"]').click()`);
   assert.equal(await evaluate(`document.getElementById('menu-form').elements.icon.value`), 'heroicons:cog-6-tooth');
@@ -176,14 +176,14 @@ async function main() {
   await wait(`document.getElementById('menu-entries').textContent.includes('Picked icon')`);
   await evaluate(`Array.from(document.querySelectorAll('#menu-entries article')).find(card => card.querySelector('h2').textContent === 'Picked icon').querySelector('button').click()`);
   assert.equal(await evaluate(`document.querySelector('[data-icon="heroicons:cog-6-tooth"]').getAttribute('aria-pressed')`), 'true');
-  await evaluate(`document.getElementById('reset-link').click()`);
+  await evaluate(`window.confirm=()=>true;document.getElementById('reset-link').click()`);
   assert.equal(await evaluate(`document.querySelector('[data-icon=""]').getAttribute('aria-pressed')`), 'true');
   assert.equal(await evaluate(`document.getElementById('icon-preview').textContent`), '');
   await evaluate(`(() => {const f=document.getElementById('menu-form');f.elements.title.value='Browser icon';f.elements.url.value='/docs';f.elements.icon.value='⚙';f.elements.icon_only.checked=true;f.requestSubmit();})()`);
   await wait(`document.querySelector('a[aria-label="Browser icon"]')`);
   assert.equal(await evaluate(`document.querySelector('a[aria-label="Browser icon"]').textContent.trim()`),"⚙");
   await evaluate(`window.applicationEditor.open();(() => {const f=document.getElementById('application-form');f.elements.id.value='service';f.elements.name.value='Managed service';f.elements.method.value='link';f.elements.method.dispatchEvent(new Event('change'));f.elements.url.value='https://first.test/';f.requestSubmit();})()`);
-  await wait(`document.getElementById('application-status').textContent.includes('saved in the database') && document.getElementById('menu-form').elements.application_id.value==='service'`);
+  await wait(`document.getElementById('application-status').textContent.includes('Application saved') && document.getElementById('menu-form').elements.application_id.value==='service'`);
   await evaluate(`document.getElementById('menu-form').elements.title.value='Managed service';document.getElementById('menu-form').requestSubmit()`);
   await wait(`document.querySelector('a[aria-label="Managed service"]') || document.querySelector('nav').textContent.includes('Managed service')`);
   assert.equal((await (await fetch(origin+'/api/v1/menu')).json()).find(item=>item.title==='Managed service').application_id, 'service');
@@ -243,7 +243,7 @@ async function main() {
   await navigate("/settings/menu?application=service", "document.getElementById('application-editor')?.open && document.getElementById('application-form').elements.id.value==='service'");
   assert.equal(await evaluate(`document.getElementById('save-link').textContent`), 'Save changes');
   await evaluate(`document.getElementById('application-form').elements.url.value='https://changed.test/';document.getElementById('application-form').requestSubmit()`);
-  await wait(`document.getElementById('application-status').textContent.includes('saved in the database')`);
+  await wait(`document.getElementById('application-status').textContent.includes('Application saved')`);
   assert.equal((await (await fetch(origin+'/api/v1/menu')).json()).find(item=>item.application_id==='service').url, 'https://changed.test/');
   console.log("PASS application configuration from menu entry without duplicating navigation");
   await navigate("/webapps", "document.querySelector('#app-cards article')");

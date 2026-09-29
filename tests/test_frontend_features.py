@@ -567,3 +567,142 @@ def test_brand_local_file_embedding(feature_client: TestClient, tmp_path: Path) 
     logo.unlink()
     with pytest.raises(ValueError, match="Could not read brand image"):
         create_app(settings, Queue())
+
+
+def test_builtin_page_overrides(feature_client: TestClient) -> None:
+    client = feature_client
+    base = "/api/v1/menu/pages"
+    defaults = next(page for page in client.get(base).json() if page["path"] == "/notes")
+    assert defaults["title"] == "Notes"
+    assert not defaults["overridden"]
+    payload = {"title": "My notebook", "icon": "hi:24o-pencil", "icon_only": True}
+    assert client.put(base, params={"path": "/notes"}, json=payload).status_code == 200
+    entry = next(page for page in client.get(base).json() if page["path"] == "/notes")
+    assert entry["overridden"] and entry["title"] == "My notebook"
+    assert entry["default_title"] == "Notes"
+    html = client.get("/notes").text
+    assert 'aria-label="My notebook"' in html
+    assert "/static/heroicons.svg#24o-pencil" in html
+    assert "My notebook</title>" in html
+    stored = client.get("/api/v1/datastore/item", params={
+        "namespace": "navigation.overrides", "key": "/notes"
+    }).json()["value"]
+    assert stored == payload
+    settings = client.app.state.container.settings
+    values = settings.model_dump()
+    disabled = Settings(_env_file=None, **{**values, "modules": ()})
+    with TestClient(create_app(disabled, Queue())) as other:
+        assert all(page["path"] != "/notes" for page in other.get(base).json())
+        assert other.put(base, params={"path": "/notes"}, json=payload).status_code == 404
+    with TestClient(create_app(settings, Queue())) as restarted:
+        assert 'aria-label="My notebook"' in restarted.get("/").text
+    assert client.delete(base, params={"path": "/notes"}).status_code == 204
+    assert 'aria-label="Notes"' in client.get("/").text
+    assert client.get("/api/v1/datastore/item", params={
+        "namespace": "navigation.overrides", "key": "/notes"
+    }).status_code == 404
+
+
+def test_builtin_override_validation_and_isolation(feature_client: TestClient) -> None:
+    client = feature_client
+    base = "/api/v1/menu/pages"
+    params = {"path": "/notes"}
+    for payload in [
+        {"title": " "}, {"title": "x", "icon_only": True},
+        {"title": "x", "url": "/elsewhere"}, {"title": "x", "icon": "x" * 33},
+    ]:
+        assert client.put(base, params=params, json=payload).status_code == 422
+    assert client.put(base, params={"path": "/unknown"}, json={"title": "x"}).status_code == 404
+    assert client.put(base, params=params, json={"title": "x"}, headers={
+        "origin": "https://foreign.example"
+    }).status_code == 403
+    assert client.delete(base, params=params, headers={
+        "sec-fetch-site": "cross-site"
+    }).status_code == 403
+    link = client.post("/api/v1/menu", json={
+        "title": "Custom notes link", "url": "/notes", "embedded": False
+    }).json()
+    assert client.put(base, params=params, json={"title": "Renamed"}).status_code == 200
+    html = client.get("/").text
+    assert 'aria-label="Custom notes link"' in html
+    assert 'aria-label="Renamed"' in html
+    assert next(row for row in client.get("/api/v1/menu").json()
+                if row["id"] == link["id"])["title"] == "Custom notes link"
+    # Invalid generic DataStore edits fall back to the module's defaults.
+    assert client.post("/api/v1/datastore/item", json={
+        "namespace": "navigation.overrides", "key": "/notes", "value": ["invalid"]
+    }).status_code == 200
+    assert 'aria-label="Notes"' in client.get("/").text
+
+
+def test_menu_group_overrides_keep_identity_and_children(feature_client: TestClient) -> None:
+    client = feature_client
+    base = "/api/v1/menu/pages"
+    link = client.post("/api/v1/menu", json={
+        "title": "Example", "url": "/health", "group": "Apps / Tools"
+    }).json()
+    entries = {entry["path"]: entry for entry in client.get(base).json()}
+    assert {"group:Apps", "group:Apps / Tools", "group:Taskmanager"} <= entries.keys()
+    for path, title in [("group:Apps", "Applications"), ("group:Apps / Tools", "Utilities"),
+                        ("group:Taskmanager", "Jobs")]:
+        assert client.put(base, params={"path": path}, json={
+            "title": title, "icon": "⚙", "icon_only": False
+        }).status_code == 200
+    page = client.get("/settings/menu")
+    assert 'data-page-path="group:Apps / Tools"' in page.text
+    assert 'aria-label="Applications"' in page.text
+    assert 'aria-label="Utilities"' in page.text
+    assert 'aria-label="Jobs"' in page.text
+    assert 'data-order-key="Apps / Tools"' in page.text
+    assert 'data-order-key="Taskmanager"' in page.text
+    assert 'aria-label="Example tasks"' in page.text
+    assert next(row for row in client.get("/api/v1/menu").json()
+                if row["id"] == link["id"])["group"] == "Apps / Tools"
+    assert client.delete(base, params={"path": "group:Apps"}).status_code == 204
+    assert 'aria-label="Apps"' in client.get("/").text
+    assert client.put(base, params={"path": "group:Missing"}, json={
+        "title": "Unknown"
+    }).status_code == 404
+
+
+def test_navigation_icon_defaults_and_reset(feature_client: TestClient) -> None:
+    client = feature_client
+    for key, icon in [
+        ("/notes", "heroicons:home"), ("group:Taskmanager", "heroicons:code-bracket")
+    ]:
+        assert client.post("/api/v1/datastore/item", json={
+            "namespace": "navigation.defaults", "key": key, "value": {"icon": icon}
+        }).status_code == 200
+    entries = {entry["path"]: entry for entry in client.get("/api/v1/menu/pages").json()}
+    assert entries["/notes"]["default_icon"] == "heroicons:home"
+    assert entries["group:Taskmanager"]["icon"] == "heroicons:code-bracket"
+    html = client.get("/").text
+    assert "/static/heroicons.svg#home" in html
+    assert "/static/heroicons.svg#code-bracket" in html
+    params = {"path": "/notes"}
+    assert client.put("/api/v1/menu/pages", params=params, json={
+        "title": "Notebook", "icon": "★"
+    }).status_code == 200
+    assert next(entry for entry in client.get("/api/v1/menu/pages").json()
+                if entry["path"] == "/notes")["icon"] == "★"
+    assert client.delete("/api/v1/menu/pages", params=params).status_code == 204
+    assert next(entry for entry in client.get("/api/v1/menu/pages").json()
+                if entry["path"] == "/notes")["icon"] == "heroicons:home"
+    # Automatic icon keeps the stored default while allowing a name override.
+    assert client.put("/api/v1/menu/pages", params=params, json={
+        "title": "Notebook", "icon": None
+    }).status_code == 200
+    assert next(entry for entry in client.get("/api/v1/menu/pages").json()
+                if entry["path"] == "/notes")["icon"] == "heroicons:home"
+
+
+def test_module_icon_default_and_generic_fallback() -> None:
+    from app.api.fastapi.navigation import override_page
+    from app.modules.registry import FrontendPage
+
+    page = FrontendPage("Extension", "/extension", Path("extension.html"), icon="★")
+    assert override_page(page, {}).icon == "★"
+    assert override_page(page, {}, {"/extension": "✓"}).icon == "✓"
+    assert override_page(FrontendPage("Other", "/other", Path("other.html")), {}).icon == (
+        "heroicons:link"
+    )

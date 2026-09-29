@@ -71,3 +71,46 @@ def test_payload_migration_preserves_legacy_task_history(
             assert connection.scalar(text("SELECT count(*) FROM task_records")) == 1
     finally:
         engine.dispose()
+
+
+def test_navigation_defaults_preserve_configuration(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import json
+
+    path = tmp_path / "navigation.db"
+    monkeypatch.setenv("DATABASE_URL", f"sqlite+aiosqlite:///{path}")
+    config = Config("alembic.ini")
+    command.upgrade(config, "0011_datastore")
+    engine = create_engine(f"sqlite:///{path}")
+    try:
+        with engine.begin() as connection:
+            for namespace in ["navigation.defaults", "navigation.overrides"]:
+                connection.execute(text("INSERT INTO datastore_namespaces(name) VALUES (:name)"),
+                                   {"name": namespace})
+            for namespace, value in [
+                ("navigation.defaults", {"icon": "★"}),
+                ("navigation.overrides", {"title": "Start", "icon": "✓", "icon_only": False}),
+            ]:
+                connection.execute(text(
+                    "INSERT INTO datastore_items(namespace, key, value) VALUES (:ns, '/', :value)"
+                ), {"ns": namespace, "value": json.dumps(value)})
+        command.upgrade(config, "head")
+        query = text("SELECT key, value FROM datastore_items WHERE namespace=:ns")
+        with engine.connect() as connection:
+            defaults = {key: json.loads(value) for key, value in connection.execute(
+                query, {"ns": "navigation.defaults"}
+            )}
+            assert defaults["/"] == {"icon": "★"}
+            assert defaults["/tasks/history"] == {"icon": "heroicons:queue-list"}
+            assert defaults["group:Apps"] == {"icon": "▦"}
+            assert json.loads(connection.execute(query, {"ns": "navigation.overrides"})
+                              .one().value)["title"] == "Start"
+        command.downgrade(config, "0011_datastore")
+        command.upgrade(config, "head")
+        with engine.connect() as connection:
+            assert {key: json.loads(value) for key, value in connection.execute(
+                query, {"ns": "navigation.defaults"}
+            )} == defaults
+    finally:
+        engine.dispose()

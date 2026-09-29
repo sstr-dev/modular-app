@@ -311,3 +311,19 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 @media (width < 64rem) {
   .navbar-brand { flex-shrink: 1; max-width: calc(100% - 144px); }
 }
+
+.menu-editor-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 24px 0; border-bottom: 1px solid var(--line); padding-bottom: 12px; }
+.menu-editor-tabs button { border: 1px solid var(--line); padding: 10px 18px; border-radius: 8px; }
+.menu-editor-tabs button[aria-selected="true"] { background: var(--brand-soft); color: var(--brand); border-color: var(--brand); }
+.menu-editor-panel[hidden] { display: none; }
+.menu-icon-details { border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+.menu-icon-details summary { cursor: pointer; font-weight: 600; }
+.menu-icon-details[open] summary { margin-bottom: 16px; }
+
+.menu-entry-picker { border: 1px solid var(--muted); border-radius: 8px; background: var(--canvas); }
+.menu-entry-picker summary { cursor: pointer; padding: 12px; }
+.menu-page-options { border-top: 1px solid var(--line); padding: 8px; max-height: 22rem; overflow-y: auto; }
+.menu-page-options button { display: block; width: 100%; padding: 10px 12px; text-align: left; border-radius: 6px; overflow-wrap: anywhere; }
+.menu-page-options button:hover, .menu-page-options button[aria-pressed="true"] { background: var(--brand-soft); color: var(--brand); }
+.menu-page-options button:disabled { opacity: .5; cursor: wait; }
+.menu-page-children { margin-left: 16px; padding-left: 8px; border-left: 1px solid var(--line); }

@@ -1,11 +1,12 @@
 """Validated navigation CRUD and shared database access for server-rendered menus."""
 
-from typing import Literal
+from dataclasses import replace
+from typing import Literal, cast
 from urllib.parse import urlsplit
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database.applications import ApplicationRecord
 from app.core.database.menu import MenuLink, MenuOrdering
 from app.core.lifecycle.container import get_container
+from app.modules.registry import FrontendPage
 
 
 class LinkInput(BaseModel):
@@ -146,9 +148,144 @@ async def get_ordering(request: Request) -> OrderingInput:
     )
 
 
+OVERRIDE_NAMESPACE = "navigation.overrides"
+DEFAULT_NAMESPACE = "navigation.defaults"
+
+
+class PageOverride(BaseModel):
+    """Presentation only; paths and module ownership remain defined in code."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    title: str = Field(min_length=1, max_length=100)
+    icon: str | None = Field(default=None, max_length=32)
+    icon_only: bool = False
+
+    @model_validator(mode="after")
+    def validate_icon(self) -> PageOverride:
+        if self.icon_only and not self.icon:
+            raise ValueError("Icon-only entries require a symbol")
+        return self
+
+
+class BuiltinPageResponse(PageOverride):
+    path: str
+    default_title: str
+    default_icon: str | None
+    default_icon_only: bool
+    overridden: bool
+
+
+def builtin_pages(request: Request) -> tuple[FrontendPage, ...]:
+    return cast(tuple[FrontendPage, ...], request.app.state.frontend_pages)
+
+
+async def get_page_overrides(request: Request) -> dict[str, PageOverride]:
+    try:
+        values = await get_container(request.app).datastore.get_namespace(OVERRIDE_NAMESPACE)
+    except SQLAlchemyError as error:
+        raise HTTPException(503, "Menu overrides unavailable; check migrations") from error
+    overrides = {}
+    for path, value in values.items():
+        try:
+            overrides[path] = PageOverride.model_validate(value)
+        except ValidationError:
+            # Generic DataStore edits must not make the navigation inaccessible.
+            continue
+    return overrides
+
+
+class IconDefault(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    icon: str = Field(min_length=1, max_length=32)
+
+
+async def get_icon_defaults(request: Request) -> dict[str, str]:
+    try:
+        values = await get_container(request.app).datastore.get_namespace(DEFAULT_NAMESPACE)
+    except SQLAlchemyError as error:
+        raise HTTPException(503, "Navigation defaults unavailable; check migrations") from error
+    defaults = {}
+    for path, value in values.items():
+        try:
+            defaults[path] = IconDefault.model_validate(value).icon
+        except ValidationError:
+            continue
+    return defaults
+
+
+def override_page(
+    page: FrontendPage, overrides: dict[str, PageOverride], defaults: dict[str, str] | None = None
+) -> FrontendPage:
+    """Resolve user override, stored default, module declaration, then generic icon."""
+    icon = (defaults or {}).get(page.path) or page.icon or "heroicons:link"
+    override = overrides.get(page.path)
+    if override:
+        return replace(page, **{**override.model_dump(), "icon": override.icon or icon})
+    return replace(page, icon=icon)
+
+
+async def editable_pages(request: Request) -> tuple[FrontendPage, ...]:
+    """Include groups, addressed by their original full path rather than display names."""
+    pages = builtin_pages(request)
+    grouped = list(pages)
+    for link in await list_links(request):
+        if link.enabled and (not link.application_id or "webapps" in request.app.state.modules):
+            grouped.append(FrontendPage(link.title, link.url, pages[0].template,
+                                        group=link.group, icon=link.icon))
+    groups: dict[str, FrontendPage] = {}
+    for page in grouped:
+        parents: list[str] = []
+        for title in (part.strip() for part in (page.group or "").split("/")):
+            if not title:
+                continue
+            parents.append(title)
+            key = "group:" + " / ".join(parents)
+            groups.setdefault(key, replace(page, title=title, path=key, group=None,
+                                           icon=None, icon_only=False))
+    return (*pages, *groups.values())
+
+
+async def require_builtin_page(request: Request, path: str) -> None:
+    if not any(page.path == path for page in await editable_pages(request)):
+        raise HTTPException(404, "Page or menu group not found")
+
+
 def create_router() -> APIRouter:
     """Expose explicit editor operations, not generic database access."""
     router = APIRouter(prefix="/api/v1/menu", tags=["navigation"])
+
+    @router.get("/pages", response_model=list[BuiltinPageResponse])
+    async def read_pages(request: Request) -> list[BuiltinPageResponse]:
+        overrides = await get_page_overrides(request)
+        defaults = await get_icon_defaults(request)
+        return [BuiltinPageResponse(
+            path=page.path, title=effective.title, icon=effective.icon,
+            icon_only=effective.icon_only, default_title=page.title,
+            default_icon=override_page(page, {}, defaults).icon, default_icon_only=page.icon_only,
+            overridden=page.path in overrides,
+        ) for page in await editable_pages(request)
+            for effective in [override_page(page, overrides, defaults)]]
+
+    @router.put("/pages", response_model=PageOverride)
+    async def save_page(path: str, payload: PageOverride, request: Request) -> PageOverride:
+        check_write_origin(request)
+        await require_builtin_page(request, path)
+        try:
+            await get_container(request.app).datastore.set_item(
+                OVERRIDE_NAMESPACE, path, payload.model_dump(mode="json")
+            )
+        except SQLAlchemyError as error:
+            raise HTTPException(503, "Could not save menu override; check migrations") from error
+        return payload
+
+    @router.delete("/pages", status_code=204)
+    async def reset_page(path: str, request: Request) -> None:
+        check_write_origin(request)
+        await require_builtin_page(request, path)
+        try:
+            await get_container(request.app).datastore.delete_item(OVERRIDE_NAMESPACE, path)
+        except SQLAlchemyError as error:
+            raise HTTPException(503, "Could not reset menu override; check migrations") from error
 
     @router.get("/ordering", response_model=OrderingInput)
     async def read_ordering(request: Request) -> OrderingInput:
