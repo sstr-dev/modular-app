@@ -15,6 +15,7 @@ more detail.
 | Docker/Podman targets, partial builds and deployment | [Containers](containers.md) |
 | App configuration, workspace, themes, installation and data import | [Web apps](webapps.md) |
 | Dashboard, modular pages, menu editor and module ownership | [Modules](modules.md) |
+| External modules, Docker/Kubernetes mounts and Python import paths | [External modules](modules.md#external-modules-in-docker-and-kubernetes) |
 | Implementing a module and its adapters | [Adding a module](adding-a-module.md) |
 | Declaring/submitting tasks, tracking, progress and retries | [Celery tasks](celery.md) |
 | Worker discovery, leases, filters and stored metadata | [Workers](workers.md) |

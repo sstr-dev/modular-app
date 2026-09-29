@@ -15,8 +15,89 @@ Optional Celery application contexts also construct an application per task. A r
 Duplicate paths/names, invalid import paths, missing factories and invalid descriptors
 fail startup. Import/factory exceptions remain visible. Module paths are trusted operator
 configuration and execute installed Python code. They are never accepted from HTTP clients.
-External modules must be installed in the environment or packaged into the image first;
-the loader does not download plugins.
+External modules must be installed as Python packages or mounted into a Python search
+directory. The loader does not download modules or install their dependencies.
+
+## External modules in Docker and Kubernetes
+
+External modules use the same `create_module(role)` contract as built-in modules.
+Mounting files makes them available to the container; Python must also be able to import
+their packages. Use distinct top-level package names rather than mounting over the
+application's installed `app` package.
+
+### Search paths and module paths
+
+These settings have different purposes:
+
+| Setting | Contains | Multiple values |
+| --- | --- | --- |
+| `PYTHONPATH` | Container directories containing Python packages | Colon-separated on Linux |
+| `APP_MODULES` | Import paths exporting `create_module(role)` | JSON array |
+| `SCHEMA_MODULES` | Import paths of all modules owning database models | JSON array |
+
+For packages at `/extensions/company_reports/module.py` and
+`/extensions/company_audit/module.py`, set `PYTHONPATH=/extensions`. Each package should
+also contain an `__init__.py`. Their entry-point paths are `company_reports.module` and
+`company_audit.module`. One search directory can contain any number of modules.
+
+If packages are mounted in separate directories, use a value such as
+`PYTHONPATH=/extensions:/vendor-modules`. Paths refer to directories **inside the container**,
+not host directories. For a package using a `src` layout, add its `src` directory instead.
+Installed packages already on Python's search path do not need `PYTHONPATH`.
+
+Add external entry points to `APP_MODULES`, preserving the built-in modules you need.
+For example, a value retaining tasks, webapps and notes is
+`["app.modules.tasks.module","app.modules.webapps.module","app.modules.notes.module","company_reports.module","company_audit.module"]`.
+Setting this variable replaces the configured list; it does not append to it.
+
+### Docker / Compose
+
+Bind-mount the host directory containing the module packages into `/extensions`, preferably
+read-only. In a Compose service, this corresponds to a volume entry such as
+`./external-modules:/extensions:ro`. Set `PYTHONPATH=/extensions` and the desired
+`APP_MODULES` JSON string in that service's environment.
+
+For this repository's `compose.app.yml`, add these settings through a Compose override
+file or adapt the service definitions. Apply the mount and environment to `api`, `worker`,
+and any enabled `worker-routing` or `flask` services that load the external modules.
+Give the `migrate` service the same code when an external module is in `SCHEMA_MODULES`.
+A module configured in a process must be importable there, even if its factory returns
+an empty descriptor for that process's role.
+
+The runtime user in the provided image has UID 10001. Mounted package directories and
+files must be readable by that user. Keep writable application data in a separate volume.
+
+### Kubernetes
+
+Mount a volume containing the same package layout into `/extensions` using the container's
+`volumeMounts`, with `readOnly: true`. Supply `PYTHONPATH`, `APP_MODULES`, and, where needed,
+`SCHEMA_MODULES` as environment variables in the Pod template. Environment values are
+strings; `APP_MODULES` and `SCHEMA_MODULES` must contain JSON arrays.
+
+Declare the corresponding volume under the Pod's `volumes`. A PVC or an init container
+populating an `emptyDir` can provide the module files. An `emptyDir` starts empty; mounting
+it alone does not supply code. Ensure that every replica receives the same module version.
+
+Repeat the configuration in separate API/worker Deployments and in the migration Job as
+needed. Complete the migration Job before starting processes that use new tables.
+After changing module code or configuration, roll out the affected workloads: this
+application loads modules at process startup, not when mounted files change.
+
+### Dependencies, data and frontend files
+
+A mount does not install Python dependencies. Include required libraries in the images
+used by the relevant services. Keep module and application versions compatible.
+
+Modules using only the [DataStore](datastore.md) do not need their own tables or migrations.
+For modules with models, add their paths to `SCHEMA_MODULES` and register the models in
+their descriptors. External Alembic revision files are **not automatically discovered**:
+include reviewed revisions in the application's migration directory or explicitly configure
+Alembic revision locations. Merely mounting a module does not apply its schema changes.
+
+Module-owned templates can live alongside the mounted code and be registered using
+`FrontendPage`. Static JavaScript, CSS and images need explicit routes or web-server
+configuration; the existing `/static` directory does not automatically include external
+module assets. New Tailwind utility classes may also require rebuilding the stylesheet.
 
 ## API and worker hooks
 
