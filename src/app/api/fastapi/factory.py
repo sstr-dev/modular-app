@@ -16,6 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
+from app.api.fastapi.datastore import create_router as datastore_router
 from app.api.fastapi.navigation import OrderingInput, get_ordering, list_links
 from app.api.fastapi.navigation import create_router as navigation_router
 from app.api.fastapi.workers import create_router as workers_router
@@ -98,6 +99,7 @@ def create_app(
     register_modules(application, modules)
     application.include_router(websocket_router())
     application.include_router(workers_router())
+    application.include_router(datastore_router())
     if settings.mount_flask:
         application.mount("/legacy", WSGIMiddleware(create_flask_app(settings)))  # type: ignore[arg-type]
     frontend = Path(__file__).resolve().parents[2] / "frontend"
@@ -151,6 +153,9 @@ def create_app(
         pages = (
             FrontendPage("Dashboard", "/", frontend / "modules/dashboard/home.html"),
             *(page for module in modules for page in module.frontend_pages),
+            FrontendPage(
+                "DataStore", "/tools/datastore", frontend / "modules/datastore/editor.html"
+            ),
             FrontendPage("API", "/tools/docs", frame_template, frame_url="/docs"),
             FrontendPage("Menu editor", "/settings/menu", frontend / "modules/menu/editor.html"),
         )
@@ -258,6 +263,7 @@ def create_app(
                                 "custom.css",
                                 "webapps.js",
                                 "application_editor.js",
+                                "datastore.js",
                             )
                         },
                     },

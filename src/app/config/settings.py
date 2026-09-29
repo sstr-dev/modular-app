@@ -51,7 +51,9 @@ class Settings(BaseSettings):
     flask_proxy_prefix: bool = False
     auto_migrate: bool = False
     modules: tuple[str, ...] = Field(
-        default=("app.modules.tasks.module", "app.modules.webapps.module"),
+        default=(
+            "app.modules.tasks.module", "app.modules.webapps.module", "app.modules.notes.module"
+        ),
         validation_alias="APP_MODULES",
     )
     schema_modules: tuple[str, ...] = ("app.modules.tasks.module",)

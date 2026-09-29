@@ -59,6 +59,54 @@ migration can be undone with `alembic downgrade -1`; backups remain necessary fo
 removed data. Existing revisions must not be rewritten after deployment. Inspect individual
 changes in the [migration files](../migrations/versions/).
 
+## Transfer between PostgreSQL and SQLite
+
+Run `.venv/bin/python scripts/transfer_database.py --source SOURCE_URL --target TARGET_URL`
+from the project root. Ordinary `sqlite:///...` and `postgresql://...` URLs and their
+async-driver forms are accepted. Alternatively, provide `SOURCE_DATABASE_URL` and
+`TARGET_DATABASE_URL` through the environment to keep credentials out of command arguments.
+If neither `--target` nor `TARGET_DATABASE_URL` is supplied, the target is read from
+`Settings().database_url` (`DATABASE_URL` / `.env`). An explicit `--target` takes precedence.
+`--batch-size` controls rows per batch (default 500, maximum 1000).
+
+The source must already be at this checkout's Alembic head. In the default full-transfer mode,
+the target PostgreSQL database
+must exist and contain no tables; a target SQLite file and its parent directory are created
+when needed. In full-transfer mode, existing target tables are refused, including empty application tables.
+The script creates the target schema and copies all registered core/module tables plus the
+Alembic revision in foreign-key order. Keep `SCHEMA_MODULES` complete; unknown tables,
+missing columns and views cause a refusal. Custom SQL schemas are unsupported.
+
+### Import into an Alembic-prepared target
+
+Configure the target in `DATABASE_URL`, run `./scripts/migrate.sh upgrade head` against it,
+then run `.venv/bin/python scripts/transfer_database.py --source SOURCE_URL --data-only`.
+Both databases must match the registered schema and be at Alembic head. This mode preserves
+target tables and the Alembic revision and inserts only application data.
+
+The default requires all application tables to be empty. Since Alembic creates seed data,
+a freshly migrated target normally needs the additional **`--replace-data`** flag. This
+explicitly deletes **all existing target application rows**, including seed data, before
+copying the source. It is a replacement, not a merge; take a backup if the target has useful
+data. Deletion and import run in one transaction; failure restores the previous target rows.
+`--replace-data` is only accepted together with `--data-only`. PostgreSQL target tables are
+locked during the import; keep application processes stopped throughout the cutover.
+
+The transfer reads a consistent source snapshot, preserves UUIDs, JSON, SQL/JSON nulls,
+booleans and timestamps, checks row counts, and advances PostgreSQL primary-key sequences.
+Timezone-aware SQLite timestamps are interpreted as UTC, matching application storage.
+All target schema/data changes commit together; failures roll back the transfer. A newly
+created SQLite file/directory may remain empty after failure. The source is read-only.
+
+Stop application writers before the final transfer so later changes are not missed. After
+success, change `DATABASE_URL` and restart the application. This copies database contents
+only: installed webapp files, Redis/Valkey data and external resources are not transferred.
+Neither the application's configuration nor the source database is modified by the script.
+
+For integration tests, set `TEST_TRANSFER_POSTGRES_URL` to an **empty disposable** PostgreSQL
+database and run `pytest tests/test_database_transfer.py`. The test creates application
+schema and test data there; do not point it at an application database.
+
 ## Task tracking backend
 
 `TASK_TRACKING_BACKEND=redis` is the default and avoids SQL for task operations.

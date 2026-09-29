@@ -1,0 +1,116 @@
+{% extends "index.html" %}
+{% block content %}
+<h1 class="text-3xl font-semibold text-white">Notes</h1>
+<p class="mt-3 text-slate-400">Keep your notes together with titles, text and tags.</p>
+<p id="notes-status" role="status" class="mt-3 text-slate-400"></p>
+<div id="notes-app" class="my-8 grid gap-4 lg:grid-cols-2">
+  <section class="rounded-xl border border-slate-800 p-4" aria-label="Notes list">
+    <button id="notes-new" type="button" class="rounded-lg border border-slate-700 px-4 py-3">New note</button>
+    <label class="mt-3 block">Search <input id="notes-search" type="search" class="w-full rounded-lg p-4" placeholder="Title, text or tag"></label>
+    <ul id="notes-list" class="mt-3 grid list-none gap-4"></ul>
+  </section>
+  <form id="notes-form" class="grid gap-4 rounded-xl border border-slate-800 p-4">
+    <h2 id="notes-heading" class="text-lg font-semibold">New note</h2>
+    <label>Title <input id="notes-title" required maxlength="200" class="w-full rounded-lg p-4"></label>
+    <label>Text <textarea id="notes-text" rows="12" maxlength="100000" class="w-full rounded-lg p-4"></textarea></label>
+    <label>Tags (comma-separated) <input id="notes-tags" class="w-full rounded-lg p-4"></label>
+    <p id="notes-updated" class="text-sm text-slate-400"></p>
+    <button type="submit" class="rounded-lg border border-slate-700 px-4 py-3">Save note</button>
+    <button id="notes-delete" type="button" hidden class="rounded-lg border border-slate-700 px-4 py-3">Delete note</button>
+  </form>
+</div>
+<script>
+(() => {
+  const el = id => document.getElementById(id);
+  const form = el('notes-form');
+  const title = el('notes-title');
+  const text = el('notes-text');
+  const tags = el('notes-tags');
+  const status = el('notes-status');
+  let notes = [], selected = null, dirty = false, busy = false;
+  async function request(path = '', options) {
+    const response = await fetch('/api/v1/notes' + path, options);
+    if (response.status === 204) return;
+    const data = await response.json();
+    if (!response.ok) {
+      const detail = Array.isArray(data.detail)
+        ? data.detail.map(item => item.msg).join('; ') : data.detail;
+      throw new Error(detail || `Request failed (${response.status})`);
+    }
+    return data;
+  }
+  async function run(action) {
+    if (busy) return;
+    busy = true;
+    el('notes-app').querySelectorAll('button, input, textarea').forEach(node => { node.disabled = true; });
+    status.textContent = 'Loading…';
+    try { await action(); status.textContent = 'Ready'; }
+    catch (error) { status.textContent = error.message; }
+    finally {
+      busy = false;
+      el('notes-app').querySelectorAll('button, input, textarea').forEach(node => { node.disabled = false; });
+    }
+  }
+  function mayDiscard() { return !dirty || confirm('Discard unsaved changes?'); }
+  function show(note) {
+    selected = note?.id || null;
+    title.value = note?.title || '';
+    text.value = note?.text || '';
+    tags.value = (note?.tags || []).join(', ');
+    el('notes-heading').textContent = selected ? 'Edit note' : 'New note';
+    el('notes-updated').textContent = note ? `Updated: ${new Date(note.updated_at).toLocaleString()}` : '';
+    el('notes-delete').hidden = !selected;
+    dirty = false;
+    render();
+  }
+  function render() {
+    const query = el('notes-search').value.toLocaleLowerCase();
+    const filtered = notes.filter(note => [note.title, note.text, ...note.tags].join(' ').toLocaleLowerCase().includes(query));
+    const list = el('notes-list');
+    list.replaceChildren();
+    for (const note of filtered) {
+      const item = document.createElement('li');
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'w-full rounded-lg border border-slate-700 p-4';
+      button.textContent = note.title + (note.tags.length ? ` · ${note.tags.join(', ')}` : '');
+      button.setAttribute('aria-pressed', String(note.id === selected));
+      button.addEventListener('click', () => {
+        if (busy || !mayDiscard()) return;
+        run(async () => show(await request('/' + note.id)));
+      });
+      item.append(button); list.append(item);
+    }
+    if (!filtered.length) {
+      const item = document.createElement('li');
+      item.textContent = notes.length ? 'No matching notes.' : 'No notes yet. Create your first note.';
+      list.append(item);
+    }
+  }
+  async function refresh() { notes = await request(); render(); }
+  form.addEventListener('input', () => { dirty = true; });
+  el('notes-search').addEventListener('input', render);
+  el('notes-new').addEventListener('click', () => {
+    if (!busy && mayDiscard()) { show(null); title.focus(); }
+  });
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    run(async () => {
+      const note = await request(selected ? '/' + selected : '', {
+        method: selected ? 'PUT' : 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({title: title.value, text: text.value, tags: tags.value.split(',').map(tag => tag.trim()).filter(Boolean)})
+      });
+      show(note); await refresh();
+    });
+  });
+  el('notes-delete').addEventListener('click', () => {
+    if (!selected || busy || !confirm(`Delete note "${title.value}"? Unsaved changes will also be discarded.`)) return;
+    run(async () => { await request('/' + selected, {method: 'DELETE'}); show(null); await refresh(); });
+  });
+  window.addEventListener('beforeunload', event => {
+    if (dirty) { event.preventDefault(); event.returnValue = ''; }
+  });
+  run(refresh);
+})();
+</script>
+{% endblock %}

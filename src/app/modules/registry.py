@@ -14,6 +14,7 @@ from sqlalchemy import MetaData
 from app.config.settings import Settings
 from app.core.database.applications import ApplicationRecord
 from app.core.database.base import Base
+from app.core.database.datastore import Namespace, NamespaceItem
 from app.core.database.menu import MenuLink, MenuOrdering
 from app.core.workers.history import WorkerRecord
 
@@ -102,7 +103,8 @@ class DatabaseRegistry:
         navigation = Module(
             name="core.navigation", models=(ApplicationRecord, MenuLink, MenuOrdering)
         )
-        for module in (core, navigation, *modules):
+        datastore = Module(name="core.datastore", models=(Namespace, NamespaceItem))
+        for module in (core, navigation, datastore, *modules):
             for model in module.models:
                 if model.metadata is not Base.metadata:
                     raise ValueError(f"Model {model.__name__} must use the shared Base")
