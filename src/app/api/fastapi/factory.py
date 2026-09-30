@@ -21,6 +21,7 @@ from pydantic import BaseModel
 from app.api.fastapi.auth import AuthMiddleware
 from app.api.fastapi.auth import create_router as auth_router
 from app.api.fastapi.datastore import create_router as datastore_router
+from app.api.fastapi.docs import configure_auth_docs
 from app.api.fastapi.navigation import (
     OrderingInput,
     get_icon_defaults,
@@ -109,8 +110,12 @@ def create_app(
             if celery:
                 celery.close()
 
-    application = FastAPI(title="Modular App", version="0.1.0", lifespan=lifespan)
+    application = FastAPI(
+        title="Modular App", version="0.1.0", lifespan=lifespan,
+        docs_url=None if settings.auth_enabled else "/docs",
+    )
     if settings.auth_enabled:
+        configure_auth_docs(application)
         application.add_middleware(AuthMiddleware, settings=settings)
         application.include_router(auth_router(settings))
 

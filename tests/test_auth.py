@@ -82,6 +82,37 @@ def user(client: TestClient, roles: list[str], username: str = "reader") -> str:
     return response.json()["id"]
 
 
+def test_swagger_authentication(secured: TestClient) -> None:
+    assert secured.get("/docs").status_code == 401
+    login(secured)
+    page = secured.get("/docs")
+    assert page.status_code == 200
+    assert '/docs/csrf.js' in page.text
+    assert page.text.index('/docs/csrf.js') < page.text.index('SwaggerUIBundle')
+    script = secured.get("/docs/csrf.js")
+    assert script.status_code == 200
+    assert 'X-CSRF-Token' in script.text
+    schema = secured.get("/openapi.json").json()
+    schemes = schema["components"]["securitySchemes"]
+    assert schemes["BearerAuth"]["scheme"] == "bearer"
+    assert schemes["SessionAuth"]["name"] == "app_session"
+    paths = schema["paths"]
+    assert paths["/health"]["get"]["security"] == []
+    assert paths["/api/v1/auth/login"]["post"]["security"] == []
+    assert paths["/api/v1/auth/keys"]["post"]["security"] == [{"SessionAuth": []}]
+    assert paths["/api/v1/notes"]["get"]["security"] == [
+        {"SessionAuth": []}, {"BearerAuth": []},
+    ]
+    assert secured.get("/openapi.json").json() == schema
+    token = secured.post(
+        "/api/v1/auth/keys", headers=ORIGIN,
+        json={"name": "Swagger", "scopes": ["module:notes:read"]},
+    ).json()["token"]
+    assert secured.get(
+        "/api/v1/notes", headers={"Authorization": f"Bearer {token}"},
+    ).status_code == 200
+
+
 def test_login_csrf_logout_and_closed_defaults(secured: TestClient) -> None:
     assert secured.get("/health").status_code == 200
     assert secured.get("/api/v1/notes").status_code == 401

@@ -104,6 +104,21 @@ Module forms may still show editing controls to read-only users; writes return H
 Task live events require `module:tasks:read`. Reconnecting clients still refresh over HTTP;
 this feature does not replace the existing Valkey/WebSocket event transport.
 
+## Interactive API documentation
+
+With authentication enabled, `/docs`, `/redoc` and `/openapi.json` require
+`auth:manage`. Sign in at `/login` before opening Swagger UI at `/docs`.
+Swagger uses your session cookie and automatically supplies the CSRF token for
+writes. This also works when the frontend is disabled, after establishing a
+session through `POST /api/v1/auth/login` with the matching `Origin` header.
+
+To test an API key, select **Authorize → BearerAuth** and enter the token alone.
+The key's scopes and current role permissions apply. Account endpoints under
+`/api/v1/auth/` require a session; clear BearerAuth before using them.
+SessionAuth describes the automatically sent HttpOnly cookie; do not paste a
+cookie into Authorize. ReDoc documents these methods but has no interactive
+request console. OIDC sign-in is not implemented.
+
 ## Sessions and API keys
 
 Browser login creates an opaque, HttpOnly, SameSite=Strict cookie. The database contains
