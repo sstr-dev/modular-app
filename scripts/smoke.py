@@ -69,7 +69,7 @@ async def smoke(settings: Settings) -> UUID:
             "/api/v1/status",
             "/legacy/health",
             "/docs",
-            "/static/app.css",
+            "/static/css/app.css",
         ):
             response = await client.get(path)
             response.raise_for_status()

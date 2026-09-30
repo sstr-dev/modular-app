@@ -23,7 +23,7 @@ dev = ["pytest>=8.3,<10", "pytest-asyncio>=1,<2", "ruff>=0.11,<1", "mypy>=1.15,<
 where = ["src"]
 
 [tool.setuptools.package-data]
-app = ["frontend/*.html", "frontend/modules/*/*.html", "frontend/static/*", "flask_app/templates/*.html"]
+app = ["frontend/*.html", "frontend/modules/*/*.html", "frontend/static/*/*", "flask_app/templates/*.html"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

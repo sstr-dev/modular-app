@@ -17,9 +17,9 @@ def test_flask_component_is_mounted(client: TestClient) -> None:
 def test_frontend_uses_local_assets(client: TestClient) -> None:
     response = client.get("/")
     assert response.status_code == 200
-    assert "/static/app.css" in response.text
-    assert client.get("/static/app.css").status_code == 200
-    assert client.get("/static/app.js").status_code == 200
+    assert "/static/css/app.css" in response.text
+    assert client.get("/static/css/app.css").status_code == 200
+    assert client.get("/static/js/app.js").status_code == 200
 
 
 def test_separated_api_does_not_serve_frontend_or_mount_flask() -> None:
@@ -32,5 +32,5 @@ def test_separated_api_does_not_serve_frontend_or_mount_flask() -> None:
     with TestClient(create_app(settings)) as separated:
         assert separated.get("/health").status_code == 200
         assert separated.get("/").status_code == 404
-        assert separated.get("/static/app.css").status_code == 404
+        assert separated.get("/static/css/app.css").status_code == 404
         assert separated.get("/legacy/health").status_code == 404

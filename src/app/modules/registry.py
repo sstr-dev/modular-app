@@ -47,6 +47,7 @@ class Module:
     blueprint: Blueprint | None = None
     requires: tuple[str, ...] = ()
     frontend_pages: tuple[FrontendPage, ...] = ()
+    static_dir: Path | None = None
 
 
 def installed_modules(

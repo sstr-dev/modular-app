@@ -40,13 +40,14 @@ def main() -> None:
         executable.chmod(0o755)
     if hashlib.sha256(executable.read_bytes()).hexdigest() != asset["sha256"]:
         raise SystemExit("Cached Tailwind checksum mismatch")
+    (ROOT / "src/app/frontend/static/css").mkdir(parents=True, exist_ok=True)
     subprocess.run(
         [
             str(executable),
             "-i",
             "src/app/frontend/input.css",
             "-o",
-            "src/app/frontend/static/app.css",
+            "src/app/frontend/static/css/app.css",
             "--minify",
             *(["--watch"] if args.watch else []),
         ],

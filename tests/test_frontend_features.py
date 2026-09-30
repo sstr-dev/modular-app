@@ -123,10 +123,10 @@ def test_each_frontend_page_renders_with_its_script(feature_client: TestClient) 
         response = feature_client.get(route)
         assert response.status_code == 200, route
         assert 'aria-label="Main menu"' in response.text
-    assert "/static/app.js?v=" in feature_client.get("/tasks/history").text
-    assert "/static/webapps.js?v=" in feature_client.get("/webapps").text
-    assert feature_client.get("/static/webapps.js").status_code == 200
-    assert feature_client.get("/static/custom.css").status_code == 200
+    assert "/static/js/app.js?v=" in feature_client.get("/tasks/history").text
+    assert "/static/js/webapps.js?v=" in feature_client.get("/webapps").text
+    assert feature_client.get("/static/js/webapps.js").status_code == 200
+    assert feature_client.get("/static/css/custom.css").status_code == 200
 
 
 def test_zip_update_rollback_serving_and_failure_preservation(feature_client: TestClient) -> None:
@@ -479,8 +479,8 @@ def test_menu_editor_order_is_shared_and_preserves_manual_priorities(
     ("kind", "logo", "expected"),
     [
         ("unicode", "★", "★"),
-        ("icon", "home", '/static/heroicons.svg#home'),
-        ("icon", "24-solid:home", '/static/heroicons.svg#24-solid-'),
+        ("icon", "home", '/static/images/heroicons.svg#home'),
+        ("icon", "24-solid:home", '/static/images/heroicons.svg#24-solid-'),
         ("class", "fa-solid fa-house", '<i class="fa-solid fa-house"></i>'),
         ("svg", "/static/company.svg", 'src="/static/company.svg"'),
         ("image", "/static/company.png", 'src="/static/company.png"'),
@@ -582,7 +582,7 @@ def test_builtin_page_overrides(feature_client: TestClient) -> None:
     assert entry["default_title"] == "Notes"
     html = client.get("/notes").text
     assert 'aria-label="My notebook"' in html
-    assert "/static/heroicons.svg#24o-pencil" in html
+    assert "/static/images/heroicons.svg#24o-pencil" in html
     assert "My notebook</title>" in html
     stored = client.get("/api/v1/datastore/item", params={
         "namespace": "navigation.overrides", "key": "/notes"
@@ -677,8 +677,8 @@ def test_navigation_icon_defaults_and_reset(feature_client: TestClient) -> None:
     assert entries["/notes"]["default_icon"] == "heroicons:home"
     assert entries["group:Taskmanager"]["icon"] == "heroicons:code-bracket"
     html = client.get("/").text
-    assert "/static/heroicons.svg#home" in html
-    assert "/static/heroicons.svg#code-bracket" in html
+    assert "/static/images/heroicons.svg#home" in html
+    assert "/static/images/heroicons.svg#code-bracket" in html
     params = {"path": "/notes"}
     assert client.put("/api/v1/menu/pages", params=params, json={
         "title": "Notebook", "icon": "★"

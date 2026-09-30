@@ -3,6 +3,7 @@
 import asyncio
 import base64
 import json
+import re
 from collections.abc import AsyncIterator, Callable, Coroutine
 from contextlib import asynccontextmanager, suppress
 from dataclasses import replace
@@ -11,7 +12,7 @@ from typing import Any
 from uuid import UUID
 
 from a2wsgi import WSGIMiddleware
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, routing
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -113,7 +114,7 @@ def create_app(
     frontend = Path(__file__).resolve().parents[2] / "frontend"
     brand_logo = settings.brand_logo
     if settings.serve_frontend and settings.brand_logo_type == "icon":
-        icons = json.loads((frontend / "static" / "heroicons.json").read_text())
+        icons = json.loads((frontend / "static" / "data" / "heroicons.json").read_text())
         brand_icon = next((
             icon for icon in icons
             if brand_logo in (icon["id"], icon["value"], f"{icon['variant']}:{icon['name']}")
@@ -144,7 +145,25 @@ def create_app(
         brand_logo = "data:image/svg+xml;base64," + base64.b64encode(
             brand_logo.encode("utf-8")
         ).decode("ascii")
+    module_assets: dict[str, str] = {}
     if settings.serve_frontend:
+        for module in modules:
+            if module.static_dir is None:
+                continue
+            if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", module.name):
+                raise ValueError(f"Invalid module name for static assets: {module.name}")
+            prefix = f"/module-assets/{module.name}"
+            contexts = getattr(routing, "iter_route_contexts", None)
+            routes = contexts(application.routes) if contexts else application.routes
+            for route in routes:
+                route_path = getattr(route, "path", "")
+                if route_path == prefix or route_path.startswith(prefix + "/"):
+                    raise ValueError(f"Module asset route conflict: {prefix}")
+            application.mount(
+                prefix, StaticFiles(directory=module.static_dir.resolve()),
+                name=f"module-assets:{module.name}",
+            )
+            module_assets[module.name] = prefix
         application.mount("/static", StaticFiles(directory=frontend / "static"), name="static")
 
     @application.get("/health", response_model=HealthResponse)
@@ -197,7 +216,8 @@ def create_app(
                 or page.path.startswith("//")
                 or any(char in page.path for char in "?#{}")
                 or page.path in occupied
-                or page.path.startswith(("/static/", "/legacy/"))
+                or page.path.startswith(("/static/", "/legacy/", "/module-assets/"))
+                or page.path == "/module-assets"
             ):
                 raise ValueError(f"Invalid or duplicate frontend path: {page.path}")
             occupied.add(page.path)
@@ -279,6 +299,10 @@ def create_app(
                         "pages": navigation,
                         "menu_tree": menu_tree,
                         "builtin_pages": resolved_pages,
+                        "module_assets": {
+                            name: str(request.url_for(f"module-assets:{name}", path="")).rstrip("/")
+                            for name in module_assets
+                        },
                         "brand_name": settings.brand_name,
                         "brand_logo_type": settings.brand_logo_type,
                         "brand_logo": brand_logo,
@@ -287,18 +311,18 @@ def create_app(
                         "mount_flask": settings.mount_flask,
                         "assets": {
                             name: (
-                                f"/static/{name}?v="
-                                f"{(frontend / 'static' / name).stat().st_mtime_ns}"
+                                f"/static/{asset_path}?v="
+                                f"{(frontend / 'static' / asset_path).stat().st_mtime_ns}"
                             )
-                            for name in (
-                                "app.js",
-                                "app.css",
-                                "custom.css",
-                                "webapps.js",
-                                "application_editor.js",
-                                "menu_editor.js",
-                                "datastore.js",
-                            )
+                            for name, asset_path in {
+                                "app.js": "js/app.js",
+                                "app.css": "css/app.css",
+                                "custom.css": "css/custom.css",
+                                "webapps.js": "js/webapps.js",
+                                "application_editor.js": "js/application_editor.js",
+                                "menu_editor.js": "js/menu_editor.js",
+                                "datastore.js": "js/datastore.js",
+                            }.items()
                         },
                     },
                 )

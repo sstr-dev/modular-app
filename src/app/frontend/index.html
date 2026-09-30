@@ -1,6 +1,6 @@
 {% set menu_icons = [("home", "Home"), ("squares-2x2", "Applications"), ("queue-list", "Tasks"), ("cog-6-tooth", "Settings"), ("code-bracket", "Code"), ("link", "Link"), ("bars-3", "Menu")] %}
 {% macro nav_icon(name) -%}
-<svg class="nav-icon" aria-hidden="true" focusable="false"><use href="/static/heroicons.svg#{{ name }}"></use></svg>
+<svg class="nav-icon" aria-hidden="true" focusable="false"><use href="/static/images/heroicons.svg#{{ name }}"></use></svg>
 {%- endmacro %}
 {% macro menu_label(item, title) -%}
 {% if item.icon and item.icon.startswith('hi:') %}
@@ -54,7 +54,7 @@
         button.value = preference;
         button.title = `Theme: ${labels[preference]}. Switch to ${labels[modes[(modes.indexOf(preference) + 1) % modes.length]]}`;
         button.setAttribute("aria-label", button.title);
-        button.querySelector("use").setAttribute("href", `/static/heroicons.svg#${icons[preference]}`);
+        button.querySelector("use").setAttribute("href", `/static/images/heroicons.svg#${icons[preference]}`);
       }
     };
     apply();

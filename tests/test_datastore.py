@@ -88,4 +88,4 @@ def test_api_and_frontend(tmp_path: Path) -> None:
         assert page.status_code == 200
         assert 'id="datastore-edit"' in page.text
         assert "/tools/datastore" in client.get("/").text
-        assert client.get("/static/datastore.js").status_code == 200
+        assert client.get("/static/js/datastore.js").status_code == 200

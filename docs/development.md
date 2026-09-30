@@ -159,7 +159,7 @@ any database migration rollback must be assessed separately.
 This repository uses the standalone Tailwind CLI,
 not an npm dependency. `scripts/tailwind-lock.json` pins a release tag, download URLs and
 SHA-256 digests for Linux/macOS on x64/arm64. `scripts/frontend.py` selects the host binary,
-verifies it and builds `src/app/frontend/static/app.css` from `src/app/frontend/input.css`.
+verifies it and builds `src/app/frontend/static/css/app.css` from `src/app/frontend/input.css`.
 
 1. Select an explicit Tailwind release. Identify required changes to CSS syntax,
    utilities and browser support before updating the pinned version.
@@ -201,7 +201,7 @@ Rollback restores the previous lock, CSS sources and generated CSS, then rebuild
 the affected image. Keep the old release's URLs and checksums together. A Tailwind-only
 upgrade does not require a SQL migration or worker restart.
 
-Application-specific CSS belongs in `src/app/frontend/static/custom.css`, loaded after
+Application-specific CSS belongs in `src/app/frontend/static/css/custom.css`, loaded after
 the generated Tailwind stylesheet. The frontend build only writes `app.css`; custom
 styles are preserved across builds and version updates. Both files are packaged into
 Python wheels and copied into the frontend container.
@@ -362,7 +362,7 @@ The debug profiles target the local Unix-style virtual environment.
 
 Run `.venv/bin/python scripts/frontend.py --watch` from the repository root in a separate
 terminal. Leave it running while editing templates or frontend JavaScript; stop it with
-Ctrl+C. New utility classes regenerate `static/app.css` automatically. Reload the browser
+Ctrl+C. New utility classes regenerate `static/css/app.css` automatically. Reload the browser
 to see changes. Normal builds, bootstrap, and containers still use the one-shot command.
 No development watcher is started by the API or worker processes.
 
@@ -370,5 +370,5 @@ Tailwind has no complete static stylesheet covering all possible classes: arbitr
 and variants are generated from source. The watcher removes manual rebuild steps, but the
 output CSS still changes when utilities change. Source scanning covers shared templates,
 module HTML/JavaScript and static JavaScript. Write full class names rather than assembling
-fragments at runtime. Keep custom CSS in `static/custom.css`; it is served directly and does
+fragments at runtime. Keep custom CSS in `static/css/custom.css`; it is served directly and does
 not need Tailwind compilation. Version updates continue to use the pinned-lock procedure.

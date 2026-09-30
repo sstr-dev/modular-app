@@ -135,7 +135,7 @@ async function main() {
   await command("Emulation.setDeviceMetricsOverride",{width:1440,height:900,deviceScaleFactor:1,mobile:false},sessionId);
   await navigate("/settings/menu", "document.getElementById('editor-status')?.textContent.includes('custom links')");
   await wait(`document.getElementById('icon-results').textContent.includes('1288')`);
-  assert.equal((await (await fetch(origin + '/static/heroicons.json')).json()).length, 1288);
+  assert.equal((await (await fetch(origin + '/static/data/heroicons.json')).json()).length, 1288);
   for (const theme of ['white', 'dark']) {
     await chooseTheme(theme);
     const control = await evaluate(`(() => {const s=getComputedStyle(document.getElementById('menu-form').elements.title);return {border:s.borderTopWidth,style:s.borderTopStyle,color:s.borderTopColor,background:s.backgroundColor};})()`);
@@ -172,7 +172,7 @@ async function main() {
   await evaluate(`(() => {const f=document.getElementById('menu-form');f.elements.title.value='Picked icon';f.elements.url.value='/docs';f.elements.icon_only.checked=true;f.requestSubmit();})()`);
   await wait(`document.querySelector('a[aria-label="Picked icon"] use')`);
   await wait(`document.querySelector('a[aria-label="Picked icon"] use').getBBox().width > 0`);
-  assert.equal(await evaluate(`document.querySelector('a[aria-label="Picked icon"] use').getAttribute('href')`), '/static/heroicons.svg#cog-6-tooth');
+  assert.equal(await evaluate(`document.querySelector('a[aria-label="Picked icon"] use').getAttribute('href')`), '/static/images/heroicons.svg#cog-6-tooth');
   await wait(`document.getElementById('menu-entries').textContent.includes('Picked icon')`);
   await evaluate(`Array.from(document.querySelectorAll('#menu-entries article')).find(card => card.querySelector('h2').textContent === 'Picked icon').querySelector('button').click()`);
   assert.equal(await evaluate(`document.querySelector('[data-icon="heroicons:cog-6-tooth"]').getAttribute('aria-pressed')`), 'true');
@@ -205,9 +205,9 @@ async function main() {
   assert.equal(await evaluate(`document.querySelector('iframe').getBoundingClientRect().left`), 80);
   assert.equal(await evaluate(`getComputedStyle(document.querySelector('#main-menu .nav-label')).display`), 'none');
   assert.ok(await evaluate(`Array.from(document.querySelectorAll('#main-menu a, #main-menu summary')).every(node => node.querySelector('.nav-icon') && node.getAttribute('aria-label'))`));
-  assert.equal((await fetch(origin + '/static/heroicons.svg')).status, 200);
+  assert.equal((await fetch(origin + '/static/images/heroicons.svg')).status, 200);
   assert.equal(await evaluate(`(async () => {
-    const response = await fetch('/static/heroicons.svg');
+    const response = await fetch('/static/images/heroicons.svg');
     const svg = new DOMParser().parseFromString(await response.text(), 'image/svg+xml');
     return svg.querySelector('parsererror') === null;
   })()`), true);

@@ -5,7 +5,7 @@
 `APP_MODULES` is a JSON array of installed Python import paths. The default is
 `["app.modules.tasks.module", "app.modules.webapps.module"]`. Each path exports `create_module(role)` and returns a
 `Module` descriptor with a unique name, optional API router, optional worker-registration
-hook, optional Flask blueprint, required module names, and a tuple of SQLAlchemy model classes.
+hook, optional Flask blueprint, required module names, a tuple of SQLAlchemy model classes, and an optional `static_dir`.
 
 The four roles are `api`, `flask`, `worker` and `metadata`. A module may import its API adapter
 only in the API role, and its Celery adapter only in the worker role. This avoids
@@ -95,9 +95,9 @@ include reviewed revisions in the application's migration directory or explicitl
 Alembic revision locations. Merely mounting a module does not apply its schema changes.
 
 Module-owned templates can live alongside the mounted code and be registered using
-`FrontendPage`. Static JavaScript, CSS and images need explicit routes or web-server
-configuration; the existing `/static` directory does not automatically include external
-module assets. New Tailwind utility classes may also require rebuilding the stylesheet.
+`FrontendPage`. Set `Module.static_dir` to the module's public asset directory to serve
+its JavaScript, CSS and images automatically. See [module assets](#module-static-assets).
+New Tailwind utility classes may still require rebuilding the shared stylesheet.
 
 ## API and worker hooks
 
@@ -143,6 +143,51 @@ See [operations](operations.md) for Flask/Jinja, queue routing and execution con
 - Disabling runtime modules does not remove stored state or queued tasks. Keep schema
   owners installed and drain affected queues before changing worker capabilities.
 
+## Module static assets
+
+The shared frontend uses the same type-based layout under `src/app/frontend/static/`:
+`css/`, `js/`, `images/`, `data/` and `licenses/`. Their public paths start with
+`/static/` followed by the directory and filename. Template `assets` keys remain filenames
+such as `app.js`; their values include the type directory and cache version.
+
+
+Set `static_dir` on the module descriptor to a `Path` pointing to its public asset root.
+Resolve it relative to the module file so it works both when installed and when mounted.
+Keep files organized by type inside that directory:
+
+| Directory | Contents | Public URL for a module named `reports` |
+| --- | --- | --- |
+| `static/css/` | Stylesheets | `/module-assets/reports/css/style.css` |
+| `static/js/` | JavaScript | `/module-assets/reports/js/app.js` |
+| `static/images/` | Images and icons | `/module-assets/reports/images/logo.svg` |
+| `static/fonts/` | Web fonts | `/module-assets/reports/fonts/body.woff2` |
+
+Only create the subdirectories you need. Additional directories and nested paths are
+supported. `static_dir` points to `static/`, not to an individual type directory.
+
+FastAPI mounts the directory automatically when the module is enabled and
+`SERVE_FRONTEND=true`. Templates receive `module_assets`, a mapping from module name
+to its asset base URL. Append `/css/style.css`, `/js/app.js`, or another relative file
+path when defining stylesheet, script or image references. The base URL is generated
+from the request and supports application root paths. File types determine response
+content types; no manual routes are required. The shared `assets` mapping is unchanged.
+
+Module names used for assets must start with a letter or digit and contain only letters,
+digits, underscores, dots or hyphens. Each module gets its own URL prefix. Missing asset
+directories and explicit route conflicts fail startup. `/module-assets/` is reserved
+and cannot be used for frontend page routes. Disabling a module removes its asset mount.
+
+All files under `static_dir` are public; keep templates, Python files and configuration
+outside it. Directory listings are disabled and symlinks cannot escape the asset root.
+Include assets in package data when distributing a wheel, or in the mounted module folder.
+
+For Docker and Kubernetes, mount module code and assets into the API container together.
+The supplied Nginx configuration already proxies `/module-assets/` to the API, so no
+frontend-image rebuild or second mount is needed for these files. A custom ingress or
+proxy must route this prefix to the API too. Additional Python dependencies still belong
+in the image. The browser loads the files referenced by the template; they are not injected
+automatically, and Tailwind does not compile external templates at runtime.
+
 ## Modular FastAPI frontend
 
 With `SERVE_FRONTEND=true`, FastAPI renders Jinja templates. API-role module descriptors
@@ -156,7 +201,7 @@ own main-menu link;
 sidebar links appear only on the owning page. Disabled modules contribute no pages or links.
 Duplicate page paths and collisions with existing routes fail startup.
 
-Templates receive `request`, `page`, `pages`, `menu_tree`, `assets`, and `mount_flask`. Template lookup checks the
+Templates receive `request`, `page`, `pages`, `menu_tree`, `assets`, `module_assets`, and `mount_flask`. Template lookup checks the
 page's directory first, then the shared frontend directory. Extend `index.html` and override
 `content`, `scripts`, and optionally `footer` to reuse navigation without loading the task
 manager script. Jinja HTML autoescaping remains enabled. Templates and navigation metadata
@@ -188,7 +233,7 @@ and the Docker frontend build. Templates outside this directory need package-dat
 Tailwind `@source` entries, and corresponding copies in the Docker frontend-build stage. See [containers](containers.md).
 
 Use `.venv/bin/python scripts/frontend.py --watch` during template development for automatic
-CSS generation. Application-specific CSS lives separately in `frontend/static/custom.css`.
+CSS generation. Application-specific CSS lives separately in `frontend/static/css/custom.css`.
 
 ## Embedded pages and custom navigation
 
@@ -220,7 +265,7 @@ Browser cross-origin writes are rejected. Menu management inherits the applicati
 existing deployment access controls; it adds no user authentication or administrator role.
 Protect the application at the deployment boundary when exposing the editor to others.
 
-Templates live in `frontend/modules/menu/`. Custom CSS stays in `static/custom.css` and
+Templates live in `frontend/modules/menu/`. Custom CSS stays in `static/css/custom.css` and
 is not overwritten by Tailwind builds. Rebuild/restart the API image to include the new
 routes and templates; rebuild the frontend image to ship updated static assets.
 

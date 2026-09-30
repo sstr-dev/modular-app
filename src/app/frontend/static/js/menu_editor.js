@@ -177,7 +177,7 @@
     svg.setAttribute("class", "nav-icon");
     svg.setAttribute("aria-hidden", "true");
     const use = document.createElementNS(svg.namespaceURI, "use");
-    use.setAttribute("href", `/static/heroicons.svg#${id}`);
+    use.setAttribute("href", `/static/images/heroicons.svg#${id}`);
     svg.append(use);
     return svg;
   };
@@ -252,7 +252,7 @@
   variant.addEventListener("change", renderIcons);
   field("icon").addEventListener("input", updateIcon);
   updateIcon();
-  fetch("/static/heroicons.json").then(response => {
+  fetch("/static/data/heroicons.json").then(response => {
     if (!response.ok) throw new Error("Icon catalogue unavailable");
     return response.json();
   }).then(data => { icons = data; updateIcon(); renderIcons(); }).catch(() => {
