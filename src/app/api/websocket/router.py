@@ -7,6 +7,7 @@ from fastapi import APIRouter, WebSocket
 from pydantic import ValidationError
 from starlette.websockets import WebSocketDisconnect
 
+from app.api.fastapi.auth import authenticated, same_origin
 from app.api.websocket.schemas import ClientEnvelope, MessageType, ServerEnvelope
 from app.core.lifecycle.container import get_container
 
@@ -21,6 +22,15 @@ def create_router() -> APIRouter:
     @router.websocket("/ws")
     async def websocket_endpoint(websocket: WebSocket) -> None:
         container = get_container(websocket.app)
+        if container.settings.auth_enabled:
+            identity = await authenticated(websocket)
+            if identity is None or (
+                (identity.kind != "key" or websocket.headers.get("origin"))
+                and not same_origin(websocket, container.settings)
+            ):
+                await websocket.close(code=1008)
+                return
+            websocket.scope["principal"] = identity
         manager = container.connections
         connection = await manager.connect(websocket)
         try:
@@ -28,6 +38,12 @@ def create_router() -> APIRouter:
                 frame = await websocket.receive()
                 if frame["type"] == "websocket.disconnect":
                     return
+                if container.settings.auth_enabled:
+                    identity = await authenticated(websocket)
+                    if identity is None:
+                        await websocket.close(code=1008)
+                        return
+                    websocket.scope["principal"] = identity
                 if frame.get("text") is None:
                     await websocket.close(code=1003)
                     return

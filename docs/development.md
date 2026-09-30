@@ -16,13 +16,15 @@ commands use a shared file lock to prevent overlapping start/stop operations.
 
 ```bash
 ./scripts/bootstrap.sh
-./scripts/migrate.sh
 ./scripts/start.sh
 ./scripts/status.sh
 ./scripts/logs.sh api
 ./scripts/restart.sh
 ./scripts/stop.sh
 ```
+
+After updates that change the schema, run `./scripts/migrate.sh` before restarting.
+Bootstrap already applies migrations during initial setup.
 
 Stop shuts down agent, API and worker, allowing a 15-second worker grace period before
 forcing termination, then stops Valkey. Longer jobs may remain STARTED after a forced

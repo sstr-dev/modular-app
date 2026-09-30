@@ -1,5 +1,56 @@
 # Adding a module
 
+## Your first module
+
+Complete the [local setup](../README.md#get-started) first. Run the following commands
+from the repository root with the virtual environment active. This tutorial adds a
+small HTTP endpoint without new dependencies or database tables.
+
+Create the package:
+
+```bash
+mkdir -p src/app/modules/hello
+touch src/app/modules/hello/__init__.py
+```
+
+Save this as `src/app/modules/hello/module.py`:
+
+```python
+from fastapi import APIRouter
+
+from app.modules.registry import Module, ModuleRole
+
+
+def create_module(role: ModuleRole) -> Module:
+    if role != "api":
+        return Module(name="hello")
+
+    router = APIRouter(prefix="/api/v1/hello", tags=["hello"])
+
+    @router.get("")
+    async def hello() -> dict[str, str]:
+        return {"message": "Hello from your module"}
+
+    return Module(name="hello", router=router)
+```
+
+In `.env`, append `app.modules.hello.module` to your existing `APP_MODULES` array.
+For the default module set, the complete value is:
+
+```dotenv
+APP_MODULES=["app.modules.tasks.module","app.modules.webapps.module","app.modules.notes.module","app.modules.hello.module"]
+```
+
+Restart with `./scripts/restart.sh`, then open
+<http://127.0.0.1:8000/api/v1/hello>. Use your configured API port if different.
+The response is `{"message":"Hello from your module"}`; the endpoint also appears in
+API documentation at `/docs`. No `SCHEMA_MODULES` change or migration is needed.
+To remove the tutorial module, remove its import path from `APP_MODULES` and restart.
+
+For persistence without new tables, use the [DataStore helpers](datastore.md).
+The built-in `src/app/modules/notes/` package demonstrates a complete DataStore-backed
+API and frontend. Continue below for role-specific adapters and schema ownership.
+
 ## Package and role factory
 
 Create an installed package at `src/app/modules/<name>/` with `__init__.py` and a
@@ -42,7 +93,9 @@ SCHEMA_MODULES=["app.modules.tasks.module","app.modules.printers.module"]
 `requires=("tasks",)` checks that a module named `tasks` is configured. It does not sort
 factories, initialize dependencies or detect dependency cycles. Avoid ordering-dependent
 factory side effects. Module paths are trusted deployment input, never request values.
-External packages must already be installed in the image or virtual environment.
+External packages must be installed or mounted in a Python search directory. See
+[Docker and Kubernetes mounts](modules.md#external-modules-in-docker-and-kubernetes)
+for import paths, dependencies and deployment configuration.
 
 ## Tasks, HTTP and WebSockets
 
@@ -66,6 +119,24 @@ The `Module` descriptor registers adapters and models, not arbitrary service sin
 For custom long-lived services, explicitly extend application composition/lifespan and its
 container. There is currently no generic module startup/shutdown hook. Do not store
 request sessions or loop-bound clients in import-time globals.
+
+## Frontend pages and assets
+
+Register `FrontendPage` descriptors through `Module.frontend_pages` in the API role.
+Each descriptor points to a Jinja template; extend `index.html` to reuse the shared
+layout. See [frontend registration](modules.md#modular-fastapi-frontend) for fields
+and template blocks.
+
+For public files, set `Module.static_dir` to `Path(__file__).resolve().parent / "static"`
+and create that directory alongside `module.py`. Organize assets under `css/`, `js/`,
+`images/` and `fonts/` as needed. With `SERVE_FRONTEND=true`, the API serves these files
+at `/module-assets/<module-name>/`; no additional static routes are needed.
+Templates use `module_assets["<module-name>"]` as the base URL and explicitly reference
+the desired files. Keep templates and configuration outside the public directory.
+
+Include templates and assets in package data for installed distributions, or alongside
+the mounted module. See [module static assets](modules.md#module-static-assets) for
+proxy behavior, validation and Tailwind build requirements.
 
 ## Schema and deployment
 

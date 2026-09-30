@@ -60,7 +60,7 @@ precedence over configuration defaults.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `APP_MODULES` | `["app.modules.tasks.module", "app.modules.webapps.module"]` | Installed runtime factories, loaded per process role |
+| `APP_MODULES` | `["app.modules.tasks.module", "app.modules.webapps.module", "app.modules.notes.module"]` | Installed runtime factories, loaded per process role |
 | `SCHEMA_MODULES` | `["app.modules.tasks.module"]` | Persistent model inventory for migrations |
 | `DATABASE_URL` | `sqlite+aiosqlite:///./data/app.db` | Async SQLAlchemy URL for SQL-backed features |
 | `AUTO_MIGRATE` | `false` | Apply migrations from the local start script |
@@ -174,10 +174,17 @@ not replace the API image defaults (`SERVE_FRONTEND=true`, `MOUNT_FLASK=false`).
 
 ## Static web apps
 
-`APP_MODULES` includes `app.modules.webapps.module` by default alongside the tasks module.
+`APP_MODULES` includes `app.modules.webapps.module` by default alongside the tasks and notes modules.
 `WEBAPPS_ROOT` defaults to `./data/webapps` and contains immutable installed releases
 and the previous release retained for rollback. Catalog configuration, install methods and
 release metadata use `DATABASE_URL`, even when task tracking uses Redis. Compose sets it to
 `/app/data/webapps` in the shared persistent data volume. Use a local filesystem with POSIX
 file-lock support; Linux and macOS are supported. No extra Python dependency is required.
 See [Web apps](webapps.md) for the operator import command and release installation API.
+
+## Authentication and access control
+
+See [Users, roles and authentication](auth.md) for `AUTH_ENABLED`, cookie/session settings,
+`AUTH_ORIGIN`, `AGENT_API_KEY`, initial administrator setup and deployment behavior.
+Authentication defaults to disabled; enabling it requires migration `0013_auth` and
+an explicitly created administrator.

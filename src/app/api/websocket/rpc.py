@@ -11,6 +11,9 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.routing import APIRoute
 from pydantic import BaseModel, ValidationError
 
+from app.core.auth.policy import route_permission
+from app.core.auth.service import Principal
+
 logger = logging.getLogger(__name__)
 
 
@@ -62,7 +65,7 @@ class RpcRegistry:
                 raise ValueError(f"WebSocket method {name} needs an internal handler")
             self.methods[name] = cast(APIRoute, route)
 
-    def discover(self) -> dict[str, Any]:
+    def discover(self, principal: Principal | None = None) -> dict[str, Any]:
         """Describe enabled modules and their opt-in callable methods."""
         return {
             "modules": self.modules,
@@ -85,18 +88,32 @@ class RpcRegistry:
                     },
                 }
                 for name, route in self.methods.items()
+                if principal is None or principal.allows(route_permission(route) or "auth:manage")
             ],
             "discovery_method": "rpc.discover",
         }
 
     async def invoke(self, websocket: WebSocket, name: str, params: dict[str, Any]) -> Any:
+        identity = websocket.scope.get("principal")
+        if isinstance(identity, Principal):
+            from app.api.fastapi.auth import authenticated
+
+            identity = await authenticated(websocket)
+            if identity is None:
+                raise RpcError(-32001, "Authentication required")
+            websocket.scope["principal"] = identity
         if name == "rpc.discover":
             if params:
                 raise RpcError(-32602, "Discovery takes no parameters")
-            return self.discover()
+            return self.discover(identity if isinstance(identity, Principal) else None)
         route = self.methods.get(name)
         if route is None:
             raise RpcError(-32601, "Method not found")
+        if isinstance(identity, Principal) and (
+            not identity.allows(route_permission(route) or "auth:manage")
+            or (identity.kind == "guest" and not (route.methods or set()) <= {"GET", "HEAD"})
+        ):
+            raise RpcError(-32003, "Permission denied")
         binding: RpcBinding = cast(Any, route.endpoint).websocket_binding
         try:
             validated = binding.params.model_validate(params)

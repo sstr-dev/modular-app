@@ -53,6 +53,17 @@ class ConnectionManager:
 
     async def _notify(self, connection: Connection, envelope: ServerEnvelope) -> None:
         try:
+            # Revalidate at delivery time: logout and role changes affect existing sockets.
+            if "principal" in getattr(connection.websocket, "scope", {}):
+                from app.api.fastapi.auth import authenticated
+
+                identity = await authenticated(connection.websocket)
+                if identity is None:
+                    await connection.websocket.close(code=1008)
+                    self.disconnect(connection)
+                    return
+                if not identity.allows("module:tasks:read"):
+                    return
             if connection.jsonrpc:
                 await self.send_json(
                     connection,

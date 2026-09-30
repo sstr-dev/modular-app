@@ -12,6 +12,8 @@ from flask import Blueprint
 from sqlalchemy import MetaData
 
 from app.config.settings import Settings
+from app.core.auth.models import AUTH_MODELS
+from app.core.auth.policy import routes_with_context
 from app.core.database.applications import ApplicationRecord
 from app.core.database.base import Base
 from app.core.database.datastore import Namespace, NamespaceItem
@@ -90,6 +92,13 @@ def register_modules(application: FastAPI, modules: tuple[Module, ...]) -> None:
         raise ValueError("Duplicate module name")
     for module in modules:
         if module.router is not None:
+            for route in routes_with_context(module.router.routes):
+                original = getattr(route, "original_route", route)
+                if hasattr(original, "openapi_extra"):
+                    extra = dict(original.openapi_extra or {})
+                    action = "read" if set(route.methods) <= {"GET", "HEAD", "OPTIONS"} else "write"
+                    extra.setdefault("x-permission", f"module:{module.name}:{action}")
+                    original.openapi_extra = extra
             application.include_router(module.router)
 
 
@@ -105,7 +114,8 @@ class DatabaseRegistry:
             name="core.navigation", models=(ApplicationRecord, MenuLink, MenuOrdering)
         )
         datastore = Module(name="core.datastore", models=(Namespace, NamespaceItem))
-        for module in (core, navigation, datastore, *modules):
+        authentication = Module(name="core.auth", models=AUTH_MODELS)
+        for module in (core, navigation, datastore, authentication, *modules):
             for model in module.models:
                 if model.metadata is not Base.metadata:
                     raise ValueError(f"Model {model.__name__} must use the shared Base")

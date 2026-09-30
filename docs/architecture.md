@@ -99,7 +99,8 @@ clients refresh from the selected tracking store.
 
 Worker leases report observed presence, not guaranteed scheduling readiness. Persisted
 worker snapshots are historical observations, never a fallback for live liveness.
-The supplied endpoints are local development defaults without application authentication.
+Authentication is disabled by default. With `AUTH_ENABLED=true`, shared user/role
+permissions protect HTTP, RPC and task event delivery. See [authentication](auth.md).
 
 ## Frontend and installed applications
 

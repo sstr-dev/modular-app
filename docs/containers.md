@@ -5,6 +5,31 @@ The commands below use repository wrappers and read `CONTAINER_COMMAND` and
 Docker remains selectable. See [command configuration](settings.md#container-commands).
 The wrappers require the project's installed `.venv` environment.
 
+## Simple build command
+
+Use `./scripts/build.sh` to build all application containers. It uses the configured Docker
+or Podman Compose command and works from any working directory. Run bootstrap once to
+prepare the project environment.
+
+| Task | Command |
+| --- | --- |
+| Build all application containers | `./scripts/build.sh` |
+| Build the API and worker | `./scripts/build.sh api worker` |
+| Build the frontend container | `./scripts/build.sh frontend` |
+| Rebuild without cached layers | `./scripts/build.sh frontend --no-cache` |
+| Refresh base images | `./scripts/build.sh all --pull` |
+| Build local CSS only | `./scripts/build.sh css` |
+| Watch local CSS sources | `./scripts/build.sh css --watch` |
+| Preview a build command | `./scripts/build.sh api --dry-run` |
+| List targets and options | `./scripts/build.sh --help` |
+
+The frontend target builds the Nginx image, including CSS compilation. The css target
+only updates `src/app/frontend/static/css/app.css`. Templates and Python code live in the
+API image; rebuild `api` as well when changing them. The all target includes the optional
+agent and routing worker images, but does not build or pull infrastructure services.
+Builds do not start services, apply database migrations or replace running containers.
+Use the startup commands below when you want to run the built images.
+
 ## Build and run
 
 The multi-stage `Dockerfile` has separate targets: `api`, `worker`, `flask`, `frontend`,
@@ -124,7 +149,8 @@ SQL worker snapshots are enabled separately with `WORKER_METADATA_PERSIST=true`.
 ```
 
 `down` preserves named volumes unless `--volumes` is explicitly supplied. The services
-remain development defaults: no public authentication/TLS, no outbox or crash recovery.
+remain development defaults: authentication disabled and no TLS, outbox or crash recovery. Enable
+[application authentication](auth.md#configuration-and-deployment) before granting multi-user access.
 Use PostgreSQL and appropriate security before external deployment. Dynamic modules must
 be installed in the images and configured consistently on producer and consumer roles.
 

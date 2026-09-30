@@ -2,6 +2,12 @@ name: modular-app-containers
 
 x-app-environment: &app-environment
   APP_ENV: development
+  AUTH_ENABLED: ${AUTH_ENABLED:-false}
+  AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-true}
+  AUTH_LOGIN_MAX_ATTEMPTS: ${AUTH_LOGIN_MAX_ATTEMPTS:-5}
+  AUTH_LOGIN_LOCKOUT_SECONDS: ${AUTH_LOGIN_LOCKOUT_SECONDS:-900}
+  AUTH_SESSION_SECONDS: ${AUTH_SESSION_SECONDS:-28800}
+  AUTH_ORIGIN: ${AUTH_ORIGIN:-}
   WEBAPPS_ROOT: /app/data/webapps
   DATABASE_URL: ${CONTAINER_DATABASE_URL:-sqlite+aiosqlite:////app/data/app.db}
   TASK_TRACKING_BACKEND: ${TASK_TRACKING_BACKEND:-redis}
@@ -44,7 +50,12 @@ services:
     build:
       context: .
       target: api
-    environment: *app-environment
+    environment:
+      <<: *app-environment
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-}
+      ADMIN_DISPLAY_NAME: ${ADMIN_DISPLAY_NAME:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ADMIN_PASSWORD_FILE: ${ADMIN_PASSWORD_FILE:-}
     volumes:
       - app-data:/app/data
     depends_on:
@@ -143,6 +154,7 @@ services:
     environment:
       AGENT_URL: ws://api:8000/ws
       AGENT_NAME: container-agent
+      AGENT_API_KEY: ${AGENT_API_KEY:-}
     depends_on:
       api:
         condition: service_healthy

@@ -114,3 +114,31 @@ def test_navigation_defaults_preserve_configuration(
             )} == defaults
     finally:
         engine.dispose()
+
+
+def test_default_role_seed_preserves_existing_configuration(tmp_path, monkeypatch) -> None:
+    import json
+
+    path = tmp_path / "roles.db"
+    monkeypatch.setenv("DATABASE_URL", f"sqlite+aiosqlite:///{path}")
+    config = Config("alembic.ini")
+    command.upgrade(config, "0013_auth")
+    engine = create_engine(f"sqlite:///{path}")
+    try:
+        with engine.begin() as connection:
+            connection.execute(text(
+                "INSERT INTO auth_roles(key, name, permissions) "
+                "VALUES ('user', 'Existing', :rights)"
+            ), {"rights": json.dumps(["module:notes:read"])})
+        command.upgrade(config, "head")
+        for _ in range(2):
+            with engine.connect() as connection:
+                rows = connection.execute(text("SELECT key, name, permissions FROM auth_roles"))
+                roles = {key: (name, json.loads(rights)) for key, name, rights in rows}
+                assert roles == {"user": ("Existing", ["module:notes:read"]),
+                                 "guest": ("Guests", []), "admin": ("Administrators", ["*"]),
+                                 "api": ("API users", [])}
+            command.downgrade(config, "0013_auth")
+            command.upgrade(config, "head")
+    finally:
+        engine.dispose()

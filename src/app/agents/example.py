@@ -30,6 +30,8 @@ class ExampleAgent:
             try:
                 async with connect(
                     self.settings.agent_url,
+                    additional_headers={"Authorization": f"Bearer {self.settings.agent_api_key}"}
+                    if self.settings.agent_api_key else None,
                     open_timeout=5,
                     close_timeout=3,
                     max_size=self.settings.websocket_max_bytes,

@@ -22,9 +22,11 @@ concurrently to peers. Broken connections are removed. Connections remain proces
 Valkey bridges worker events to each API process. Reconnection provides no replay, so
 clients refresh task state over HTTP.
 
-Agent names are metadata, not authenticated identity. Before public deployment add
-credentials, Origin restrictions, quotas and subscriptions filtered by authorization.
-The development service broadcasts task state events to every connected local peer.
+Agent names are metadata, not authenticated identity. With `AUTH_ENABLED=true`, browser
+sessions or bearer API keys authenticate connections, browser Origins are checked, and
+only callers with `module:tasks:read` receive task events. Revocation and role changes
+are rechecked on messages and event delivery. With auth disabled, all connected peers
+receive task events. See [authentication setup](auth.md).
 
 ## JSON-RPC function calls
 

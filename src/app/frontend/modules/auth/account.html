@@ -1,0 +1,48 @@
+{% extends "index.html" %}
+{% block content %}
+<section id="auth-account">
+  <header class="auth-page-heading auth-page-actions">
+    <div><h1 class="text-3xl font-semibold text-white">Your account</h1><p id="identity" class="mt-3 text-slate-400"></p></div>
+    <button id="logout" class="auth-button">Sign out</button>
+  </header>
+  <p id="auth-status" role="status" aria-live="polite" class="auth-status"></p>
+  <div class="auth-columns">
+    <section class="auth-card" aria-labelledby="signin-heading">
+      <h2 id="signin-heading" class="text-lg font-semibold">Sign-in and security</h2>
+      <div id="local-password-panel">
+        <p class="auth-description">Change your local account password. This signs you out of all sessions and revokes your API keys.</p>
+        <form id="password-form" class="auth-form">
+          <label>Current password<input type="password" name="current_password" autocomplete="current-password" required maxlength="128"></label>
+          <label>New password<input type="password" name="password" autocomplete="new-password" required minlength="12" maxlength="128"></label>
+          <button class="auth-button" type="submit">Update local password</button>
+        </form>
+      </div>
+      <p id="external-signin-notice" class="auth-description" hidden>Local password sign-in is not enabled for this account.</p>
+      {% block linked_identities %}{% endblock %}
+    </section>
+    <section class="auth-card" aria-labelledby="sessions-heading">
+      <h2 id="sessions-heading" class="text-lg font-semibold">Sessions and API keys</h2>
+      <p class="auth-description">Review access to your account. Revoking a browser session signs it out immediately.</p>
+      <div id="credentials" class="auth-records"></div>
+    </section>
+    <section class="auth-card auth-wide" aria-labelledby="keys-heading">
+      <h2 id="keys-heading" class="text-lg font-semibold">Create an API key</h2>
+      <p class="auth-description">Choose the actions this key may perform. A key never grants more access than your account.</p>
+      <form id="key-form" class="auth-form">
+        <div class="auth-fields">
+          <label>Key name<input name="name" required maxlength="100" placeholder="What will use this key?"></label>
+          <label>Expires after (days)<input name="days" type="number" value="30" min="1" max="365" required></label>
+        </div>
+        <fieldset><legend>Allowed actions</legend><div id="key-permissions" class="auth-choices"></div></fieldset>
+        <div><button class="auth-button auth-primary" type="submit">Create API key</button></div>
+      </form>
+      <div id="key-result" class="auth-secret" hidden>
+        <label>New API key<input id="new-key" readonly autocomplete="off"></label>
+        <p class="auth-description">Copy this key now. It cannot be displayed again.</p>
+        <button id="dismiss-key" class="auth-button">Hide key</button>
+      </div>
+    </section>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}<script type="module" src="/static/js/auth.js"></script>{% endblock %}

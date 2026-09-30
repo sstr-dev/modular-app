@@ -50,6 +50,8 @@ preserved during setup.
 
 | Task | Command |
 | --- | --- |
+| Build application containers | `./scripts/build.sh` |
+| Build local frontend CSS | `./scripts/build.sh css` |
 | Check running services | `./scripts/status.sh` |
 | Read API logs | `./scripts/logs.sh api` |
 | Restart after configuration changes | `./scripts/restart.sh` |

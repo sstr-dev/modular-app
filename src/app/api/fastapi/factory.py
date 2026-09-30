@@ -13,11 +13,13 @@ from uuid import UUID
 
 from a2wsgi import WSGIMiddleware
 from fastapi import FastAPI, HTTPException, Request, routing
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
+from app.api.fastapi.auth import AuthMiddleware
+from app.api.fastapi.auth import create_router as auth_router
 from app.api.fastapi.datastore import create_router as datastore_router
 from app.api.fastapi.navigation import (
     OrderingInput,
@@ -33,6 +35,9 @@ from app.api.websocket.manager import ConnectionManager
 from app.api.websocket.router import create_router as websocket_router
 from app.api.websocket.rpc import RpcRegistry
 from app.config.settings import Settings
+from app.core.auth.bootstrap import bootstrap_from_env
+from app.core.auth.policy import permission_catalog, permission_for_scope
+from app.core.auth.service import AuthError, Principal
 from app.core.database.session import Database
 from app.core.events.bus import EventBus
 from app.core.events.transport import ValkeyEvents
@@ -87,6 +92,8 @@ def create_app(
             workers,
         )
         try:
+            if settings.auth_enabled:
+                await bootstrap_from_env(database, settings)
             yield
         finally:
             if listener:
@@ -103,6 +110,14 @@ def create_app(
                 celery.close()
 
     application = FastAPI(title="Modular App", version="0.1.0", lifespan=lifespan)
+    if settings.auth_enabled:
+        application.add_middleware(AuthMiddleware, settings=settings)
+        application.include_router(auth_router(settings))
+
+        @application.exception_handler(AuthError)
+        async def auth_error(request: Request, error: AuthError) -> JSONResponse:
+            return JSONResponse({"detail": error.message}, status_code=error.status)
+
     application.state.modules = {module.name: module for module in modules}
     application.state.database_registry = DatabaseRegistry(modules)
     register_modules(application, modules)
@@ -110,7 +125,8 @@ def create_app(
     application.include_router(workers_router())
     application.include_router(datastore_router())
     if settings.mount_flask:
-        application.mount("/legacy", WSGIMiddleware(create_flask_app(settings)))  # type: ignore[arg-type]
+        legacy = create_flask_app(settings, behind_auth_gateway=True)
+        application.mount("/legacy", WSGIMiddleware(legacy))  # type: ignore[arg-type]
     frontend = Path(__file__).resolve().parents[2] / "frontend"
     brand_logo = settings.brand_logo
     if settings.serve_frontend and settings.brand_logo_type == "icon":
@@ -189,6 +205,13 @@ def create_app(
         if settings.mount_flask:
             pages += (FrontendPage("Flask", "/tools/flask", frame_template, frame_url="/legacy/"),)
 
+        if settings.auth_enabled:
+            pages += (
+                FrontendPage("Account", "/account", frontend / "modules/auth/account.html"),
+                FrontendPage(
+                    "Users and roles", "/settings/access", frontend / "modules/auth/admin.html"
+                ),
+            )
         application.state.frontend_pages = pages
 
         async def custom_pages(request: Request) -> tuple[FrontendPage, ...]:
@@ -251,6 +274,15 @@ def create_app(
                     ordering = OrderingInput(
                         mode=settings.menu_sort, priorities=settings.menu_order
                     )
+                identity = request.scope.get("principal")
+                if isinstance(identity, Principal):
+                    navigation = tuple(entry for entry in navigation if entry.external or (
+                        (required := permission_for_scope(application.routes, {
+                            **request.scope, "path": entry.path, "method": "GET"
+                        })) is None or identity.allows(required)
+                    ))
+                if page.path == "/login":
+                    navigation = ()
                 menu_tree: list[dict[str, Any]] = []
                 for entry in navigation:
                     branch = menu_tree
@@ -329,6 +361,15 @@ def create_app(
 
             return render
 
+        if settings.auth_enabled:
+            application.add_api_route(
+                "/login",
+                page_handler(FrontendPage(
+                    "Sign in", "/login", frontend / "modules/auth/login.html"
+                )),
+                methods=["GET"], response_class=HTMLResponse, include_in_schema=False,
+            )
+
         for page in pages:
             application.add_api_route(
                 page.path,
@@ -336,6 +377,11 @@ def create_app(
                 methods=["GET"],
                 response_class=HTMLResponse,
                 include_in_schema=False,
+                openapi_extra={"x-permission": f"module:{owner.name}:read"} if (
+                    owner := next(
+                        (module for module in modules if page in module.frontend_pages), None
+                    )
+                ) else None,
             )
 
         @application.get("/links/{link_id}", include_in_schema=False)
@@ -346,5 +392,6 @@ def create_app(
                 raise HTTPException(404, "Embedded menu entry not found")
             return await page_handler(selected)(request)
 
+    application.state.permissions = permission_catalog(application.routes)
     application.state.rpc = RpcRegistry(application.routes, [module.name for module in modules])
     return application

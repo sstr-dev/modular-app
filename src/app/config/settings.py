@@ -8,14 +8,72 @@ from typing import Literal, Self
 from urllib.parse import unquote_to_bytes, urlsplit
 from xml.etree import ElementTree
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     """Read environment variables before optional local .env values."""
 
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore", populate_by_name=True)
+    model_config = SettingsConfigDict(
+        env_file=".env", extra="ignore", populate_by_name=True, hide_input_in_errors=True
+    )
+
+    auth_enabled: bool = False
+    auth_cookie_secure: bool = True
+    auth_session_seconds: int = Field(default=28800, ge=300, le=2592000)
+    auth_origin: str | None = None
+    auth_login_max_attempts: int = Field(default=5, ge=1, le=100)
+    auth_login_lockout_seconds: int = Field(default=900, ge=1, le=86400)
+    admin_username: str | None = None
+    admin_display_name: str | None = Field(default=None, max_length=100)
+    admin_password: SecretStr | None = Field(default=None, repr=False)
+    admin_password_file: Path | None = None
+
+    @field_validator(
+        "admin_username", "admin_display_name", "admin_password", "admin_password_file",
+        mode="before",
+    )
+    @classmethod
+    def empty_bootstrap_value(cls, value: object) -> object:
+        return None if value == "" else value
+
+    @field_validator("admin_username")
+    @classmethod
+    def validate_admin_username(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip().lower()
+        if not re.fullmatch(r"[a-z0-9_.@-]{1,100}", value):
+            raise ValueError("ADMIN_USERNAME must be a valid login name")
+        return value
+
+    @model_validator(mode="after")
+    def validate_bootstrap(self) -> Self:
+        has_password = self.admin_password is not None
+        has_file = self.admin_password_file is not None
+        if has_password and has_file:
+            raise ValueError("Set ADMIN_PASSWORD or ADMIN_PASSWORD_FILE, not both")
+        if bool(self.admin_username) != (has_password or has_file):
+            raise ValueError("ADMIN_USERNAME requires ADMIN_PASSWORD or ADMIN_PASSWORD_FILE")
+        if (self.admin_password is not None
+                and not 12 <= len(self.admin_password.get_secret_value()) <= 128):
+            raise ValueError("ADMIN_PASSWORD must contain 12 to 128 characters")
+        return self
+
+    agent_api_key: str | None = Field(default=None, repr=False)
+
+    @field_validator("auth_origin")
+    @classmethod
+    def validate_auth_origin(cls, value: str | None) -> str | None:
+        if value is None or value == "":
+            return None
+        parsed = urlsplit(value)
+        if (parsed.scheme not in ("http", "https") or not parsed.netloc
+                or parsed.username or parsed.password or parsed.path not in ("", "/")
+                or parsed.query or parsed.fragment):
+            raise ValueError("AUTH_ORIGIN must be an HTTP(S) origin without a path")
+        return value.rstrip("/")
 
     environment: str = Field(default="development", validation_alias="APP_ENV")
     container_command: tuple[str, ...] = Field(default=("docker",), min_length=1)

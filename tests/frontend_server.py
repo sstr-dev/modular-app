@@ -14,6 +14,8 @@ from sqlalchemy import create_engine
 
 from app.api.fastapi.factory import create_app
 from app.config.settings import Settings
+from app.core.auth.models import AuthControl
+from app.core.auth.service import AuthService
 from app.core.database.session import Database
 from app.core.events.bus import EventBus
 from app.modules.registry import registered_metadata
@@ -24,6 +26,7 @@ from app.modules.webapps.service import AppManager
 root = Path(sys.argv[1])
 settings = Settings(
     _env_file=None,
+    auth_enabled="--auth" in sys.argv, auth_cookie_secure=False,
     database_url=f"sqlite+aiosqlite:///{root / 'test.db'}",
     webapps_root=root / "apps",
     events_enabled=False,
@@ -39,6 +42,10 @@ async def seed() -> None:
     database = Database(settings.database_url)
     manager = AppManager(database, settings.webapps_root)
     try:
+        if settings.auth_enabled:
+            async with database.transaction() as session:
+                session.add(AuthControl(id=1, version=0))
+            await AuthService(database).bootstrap("admin", "browser-test-password")
         for slug in ("alpha", "beta"):
             payload = io.BytesIO()
             with zipfile.ZipFile(payload, "w") as archive:

@@ -19,3 +19,4 @@ data/
 build/
 dist/
 .ideas/
+.local/

@@ -146,3 +146,13 @@ Migrations `0006`–`0009` add menu entries, symbols, the normalized app catalog
 app navigation. Run `./scripts/migrate.sh upgrade head`; existing JSON catalogs additionally
 need the [catalog import command](webapps.md#migrate-the-previous-json-catalog). Back up SQL
 and release files together with writes stopped.
+
+
+## Authentication storage
+
+Migration `0013_auth` adds `auth_users`, `auth_roles`, `auth_user_roles`,
+`auth_credentials` and `auth_control` as core schema, independent of enabled modules.
+It creates no users or passwords. Use the [administrator bootstrap](auth.md#enable-locally)
+after migration. The control row serializes administrative changes and login lockouts.
+User identities, password hashes and credentials are separate from DataStore namespaces;
+include them in database backups and transfers.

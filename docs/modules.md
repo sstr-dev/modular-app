@@ -3,7 +3,7 @@
 ## Startup contract
 
 `APP_MODULES` is a JSON array of installed Python import paths. The default is
-`["app.modules.tasks.module", "app.modules.webapps.module"]`. Each path exports `create_module(role)` and returns a
+`["app.modules.tasks.module", "app.modules.webapps.module", "app.modules.notes.module"]`. Each path exports `create_module(role)` and returns a
 `Module` descriptor with a unique name, optional API router, optional worker-registration
 hook, optional Flask blueprint, required module names, a tuple of SQLAlchemy model classes, and an optional `static_dir`.
 
@@ -245,7 +245,7 @@ proxy. HTTPS deployments cannot embed HTTP pages when the browser blocks mixed c
 
 The Menu editor at `/settings/menu` manages SQL-backed custom links independently of
 the task-tracking backend. App-linked entries are hidden when the webapps module is disabled.
-Apply all migrations through `0009_application_menu` with
+Apply all pending migrations with
 `./scripts/migrate.sh upgrade head` before using it. This also applies earlier pending
 migrations. The `menu_links` table is registered as core schema metadata. If the menu
 storage is unavailable, built-in pages still render and the editor reports an error.
@@ -255,14 +255,22 @@ flag. Slash-separated groups such as `Apps / Utilities` create nested menus. Equ
 entries are ordered by position then title, after built-in entries. Without a group they
 appear directly in the navbar. Edits apply on the next page request without a restart;
 saving or deleting reloads the editor and its menu. Disabled entries disappear and their
-embedded route returns 404. Built-in module entries are not editable in the database.
+embedded route returns 404.
+
+Built-in page and group names and icons are editable in the Menu editor. Defaults live
+in the DataStore namespace `navigation.defaults`; changes are stored in
+`navigation.overrides`. Resetting an override restores its default. These presentation
+changes preserve module route paths and original group identities. The editor uses
+GET/PUT/DELETE `/api/v1/menu/pages` for these entries. See [DataStore](datastore.md)
+for storage details.
 
 The editor uses GET/POST `/api/v1/menu` and PUT/DELETE `/api/v1/menu/{id}`. Only absolute
 local paths and HTTP(S) URLs without credentials are accepted. New-tab links use
 `noopener noreferrer`; embedded pages cannot navigate the top-level page through the
 iframe sandbox. Store only trusted destinations, especially same-origin applications.
 Browser cross-origin writes are rejected. Menu management inherits the application's
-existing deployment access controls; it adds no user authentication or administrator role.
+authentication configuration. With `AUTH_ENABLED=true`, menu APIs and the editor require
+`navigation:manage`. See [users and roles](auth.md) for setup and shared permission checks.
 Protect the application at the deployment boundary when exposing the editor to others.
 
 Templates live in `frontend/modules/menu/`. Custom CSS stays in `static/css/custom.css` and

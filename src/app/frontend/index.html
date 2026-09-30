@@ -32,6 +32,7 @@
 <!doctype html>
 <html lang="en">
 <head>
+  <script src="/static/js/csrf.js"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
@@ -83,7 +84,7 @@
   <link rel="stylesheet" href="{{ assets['custom.css'] }}">
   {% block scripts %}{% endblock %}
 </head>
-<body class="min-h-screen bg-slate-950 text-slate-200 antialiased{% if page.frame_url %} frame-layout{% endif %}">
+<body class="min-h-screen bg-slate-950 text-slate-200 antialiased{% if page.path == "/login" %} auth-entry{% endif %}{% if page.frame_url %} frame-layout{% endif %}">
   <header class="app-navbar border-b border-slate-800">
     <div class="navbar-inner">
       <a href="/" class="navbar-brand text-lg font-semibold tracking-tight text-white" aria-label="{{ brand_name }}" title="{{ brand_name }}">
