@@ -33,6 +33,7 @@
 <html lang="en">
 <head>
   <script src="/static/js/csrf.js"></script>
+  {% if page.path != "/login" %}<script src="/static/js/events.js"></script>{% endif %}
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">

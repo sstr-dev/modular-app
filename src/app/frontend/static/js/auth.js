@@ -2,7 +2,7 @@ const element = (id) => document.getElementById(id);
 const status = (text) => { element("auth-status").textContent = text; };
 async function api(path, method = "GET", body) {
   const response = await fetch(`/api/v1/auth/${path}`, {
-    method, credentials: "same-origin", headers: {"Content-Type": "application/json"},
+    method, credentials: "same-origin", headers: { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (!response.ok) {
@@ -34,10 +34,10 @@ function permissionName(key) {
   return parts[0] === "module" && parts.length === 3
     ? `${parts[1]}: ${parts[2] === "read" ? "View" : "Change"} module data` : key;
 }
-const permissionChoices = (permissions) => permissions.map(key => ({key, name: permissionName(key)}));
+const permissionChoices = (permissions) => permissions.map(key => ({ key, name: permissionName(key) }));
 function choices(id, values, selected = []) {
-  element(id).replaceChildren(...values.map(({key, name}) => {
-    const label = document.createElement("label"); label.className = "auth-check";
+  element(id).replaceChildren(...values.map(({ key, name }) => {
+    const label = document.createElement("label"); label.className = "auth-check"; label.title = key;
     const input = document.createElement("input"); input.type = "checkbox"; input.value = key;
     input.checked = selected.includes(key);
     label.append(input, document.createTextNode(` ${name}`)); return label;
@@ -93,7 +93,7 @@ if (element("auth-account")) {
   });
   onForm("key-form", async form => {
     const data = Object.fromEntries(new FormData(form));
-    const result = await api("keys", "POST", {...data, days: Number(data.days), scopes: selected("key-permissions")});
+    const result = await api("keys", "POST", { ...data, days: Number(data.days), scopes: selected("key-permissions") });
     element("new-key").value = result.token; element("key-result").hidden = false;
     element("new-key").select(); status("API key created. Copy it before leaving this page.");
     await refresh();
@@ -112,8 +112,8 @@ if (element("auth-admin")) {
     userForm.elements.password.disabled = user.has_local_password === false;
     element("user-password-field").hidden = user.has_local_password === false;
     element("user-password-help").hidden = user.has_local_password === false;
-    choices("user-roles", roles.filter(role => role.key !== "guest").map(role => ({key: role.key, name: role.name})), user.roles);
-    element("user-heading").textContent = `Edit ${user.username}`; userForm.scrollIntoView({block: "center"});
+    choices("user-roles", roles.filter(role => role.key !== "guest").map(role => ({ key: role.key, name: role.name })), user.roles);
+    element("user-heading").textContent = `Edit ${user.username}`; userForm.scrollIntoView({ block: "center" });
   }
   function editRole(role) {
     status(role.key === "guest" ? "Guest permissions apply to visitors without signing in. Only read access is allowed." : "");
@@ -121,7 +121,7 @@ if (element("auth-admin")) {
     roleForm.elements.name.value = role.name;
     roleForm.elements.custom_permissions.value = "";
     choices("role-permissions", permissionChoices(permissions.filter(key => role.key !== "guest" || key.endsWith(":read"))), role.permissions);
-    element("role-heading").textContent = `Edit ${role.name}`; roleForm.scrollIntoView({block: "center"});
+    element("role-heading").textContent = `Edit ${role.name}`; roleForm.scrollIntoView({ block: "center" });
   }
   async function refresh() {
     const result = await Promise.all([api("admin/users"), api("admin/roles"), api("permissions")]);
@@ -137,7 +137,7 @@ if (element("auth-admin")) {
         await api(`admin/roles/${encodeURIComponent(role.key)}`, "DELETE"); await refresh();
       })]),
     )));
-    choices("user-roles", roles.filter(role => role.key !== "guest").map(role => ({key: role.key, name: role.name})), userForm.elements.id.value ? selected("user-roles") : ["user"]);
+    choices("user-roles", roles.filter(role => role.key !== "guest").map(role => ({ key: role.key, name: role.name })), userForm.elements.id.value ? selected("user-roles") : ["user"]);
     choices("role-permissions", permissionChoices(permissions.filter(key => roleForm.elements.key.value !== "guest" || key.endsWith(":read"))), selected("role-permissions"));
   }
   userForm.addEventListener("reset", () => {
@@ -145,7 +145,7 @@ if (element("auth-admin")) {
     userForm.elements.password.required = true; userForm.elements.password.disabled = false;
     element("user-password-field").hidden = false;
     element("user-password-help").hidden = false;
-    choices("user-roles", roles.filter(role => role.key !== "guest").map(role => ({key: role.key, name: role.name})), ["user"]);
+    choices("user-roles", roles.filter(role => role.key !== "guest").map(role => ({ key: role.key, name: role.name })), ["user"]);
     queueMicrotask(() => {
       const input = document.querySelector('#user-roles input[value="user"]');
       if (input) input.checked = true;

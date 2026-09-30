@@ -4,10 +4,7 @@ const element = (id) => document.getElementById(id);
 const pageSize = 20;
 let offset = 0;
 let stopped = false;
-let socket = null;
-let reconnectDelay = 1000;
 let pollTimer = null;
-let reconnectTimer = null;
 let requestSequence = 0;
 let inFlight = null;
 const pendingActions = new Set();
@@ -191,27 +188,19 @@ async function controlTask(taskId, action) {
   }
 }
 
-function connect() {
-  if (stopped) return;
-  socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
-  socket.onopen = () => {
-    reconnectDelay = 1000;
-    socket.send(JSON.stringify({version: 1, type: "hello"}));
-    element("ws-status").textContent = "Live updates connected";
-    refreshTasks();
-  };
-  socket.onmessage = (event) => {
-    try {
-      if (JSON.parse(event.data).type === "event") refreshTasks();
-    } catch {
-      element("ws-status").textContent = "Invalid event received · using status refresh";
-    }
-  };
-  socket.onclose = () => {
-    element("ws-status").textContent = "Live updates disconnected · reconnecting";
-    if (!stopped) reconnectTimer = setTimeout(connect, reconnectDelay);
-    reconnectDelay = Math.min(reconnectDelay * 2, 30000);
-  };
+if (element("task-list")) {
+  window.appEvents.subscribe("task.changed", refreshTasks);
+  window.appEvents.onState((state) => {
+    const labels = {
+      connected: "Live updates connected",
+      connecting: "Connecting live updates…",
+      reconnecting: "Live updates disconnected · reconnecting",
+      disconnected: "Live updates disconnected",
+      unauthorized: "Live updates unauthorized · sign in again",
+    };
+    element("ws-status").textContent = labels[state];
+    if (state === "connected") refreshTasks();
+  });
 }
 
 element("task-form")?.addEventListener("submit", async (event) => {
@@ -292,13 +281,11 @@ request("/api/v1/status").then((status) => {
   element("api-status").textContent = `API available · ${status.environment}`;
 }).catch(() => { element("api-status").textContent = "API unavailable"; });
 window.addEventListener("pagehide", () => {
-  stopped = true; clearTimeout(pollTimer); clearTimeout(reconnectTimer); inFlight?.abort(); socket?.close();
+  stopped = true; clearTimeout(pollTimer); inFlight?.abort();
 });
 window.addEventListener("pageshow", (event) => {
   if (!event.persisted) return;
   stopped = false;
   refreshTasks();
-  if (element("task-list")) connect();
 });
 refreshTasks();
-if (element("task-list")) connect();

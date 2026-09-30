@@ -155,3 +155,28 @@ beyond configured factories, hot reload or plugin download.
 
 See [modules](modules.md), [operations](operations.md) and
 [partial builds](containers.md#partial-builds-and-targeted-replacement).
+
+### Shared browser events
+
+Pages extending the shared frontend template have `window.appEvents` available
+before their module scripts. `subscribe(eventName, handler)` delivers the event
+payload to the handler and returns an unsubscribe function. `onState(handler)`
+reports the current connection state immediately and on changes, and also returns
+an unsubscribe function. Call these cleanup functions when removing a component.
+
+The first subscription opens one shared `/ws` connection per document. States are
+`disconnected`, `connecting`, `connected`, `reconnecting`, and `unauthorized`.
+Reconnects use exponential backoff up to 30 seconds. A policy rejection (1008)
+stops retries; sign in again and reload the page. Page suspension closes the socket;
+restoring a cached page reconnects it. Removing all subscriptions closes it too.
+
+Currently the server publishes `task.changed`. The task UI uses this subscription
+and retains polling as a fallback. Refresh authoritative API data on `connected`:
+events missed during disconnection are not replayed. Event handlers are isolated
+so one failing module does not prevent delivery to others.
+
+Subscriptions only select events already authorized by the server. Adding a new
+server event requires its payload definition and recipient permission checks;
+subscribing to a name does not grant access or enable client-side publishing.
+Standalone extension templates must load `/static/js/events.js` before their
+module scripts. No additional connection or SSE transport is needed.
