@@ -17,7 +17,7 @@
 {% set item = node.item %}
 {% if nested %}<li>{% endif %}
 {% if node.children is defined %}
-<details {% if not nested %}data-navbar-dropdown {% endif %}class="relative">
+<details data-dropdown {% if not nested %}data-navbar-dropdown {% endif %}class="relative">
   <summary aria-label="{{ node.title }}" title="{{ node.title }}" class="navbar-summary hover:text-teal-300">{{ menu_label(item, node.title) }}</summary>
   <ul class="{% if not nested %}navbar-dropdown rounded-lg border border-slate-700 bg-slate-900 p-4{% else %}pl-4 pt-4{% endif %} grid list-none gap-4" aria-label="{{ node.title }} pages">
     {{ menu_nodes(node.children, true) }}
@@ -83,6 +83,7 @@
   <title>{{ brand_name }} · {{ page.title }}</title>
   <link rel="stylesheet" href="{{ assets['app.css'] }}">
   <link rel="stylesheet" href="{{ assets['custom.css'] }}">
+  <script src="{{ assets['dropdowns.js'] }}" defer></script>
   {% block scripts %}{% endblock %}
 </head>
 <body class="min-h-screen bg-slate-950 text-slate-200 antialiased{% if page.path == "/login" %} auth-entry{% endif %}{% if page.frame_url %} frame-layout{% endif %}">
@@ -109,7 +110,7 @@
         {% endif %}
         {% set user = request.scope.get("principal") %}
         {% if user and user.kind == "session" %}
-        <details id="user-menu" data-navbar-dropdown class="user-menu">
+        <details id="user-menu" data-dropdown data-dropdown-close-outside class="user-menu">
           <summary aria-label="User menu" title="{{ user.display_name }}" class="user-menu-toggle">{{ nav_icon("24-outline-306") }}</summary>
           <div class="user-menu-panel">
             <a href="/account">Account</a>
@@ -184,10 +185,6 @@
       if (parent.tagName === "DETAILS") parent.open = true;
     }
   });
-  const userMenu = document.getElementById("user-menu");
-  document.addEventListener("click", event => {
-    if (userMenu && !userMenu.contains(event.target)) userMenu.open = false;
-  });
   document.getElementById("navbar-logout")?.addEventListener("click", async event => {
     const button = event.currentTarget;
     const status = document.getElementById("navbar-auth-status");
@@ -203,14 +200,6 @@
       button.disabled = false;
     }
   });
-  for (const dropdown of document.querySelectorAll("[data-navbar-dropdown]")) {
-    dropdown.addEventListener("keydown", event => {
-      if (event.key === "Escape") {
-        dropdown.open = false;
-        dropdown.querySelector("summary").focus();
-      }
-    });
-  }
 })();
 </script>
 </body>

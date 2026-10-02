@@ -180,3 +180,15 @@ server event requires its payload definition and recipient permission checks;
 subscribing to a name does not grant access or enable client-side publishing.
 Standalone extension templates must load `/static/js/events.js` before their
 module scripts. No additional connection or SSE transport is needed.
+
+### Reusable dropdown behavior
+
+The shared template loads `dropdowns.js`. Mark a native `details` element with
+`data-dropdown` and provide a direct `summary` child. Native HTML handles opening
+and closing; Escape closes the nearest open dropdown and returns focus to its summary.
+Escape is consumed so nested dropdowns do not also close their parent or the sidebar.
+
+Add `data-dropdown-close-outside` for menus that should close on outside clicks.
+Leave it off for persistent navigation groups. Event delegation supports multiple,
+nested and dynamically inserted dropdowns without initialization calls. Component
+styling and actions such as logout remain separate from this shared behavior.

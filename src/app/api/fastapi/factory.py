@@ -353,6 +353,7 @@ def create_app(
                             )
                             for name, asset_path in {
                                 "app.js": "js/app.js",
+                                "dropdowns.js": "js/dropdowns.js",
                                 "app.css": "css/app.css",
                                 "custom.css": "css/custom.css",
                                 "webapps.js": "js/webapps.js",
