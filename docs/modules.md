@@ -226,13 +226,13 @@ state. Connections are manual and close when leaving the page.
 The standalone frontend container serves compiled static assets and proxies Jinja page
 requests to FastAPI. Keep `SERVE_FRONTEND=true` on that API. Build the frontend image target
 for updated Tailwind assets; rebuild the API image for updated templates and module code.
-For local CSS generation, run `.venv/bin/python scripts/frontend.py` from the repository root.
+For local CSS generation, run `uv run --locked python scripts/frontend.py` from the repository root.
 The Tailwind input scans shared HTML, module templates recursively, and task-manager
 JavaScript, including module JavaScript. Templates in `frontend/modules/<module-name>/` are included in Python packages
 and the Docker frontend build. Templates outside this directory need package-data entries,
 Tailwind `@source` entries, and corresponding copies in the Docker frontend-build stage. See [containers](containers.md).
 
-Use `.venv/bin/python scripts/frontend.py --watch` during template development for automatic
+Use `uv run --locked python scripts/frontend.py --watch` during template development for automatic
 CSS generation. Application-specific CSS lives separately in `frontend/static/css/custom.css`.
 
 ## Embedded pages and custom navigation

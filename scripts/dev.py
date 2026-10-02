@@ -117,14 +117,28 @@ def wait_worker(settings: Settings) -> None:
         application.close()
 
 
-def start(settings: Settings) -> None:
-    """Start infrastructure then the worker, API and external example agent."""
-    compose("up", "-d", "valkey")
-    if settings.auto_migrate:
+def targets(arguments: list[str]) -> set[str]:
+    """Parse comma/space-separated components; omitted selection means the full stack."""
+    if not arguments:
+        return {*SERVICES, "containers"}
+    selected = {part.strip() for argument in arguments for part in argument.split(",")}
+    selected.discard("")
+    if not selected or selected - {*SERVICES, "containers"}:
+        raise SystemExit("Select containers, api, worker or agent (commas or spaces allowed)")
+    return selected
+
+
+def start(settings: Settings, selected: set[str]) -> None:
+    """Start only selected components, in dependency order, without adding dependencies."""
+    if "containers" in selected:
+        compose("up", "-d", "valkey")
+    if settings.auto_migrate and selected & {"api", "worker"}:
         subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=ROOT, check=True)
     started: list[str] = []
     try:
         for name in ("worker", "api", "agent"):
+            if name not in selected:
+                continue
             if not running(name):
                 started.append(name)
                 launch(name)
@@ -132,31 +146,40 @@ def start(settings: Settings) -> None:
                 wait_worker(settings)
             elif name == "api":
                 wait_api(settings)
-        time.sleep(0.2)
-        if not running("agent"):
-            raise RuntimeError("Agent exited; inspect .run/agent.log")
+        if "agent" in selected:
+            time.sleep(0.2)
+            if not running("agent"):
+                raise RuntimeError("Agent exited; inspect .run/agent.log")
     except BaseException:
         for name in reversed(started):
             stop_process(name)
         raise
-    print(f"Ready: http://{settings.api_host}:{settings.api_port}")
+    if "api" in selected:
+        print(f"Ready: http://{settings.api_host}:{settings.api_port}")
+    else:
+        print("Ready: " + ", ".join(sorted(selected)))
 
 
-def stop() -> None:
+def stop(selected: set[str]) -> None:
     """Stop only owned processes and Compose services, preserving all volumes."""
     for name in ("agent", "api", "worker"):
-        stop_process(name)
-    compose("stop", "valkey")
+        if name in selected:
+            stop_process(name)
+    if "containers" in selected:
+        compose("stop", "valkey")
 
 
-def status() -> None:
+def status(selected: set[str]) -> None:
     """Report process liveness and infrastructure status; fail if any process is absent."""
     healthy = True
     for name in SERVICES:
+        if name not in selected:
+            continue
         pid = running(name)
         print(f"{name}: {'running (PID ' + str(pid) + ')' if pid else 'stopped'}")
         healthy = healthy and pid is not None
-    compose("ps")
+    if "containers" in selected:
+        compose("ps")
     if not healthy:
         raise SystemExit(1)
 
@@ -164,7 +187,9 @@ def status() -> None:
 def main() -> None:
     """Serialize lifecycle commands with a lock; keep log following outside the lock."""
     if len(sys.argv) < 2:
-        raise SystemExit("Usage: dev.py start|stop|restart|status|logs [api|worker|agent|valkey]")
+        raise SystemExit(
+            "Usage: dev.py start|stop|restart|status [containers,api,worker,agent]; logs [service]"
+        )
     RUN.mkdir(exist_ok=True)
     command = sys.argv[1]
     if command == "logs":
@@ -177,17 +202,18 @@ def main() -> None:
         paths = [RUN / f"{service}.log" for service in SERVICES if name in (service, "all")]
         subprocess.run(["tail", "-n", "100", "-F", *(str(path) for path in paths)], check=True)
         return
+    selected = targets(sys.argv[2:])
     with (RUN / "manager.lock").open("w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         if command == "start":
-            start(Settings())
+            start(Settings(), selected)
         elif command == "stop":
-            stop()
+            stop(selected)
         elif command == "restart":
-            stop()
-            start(Settings())
+            stop(selected)
+            start(Settings(), selected)
         elif command == "status":
-            status()
+            status(selected)
         else:
             raise SystemExit("Unknown command")
 

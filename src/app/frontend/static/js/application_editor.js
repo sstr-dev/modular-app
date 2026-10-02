@@ -19,18 +19,25 @@
     const method = field("method").value;
     for (const label of form.querySelectorAll("[data-app-field]")) {
       const type = label.dataset.appField;
-      label.hidden = type === "link" ? method !== "link" : type === "release" ? method !== "github-release-zip" : method === "link";
+      const visible = {link: method === "link", release: method === "github-release-zip",
+        repository: method === "github-repo-files", github: method.startsWith("github-"),
+        archive: method !== "link"};
+      label.hidden = !visible[type];
     }
-    field("repository").required = field("asset").required = method === "github-release-zip";
+    field("repository").required = method.startsWith("github-");
+    field("asset").required = method === "github-release-zip";
+    field("files").required = method === "github-repo-files";
     actions.hidden = !selected;
     for (const button of actions.querySelectorAll("button")) {
-      button.hidden = button.dataset.appAction === "rollback" ? !current?.can_rollback : current?.install.type !== "github-release-zip";
+      button.hidden = button.dataset.appAction === "rollback" ? !current?.can_rollback : !current?.install.type.startsWith("github-");
     }
     upload.hidden = !selected || current?.install.type !== "zip";
   };
   const open = (id = null, app = null) => {
     selected = id; current = app;
     form.reset();
+    document.getElementById("application-repository-files").replaceChildren();
+    fileRequest++;
     field("id").value = id || "";
     field("id").readOnly = Boolean(id);
     field("method").disabled = Boolean(id);
@@ -39,6 +46,7 @@
       field("method").value = app.install.type;
       field("repository").value = app.source.repo;
       field("asset").value = app.install.asset;
+      field("files").value = app.install.type === "github-repo-files" ? app.install.asset : "";
       field("strip_dir").value = app.install.strip_dir;
       field("entry").value = app.install.entry;
       field("interval").value = app.update.interval;
@@ -55,14 +63,14 @@
   };
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    const button = form.querySelector("button"); button.disabled = true;
+    const button = form.querySelector('[type="submit"]'); button.disabled = true;
     const id = field("id").value;
     const method = field("method").value;
     const payload = {
       name: field("name").value, description: field("description").value,
       category: field("category").value || "Apps", homepage: field("homepage").value,
       url: method === "link" ? field("url").value : "", iframe: field("embedded").checked,
-      install: {type: method, asset: field("asset").value, strip_dir: field("strip_dir").value, entry: field("entry").value},
+      install: {type: method, asset: method === "github-repo-files" ? field("files").value.trim() : field("asset").value, strip_dir: field("strip_dir").value, entry: field("entry").value},
       source: {repo: field("repository").value}, update: {interval: Number(field("interval").value)},
     };
     try {
@@ -93,6 +101,46 @@
       upload.reset(); await refreshed("ZIP installed.");
     } catch (error) { status.textContent = error.message; }
     finally { button.disabled = false; }
+  });
+  let fileRequest = 0;
+  const fileList = document.getElementById("application-repository-files");
+  const selectedFiles = () => new Set(field("files").value.split("\n").filter(Boolean));
+  document.getElementById("application-load-files").addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    const repo = field("repository").value.trim();
+    const sequence = ++fileRequest;
+    button.disabled = true;
+    status.textContent = "Loading repository files…";
+    try {
+      const result = await request(`/api/v1/webapps/repository-files?repo=${encodeURIComponent(repo)}`);
+      if (sequence !== fileRequest || repo !== field("repository").value.trim()) return;
+      const selectedPaths = selectedFiles();
+      fileList.replaceChildren(...result.files.map(({path}) => {
+        const label = document.createElement("label");
+        const input = document.createElement("input");
+        input.type = "checkbox"; input.value = path; input.checked = selectedPaths.has(path);
+        input.addEventListener("change", () => {
+          const paths = selectedFiles();
+          if (input.checked) paths.add(path); else paths.delete(path);
+          const value = [...paths].join("\n");
+          if (value.length > 200) {
+            input.checked = !input.checked;
+            status.textContent = "Selected file paths must fit within 200 characters.";
+            return;
+          }
+          field("files").value = value;
+        });
+        label.append(input, document.createTextNode(` ${path}`));
+        return label;
+      }));
+      status.textContent = "Select the HTML entry and its required assets, then save.";
+    } catch (error) { if (sequence === fileRequest) status.textContent = error.message; }
+    finally { button.disabled = false; }
+  });
+  field("repository").addEventListener("input", () => { fileRequest++; fileList.replaceChildren(); });
+  field("files").addEventListener("input", () => {
+    const paths = selectedFiles();
+    for (const input of fileList.querySelectorAll("input")) input.checked = paths.has(input.value);
   });
   field("method").addEventListener("change", updateFields);
   document.getElementById("application-new").addEventListener("click", () => open());

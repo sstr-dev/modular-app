@@ -16,6 +16,7 @@ from app.api.fastapi.navigation import check_write_origin
 from app.core.lifecycle.container import get_container
 from app.modules.webapps.archive import MAX_ZIP_BYTES
 from app.modules.webapps.catalog import CatalogEntry, validate_slug
+from app.modules.webapps.releases import repository_files
 from app.modules.webapps.repository import CatalogConflict
 from app.modules.webapps.service import AppManager
 
@@ -56,6 +57,10 @@ def create_router() -> APIRouter:
     @router.get("/api/v1/webapps")
     async def list_apps(request: Request) -> dict[str, Any]:
         return await operation(manager(request).list)
+
+    @router.get("/api/v1/webapps/repository-files")
+    async def list_repository_files(repo: str = Query(min_length=3, max_length=200)) -> Any:
+        return await operation(asyncio.to_thread, repository_files, repo)
 
     @router.put("/api/v1/webapps/{slug}")
     async def save_app(slug: str, payload: CatalogEntry, request: Request) -> dict[str, str]:

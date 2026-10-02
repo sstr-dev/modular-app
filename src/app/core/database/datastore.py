@@ -43,23 +43,39 @@ def validate_name(value: str) -> str:
 
 
 class DataStore:
-    """Short, independent transactions with atomic SQLite/PostgreSQL upserts."""
+    """Store JSON values under namespace/key pairs using independent transactions.
+
+    Args:
+        database: Shared SQLite or PostgreSQL database; ownership stays with caller.
+
+    Usage:
+        Obtain container.datastore in adapters or construct DataStore(database).
+        Await set_item() to upsert and get_item() to read. Names and keys must
+        contain 1-255 characters, include non-whitespace, and contain no NUL.
+    """
 
     def __init__(self, database: Database) -> None:
         self.database = database
         self._insert = sqlite_insert if database.engine.dialect.name == "sqlite" else pg_insert
 
     async def register_namespace(self, namespace: str) -> None:
+        """Register a namespace idempotently, including when it has no items."""
         async with self.database.transaction() as session:
             await session.execute(self._insert(Namespace).values(
                 name=validate_name(namespace)
             ).on_conflict_do_nothing(index_elements=["name"]))
 
     async def list_namespaces(self) -> list[str]:
+        """Return registered namespace names in ascending order, including empty ones."""
         async with self.database.transaction() as session:
             return list(await session.scalars(select(Namespace.name).order_by(Namespace.name)))
 
     async def get_namespace(self, namespace: str) -> dict[str, JsonValue]:
+        """Return all key/value pairs ordered by key.
+
+        Args:
+            namespace: Namespace to read; an absent or empty namespace returns {}.
+        """
         async with self.database.transaction() as session:
             rows = await session.execute(select(NamespaceItem.key, NamespaceItem.value).where(
                 NamespaceItem.namespace == validate_name(namespace)
@@ -67,6 +83,15 @@ class DataStore:
             return {key: value for key, value in rows}
 
     async def get_item(self, namespace: str, key: str) -> JsonValue:
+        """Return the stored JSON value, including None for JSON null.
+
+        Args:
+            namespace: Namespace containing the item.
+            key: Item identifier within that namespace.
+
+        Raises:
+            KeyError: No item exists for the namespace/key pair.
+        """
         async with self.database.transaction() as session:
             item = await session.get(NamespaceItem, (validate_name(namespace), validate_name(key)))
             if item is None:
@@ -74,6 +99,17 @@ class DataStore:
             return item.value
 
     async def set_item(self, namespace: str, key: str, value: JsonValue) -> None:
+        """Atomically create the namespace and insert or replace an item.
+
+        Args:
+            namespace: Namespace to register if absent.
+            key: Item identifier to insert or replace.
+            value: JSON-compatible value; NaN and infinity are rejected before writes.
+
+        Raises:
+            ValueError: An identifier is invalid or value contains non-finite numbers.
+            TypeError: Value cannot be serialized as JSON.
+        """
         namespace, key = validate_name(namespace), validate_name(key)
         # Reject nonportable JSON before any database writes.
         json.dumps(value, allow_nan=False)
@@ -88,6 +124,15 @@ class DataStore:
             ))
 
     async def delete_item(self, namespace: str, key: str | None = None) -> int:
+        """Delete matching items while keeping their namespace registered.
+
+        Args:
+            namespace: Namespace to delete items from.
+            key: Single item to delete; None deletes every item in the namespace.
+
+        Returns:
+            Number of deleted items; zero when nothing matched.
+        """
         statement = delete(NamespaceItem).where(
             NamespaceItem.namespace == validate_name(namespace)
         )
@@ -98,7 +143,11 @@ class DataStore:
             return len(list(deleted))
 
     async def delete_namespace(self, namespace: str) -> bool:
-        """Remove a namespace and all its items through the foreign-key cascade."""
+        """Delete a namespace and cascade deletion to all its items.
+
+        Returns:
+            True if the namespace existed, otherwise False.
+        """
         async with self.database.transaction() as session:
             result = await session.scalar(delete(Namespace).where(
                 Namespace.name == validate_name(namespace)

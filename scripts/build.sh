@@ -61,7 +61,7 @@ done
 
 if [[ "${targets[0]}" == css ]]; then
   [[ ${#build_options[@]} -eq 0 ]] || fail '--no-cache and --pull apply only to container builds.'
-  command=(.venv/bin/python scripts/frontend.py)
+  command=(uv run --locked python scripts/frontend.py)
   if "$watch"; then command+=(--watch); fi
 else
   if "$watch"; then fail '--watch requires the css target.'; fi
@@ -76,5 +76,5 @@ if "$dry_run"; then
   printf '\n'
   exit 0
 fi
-[[ -x .venv/bin/python ]] || fail 'Project environment missing. Run ./scripts/bootstrap.sh first.'
+command -v uv >/dev/null 2>&1 || fail 'uv is required. See README.md for setup.'
 exec "${command[@]}"

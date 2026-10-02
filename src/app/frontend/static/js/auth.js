@@ -7,7 +7,7 @@ async function api(path, method = "GET", body) {
   });
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
-    if (response.status === 401 && !element("login-form")) location.assign("/login");
+    if (response.status === 401 && !element("login-form")) location.assign(`/login?next=${encodeURIComponent(location.pathname + location.search + location.hash)}`);
     throw new Error(typeof data.detail === "string" ? data.detail : "Check your input and try again.");
   }
   return response.status === 204 ? null : response.json();
@@ -61,7 +61,17 @@ function row(text, ...actions) {
 }
 onForm("login-form", async form => {
   await api("login", "POST", Object.fromEntries(new FormData(form)));
-  location.assign("/account");
+  let destination = "/";
+  try {
+    const next = new URLSearchParams(location.search).get("next");
+    if (next?.startsWith("/")) {
+      const url = new URL(next, location.origin);
+      if (url.origin === location.origin && url.pathname !== "/login") {
+        destination = url.pathname + url.search + url.hash;
+      }
+    }
+  } catch { /* Invalid destinations fall back to the dashboard. */ }
+  location.assign(destination);
 });
 if (element("auth-account")) {
   async function refresh() {

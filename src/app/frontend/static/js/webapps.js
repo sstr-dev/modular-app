@@ -100,7 +100,7 @@
     const failures = [];
     for (const [slug, app] of Object.entries(apps)) {
       if (stopped) break;
-      if (!app.installed || app.install.type !== "github-release-zip") continue;
+      if (!app.installed || !app.install.type.startsWith("github-")) continue;
       try { await request(`/api/v1/webapps/${slug}/actions/check?force=${force}`, {method: "POST"}); }
       catch (error) { failures.push(`${app.name}: ${error.message}`); }
     }

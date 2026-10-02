@@ -47,6 +47,7 @@ class AuthError(Exception):
 
 @dataclass(frozen=True)
 class Principal:
+    """Immutable identity and effective permissions resolved for one authentication."""
     user_id: str
     username: str
     display_name: str
@@ -56,11 +57,13 @@ class Principal:
     kind: str
 
     def allows(self, permission: str) -> bool:
+        """Return whether a permission is granted; guests only receive explicit read grants."""
         if self.kind == "guest":
             return permission.endswith(":read") and permission in self.permissions
         return "*" in self.permissions or permission in self.permissions
 
     def require(self, permission: str) -> None:
+        """Raise AuthError(403) when the requested permission is not granted."""
         if not self.allows(permission):
             raise AuthError(403, "Permission denied")
 
@@ -97,10 +100,22 @@ async def lock_control(session: AsyncSession) -> None:
 
 
 class AuthService:
+    """Manage authentication, role grants and revocable credentials.
+
+    Args:
+        database: Shared database; each operation owns its transaction, not the engine.
+
+    Usage:
+        Authenticate a session or API key, then use Principal.require() at adapter
+        boundaries. Administrative methods require caller-side authorization.
+        Tokens returned by login() and issue_key() are secrets; only their hashes
+        are stored. AuthError carries an HTTP status and a client-facing message.
+    """
     def __init__(self, database: Database) -> None:
         self.database = database
 
     async def guest(self) -> Principal | None:
+        """Return the guest principal, or None when no guest read permissions are configured."""
         async with self.database.transaction() as session:
             role = await session.get(Role, "guest")
             permissions = (
@@ -113,6 +128,16 @@ class AuthService:
             return Principal("", "guest", role.name, ("guest",), permissions, "", "guest")
 
     async def authenticate(self, token: str, kind: str) -> Principal | None:
+        """Resolve a token against current account status and role permissions.
+
+        Args:
+            token: Raw credential supplied by the client.
+            kind: Credential kind: "session" for a browser or "key" for an API key.
+
+        Returns:
+            Principal with current grants (intersected with API-key scopes), or None
+            for an invalid, expired or revoked token or an inactive/missing account.
+        """
         if not token or len(token) > 256:
             return None
         async with self.database.transaction() as session:
@@ -164,6 +189,22 @@ class AuthService:
         lockout_seconds: int = 900,
     ) -> str:
         # Serialize attempts per account and persist lockouts across processes/restarts.
+        """Validate a local password and issue a revocable browser-session token.
+
+        Args:
+            username: Account login name.
+            password: Submitted plaintext password.
+            ttl: Session lifetime in seconds.
+            max_attempts: Failed attempts before locking the account.
+            lockout_seconds: Duration of an account lockout in seconds.
+
+        Returns:
+            Raw session token for delivery through the browser-session adapter.
+
+        Raises:
+            AuthError: Invalid credentials (401), active lockout (429), or missing
+                authentication migration state (503). Failed attempts still commit.
+        """
         async with self.database.transaction() as session:
             await lock_control(session)
             user = await session.scalar(select(User).where(User.username == username))
@@ -211,6 +252,21 @@ class AuthService:
         *,
         if_empty: bool = False,
     ) -> bool:
+        """Create the first local administrator and seed default roles.
+
+        Args:
+            username: Initial administrator login name.
+            password: Initial password, subject to the shared password policy.
+            display_name: Display label; defaults to username.
+            if_empty: Return False instead of failing when any user already exists.
+
+        Returns:
+            True when created; False when if_empty permits skipping an existing setup.
+
+        Raises:
+            AuthError: Users already exist without if_empty, password is invalid,
+                or authentication migration state is missing.
+        """
         async with self.database.transaction() as session:
             await lock_control(session)
             if await session.scalar(select(User.id).limit(1)):
@@ -240,6 +296,25 @@ class AuthService:
         roles: list[str],
         password: str | None,
     ) -> str:
+        """Create or update an account and replace its role assignments.
+
+        Args:
+            user_id: Existing account ID, or None to create an account.
+            username: Unique login name.
+            display_name: Human-readable account label.
+            active: Whether authentication is enabled.
+            roles: Existing role keys; guest cannot be assigned to an account.
+            password: New plaintext password; required for creation. None or an empty
+                string preserves an existing password.
+
+        Returns:
+            Persisted account ID.
+
+        Raises:
+            AuthError: Invalid input, missing account, duplicate username or an attempt
+                to remove the last active administrator. Password changes and account
+                deactivation revoke all credentials belonging to that account.
+        """
         encoded = await asyncio.to_thread(password_hash, password) if password else None
         async with self.database.transaction() as session:
             await lock_control(session)
@@ -291,6 +366,17 @@ class AuthService:
     async def save_role(
         self, key: str, name: str, permissions: list[str], catalog: set[str]
     ) -> None:
+        """Create or replace a non-admin role's name and permission grants.
+
+        Args:
+            key: Role identifier; admin is reserved.
+            name: Human-readable role label.
+            permissions: Grants to deduplicate; guests accept read permissions only.
+            catalog: Known grants; additional syntactically valid custom keys are allowed.
+
+        Raises:
+            AuthError: A reserved role, wildcard or invalid permission is supplied.
+        """
         if key == "guest" and any(not permission.endswith(":read") for permission in permissions):
             raise AuthError(422, "Guest permissions must be read-only")
         if key == "admin" or any(
@@ -314,6 +400,11 @@ class AuthService:
                 role.name, role.permissions = name, sorted(set(permissions))
 
     async def delete_role(self, key: str) -> None:
+        """Delete an unassigned custom role by key.
+
+        Raises:
+            AuthError: The role is default or assigned (409), or does not exist (404).
+        """
         if key in DEFAULT_ROLES:
             raise AuthError(409, "Default roles cannot be removed")
         async with self.database.transaction() as session:
@@ -328,6 +419,7 @@ class AuthService:
             await session.delete(role)
 
     async def permission_catalog(self, registered: set[str]) -> set[str]:
+        """Return registered permissions plus stored role grants, excluding stored wildcards."""
         async with self.database.transaction() as session:
             grants = await session.scalars(select(Role.permissions))
             return registered | {key for rights in grants for key in rights if key != "*"}
@@ -335,6 +427,21 @@ class AuthService:
     async def issue_key(
         self, principal: Principal, name: str, scopes: list[str], ttl: int, catalog: set[str]
     ) -> str:
+        """Issue a scoped API key for the authenticated account.
+
+        Args:
+            principal: Account identity whose permissions bound the requested scopes.
+            name: User-visible credential label.
+            scopes: Nonempty selection of catalog permissions held by the account.
+            ttl: Credential lifetime in seconds.
+            catalog: Allowed permission keys.
+
+        Returns:
+            Raw API token; provide it to the caller now because only its hash is stored.
+
+        Raises:
+            AuthError: The requested scopes are empty, unknown or exceed account grants.
+        """
         if not scopes or not set(scopes) <= catalog or not all(principal.allows(p) for p in scopes):
             raise AuthError(403, "Select permissions held by your account")
         token = secrets.token_urlsafe(32)
@@ -353,6 +460,11 @@ class AuthService:
         return token
 
     async def revoke(self, principal: Principal, credential_id: str) -> None:
+        """Delete credential_id only when it belongs to principal's account.
+
+        Raises:
+            AuthError: The credential is missing or owned by another account (404).
+        """
         async with self.database.transaction() as session:
             credential = await session.get(Credential, credential_id)
             if credential is None or credential.user_id != principal.user_id:
@@ -360,6 +472,16 @@ class AuthService:
             await session.delete(credential)
 
     async def change_password(self, principal: Principal, current: str, password: str) -> None:
+        """Verify the current password, replace it and revoke all account credentials.
+
+        Args:
+            principal: Account whose local password is being changed.
+            current: Current plaintext password to verify.
+            password: Replacement plaintext password subject to the shared policy.
+
+        Raises:
+            AuthError: Replacement password is invalid or current password is incorrect.
+        """
         encoded = await asyncio.to_thread(password_hash, password)
         async with self.database.transaction() as session:
             await lock_control(session)
@@ -372,6 +494,12 @@ class AuthService:
             await session.execute(delete(Credential).where(Credential.user_id == user.id))
 
     async def csrf_token(self, principal: Principal) -> str:
+        """Return the browser session's CSRF token, initializing legacy sessions as needed.
+
+        Raises:
+            AuthError: Principal is not a browser session (403), or its credential is
+                missing or expired (401).
+        """
         if principal.kind != "session":
             raise AuthError(403, "Browser session required")
         async with self.database.transaction() as session:
@@ -391,6 +519,12 @@ class AuthService:
             return credential.csrf_token
 
     async def check_csrf(self, principal: Principal, supplied: str) -> None:
+        """Validate supplied against the stored CSRF token for principal's credential.
+
+        Raises:
+            AuthError: The credential is missing/expired or the token is absent,
+                oversized or mismatched (403).
+        """
         async with self.database.transaction() as session:
             credential = await session.get(Credential, principal.credential_id)
             if (

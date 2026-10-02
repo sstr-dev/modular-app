@@ -46,6 +46,25 @@ Process file locks serialize mutations across API workers sharing the storage di
 Use a local filesystem with working POSIX locks, not separate ephemeral API disks.
 In-flight old asset requests may finish while an update activates; reopen the app afterward.
 
+## GitHub repository files
+
+Choose **GitHub repository files** for static apps distributed directly in a public
+repository, without a release ZIP. Enter `owner/repository`, click **Load repository
+files**, and select the HTML entry plus all assets it needs. Save, then choose
+**Install / update**.
+
+This method follows the repository's default branch. Each installation resolves a
+commit and downloads all selected files at that exact commit, preserving their paths.
+No build tools or backend programs run. Update checks compare commits and the selected
+file configuration; installation remains manual. Rollback uses the previous generation.
+A failed download or missing selected file leaves the active installation untouched.
+
+The selection is stored in `install.asset` as exact paths, one per line, limited to
+200 characters in total. The picker excludes symlinks and submodules. Selected downloads
+are limited to 100 MiB in total; incomplete or oversized repository trees are rejected.
+Use the optional application subdirectory and HTML entry fields for nested applications.
+An existing application's installation method cannot change; create a new ID if needed.
+
 ## Workspace and navigation
 
 With Open in workspace enabled, opening an app creates a frame. The Workspace selector
@@ -73,7 +92,7 @@ Choose an installation method, fill its fields and save. Release installation, c
 rollback and ZIP upload are available directly in this form. Use New application to
 create an entry. No JSON editing is required. IDs use 1–64 lowercase letters, digits and hyphens. Fields are `name`,
 `description`, `category`, `url`, `homepage`, `iframe`, `install`, `source` and `update`.
-`install.type` is `github-release-zip`, `zip` or `link`. Release entries require
+`install.type` is `github-release-zip`, `github-repo-files`, `zip` or `link`. Release entries require
 `source.repo` (`owner/repository`) and `install.asset` (an unambiguous filename/glob).
 Optional `install.strip_dir` and `install.entry` select the archive root or HTML entry.
 Links use `url`; an empty URL represents a service that still needs configuration.
@@ -98,7 +117,7 @@ the repository root:
 
 ```bash
 ./scripts/migrate.sh upgrade head
-.venv/bin/python -m app.modules.webapps.migrate_catalog
+uv run --locked python -m app.modules.webapps.migrate_catalog
 ```
 
 The importer uses `DATABASE_URL` and `WEBAPPS_ROOT` from the application settings.
@@ -119,7 +138,7 @@ and one backup version per app. It never modifies or deletes the source. Run fro
 repository root:
 
 ```bash
-.venv/bin/python -m app.modules.webapps.migrate_legacy \
+uv run --locked python -m app.modules.webapps.migrate_legacy \
   --catalog /path/to/previous/project/catalog.json \
   --source-root "$HOME/.local/share/webapps"
 ```
@@ -141,6 +160,7 @@ can require configuration and permission again.
 ## API and deployment
 
 - GET `/api/v1/webapps`: catalog, installation state and available actions.
+- GET `/api/v1/webapps/repository-files?repo=owner/name`: list selectable default-branch files.
 - PUT `/api/v1/webapps/{id}`: save a validated catalog entry.
 - POST `/api/v1/webapps/{id}/actions/install`: install/update a release app.
 - POST `/api/v1/webapps/{id}/actions/check?force=true`: force an update check.

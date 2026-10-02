@@ -18,7 +18,17 @@ from app.modules.tasks.tracking import RedisTracking, task_repository
 
 
 class TaskService:
-    """Persist before publishing so fast workers always see their task record."""
+    """Submit and control tracked tasks without owning the injected resources.
+
+    Args:
+        database: Configured SQL or Redis tracking store.
+        dispatcher: Adapter that submits persisted task IDs and payloads to workers.
+        events: Optional publisher for cancellation notifications.
+
+    Usage:
+        Use container.tasks in API adapters or task_service_scope(settings) in
+        standalone callers. Await create(), get(), list(), cancel() or retry().
+    """
 
     def __init__(
         self,
@@ -31,7 +41,18 @@ class TaskService:
         self.events = events
 
     async def create(self, payload: TaskPayload) -> TaskResponse:
-        """Commit the ID, enqueue outside the transaction, and expose current state."""
+        """Persist a new task before dispatching it outside the transaction.
+
+        Args:
+            payload: Validated task input passed to the configured dispatcher.
+
+        Returns:
+            Current tracked state, which may already reflect worker progress.
+
+        Raises:
+            DispatchError: Dispatch was not confirmed; a still-pending task is marked failed.
+            RuntimeError: The committed task record disappeared before it could be read.
+        """
         task_id = uuid4()
         async with self.database.transaction() as session:
             await task_repository(session).create(task_id, payload)
@@ -52,7 +73,11 @@ class TaskService:
         return record
 
     async def get(self, task_id: UUID) -> TaskResponse | None:
-        """Read tracked state; do not infer existence from Celery's PENDING result."""
+        """Return tracked state for task_id, or None when absent.
+
+        The tracking store is authoritative; Celery's PENDING result does not prove
+        that a task exists.
+        """
         async with self.database.transaction() as session:
             record = await task_repository(session).get(task_id)
             return TaskResponse.model_validate(record) if record else None
@@ -60,7 +85,16 @@ class TaskService:
     async def list(
         self, *, limit: int = 20, offset: int = 0, status: TaskStatus | None = None
     ) -> TaskPage:
-        """Read a bounded task history for HTTP clients and the frontend manager."""
+        """Read a page of tracked task history.
+
+        Args:
+            limit: Maximum records to return.
+            offset: Number of matching records to skip.
+            status: Optional exact status filter.
+
+        Returns:
+            TaskPage containing records, matching total and pagination parameters.
+        """
         async with self.database.transaction() as session:
             records, total = await task_repository(session).list(
                 limit=limit, offset=offset, status=status
@@ -73,7 +107,18 @@ class TaskService:
             )
 
     async def cancel(self, task_id: UUID) -> TaskResponse:
-        """Persist cooperative cancellation; never terminate a worker process."""
+        """Persist cooperative cancellation without terminating a worker process.
+
+        Args:
+            task_id: Queued or running task to cancel; already-cancelled tasks are accepted.
+
+        Returns:
+            Tracked task state read after the cancellation attempt.
+
+        Raises:
+            TaskNotFoundError: The task does not exist.
+            TaskConflictError: Its current state does not allow cancellation.
+        """
         async with self.database.transaction() as session:
             changed = await task_repository(session).cancel(task_id)
         record = await self.get(task_id)
@@ -86,7 +131,19 @@ class TaskService:
         return record
 
     async def retry(self, task_id: UUID) -> TaskResponse:
-        """Create a new attempt with retained input, preserving the original task history."""
+        """Submit a new attempt while preserving the original task history.
+
+        Args:
+            task_id: Failed or cancelled task whose input is still retained.
+
+        Returns:
+            Newly created task with a new ID and the original payload.
+
+        Raises:
+            TaskNotFoundError: The original task does not exist.
+            TaskConflictError: The original task cannot be retried or its input has expired.
+            DispatchError: Dispatch of the new attempt was not confirmed.
+        """
         record = await self.get(task_id)
         if record is None:
             raise TaskNotFoundError(task_id)

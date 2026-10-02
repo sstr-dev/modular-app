@@ -61,7 +61,7 @@ changes in the [migration files](../migrations/versions/).
 
 ## Transfer between PostgreSQL and SQLite
 
-Run `.venv/bin/python scripts/transfer_database.py --source SOURCE_URL --target TARGET_URL`
+Run `uv run --locked python scripts/transfer_database.py --source SOURCE_URL --target TARGET_URL`
 from the project root. Ordinary `sqlite:///...` and `postgresql://...` URLs and their
 async-driver forms are accepted. Alternatively, provide `SOURCE_DATABASE_URL` and
 `TARGET_DATABASE_URL` through the environment to keep credentials out of command arguments.
@@ -80,7 +80,7 @@ missing columns and views cause a refusal. Custom SQL schemas are unsupported.
 ### Import into an Alembic-prepared target
 
 Configure the target in `DATABASE_URL`, run `./scripts/migrate.sh upgrade head` against it,
-then run `.venv/bin/python scripts/transfer_database.py --source SOURCE_URL --data-only`.
+then run `uv run --locked python scripts/transfer_database.py --source SOURCE_URL --data-only`.
 Both databases must match the registered schema and be at Alembic head. This mode preserves
 target tables and the Alembic revision and inserts only application data.
 
@@ -191,7 +191,7 @@ It needs matching tracking, broker and module configuration; SQL-using features 
 require the configured database and schema migrations.
 The task-context workers above use those same settings.
 
-Build Python artifacts with `python -m pip wheel --no-deps --wheel-dir dist .`.
+Build Python artifacts with `uv build --wheel --out-dir dist`.
 Build CSS separately with `python scripts/frontend.py` when changing the Tailwind
 frontend. Flask's Jinja template is packaged in the Python wheel and needs no CSS build.
 

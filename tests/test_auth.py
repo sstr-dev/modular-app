@@ -3,6 +3,7 @@
 import time
 from collections.abc import Iterator
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from conftest import RecordingDispatcher
@@ -125,7 +126,7 @@ def test_login_csrf_logout_and_closed_defaults(secured: TestClient) -> None:
         secured.get("/notes", headers={"Accept": "text/html"}, follow_redirects=False).headers[
             "location"
         ]
-        == "/login"
+        == "/login?next=%2Fnotes"
     )
     assert (
         secured.post(
@@ -729,3 +730,13 @@ def test_api_role_custom_permissions_are_enforced_and_scope_keys(secured: TestCl
         assert secured.put("/api/v1/auth/admin/roles/api", headers=ORIGIN, json={
             "name": "API users", "permissions": [permission],
         }).status_code == 422
+
+
+def test_login_redirect_preserves_query(secured: TestClient) -> None:
+    response = secured.get(
+        "/notes?tag=a%26b&page=2", headers={"Accept": "text/html"}, follow_redirects=False,
+    )
+    assert response.status_code == 303
+    assert parse_qs(urlsplit(response.headers["location"]).query) == {
+        "next": ["/notes?tag=a%26b&page=2"],
+    }

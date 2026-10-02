@@ -26,7 +26,15 @@ def _configure_sqlite(connection: Any, _: Any) -> None:
 
 
 class Database:
-    """Provide short transactions with commit, rollback and guaranteed cleanup."""
+    """Own an async SQLAlchemy engine for one process and event loop.
+
+    Args:
+        database_url: SQLAlchemy URL using an async database driver.
+
+    Usage:
+        Share this instance within a lifespan; use transaction() for each unit
+        of work and await close() before its event loop shuts down.
+    """
 
     def __init__(self, database_url: str) -> None:
         self.engine = create_async_engine(database_url, pool_pre_ping=True)
@@ -36,7 +44,12 @@ class Database:
 
     @asynccontextmanager
     async def transaction(self) -> AsyncIterator[AsyncSession]:
-        """Commit on success; roll back on exceptions or cancellation."""
+        """Open an independent transaction and close its session on exit.
+
+        Yields:
+            AsyncSession committed on success and rolled back on exceptions or
+            cancellation. Use with ``async with database.transaction() as session``.
+        """
         async with self.sessions.begin() as session:
             yield session
 

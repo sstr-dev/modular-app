@@ -706,3 +706,46 @@ def test_module_icon_default_and_generic_fallback() -> None:
     assert override_page(FrontendPage("Other", "/other", Path("other.html")), {}).icon == (
         "heroicons:link"
     )
+
+
+def test_repository_files_install_update_and_rollback(feature_client: TestClient) -> None:
+    client = feature_client
+    entry = {"name": "PaintPort", "source": {"repo": "perspektive3D/paintport"},
+             "install": {"type": "github-repo-files", "asset": "index.html"}}
+    assert client.put("/api/v1/webapps/paintport", json=entry).status_code == 200
+    assert client.get("/api/v1/webapps").json()["paintport"]["install"]["asset"] == "index.html"
+    version = ["commit-one"]
+
+    def prepare(entry: CatalogEntry, snapshot: dict, target: Path) -> Path:
+        target.mkdir()
+        (target / "index.html").write_text(version[0])
+        return target
+
+    with (
+        patch("app.modules.webapps.service.repository_info",
+              side_effect=lambda _: (version[0], {})),
+        patch("app.modules.webapps.service.download_repository", side_effect=prepare),
+    ):
+        actions = "/api/v1/webapps/paintport/actions"
+        assert client.post(f"{actions}/install").json()["changed"]
+        assert client.get("/apps/paintport/").text == "commit-one"
+        assert not client.post(f"{actions}/install").json()["changed"]
+        version[0] = "commit-two"
+        assert client.post(f"{actions}/check?force=true").json()["latest_version"] == "commit-two"
+        assert client.post(f"{actions}/install").json()["changed"]
+        assert client.get("/apps/paintport/").text == "commit-two"
+        assert client.post(f"{actions}/rollback").status_code == 200
+        assert client.get("/apps/paintport/").text == "commit-one"
+        with patch("app.modules.webapps.service.download_repository",
+                   side_effect=ValueError("Selected file missing")):
+            assert client.post(f"{actions}/install").status_code == 400
+        assert client.get("/apps/paintport/").text == "commit-one"
+
+
+def test_repository_file_picker_endpoint(feature_client: TestClient) -> None:
+    snapshot = {"commit": "a" * 40, "files": [{"path": "index.html", "size": 5}]}
+    with patch("app.modules.webapps.api.repository_files", return_value=snapshot) as lookup:
+        response = feature_client.get("/api/v1/webapps/repository-files?repo=owner/repo")
+    assert response.status_code == 200
+    assert response.json() == snapshot
+    lookup.assert_called_once_with("owner/repo")

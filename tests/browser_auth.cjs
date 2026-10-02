@@ -82,7 +82,7 @@ async function main() {
   fs.writeFileSync('/tmp/modular-auth-login.png', Buffer.from(loginShot.data,'base64'));
   await command("Emulation.setDeviceMetricsOverride", {width:1280,height:900,deviceScaleFactor:1,mobile:false},sessionId);
   await evaluate(`document.querySelector('[name="username"]').value='admin';document.querySelector('[name="password"]').value='browser-test-password';document.getElementById('login-form').requestSubmit()`);
-  await wait(`location.pathname === '/account' && document.getElementById('identity')?.textContent.includes('admin')`);
+  await wait(`location.pathname === '/' && document.querySelector('main')`);
   await navigate("/settings/access", "document.getElementById('roles')?.textContent.includes('Administrators')");
   const adminShot = await command("Page.captureScreenshot", {format:"png"},sessionId);
   fs.writeFileSync('/tmp/modular-auth-admin.png', Buffer.from(adminShot.data,'base64'));
@@ -105,6 +105,8 @@ async function main() {
   assert.equal(await evaluate(`document.getElementById('new-key').value`), '');
   await evaluate(`document.getElementById('logout').click()`);
   await wait(`location.pathname === '/login' && document.getElementById('login-form')`);
+  await command("Page.navigate", {url: origin + "/account"}, sessionId);
+  await wait(`location.pathname === '/login' && location.search === '?next=%2Faccount' && document.getElementById('login-form')`);
   await evaluate(`document.querySelector('[name="username"]').value='reader';document.querySelector('[name="password"]').value='browser-test-password';document.getElementById('login-form').requestSubmit()`);
   await wait(`location.pathname === '/account' && document.getElementById('identity')?.textContent.includes('Updated Reader')`);
   assert.equal(await evaluate(`Boolean(document.querySelector('a[href="/settings/access"]'))`), false);

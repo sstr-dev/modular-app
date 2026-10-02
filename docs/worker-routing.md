@@ -90,7 +90,7 @@ the second worker separately in another terminal from the repository root:
 WORKER_NAME='routing@%h' \
 WORKER_QUEUES='["routing-demo"]' \
 WORKER_TASKS='["app.tasks.reverse"]' \
-.venv/bin/python -m app.workers.main
+uv run --locked python -m app.workers.main
 ```
 
 Use the same requests on port 8000. The second process shares tracking settings from

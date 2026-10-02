@@ -18,9 +18,9 @@ def validate_slug(value: str) -> str:
 
 
 class Installation(BaseModel):
-    """Supported sources are GitHub release ZIPs, uploaded ZIPs and service links."""
+    """Install static GitHub files or ZIPs, or configure service links."""
 
-    type: Literal["github-release-zip", "zip", "link"]
+    type: Literal["github-release-zip", "github-repo-files", "zip", "link"]
     asset: str = Field(default="", max_length=200)
     strip_dir: str = Field(default="", max_length=200)
     entry: str = Field(default="", max_length=200)
@@ -93,4 +93,17 @@ class CatalogEntry(BaseModel):
             not self.source.repo or not self.install.asset
         ):
             raise ValueError("Release installations need a repository and asset pattern")
+        if self.install.type == "github-repo-files":
+            if not self.source.repo or not self.install.asset.strip():
+                raise ValueError("Repository installations need a repository and selected files")
+            paths = self.install.asset.splitlines()
+            for path in paths:
+                if (
+                    not path or path != str(PurePosixPath(path))
+                    or any(ord(char) < 32 for char in path)
+                ):
+                    raise ValueError("Select one repository file path per line")
+                Installation.relative_path(path)
+            if len(paths) != len(set(paths)):
+                raise ValueError("Repository file selection contains duplicates")
         return self

@@ -10,7 +10,12 @@ from app.core.database.applications import ApplicationRecord
 from app.core.database.session import Database
 from app.modules.webapps.archive import extract
 from app.modules.webapps.catalog import CatalogEntry, Installation, validate_slug
-from app.modules.webapps.releases import download, release_info
+from app.modules.webapps.releases import (
+    download,
+    download_repository,
+    release_info,
+    repository_info,
+)
 from app.modules.webapps.repository import (
     ApplicationRepository,
     entry_from_record,
@@ -94,16 +99,24 @@ class AppManager:
         async with self.store.locked():
             row = await self.get(slug)
             entry = entry_from_record(row)
-            version, asset = await asyncio.to_thread(release_info, entry)
+            resolver = (
+                repository_info if entry.install.type == "github-repo-files" else release_info
+            )
+            version, asset = await asyncio.to_thread(resolver, entry)
             if row.current_generation and row.version == version:
                 return {"changed": False, "version": version}
             with tempfile.TemporaryDirectory(dir=self.store.root, prefix="install-") as directory:
                 temporary = Path(directory)
-                archive = temporary / "release.zip"
-                await asyncio.to_thread(download, asset, archive)
-                source = await asyncio.to_thread(
-                    extract, archive, temporary / "extracted", entry.install
-                )
+                if entry.install.type == "github-repo-files":
+                    source = await asyncio.to_thread(
+                        download_repository, entry, asset, temporary / "files"
+                    )
+                else:
+                    archive = temporary / "release.zip"
+                    await asyncio.to_thread(download, asset, archive)
+                    source = await asyncio.to_thread(
+                        extract, archive, temporary / "extracted", entry.install
+                    )
                 await self.activate(slug, row, entry, source, version)
             return {"changed": True, "version": version}
 
@@ -150,12 +163,14 @@ class AppManager:
         async with self.store.locked():
             row = await self.get(slug)
             entry = entry_from_record(row)
-            if entry.install.type != "github-release-zip":
+            if entry.install.type not in ("github-release-zip", "github-repo-files"):
                 raise ValueError("This app has no release updates")
             if not force and time.time() - (row.last_check or 0) < entry.update.interval:
                 return status_from_record(row)
             try:
-                version, _ = await asyncio.to_thread(release_info, entry)
+                resolver = (repository_info if entry.install.type == "github-repo-files"
+                            else release_info)
+                version, _ = await asyncio.to_thread(resolver, entry)
             except Exception as error:
                 async with self.database.transaction() as session:
                     await ApplicationRepository(session).change(

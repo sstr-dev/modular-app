@@ -25,17 +25,36 @@ class TaskChanged(BaseModel):
 
 
 class EventBus:
-    """Dispatch sequentially with explicit subscriptions and visible handler failures."""
+    """Dispatch task notifications sequentially within one process.
+
+    Usage:
+        Subscribe async handlers during application assembly, then await publish().
+        Use a transport bridge for delivery between processes; this bus neither
+        persists nor replays events.
+    """
 
     def __init__(self) -> None:
         self._handlers: list[Callable[[TaskChanged], Awaitable[None]]] = []
 
     def subscribe(self, handler: Callable[[TaskChanged], Awaitable[None]]) -> None:
-        """Register once during application assembly."""
+        """Register an async handler unless it is already subscribed.
+
+        Args:
+            handler: Callable accepting TaskChanged and returning an awaitable.
+                Registrations last for the lifetime of this bus.
+        """
         if handler not in self._handlers:
             self._handlers.append(handler)
 
     async def publish(self, event: TaskChanged) -> None:
-        """Await each subscriber; exceptions propagate to the publishing boundary."""
+        """Await a snapshot of subscribers in registration order.
+
+        Args:
+            event: Notification of persisted task state.
+
+        Raises:
+            Exception: A subscriber failure propagates and stops delivery to the
+                remaining subscribers for this publication.
+        """
         for handler in tuple(self._handlers):
             await handler(event)

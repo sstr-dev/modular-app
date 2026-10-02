@@ -33,8 +33,8 @@ Use the startup commands below when you want to run the built images.
 ## Build and run
 
 The multi-stage `Dockerfile` has separate targets: `api`, `worker`, `flask`, `frontend`,
-`migrate` and `agent`. Python runtime images install a wheel and runtime dependencies
-constrained by the dependency lock; development tools are not installed. The frontend image
+`migrate` and `agent`. Python builds use `uv sync --locked --no-dev --no-editable` and copy the resulting
+virtual environment into runtime images; development tools and uv itself are not included. The frontend image
 contains Nginx and compiled static assets, not the Python application runtime. Python
 processes use UID 10001 and the frontend uses the upstream unprivileged image user.
 

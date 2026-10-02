@@ -6,15 +6,15 @@ you add your own features.
 
 ## Get started
 
-For the local setup you need **Python 3.14+**, **Git**, **Linux** and **Docker Compose v2**
+For the local setup you need **uv**, **Git**, **Linux** and **Docker Compose v2**
 or **Podman with a compatible Compose provider**. Initial setup requires internet
-access; npm is not needed.
+access; npm is not needed. Install [uv](https://docs.astral.sh/uv/getting-started/installation/)
+first; uv selects Python 3.14 from `.python-version` and downloads it if needed.
 
 Run these commands from the project directory:
 
 ```bash
 ./scripts/bootstrap.sh
-source .venv/bin/activate
 ./scripts/start.sh
 ```
 

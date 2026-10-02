@@ -1,18 +1,18 @@
 # syntax=docker/dockerfile:1
 FROM docker.io/library/python:3.14-slim AS python-build
-WORKDIR /build
-COPY pyproject.toml README.md requirements-dev.lock ./
+COPY --from=ghcr.io/astral-sh/uv:0.12.22 /uv /usr/local/bin/uv
+ENV UV_PYTHON_DOWNLOADS=0 UV_LINK_MODE=copy
+WORKDIR /app
+COPY pyproject.toml README.md uv.lock ./
+RUN uv sync --locked --no-dev --no-install-project
 COPY src ./src
-RUN pip install --no-cache-dir -c requirements-dev.lock setuptools \
-    && pip wheel --no-deps --no-build-isolation --wheel-dir /wheels .
+RUN uv sync --locked --no-dev --no-editable
 
 FROM docker.io/library/python:3.14-slim AS runtime
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PATH="/app/.venv/bin:$PATH"
 WORKDIR /app
-COPY --from=python-build /wheels /wheels
-COPY requirements-dev.lock /tmp/requirements-dev.lock
-RUN pip install --no-cache-dir -c /tmp/requirements-dev.lock /wheels/*.whl \
-    && useradd --create-home --uid 10001 app \
+COPY --from=python-build /app/.venv /app/.venv
+RUN useradd --create-home --uid 10001 app \
     && mkdir -p /app/data && chown app:app /app/data
 COPY alembic.ini ./
 COPY migrations ./migrations

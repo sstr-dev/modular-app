@@ -1,14 +1,15 @@
 # Development
 
-Python 3.14 is the minimum supported version. `.python-version` helps version managers;
+Python 3.14 is the minimum supported version. Install uv first; `.python-version` selects
+the interpreter, which uv downloads when unavailable locally;
 `PYTHON=python3.14 ./scripts/bootstrap.sh` explicitly selects the interpreter. Bash
 process management requires Linux `/proc` and `fcntl`. On other supported hosts use the
 individual process entry points or containers.
 
 ## Local workflow
 
-Bootstrap creates the virtualenv, installs pinned packages and the editable project,
-preserves existing `.env`, builds CSS and applies migrations. Start launches Valkey,
+Bootstrap uses `uv sync --locked` to create `.venv`, install locked packages and the editable project,
+preserves existing `.env`, builds CSS if absent and applies migrations. Start launches Valkey,
 worker, API and agent with bounded readiness checks. Newly started Python processes are
 stopped if startup fails; Valkey remains available for diagnosis. PID records include
 process start ticks so stale records cannot target an unrelated reused PID. Lifecycle
@@ -40,11 +41,11 @@ Separate terminals, useful on macOS and for debugging:
 
 ```bash
 ./scripts/compose.sh up -d valkey
-python -m app.api.fastapi.main
-python -m app.workers.main
-python -m app.agents.example
+uv run --locked python -m app.api.fastapi.main
+uv run --locked python -m app.workers.main
+uv run --locked python -m app.agents.example
 # Optional separate Flask, with MOUNT_FLASK=false on the API:
-python -m app.flask_app.main
+uv run --locked python -m app.flask_app.main
 ```
 
 See [container deployment](containers.md) for independently deployable API, Flask, worker, frontend and agent images, plus migration tooling.
@@ -56,23 +57,23 @@ WebSocket events trigger immediate refresh; polling recovers missed events. Requ
 would render outdated filters/pages are aborted. Controls are guarded server-side as well
 as in the UI. User input and result strings are inserted using textContent, not HTML.
 
-Rebuild styles after changing Tailwind classes with `python scripts/frontend.py`. No npm
+Rebuild styles after changing Tailwind classes with `uv run --locked python scripts/frontend.py`. No npm
 is needed. The CLI version and download digests are pinned; cached binaries are checked
 before execution. All product descriptions, documentation and interface labels are English.
 
 ## Manual checks
 
-Activate the development environment with `source .venv/bin/activate`. Keep Redis test
+Run checks through `uv run --locked`; shell activation is unnecessary. Keep Redis test
 instances and namespaces isolated from development task history.
 
 ```bash
-ruff check .
-ruff format --check .
-pytest
-mypy src
-python scripts/smoke.py
+uv run --locked ruff check .
+uv run --locked ruff format --check .
+uv run --locked pytest
+uv run --locked mypy src
+uv run --locked python scripts/smoke.py
 # Against the separated frontend proxy:
-API_PORT=8080 AGENT_URL=ws://127.0.0.1:8080/ws python scripts/smoke.py
+API_PORT=8080 AGENT_URL=ws://127.0.0.1:8080/ws uv run --locked python scripts/smoke.py
 ```
 
 SQL repository tests use temporary databases. API/service tests must explicitly choose
@@ -102,59 +103,44 @@ configured schema inventory with the database. Keep `SCHEMA_MODULES` complete.
 ## Coding and dependency updates
 
 [Project coding standards](coding-standards.md) use Google-style docstrings where detail
-is needed, 100-character lines, Ruff and strict mypy for source code. Runtime dependencies
-come from `pyproject.toml`; the development dependency resolution is pinned in
-`requirements-dev.lock`, including transitive packages and the build tool.
+is needed, 100-character lines, Ruff and strict mypy for source code. Runtime and development
+dependencies are declared in `pyproject.toml`; `uv.lock` records the resolved packages and artifact hashes.
+Development tools use the default `dev` dependency group. The build backend is constrained
+separately in `[tool.uv].build-constraint-dependencies`.
 
 ### Upgrade Python dependencies
 
-`pyproject.toml` defines supported version ranges; `requirements-dev.lock` records the
-resolved versions for development, including transitive dependencies and setuptools.
-Bootstrap installs that file directly. Docker installs runtime dependencies with the
-same file as constraints; it does not install all development tools into runtime images.
+Run `./scripts/check-updates.sh` to compare locked runtime and development packages
+with current versions from the package index. Newer versions appear beside the locked
+versions in the dependency tree. Use `--depth 1` for direct dependencies or `--no-dev`
+to exclude development tools. The check refreshes metadata but changes neither `uv.lock`
+nor the virtual environment. Reported versions may exceed the manifest's allowed ranges;
+the check does not claim that every available upgrade is compatible.
 
-1. Choose the packages and target versions. Read their release notes and migration guides.
-   Update ranges in `pyproject.toml` only when the intended versions require it. Include
-   `[build-system].requires` when changing the supported build backend.
-2. Resolve in a fresh Python 3.14 environment, from the repository root. The directory
-   below must be new; reusing a populated environment can retain obsolete packages.
+Run `./scripts/check-updates.sh --sync` to resolve newer versions within the declared
+ranges (`uv lock --upgrade`) and install them (`uv sync --locked`), including development
+tools. This updates `uv.lock` and the project environment. Stop local processes first.
+Use `--sync` alone, without display filters. Resolution failure stops before syncing;
+if installation fails, the updated lock remains available for retrying `uv sync --locked`.
+The separately pinned build backend is unchanged.
 
-```bash
-python3.14 -m venv /tmp/modular-app-dependency-upgrade
-/tmp/modular-app-dependency-upgrade/bin/python -m pip install --upgrade pip 'setuptools>=80'
-/tmp/modular-app-dependency-upgrade/bin/python -m pip install --no-build-isolation -e '.[dev]'
-/tmp/modular-app-dependency-upgrade/bin/python -m pip check
-/tmp/modular-app-dependency-upgrade/bin/python -m pip freeze --exclude-editable > /tmp/modular-app-requirements.candidate
-```
+1. Review the selected packages' release notes and adjust manifest ranges only if needed.
+2. Run `uv lock --upgrade-package PACKAGE` for a targeted upgrade or `uv lock --upgrade`
+   to refresh all allowed versions. Review the `uv.lock` diff and commit it with any
+   manifest changes. Build-backend upgrades also require updating its build constraint.
+3. Stop local processes before changing their environment, then run `uv sync --locked`.
+   This installs the editable project and development tools and removes obsolete packages.
+   It does not run migrations or rebuild CSS. `uv run --locked` also synchronizes before
+   running a command and rejects a stale lockfile rather than silently updating it.
+4. Run the checks above and rebuild affected Python images. Container builds use the same
+   lock with `--no-dev --no-editable`, excluding development tools and installing the
+   application as a regular package.
 
-This resolves the whole dependency set within the manifest's bounds. For a targeted
-update, additionally constrain packages that must remain unchanged in a temporary
-constraints file; remove the selected package's old pin and any intentionally updated
-transitive pins, then pass `-c PATH` to the installation command. Do not install the old
-lock unchanged when trying to resolve newer versions.
-
-3. Compare the candidate with `requirements-dev.lock`. Review every changed, added and
-   removed package; ensure setuptools remains pinned, and no local project path or
-   unintended direct URL is present. Copy the reviewed candidate to `requirements-dev.lock`.
-   Commit the manifest and lock together when both change.
-4. Install the resulting lock in another fresh environment, install this project with
-   `--no-deps --no-build-isolation -e .`, and use `pip check` plus the manual checks above.
-   Include integration checks for affected HTTP, worker, Redis and SQL behavior.
-5. Rebuild affected Python images and recreate the services as described in
-   [partial builds](containers.md#partial-builds-and-targeted-replacement). A local
-   process restart alone does not install the new dependency versions.
-
-The lock is an installed-environment snapshot, not a cross-platform resolver lock or
-hash-verified artifact manifest. Generate it on the deployment Python/platform baseline
-and check other supported environments separately. `freeze --exclude-editable` omits the
-editable application; on Python 3.14 it retains setuptools while omitting pip by default.
-
-For local adoption, stop the stack before changing its environment. Bootstrap can install
-the reviewed lock, but also builds CSS and applies SQL migrations; use a fresh virtual
-environment and explicit install commands when those additional operations are unwanted.
-Installing into an existing environment does not remove packages dropped from the lock.
-Rollback requires the previous manifest/lock and a fresh environment or previous images;
-any database migration rollback must be assessed separately.
+Use `UV_PROJECT_ENVIRONMENT=/tmp/modular-app-check uv sync --locked` for an isolated
+validation environment; use the same variable for subsequent `uv run --locked` commands.
+The default `.venv` path remains compatible with the existing VSCodium debugger settings.
+See [uv project locking](https://docs.astral.sh/uv/concepts/projects/sync/) for lock and
+synchronization behavior.
 
 ### Upgrade Tailwind CSS
 
@@ -177,7 +163,7 @@ verifies it and builds `src/app/frontend/static/css/app.css` from `src/app/front
    regenerate the CSS from the repository root:
 
 ```bash
-.venv/bin/python scripts/frontend.py
+uv run --locked python scripts/frontend.py
 ```
 
 The CLI is cached at `.tools/<asset-name>-<version>`. A new version gets a new cache entry;
@@ -236,9 +222,9 @@ image updates; rebuilding does not replace a running container until recreation.
 ## Shell script reference
 
 The scripts manage the **local development stack**, not the services in
-`compose.app.yml`. They use `.venv/bin/python` or `.venv/bin/alembic` explicitly, so
+`compose.app.yml`. They use `uv run --locked`, so
 activating the virtual environment is not required to invoke them. Bootstrap must run
-first. Python 3.14+, Bash and the configured container/Compose commands are required; process
+first. uv, Python 3.14+, Bash and the configured container/Compose commands are required; process
 management uses Linux `/proc` and `fcntl`.
 
 Call scripts from the repository root as shown below, or use their absolute paths.
@@ -247,7 +233,8 @@ errors and return a nonzero exit status; inspect the relevant logs before retryi
 
 | Script | Invocation | Effect |
 | --- | --- | --- |
-| `bootstrap.sh` | `PYTHON=python3.14 ./scripts/bootstrap.sh` | Creates `.venv`, installs locked dependencies and the editable package, creates `.env` if absent, builds CSS and applies migrations |
+| `bootstrap.sh` | `PYTHON=python3.14 ./scripts/bootstrap.sh` | Creates `.venv`, installs locked dependencies and the editable package, creates `.env` if absent, builds missing CSS and applies migrations |
+| `check-updates.sh` | `./scripts/check-updates.sh [--sync / UV_TREE_OPTIONS...]` | Checks newer versions; `--sync` updates the lock and installs compatible upgrades |
 | `start.sh` | `./scripts/start.sh` | Starts local Valkey, worker, API and agent; waits for worker/API readiness and reuses already-running owned processes |
 | `status.sh` | `./scripts/status.sh` | Prints managed process state and Compose status; exits nonzero if a managed Python process is absent |
 | `logs.sh` | `./scripts/logs.sh [api\|worker\|agent\|valkey\|all]` | Follows the last 100 log lines; default `all` covers Python processes |
@@ -258,8 +245,18 @@ errors and return a nonzero exit status; inspect the relevant logs before retryi
 | `compose.sh` | `./scripts/compose.sh [ARGUMENTS...]` | Runs `COMPOSE_COMMAND` from configuration |
 | `common.sh` | Sourced by the other scripts | Resolves the repository root and enables unbuffered Python output; not a standalone management command |
 
-`start`, `stop`, `restart` and `status` have no supported service-selection arguments.
-Only `logs.sh` accepts a service name; `migrate.sh` forwards its arguments to Alembic.
+Lifecycle scripts accept `containers`, `api`, `worker` and `agent`, separated by
+spaces or commas. `./scripts/start.sh containers` starts only the local Valkey
+container through the configured `COMPOSE_COMMAND` (for example Podman Compose).
+`./scripts/start.sh api` starts only the API; `./scripts/start.sh api, worker`
+starts the worker and API. Dependencies must already be available when omitted.
+The same selection works for `stop.sh`, `restart.sh` and `status.sh`.
+Without arguments, these scripts retain their full-stack behavior.
+Automatic migrations run only when API or worker startup is selected.
+Unselected processes, including an already-running agent, are left untouched.
+
+
+`logs.sh` accepts one log source; `migrate.sh` forwards its arguments to Alembic.
 Flask is mounted in the local API by default. A separately started Flask process is not
 managed by these scripts. Local PostgreSQL started separately is also not stopped.
 
@@ -303,7 +300,7 @@ for diagnosis. `status.sh` reports process liveness, not full end-to-end task he
 
 Use that sequence for reviewed schema changes. For configuration or Python changes without
 schema changes, use `./scripts/restart.sh`. Rebuild static CSS separately when needed with
-`.venv/bin/python scripts/frontend.py`. A restart does not install dependencies or rebuild
+`uv run --locked python scripts/frontend.py`. A restart synchronizes locked dependencies but does not rebuild
 container images. `AUTO_MIGRATE=true` makes local startup apply migrations; the default is
 false. Stop/restart can interrupt longer jobs, so allow required work to finish first.
 
@@ -362,7 +359,7 @@ The debug profiles target the local Unix-style virtual environment.
 
 ### Automatic Tailwind rebuilds during development
 
-Run `.venv/bin/python scripts/frontend.py --watch` from the repository root in a separate
+Run `uv run --locked python scripts/frontend.py --watch` from the repository root in a separate
 terminal. Leave it running while editing templates or frontend JavaScript; stop it with
 Ctrl+C. New utility classes regenerate `static/css/app.css` automatically. Reload the browser
 to see changes. Normal builds, bootstrap, and containers still use the one-shot command.

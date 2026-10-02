@@ -16,7 +16,13 @@ from app.modules.tasks.service import TaskService
 
 @dataclass(frozen=True)
 class Container:
-    """Expose explicitly assembled dependencies without process-wide singletons."""
+    """Expose dependencies assembled and owned by one application lifespan.
+
+    Usage:
+        Retrieve with get_container(request.app) in framework adapters, then
+        pass individual services to domain code. The container does not close
+        resources itself; the assembling lifespan owns their cleanup.
+    """
 
     settings: Settings
     database: Database
@@ -27,10 +33,20 @@ class Container:
 
     @property
     def datastore(self) -> DataStore:
-        """Shared persistent JSON helpers for core and modules."""
+        """Return a lightweight DataStore wrapper sharing this container's database."""
         return DataStore(self.database)
 
 
 def get_container(application: FastAPI) -> Container:
-    """Retrieve lifespan-owned dependencies at framework adapter boundaries."""
+    """Retrieve dependencies after the application lifespan has initialized them.
+
+    Args:
+        application: FastAPI instance whose state.container was set by startup.
+
+    Returns:
+        The existing lifespan-owned container, without creating resources.
+
+    Raises:
+        AttributeError: The application has no initialized container.
+    """
     return cast(Container, application.state.container)

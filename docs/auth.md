@@ -8,7 +8,7 @@ roles. There is no separate user-group hierarchy or tenant isolation.
 ## Enable locally
 
 1. Apply migrations with `./scripts/migrate.sh`.
-2. From the repository root, run `.venv/bin/python scripts/create_admin.py` and enter
+2. From the repository root, run `uv run --locked python scripts/create_admin.py` and enter
    the first administrator's username and password. Passwords require 12–128 characters.
    There is no default password. Bootstrap refuses to run once any user exists.
 3. Set `AUTH_ENABLED=true` in `.env`. For local HTTP only, also set
@@ -44,7 +44,7 @@ values can also come from Kubernetes `secretKeyRef`. Do not put real passwords i
 control. Both password sources together, incomplete settings or invalid passwords fail
 with a configuration error instead of falling back to a default.
 
-For explicit provisioning, `.venv/bin/python scripts/create_admin.py --env` uses the same
+For explicit provisioning, `uv run --locked python scripts/create_admin.py --env` uses the same
 idempotent behavior, even before enabling auth. In an installed image, use
 `python -m app.core.auth.bootstrap --env`. Without `--env`, the interactive command keeps
 its existing behavior and rejects a database that already contains users.

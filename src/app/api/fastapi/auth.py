@@ -2,7 +2,7 @@
 
 from dataclasses import asdict
 from typing import Annotated, Any
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, RedirectResponse, Response
@@ -165,7 +165,11 @@ class AuthMiddleware:
                             or path.startswith("/links/")
                         )
                     ):
-                        await RedirectResponse("/login", status_code=303)(scope, receive, send)
+                        target = request.url.path
+                        if request.url.query:
+                            target += f"?{request.url.query}"
+                        login_url = "/login?" + urlencode({"next": target})
+                        await RedirectResponse(login_url, status_code=303)(scope, receive, send)
                         return
                     raise AuthError(401, "Authentication required")
                 if identity.kind == "guest" and method not in ("GET", "HEAD", "OPTIONS"):

@@ -32,7 +32,15 @@ def lease_key(prefix: str, worker_id: UUID | str) -> str:
 
 
 class WorkerPublisher:
-    """Own synchronous Valkey I/O in a worker supervisor's heartbeat thread."""
+    """Publish worker presence synchronously from its heartbeat thread.
+
+    Args:
+        settings: Registry URL, key prefix, lease TTL and metadata retention.
+
+    Usage:
+        Call publish(status) for heartbeats and offline transitions, then close()
+        in the owning thread. Redis errors propagate to the supervisor.
+    """
 
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
@@ -71,7 +79,15 @@ class WorkerPublisher:
 
 
 class WorkerRegistry:
-    """Read async presence independently from durable task history."""
+    """Read worker presence asynchronously, independently of task history.
+
+    Args:
+        settings: Registry connection, retention and enabled-state configuration.
+
+    Usage:
+        Share within the API lifespan, await list() for presence snapshots and
+        await close() during shutdown.
+    """
 
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
@@ -84,7 +100,19 @@ class WorkerRegistry:
         )
 
     async def list(self, limit: int = 100, *, active_only: bool = True) -> WorkerPage:
-        """Filter active workers by default, optionally including retained offline instances."""
+        """Read workers in descending order of their indexed last-seen time.
+
+        Args:
+            limit: Maximum number of workers to return; callers supply a positive value.
+            active_only: Exclude expired leases and non-idle/non-busy states when True.
+
+        Returns:
+            WorkerPage with matching workers, or an empty page when disabled.
+            Retained inactive records are reported as offline with zero active tasks.
+
+        Raises:
+            RegistryUnavailableError: Valkey cannot be read; this is not an empty registry.
+        """
         if not self.settings.worker_registry_enabled:
             return WorkerPage(items=[], limit=limit)
         prefix = self.settings.worker_registry_prefix
