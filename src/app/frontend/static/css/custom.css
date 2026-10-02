@@ -367,3 +367,26 @@ body.auth-entry #main-menu, body.auth-entry #menu-toggle, body.auth-entry .menu-
 }
 
 .auth-form [hidden], .auth-card [hidden] { display: none; }
+
+/* Account actions stay in the header, independently of the navigation sidebar. */
+.user-menu { position: relative; }
+.user-menu-toggle {
+  display: grid; place-items: center; width: 40px; height: 40px;
+  border-radius: 50%; cursor: pointer; list-style: none;
+}
+.user-menu-toggle::-webkit-details-marker { display: none; }
+.user-menu-toggle:hover { background: var(--subtle); }
+.user-menu-toggle .nav-icon { width: 24px; height: 24px; }
+.user-menu-panel {
+  position: absolute; top: calc(100% + 8px); right: 0; z-index: 60;
+  width: 180px; max-width: calc(100vw - 32px); padding: 8px;
+  border: 1px solid var(--line); border-radius: 12px;
+  background: var(--surface); color: var(--ink); box-shadow: 0 8px 24px #0002;
+}
+.user-menu-panel a, .user-menu-panel button {
+  display: block; width: 100%; padding: 10px 12px; border-radius: 8px;
+  text-align: left; font: inherit; cursor: pointer;
+}
+.user-menu-panel a:hover, .user-menu-panel button:hover { background: var(--subtle); }
+.user-menu-panel button:disabled { opacity: .5; cursor: wait; }
+.user-menu-panel p { padding: 8px 12px; font-size: 13px; }

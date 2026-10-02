@@ -103,7 +103,14 @@ async function main() {
   assert.equal((await fetch(origin+'/api/v1/auth/admin/users', {headers:{Authorization:'Bearer '+token}})).status, 403);
   await evaluate(`document.getElementById('dismiss-key').click()`);
   assert.equal(await evaluate(`document.getElementById('new-key').value`), '');
-  await evaluate(`document.getElementById('logout').click()`);
+  await navigate("/", "document.getElementById('user-menu')");
+  await evaluate(`document.querySelector('#user-menu summary').click()`);
+  assert.equal(await evaluate(`document.getElementById('user-menu').open`), true);
+  assert.equal(await evaluate(`document.querySelector('#user-menu a').getAttribute('href')`), '/account');
+  assert.equal(await evaluate(`document.querySelector('.user-menu-panel').getBoundingClientRect().right <= innerWidth`), true);
+  await evaluate(`document.getElementById('user-menu').dispatchEvent(new KeyboardEvent('keydown', {key:'Escape',bubbles:true}))`);
+  assert.equal(await evaluate(`document.getElementById('user-menu').open`), false);
+  await evaluate(`document.querySelector('#user-menu summary').click();document.getElementById('navbar-logout').click()`);
   await wait(`location.pathname === '/login' && document.getElementById('login-form')`);
   await command("Page.navigate", {url: origin + "/account"}, sessionId);
   await wait(`location.pathname === '/login' && location.search === '?next=%2Faccount' && document.getElementById('login-form')`);

@@ -115,6 +115,7 @@ def test_swagger_authentication(secured: TestClient) -> None:
 
 
 def test_login_csrf_logout_and_closed_defaults(secured: TestClient) -> None:
+    assert 'id="user-menu"' not in secured.get("/login").text
     assert secured.get("/health").status_code == 200
     assert secured.get("/api/v1/notes").status_code == 401
     for path in ("/api/v1/notes", "/api/v1/auth/me", "/openapi.json"):
@@ -141,6 +142,8 @@ def test_login_csrf_logout_and_closed_defaults(secured: TestClient) -> None:
     login(secured)
     assert secured.get("/settings/access").status_code == 200
     assert secured.get("/account").status_code == 200
+    assert 'id="user-menu"' in secured.get("/").text
+    assert 'id="navbar-logout"' in secured.get("/").text
     assert secured.get("/api/v1/auth/me").json()["roles"] == ["admin"]
     assert secured.post("/api/v1/auth/logout").status_code == 403
     token = secured.cookies.get("app_session")

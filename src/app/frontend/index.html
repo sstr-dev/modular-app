@@ -107,6 +107,17 @@
         {% if page.frame_url %}
         <a href="{{ page.frame_url }}" target="_blank" rel="noopener noreferrer" aria-label="Open in new tab" title="Open in new tab" class="hover:text-teal-300"><span aria-hidden="true">↗</span></a>
         {% endif %}
+        {% set user = request.scope.get("principal") %}
+        {% if user and user.kind == "session" %}
+        <details id="user-menu" data-navbar-dropdown class="user-menu">
+          <summary aria-label="User menu" title="{{ user.display_name }}" class="user-menu-toggle">{{ nav_icon("24-outline-306") }}</summary>
+          <div class="user-menu-panel">
+            <a href="/account">Account</a>
+            <button type="button" id="navbar-logout">Logout</button>
+            <p id="navbar-auth-status" role="alert" hidden></p>
+          </div>
+        </details>
+        {% endif %}
       </div>
     </div>
   </header>
@@ -171,6 +182,25 @@
   document.querySelectorAll("#main-menu [aria-current]").forEach(link => {
     for (let parent = link.parentElement; parent; parent = parent.parentElement) {
       if (parent.tagName === "DETAILS") parent.open = true;
+    }
+  });
+  const userMenu = document.getElementById("user-menu");
+  document.addEventListener("click", event => {
+    if (userMenu && !userMenu.contains(event.target)) userMenu.open = false;
+  });
+  document.getElementById("navbar-logout")?.addEventListener("click", async event => {
+    const button = event.currentTarget;
+    const status = document.getElementById("navbar-auth-status");
+    button.disabled = true;
+    status.hidden = true;
+    try {
+      const response = await fetch("/api/v1/auth/logout", {method: "POST", credentials: "same-origin"});
+      if (!response.ok && response.status !== 401) throw new Error("Logout failed. Please try again.");
+      location.assign("/login");
+    } catch (error) {
+      status.textContent = error.message;
+      status.hidden = false;
+      button.disabled = false;
     }
   });
   for (const dropdown of document.querySelectorAll("[data-navbar-dropdown]")) {
