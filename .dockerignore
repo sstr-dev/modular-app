@@ -1,6 +1,7 @@
 .git
 .agents
 .codex
+.continue
 .venv
 .env
 .env.*
