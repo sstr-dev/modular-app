@@ -1,0 +1,47 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Ruff: lint",
+      "type": "process",
+      "command": "uv",
+      "args": ["run", "--locked", "ruff", "check", "."],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Ruff: check formatting",
+      "type": "process",
+      "command": "uv",
+      "args": ["run", "--locked", "ruff", "format", "--check", "."],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Pytest: all tests",
+      "type": "process",
+      "command": "uv",
+      "args": ["run", "--locked", "pytest"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Mypy: type check",
+      "type": "process",
+      "command": "uv",
+      "args": ["run", "--locked", "mypy", "src"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Frontend: build styles",
+      "type": "process",
+      "command": "uv",
+      "args": ["run", "--locked", "python", "scripts/frontend.py"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "group": "build",
+      "problemMatcher": []
+    }
+  ]
+}

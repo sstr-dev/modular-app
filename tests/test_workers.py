@@ -205,3 +205,59 @@ def test_worker_endpoint_reports_presence_and_registry_outage(
 def test_presence_settings_require_safe_timeout_ordering(overrides: dict[str, int]) -> None:
     with pytest.raises(ValueError):
         Settings(_env_file=None, **overrides)
+
+
+async def test_worker_archive_updates_one_snapshot_and_paginates(tmp_path) -> None:
+    from datetime import timedelta
+
+    from app.core.workers.history import WorkerArchive, WorkerRecord, read_history
+
+    url = f"sqlite+aiosqlite:///{tmp_path / 'history.db'}"
+    database = Database(url)
+    try:
+        async with database.engine.begin() as connection:
+            await connection.run_sync(WorkerRecord.__table__.create)
+        # Exercise persistence synchronously with the test, without a heartbeat thread.
+        with patch("app.core.workers.history.threading.Thread"):
+            archive = WorkerArchive(url)
+        first = worker_status()
+        second = worker_status()
+        updated = first.model_copy(
+            update={
+                "last_seen": second.last_seen + timedelta(seconds=1),
+                "state": WorkerState.OFFLINE,
+                "active_tasks": 0,
+            }
+        )
+        await archive._save(first)
+        await archive._save(second)
+        await archive._save(updated)
+        page = await read_history(database, 1, 0)
+        assert page.enabled and page.limit == 1 and page.offset == 0
+        assert page.snapshots == [updated]
+        assert (await read_history(database, 1, 1)).snapshots == [second]
+        assert (await read_history(database, 1, 2)).snapshots == []
+        archive.close()
+    finally:
+        await database.close()
+
+
+def test_worker_archive_keeps_latest_snapshot_and_survives_storage_failure(caplog) -> None:
+    from app.core.workers.history import WorkerArchive
+
+    with patch("app.core.workers.history.threading.Thread") as thread:
+        archive = WorkerArchive("unused")
+    older, newest = worker_status(), worker_status()
+    archive.submit(older)
+    archive.submit(newest)
+    archive.stopping.set()
+    with patch.object(
+        archive, "_save", new=AsyncMock(side_effect=OSError("private detail"))
+    ) as save:
+        archive._run()
+    save.assert_awaited_once_with(newest)
+    assert archive.pending.empty()
+    assert "worker_metadata_persistence_unavailable" in caplog.text
+    assert "private detail" not in caplog.text
+    archive.close()
+    thread.return_value.join.assert_called_once_with(timeout=3)

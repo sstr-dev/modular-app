@@ -4,7 +4,7 @@ from uuid import UUID, uuid4
 
 import pytest
 from fastapi import FastAPI
-from httpx import ASGITransport, AsyncClient
+from httpx2 import ASGITransport, AsyncClient
 
 from app.core.database.session import Database
 from app.core.events.bus import EventBus, TaskChanged
@@ -108,3 +108,85 @@ async def test_worker_failure_is_persisted_and_event_is_published(
         record = await TaskRepository(session).get(task_id)
         assert record is not None and record.status == TaskStatus.FAILURE
         assert record.error == "Task execution failed"
+
+
+@pytest.mark.parametrize("report", [True, False])
+async def test_progress_execution_commits_result_and_optional_percentages(
+    database: Database, report: bool
+) -> None:
+    from app.modules.tasks.domain import ProgressPayload
+
+    payload = ProgressPayload(steps=2, delay_seconds=0.1, report_progress=report)
+    task_id = uuid4()
+    async with database.transaction() as session:
+        await TaskRepository(session).create(task_id, payload)
+    events: list[TaskChanged] = []
+    bus = EventBus()
+
+    async def observe(event: TaskChanged) -> None:
+        events.append(event)
+
+    bus.subscribe(observe)
+    result = await TaskExecutor(database, bus).execute(task_id, payload)
+    assert result is not None and result.model_dump() == {"completed_steps": 2, "sum_squares": 5}
+    assert [event.progress for event in events] == ([None, 50, 99, 100] if report else [None, None])
+    async with database.transaction() as session:
+        record = await TaskRepository(session).get(task_id)
+        assert record is not None and record.status == TaskStatus.SUCCESS
+        assert record.result == result.model_dump()
+        assert record.progress == (100 if report else None)
+
+
+@pytest.mark.parametrize("completed,total", [(-1, 2), (3, 2), (0, 0)])
+async def test_invalid_progress_is_rejected(database: Database, completed: int, total: int) -> None:
+    with pytest.raises(ValueError, match="Invalid completed/total"):
+        await TaskExecutor(database, EventBus()).report_progress(uuid4(), completed, total)
+
+
+async def test_progress_cancellation_preserves_partial_state(database: Database) -> None:
+    from app.modules.tasks.domain import ProgressPayload
+
+    task_id = uuid4()
+    payload = ProgressPayload(steps=2, delay_seconds=0.1)
+    async with database.transaction() as session:
+        await TaskRepository(session).create(task_id, payload)
+    events: list[TaskChanged] = []
+    bus = EventBus()
+
+    async def cancel_after_progress(event: TaskChanged) -> None:
+        events.append(event)
+        if event.progress == 50:
+            async with database.transaction() as session:
+                assert await TaskRepository(session).cancel(task_id)
+
+    bus.subscribe(cancel_after_progress)
+    executor = TaskExecutor(database, bus)
+    assert await executor.execute(task_id, payload) is None
+    assert not await executor.report_progress(task_id, 2, 2)
+    assert [event.progress for event in events] == [None, 50]
+    async with database.transaction() as session:
+        record = await TaskRepository(session).get(task_id)
+        assert record is not None and record.status == TaskStatus.CANCELLED
+        assert record.progress == 50 and record.result is None
+
+
+async def test_cancellation_wins_over_successful_computation(database: Database) -> None:
+    task_id = uuid4()
+    async with database.transaction() as session:
+        await TaskRepository(session).create(task_id)
+    bus = EventBus()
+    events: list[TaskChanged] = []
+
+    async def cancel_on_start(event: TaskChanged) -> None:
+        events.append(event)
+        if event.status == TaskStatus.STARTED:
+            async with database.transaction() as session:
+                assert await TaskRepository(session).cancel(task_id)
+
+    bus.subscribe(cancel_on_start)
+    assert await TaskExecutor(database, bus).execute(task_id, ExamplePayload()) is None
+    assert [event.status for event in events] == [TaskStatus.STARTED]
+    async with database.transaction() as session:
+        record = await TaskRepository(session).get(task_id)
+        assert record is not None and record.status == TaskStatus.CANCELLED
+        assert record.result is None

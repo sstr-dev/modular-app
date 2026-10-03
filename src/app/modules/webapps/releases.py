@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote, urljoin, urlsplit
 
-import httpx
+import httpx2
 
 from app.modules.webapps.archive import MAX_FILES, MAX_ZIP_BYTES
 from app.modules.webapps.catalog import CatalogEntry, Installation, Source
@@ -34,7 +34,7 @@ def release_info(entry: CatalogEntry) -> tuple[str, dict[str, Any]]:
         raise ValueError("This entry has no release installer")
     url = f"https://api.github.com/repos/{entry.source.repo}/releases/latest"
     with (
-        httpx.Client(timeout=30, follow_redirects=False) as client,
+        httpx2.Client(timeout=30, follow_redirects=False) as client,
         client.stream("GET", url, headers={"Accept": "application/vnd.github+json"}) as response,
     ):
         response.raise_for_status()
@@ -58,15 +58,13 @@ def release_info(entry: CatalogEntry) -> tuple[str, dict[str, Any]]:
     return release["tag_name"], matches[0]
 
 
-def download(
-    asset: dict[str, Any], destination: Path, max_bytes: int = MAX_ZIP_BYTES
-) -> str:
+def download(asset: dict[str, Any], destination: Path, max_bytes: int = MAX_ZIP_BYTES) -> str:
     """Bound redirects and bytes and verify the published SHA-256 when available."""
     if asset.get("size", 0) > max_bytes:
         raise ValueError("Download exceeds the installation size limit")
     url = asset["browser_download_url"]
     digest = hashlib.sha256()
-    with httpx.Client(timeout=60, follow_redirects=False) as client:
+    with httpx2.Client(timeout=60, follow_redirects=False) as client:
         for _ in range(6):
             allowed_download(url)
             with client.stream("GET", url) as response:
@@ -95,9 +93,12 @@ def download(
 def repository_json(repo: str, endpoint: str) -> dict[str, Any]:
     """Read bounded GitHub metadata without following redirects."""
     with (
-        httpx.Client(timeout=30, follow_redirects=False) as client,
-        client.stream("GET", f"https://api.github.com/repos/{repo}/{endpoint}",
-                      headers={"Accept": "application/vnd.github+json"}) as response,
+        httpx2.Client(timeout=30, follow_redirects=False) as client,
+        client.stream(
+            "GET",
+            f"https://api.github.com/repos/{repo}/{endpoint}",
+            headers={"Accept": "application/vnd.github+json"},
+        ) as response,
     ):
         response.raise_for_status()
         data = bytearray()
@@ -170,10 +171,13 @@ def download_repository(entry: CatalogEntry, snapshot: dict[str, Any], target: P
         path = item["path"]
         destination = target / path
         destination.parent.mkdir(parents=True, exist_ok=True)
-        url = (f"https://raw.githubusercontent.com/{entry.source.repo}/"
-               f"{snapshot['commit']}/{quote(path, safe='/')}")
+        url = (
+            f"https://raw.githubusercontent.com/{entry.source.repo}/"
+            f"{snapshot['commit']}/{quote(path, safe='/')}"
+        )
         download(
-            {"browser_download_url": url, "size": item["size"]}, destination,
+            {"browser_download_url": url, "size": item["size"]},
+            destination,
             max_bytes=MAX_ZIP_BYTES - total,
         )
         total += destination.stat().st_size
@@ -181,8 +185,11 @@ def download_repository(entry: CatalogEntry, snapshot: dict[str, Any], target: P
             raise ValueError("Selected repository files exceed 100 MiB")
     source = target / entry.install.strip_dir
     if not (source / "index.html").is_file():
-        candidates = (sorted(source.glob(entry.install.entry)) if entry.install.entry
-                      else sorted(source.rglob("index.html")))
+        candidates = (
+            sorted(source.glob(entry.install.entry))
+            if entry.install.entry
+            else sorted(source.rglob("index.html"))
+        )
         candidates = [path for path in candidates if path.is_file()]
         if len(candidates) != 1:
             raise ValueError("Selected files need one index.html or an unambiguous HTML entry")

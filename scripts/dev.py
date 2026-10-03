@@ -9,7 +9,7 @@ import sys
 import time
 from pathlib import Path
 
-import httpx
+import httpx2
 from celery.utils.nodenames import default_nodename, host_format
 
 from app.config.settings import Settings
@@ -91,10 +91,10 @@ def wait_api(settings: Settings) -> None:
         if not running("api"):
             raise RuntimeError("API exited; inspect .run/api.log")
         try:
-            response = httpx.get(f"http://{host}:{settings.api_port}/health", timeout=1)
+            response = httpx2.get(f"http://{host}:{settings.api_port}/health", timeout=1)
             if response.status_code == 200:
                 return
-        except httpx.HTTPError:
+        except httpx2.HTTPError:
             pass  # Bounded startup polling; failure is raised at the deadline.
         time.sleep(0.2)
     raise RuntimeError("API readiness timeout; inspect .run/api.log")

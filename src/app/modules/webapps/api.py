@@ -7,7 +7,7 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any, Literal
 
-import httpx
+import httpx2
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
@@ -43,7 +43,7 @@ async def operation(function: Callable[..., Awaitable[Any]], *args: Any) -> Any:
         raise HTTPException(503, "Application database unavailable; check migrations") from error
     except (ValueError, zipfile.BadZipFile) as error:
         raise HTTPException(400, str(error)) from error
-    except httpx.HTTPError as error:
+    except httpx2.HTTPError as error:
         raise HTTPException(502, "Release download failed; check source and rate limits") from error
     except OSError as error:
         raise HTTPException(

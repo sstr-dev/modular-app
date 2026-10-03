@@ -46,6 +46,7 @@ def feature_client(tmp_path: Path) -> Iterator[TestClient]:
         database_url=f"sqlite+aiosqlite:///{tmp_path / 'app.db'}",
         webapps_root=tmp_path / "webapps",
         events_enabled=False,
+        mount_flask=True,
         worker_registry_enabled=False,
         task_tracking_backend="database",
     )

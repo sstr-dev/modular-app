@@ -4,7 +4,7 @@ import asyncio
 import time
 from uuid import UUID
 
-import httpx
+import httpx2
 from websockets.asyncio.client import connect
 
 from app.api.websocket.schemas import ClientEnvelope, MessageType, ServerEnvelope
@@ -13,7 +13,7 @@ from app.modules.tasks.domain import TaskStatus
 from app.modules.tasks.schemas import TaskResponse
 
 
-async def check_controls(client: httpx.AsyncClient) -> None:
+async def check_controls(client: httpx2.AsyncClient) -> None:
     """Exercise real list, running cancellation and a new retry through public APIs."""
     response = await client.post(
         "/api/v1/tasks/example", json={"message": "control check", "duration_seconds": 3}
@@ -60,7 +60,7 @@ async def smoke(settings: Settings) -> UUID:
     """Require a real worker result and its live event, retaining the task for inspection."""
     host = "127.0.0.1" if settings.api_host == "0.0.0.0" else settings.api_host
     async with (
-        httpx.AsyncClient(base_url=f"http://{host}:{settings.api_port}", timeout=5) as client,
+        httpx2.AsyncClient(base_url=f"http://{host}:{settings.api_port}", timeout=5) as client,
         connect(settings.agent_url, open_timeout=5) as websocket,
     ):
         for path in (

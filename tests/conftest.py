@@ -1,5 +1,6 @@
 """Isolated databases and transport fakes, never the developer's data file."""
 
+import os
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 from uuid import UUID
@@ -24,6 +25,15 @@ class RecordingDispatcher:
         self.jobs.append((task_id, payload))
 
 
+@pytest.fixture(autouse=True)
+def isolated_auth_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep editor/exported auth settings out of tests; auth fixtures opt in explicitly."""
+    auth_fields = {name for name in Settings.model_fields if name.startswith(("auth_", "admin_"))}
+    for name in os.environ:
+        if name.lower() in auth_fields:
+            monkeypatch.delenv(name)
+
+
 @pytest.fixture
 async def database(tmp_path: Path) -> AsyncIterator[Database]:
     database = Database(f"sqlite+aiosqlite:///{tmp_path / 'test.db'}")
@@ -41,6 +51,7 @@ def client(tmp_path: Path) -> Iterator[TestClient]:
         _env_file=None,
         database_url=f"sqlite+aiosqlite:///{tmp_path / 'api.db'}",
         events_enabled=False,
+        mount_flask=True,
     )
     with TestClient(create_app(settings, RecordingDispatcher())) as client:
         yield client

@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-import httpx
+import httpx2
 import pytest
 
 from app.modules.webapps import releases
@@ -12,33 +12,47 @@ SHA = "a" * 40
 
 
 def entry(files: str = "index.html") -> CatalogEntry:
-    return CatalogEntry(name="App", source={"repo": "owner/repo"},
-                        install={"type": "github-repo-files", "asset": files})
+    return CatalogEntry(
+        name="App",
+        source={"repo": "owner/repo"},
+        install={"type": "github-repo-files", "asset": files},
+    )
 
 
 @pytest.fixture
 def github(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     requests: list[str] = []
-    original_client = httpx.Client
+    original_client = httpx2.Client
 
-    def respond(request: httpx.Request) -> httpx.Response:
+    def respond(request: httpx2.Request) -> httpx2.Response:
         requests.append(str(request.url))
         if request.url.path.endswith("/commits/HEAD"):
-            return httpx.Response(200, json={"sha": SHA})
+            return httpx2.Response(200, json={"sha": SHA})
         if "/git/trees/" in request.url.path:
-            return httpx.Response(200, json={"truncated": False, "tree": [
-                {"path": "index.html", "size": 5, "type": "blob", "mode": "100644"},
-                {"path": "assets/style.css", "size": 5, "type": "blob", "mode": "100644"},
-                {"path": "link.html", "size": 5, "type": "blob", "mode": "120000"},
-                {"path": "submodule", "type": "commit", "mode": "160000"},
-            ]})
+            return httpx2.Response(
+                200,
+                json={
+                    "truncated": False,
+                    "tree": [
+                        {"path": "index.html", "size": 5, "type": "blob", "mode": "100644"},
+                        {"path": "assets/style.css", "size": 5, "type": "blob", "mode": "100644"},
+                        {"path": "link.html", "size": 5, "type": "blob", "mode": "120000"},
+                        {"path": "submodule", "type": "commit", "mode": "160000"},
+                    ],
+                },
+            )
         assert request.url.host == "raw.githubusercontent.com"
         assert f"/{SHA}/" in request.url.path
-        return httpx.Response(200, content=b"hello")
+        return httpx2.Response(200, content=b"hello")
 
-    monkeypatch.setattr(releases.httpx, "Client", lambda **kwargs: original_client(
-        **kwargs, transport=httpx.MockTransport(respond),
-    ))
+    monkeypatch.setattr(
+        releases.httpx2,
+        "Client",
+        lambda **kwargs: original_client(
+            **kwargs,
+            transport=httpx2.MockTransport(respond),
+        ),
+    )
     return requests
 
 
@@ -55,8 +69,19 @@ def test_selected_files_are_commit_pinned(github: list[str], tmp_path: Path) -> 
     assert changed_version != version
 
 
-@pytest.mark.parametrize("files", ["", "../index.html", "/index.html", "a\\b", "a\x00b",
-                                   "a/../index.html", "index.html\nindex.html", "a//b"])
+@pytest.mark.parametrize(
+    "files",
+    [
+        "",
+        "../index.html",
+        "/index.html",
+        "a\\b",
+        "a\x00b",
+        "a/../index.html",
+        "index.html\nindex.html",
+        "a//b",
+    ],
+)
 def test_reject_unsafe_selection(files: str) -> None:
     with pytest.raises(ValueError):
         entry(files)
@@ -69,7 +94,9 @@ def test_missing_or_nonregular_selection(github: list[str], files: str) -> None:
 
 
 def test_download_enforces_aggregate_limit(
-    github: list[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    github: list[str],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     app = entry("index.html\nassets/style.css")
     _, snapshot = releases.repository_info(app)
@@ -79,9 +106,13 @@ def test_download_enforces_aggregate_limit(
 
 
 def test_reject_truncated_tree(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(releases, "repository_json", lambda repo, endpoint:
-                        {"sha": SHA} if endpoint == "commits/HEAD"
-                        else {"truncated": True, "tree": []})
+    monkeypatch.setattr(
+        releases,
+        "repository_json",
+        lambda repo, endpoint: (
+            {"sha": SHA} if endpoint == "commits/HEAD" else {"truncated": True, "tree": []}
+        ),
+    )
     with pytest.raises(ValueError, match="truncated"):
         releases.repository_files("owner/repo")
 
