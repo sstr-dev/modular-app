@@ -1,0 +1,113 @@
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+import sentry_sdk
+from fastapi import FastAPI
+from fastapi.routing import APIRoute
+from starlette.middleware.cors import CORSMiddleware
+
+from app.api.main import api_router
+from app.core.config import settings
+from app.core.db import engine
+from app.core.logging import setup_logging
+
+setup_logging()
+logger = __import__("logging").getLogger(__name__)
+
+
+FRONTEND_DIR = Path(__file__).parent / "frontend"
+
+
+def custom_generate_unique_id(route: APIRoute) -> str:
+    return f"{route.tags[0]}-{route.name}"
+
+
+if settings.SENTRY_DSN and settings.FASTAPI_ENV != "development":
+    sentry_sdk.init(dsn=str(settings.SENTRY_DSN), enable_tracing=True)
+
+
+# def run_migrations() -> None:
+#    """Alembic-Migration (upgrade head)."""
+#    from alembic.config import Config
+#
+#    from alembic import command
+#
+#    alembic_cfg = Config("alembic.ini")
+#    alembic_cfg.set_main_option(
+#        "script_location",
+#        str(__import__("pathlib").Path(__file__).resolve().parent.parent / "alembic"),
+#    )
+#    command.upgrade(alembic_cfg, "head")
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
+    logger.info("Starting backend...")
+
+    # Skip migrations in app context if configured (e.g. in Docker where entrypoint handles it)
+    # if os.getenv("RUN_MIGRATIONS_IN_APP", "true").lower() == "true":
+    #    from starlette.concurrency import run_in_threadpool
+    #    try:
+    #        await run_in_threadpool(run_migrations)
+    #        logger.info("Database migrations checked/applied")
+    #    except Exception as e:
+    #        logger.error(f"Error running migrations in app startup: {e}")
+    #        # We don't raise here to allow app to try starting, or we could raise to fail hard.
+    #        # Given entrypoint handles it in prod, this is mostly for dev safety.
+    #        raise e
+    # else:
+    #    logger.info("Skipping in-app migrations (RUN_MIGRATIONS_IN_APP is false)")
+
+    # scheduler.add_job(
+    #    sync_all,
+    #    "interval",
+    #    minutes=settings.SYNC_INTERVAL_MINUTES,
+    # )
+    # scheduler.add_job(
+    #    health_check_all,
+    #    "interval",
+    #    minutes=settings.HEALTH_CHECK_INTERVAL_MINUTES,
+    # )
+    # scheduler.start()
+    # yield
+    # scheduler.shutdown()
+
+    try:
+        yield
+    finally:
+        await engine.dispose()
+
+
+app = FastAPI(
+    lifespan=lifespan,
+    title=settings.PROJECT_NAME,
+    openapi_url=f"{settings.API_V1_STR}/openapi.json",
+    generate_unique_id_function=custom_generate_unique_id,
+)
+if settings.all_cors_origins:
+    app.add_middleware(
+        CORSMiddleware,
+        # allow_origins=[str(origin).strip("/") for origin in settings.BACKEND_CORS_ORIGINS],
+        allow_origins=settings.all_cors_origins,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+        # allow_private_network=True,
+    )
+app.include_router(api_router, prefix=settings.API_V1_STR)
+
+# vite build not working, fix later
+if settings.SERVE_FRONTEND:
+    # before use build with: bun run build
+    # debug frontend with: bun run dev --host
+    app.frontend("/", directory=FRONTEND_DIR)
+
+
+# interim direct to the folder (not the solution)
+# if (
+#    settings.SERVE_FRONTEND
+#    and settings.SERVE_FRONTEND_PATH
+#    and settings.SERVE_FRONTEND_PATH.exists()
+# ):
+#    app.frontend("/", directory=settings.SERVE_FRONTEND_PATH)

@@ -1,6 +1,7 @@
 .venv/
 .env
 .env.*
+.expermient.env
 !.env.example
 .agents/
 .codex/
@@ -21,3 +22,9 @@ build/
 dist/
 .ideas/
 .local/
+node_modules/
+backend/app/frontend/
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/

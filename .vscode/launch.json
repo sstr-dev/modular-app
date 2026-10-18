@@ -2,7 +2,31 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "FastAPI",
+      "name": "Backend: FastAPI",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "uvicorn",
+      "args": [
+        "app.main:app",
+        "--reload"
+      ],
+      "cwd": "${workspaceFolder}/backend",
+      "envFile": "${workspaceFolder}/.env",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "subProcess": true
+    },
+    {
+      "type": "chrome",
+      "request": "launch",
+      "name": "Frontend: Chrome",
+      "url": "http://127.0.0.1:5173",
+      "webRoot": "${workspaceFolder}/frontend",
+      "preLaunchTask": "Frontend: dev server"
+    },
+    {
+      "name": "Legacy: FastAPI",
       "type": "debugpy",
       "request": "launch",
       "python": "${workspaceFolder}/.venv/bin/python",
@@ -14,7 +38,7 @@
       "jinja": true
     },
     {
-      "name": "Flask (standalone)",
+      "name": "Legacy: Flask (standalone)",
       "type": "debugpy",
       "request": "launch",
       "python": "${workspaceFolder}/.venv/bin/python",
@@ -29,7 +53,7 @@
       }
     },
     {
-      "name": "Example Agent",
+      "name": "Legacy: Example Agent",
       "type": "debugpy",
       "request": "launch",
       "python": "${workspaceFolder}/.venv/bin/python",
@@ -40,7 +64,7 @@
       "module": "app.agents.example"
     },
     {
-      "name": "Worker (.env configuration)",
+      "name": "Legacy: Worker (.env configuration)",
       "type": "debugpy",
       "request": "launch",
       "python": "${workspaceFolder}/.venv/bin/python",
@@ -52,7 +76,7 @@
       "subProcess": true
     },
     {
-      "name": "FastAPI (routing demo)",
+      "name": "Legacy: FastAPI (routing demo)",
       "type": "debugpy",
       "request": "launch",
       "python": "${workspaceFolder}/.venv/bin/python",
@@ -73,7 +97,7 @@
       }
     },
     {
-      "name": "Worker (primary routing demo)",
+      "name": "Legacy: Worker (primary routing demo)",
       "type": "debugpy",
       "request": "launch",
       "python": "${workspaceFolder}/.venv/bin/python",
@@ -94,7 +118,7 @@
       }
     },
     {
-      "name": "Worker (second routing demo)",
+      "name": "Legacy: Worker (second routing demo)",
       "type": "debugpy",
       "request": "launch",
       "python": "${workspaceFolder}/.venv/bin/python",
@@ -119,7 +143,7 @@
       "type": "debugpy",
       "request": "launch",
       "python": "${workspaceFolder}/.venv/bin/python",
-      "cwd": "${workspaceFolder}",
+      "cwd": "${workspaceFolder}/backend",
       "envFile": "${workspaceFolder}/.env",
       "console": "integratedTerminal",
       "justMyCode": true,
@@ -131,20 +155,28 @@
   ],
   "compounds": [
     {
-      "name": "Local API + worker + agent (.env)",
+      "name": "Full stack: Backend + Frontend",
       "configurations": [
-        "FastAPI",
-        "Worker (.env configuration)",
-        "Example Agent"
+        "Backend: FastAPI",
+        "Frontend: Chrome"
       ],
       "stopAll": true
     },
     {
-      "name": "Routing demo (API + two workers)",
+      "name": "Legacy: Local API + worker + agent (.env)",
       "configurations": [
-        "FastAPI (routing demo)",
-        "Worker (primary routing demo)",
-        "Worker (second routing demo)"
+        "Legacy: FastAPI",
+        "Legacy: Worker (.env configuration)",
+        "Legacy: Example Agent"
+      ],
+      "stopAll": true
+    },
+    {
+      "name": "Legacy: Routing demo (API + two workers)",
+      "configurations": [
+        "Legacy: FastAPI (routing demo)",
+        "Legacy: Worker (primary routing demo)",
+        "Legacy: Worker (second routing demo)"
       ],
       "stopAll": true
     }
