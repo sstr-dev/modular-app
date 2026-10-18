@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends
+from fastapi.concurrency import run_in_threadpool
 from pydantic.networks import EmailStr
-from starlette.concurrency import run_in_threadpool
 
 from app.api.deps import get_current_active_superuser
 from app.models import Message

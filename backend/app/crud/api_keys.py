@@ -2,10 +2,10 @@ import ipaddress
 import secrets
 from datetime import UTC, datetime
 
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import func, select
 from sqlmodel.ext.asyncio.session import AsyncSession
-from starlette.concurrency import run_in_threadpool
 
 from app.core.security import password_hash
 from app.models import ApiKey, ApiKeyCreate, ApiKeyUpdate, Item, User

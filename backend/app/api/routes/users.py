@@ -2,8 +2,8 @@ import uuid
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from sqlmodel import col, delete, func, select
-from starlette.concurrency import run_in_threadpool
 
 from app import crud
 from app.api.deps import (
