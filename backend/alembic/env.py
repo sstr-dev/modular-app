@@ -1,11 +1,15 @@
 import asyncio
-from pathlib import Path
 from logging.config import fileConfig
+from pathlib import Path
 
-from alembic import context
 from sqlalchemy import pool
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import create_async_engine
+
+from alembic import context
+from app.core.config import get_database_settings
+from app.core.models import mapper_registry
+from app.modules.registry import load_models
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
@@ -22,10 +26,8 @@ fileConfig(config.config_file_name)
 # target_metadata = mymodel.Base.metadata
 # target_metadata = None
 
-from app.models import SQLModel  # noqa
-from app.core.config import settings # noqa
-
-target_metadata = SQLModel.metadata
+load_models()
+target_metadata = mapper_registry.metadata
 
 # other values from the config, defined by the needs of env.py,
 # can be acquired:
@@ -33,8 +35,8 @@ target_metadata = SQLModel.metadata
 # ... etc.
 
 
-def get_url():
-    return str(settings.DATABASE_URL)
+def get_url() -> str:
+    return get_database_settings().DATABASE_URL
 
 
 def run_migrations_offline():

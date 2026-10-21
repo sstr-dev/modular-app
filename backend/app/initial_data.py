@@ -1,24 +1,27 @@
 import asyncio
 import logging
 
-from app.core.db import async_session, engine, init_db
+from app.core.config import get_database_settings
+from app.core.database import database_scope
+from app.core.logging import setup_logging
+from app.modules.users.bootstrap import initialize_user
+from app.modules.users.config import get_bootstrap_settings
 
-logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 
 async def init() -> None:
-    async with async_session() as session:
-        await init_db(session)
+    settings = get_bootstrap_settings()
+    async with database_scope(get_database_settings()) as session_factory:
+        async with session_factory() as session:
+            await initialize_user(session, settings)
 
 
 async def main() -> None:
-    try:
-        logger.info("Creating initial data")
-        await init()
-        logger.info("Initial data created")
-    finally:
-        await engine.dispose()
+    setup_logging()
+    logger.info("Creating initial data")
+    await init()
+    logger.info("Initial data initialized")
 
 
 if __name__ == "__main__":

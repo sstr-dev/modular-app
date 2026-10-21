@@ -1,145 +1,133 @@
-# FastAPI Project - Backend
+# FastAPI Backend
 
-## Requirements
+## Requirements and configuration
 
-* [Docker](https://www.docker.com/).
-* [uv](https://docs.astral.sh/uv/) for Python package and environment management.
+Use Python 3.14 and [uv](https://docs.astral.sh/uv/). Run backend commands from
+`backend/`; the workspace virtual environment is `.venv/` at the repository root.
 
-## Local Development
+Settings read the repository-root `.env`, with process environment variables taking
+precedence. `app/core/config.py` owns `AppSettings`, `DatabaseSettings` and the common
+`ModuleSettings` base. Domain-specific settings live in `app/modules/<domain>/config.py`.
+Settings getters cache their values within each process.
 
-Run the backend locally and connect it to PostgreSQL in Docker Compose.
+Configure `PROJECT_NAME`, `DATABASE_URL` and an appropriate `FASTAPI_ENV`.
+`DEBUG` accepts boolean values. Authentication needs a non-default `SECRET_KEY`.
+Database URLs support PostgreSQL through psycopg and SQLite through aiosqlite;
+settings normalize supported plain PostgreSQL/SQLite URLs to their async drivers.
 
-From the project root, start PostgreSQL and Mailpit:
+## Local development
 
-```console
-$ docker compose up -d db mailpit
-```
-
-Then, from `./backend/`, install the dependencies, prepare the database, and start the development server:
-
-```console
-$ uv sync
-$ uv run bash scripts/prestart.sh
-$ uv run fastapi dev
-```
-
-The API is available at `http://localhost:8000`, with automatic interactive docs at `http://localhost:8000/docs`.
-
-## General Workflow
-
-Run backend commands from `./backend/` with `uv run`. Make sure your editor uses the Python interpreter at `.venv/bin/python` in the project root.
-
-Modify or add SQLModel models for data and SQL tables in `./backend/app/models.py`, API endpoints in `./backend/app/api/`, CRUD (Create, Read, Update, Delete) utils in `./backend/app/crud.py`.
-
-## VS Code
-
-There are already configurations in place to run the backend through the VS Code debugger, so that you can use breakpoints, pause and explore variables, etc.
-
-The setup is also already configured so you can run the tests through the VS Code Python tests tab.
-
-## Full Stack with Docker Compose
-
-To run the backend and built frontend in Docker Compose:
+Install dependencies, apply migrations, initialize the administrator and start FastAPI:
 
 ```console
-$ docker compose run --rm backend bash scripts/prestart.sh
-$ docker compose watch
+uv sync --locked
+uv run --locked alembic upgrade head
+uv run --locked python -m app.initial_data
+uv run --locked fastapi dev
 ```
 
-The application is available at `http://localhost:8000`.
+Configure a reachable PostgreSQL instance or a SQLite file before preparing the
+database. Administrator settings are described below. The API defaults to
+`http://localhost:8000/api/v1`; `/utils/health-check/` under that prefix reports
+application liveness, without checking database or mail availability.
 
-### Docker Compose Override
+`/docs`, `/redoc` and `/api/v1/openapi.json` are enabled only when `FASTAPI_ENV` is
+`development` or `test`. The private user-creation route is registered only in
+`development`.
 
-The `compose.override.yml` file contains local settings for published ports, source synchronization, automatic image rebuilds, and backend reloads. Docker Compose applies it automatically when you run `docker compose` without an explicit file list.
+## Backend scripts
 
-To open a shell in the backend container:
+Run these scripts from `backend/` using `uv run --locked bash scripts/<name>.sh`.
 
-```console
-$ docker compose exec backend bash
-```
+| Script | Purpose |
+| --- | --- |
+| [`prestart.sh`](scripts/prestart.sh) | Applies `alembic upgrade head`, then runs `python app/initial_data.py` to initialize the administrator. Requires database access and bootstrap settings. |
+| [`lint.sh`](scripts/lint.sh) | Runs Mypy, ty, Ruff lint checks and Ruff's formatting check against `app/`. Does not apply fixes. |
+| [`format.sh`](scripts/format.sh) | Applies Ruff lint fixes and formatting to `app/` and `scripts/`. Modifies files. |
+| [`test.sh`](scripts/test.sh) | Runs `tests/` through Pytest and Coverage with `FASTAPI_ENV=development`, prints coverage and writes `htmlcov/`. |
+| [`tests-start.sh`](scripts/tests-start.sh) | Calls `test.sh` and forwards its arguments. Arguments currently set the HTML coverage title; they are not passed to Pytest. |
 
-## Backend Tests
+`prestart.sh` combines migration and initial-user setup for deployment startup.
+The separate commands in Local development expose the same preparation steps.
+Scripts stop when a command fails.
 
-To test the backend from the `backend` directory, run:
+## Backend structure
 
-```console
-$ uv run bash scripts/test.sh
-```
+- `app/main.py`: application factory, logging, CORS, lifespan and optional frontend.
+- `app/api/main.py`: domain-router registration and environment-specific routes.
+- `app/api/routes/`: healthcheck and development-only private adapter.
+- `app/core/`: configuration, database resources, dependencies, security and shared bases.
+- `app/modules/<domain>/`: routers, Pydantic schemas, ORM models and business services.
+- `app/modules/registry.py`: explicit loading of domains with ORM tables.
+- `app/initial_data.py`: initial-administrator command.
+- `alembic/`: migration environment and versioned revisions.
 
-The tests run with Pytest. Modify existing tests or add new ones in `./backend/tests/`.
+See the [domain module guide](app/modules/README.md) for ownership and integration.
+The `_blueprint` directory provides a module template.
 
-If you use GitHub Actions, the tests will run automatically.
+The application lifespan opens `core.database.database_scope()` and stores its
+session factory in `app.state.module_session_factory`. Request dependencies own
+individual sessions; shutdown disposes the engine. The HTTP application does not
+run migrations or initialize users during startup.
 
-### Test a Running Stack
+## Initial administrator
 
-If your stack is already up and you just want to run the tests, you can use:
+Set `FIRST_SUPERUSER` to the administrator email and provide either
+`FIRST_SUPERUSER_PASSWORD` or `FIRST_SUPERUSER_PASSWORD_FILE`. A configured file
+wins over the environment password; its final line ending is removed.
+`FIRST_SUPERUSER_DISPLAY_NAME` defaults to `Administrator`.
 
-```bash
-docker compose exec backend bash scripts/tests-start.sh
-```
+Run `uv run --locked python -m app.initial_data` after migrations. A new administrator
+requires a non-default password of 8–128 characters. If the email already exists,
+the command leaves the account, privileges and password unchanged. These settings
+belong to `BootstrapSettings` in `app/modules/users/config.py` and are loaded only
+for initialization.
 
-The `/app/backend/scripts/tests-start.sh` script calls `pytest`. If you need to pass extra arguments to `pytest`, you can pass them to that command and they will be forwarded.
-
-For example, to stop on first error:
-
-```bash
-docker compose exec backend bash scripts/tests-start.sh -x
-```
-
-### Test Coverage
-
-When the tests run, they generate `htmlcov/index.html`. Open it in your browser to inspect the test coverage.
+Service-account addresses use `SERVICE_ACCOUNT_DOMAIN`, defaulting to
+`service-account.localhost`. Changing this setting affects newly created service
+accounts; existing addresses remain unchanged.
 
 ## Migrations
 
-Make sure you create a revision of your models and upgrade the database with that revision every time you change them. From the `backend` directory, use `uv` to run Alembic against the PostgreSQL container:
+`alembic/env.py` obtains the database URL from `get_database_settings()`, loads the
+domain models through `app.modules.registry.load_models()` and uses
+`app.core.models.mapper_registry.metadata`. Register each new domain with ORM tables
+in `registry.py` before generating migrations.
 
-* Alembic is already configured to import your SQLModel models from `./backend/app/models.py`.
-
-* After changing a model (for example, adding a column), create a revision:
-
-```console
-$ uv run alembic revision --autogenerate -m "Add column last_name to User model"
-```
-
-* Commit to the git repository the files generated in the alembic directory.
-
-* After creating the revision, run the migration in the database (this is what will actually change the database):
+To check whether a new domain or a model change needs a migration, run from
+`backend/` against a reachable database already upgraded to the existing migration
+head:
 
 ```console
-$ uv run alembic upgrade head
+uv run --locked alembic check
 ```
 
-If you don't want to use migrations at all, uncomment the lines in the file at `./backend/app/core/db.py` that end in:
+This compares registered model metadata with the database using autogeneration.
+It returns a nonzero exit status if pending schema operations are detected; it
+does not create a revision or apply migrations. It checks all registered models,
+not only the new domain. Unregistered domains are not included, and this is not a
+validation of module business logic or a guarantee that every schema difference
+can be detected.
 
-```python
-SQLModel.metadata.create_all(engine)
-```
-
-and comment the line in the file `scripts/prestart.sh` that contains:
+After changing table definitions, generate and review a revision:
 
 ```console
-$ alembic upgrade head
+uv run --locked alembic revision --autogenerate -m "Describe the schema change"
 ```
 
-If you don't want to start with the default models and want to remove them / modify them, from the beginning, without having any previous revision, you can remove the revision files (`.py` Python files) under `./backend/app/alembic/versions/`. And then create a first migration as described above.
-
-## Email Templates
-
-The email templates are written with [React Email](https://react.email) in `./packages/react-email/`. The `emails` directory holds one component per email and the `ui` directory holds the shared components (layout, heading, button, link, callout).
-
-The rendered HTML in `./backend/app/email-templates/` is generated from those components. It is what the application sends and should not be edited by hand.
-
-To preview the emails while editing them, start the dev server from the root of the project:
+Review the generated operations under `backend/alembic/versions/`, then apply them:
 
 ```console
-$ bun run email:dev
+uv run --locked alembic upgrade head
 ```
 
-Values coming from the backend are declared as Jinja placeholders in the component props, for example `username = "{{ username }}"`. The context for each email is built in `generate_*_email()` in `./backend/app/utils.py`, so a new placeholder needs to be added there too.
+Commit reviewed revisions with the corresponding model changes. Model imports and
+application startup do not create tables.
 
-Once you are done, regenerate the templates used by the application:
+## Frontend
 
-```console
-$ bun run email:export
-```
+`SERVE_FRONTEND=true` enables frontend serving after API registration.
+`SERVE_FRONTEND_PATH` overrides the default `app/frontend/` directory. The selected
+directory must contain the built frontend; build it from the repository root with
+`bun run build`.
+

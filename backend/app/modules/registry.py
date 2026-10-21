@@ -1,0 +1,11 @@
+"""Explicit model loading for application lifespan and worker resource setup."""
+
+from importlib import import_module
+
+from app.core.models import mapper_registry
+
+
+def load_models() -> None:
+    for domain in ("rbac", "users", "items", "api_keys", "audit"):
+        import_module(f"app.modules.{domain}.models")
+    mapper_registry.configure()

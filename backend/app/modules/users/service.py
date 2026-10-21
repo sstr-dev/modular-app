@@ -1,0 +1,302 @@
+import secrets
+import uuid
+from asyncio import to_thread as run_in_threadpool
+from typing import Any
+
+from sqlmodel import col, delete, func, select
+from sqlmodel.ext.asyncio.session import AsyncSession
+
+from app.core.database import commit
+from app.core.security import (
+    get_password_hash_async,
+    password_hash,
+    verify_password_async,
+)
+from app.modules.audit import service as audit_service
+from app.modules.items import models as items_models
+from app.modules.notifications import config as notifications_config
+from app.modules.notifications import service as notifications_service
+from app.modules.users.config import get_settings
+from app.modules.users.exceptions import DomainError
+from app.modules.users.models import User
+from app.modules.users.schemas import (
+    UpdatePassword,
+    UserCreate,
+    UserRegister,
+    UserUpdate,
+    UserUpdateMe,
+)
+
+
+async def create_user(
+    *, session: AsyncSession, user_create: UserCreate | UserRegister
+) -> User:
+    db_obj = User.model_validate(
+        user_create,
+        update={"hashed_password": await get_password_hash_async(user_create.password)},
+    )
+    session.add(db_obj)
+    await commit(session)
+    await session.refresh(db_obj)
+    return db_obj
+
+
+async def update_user(
+    *, session: AsyncSession, db_user: User, user_in: UserUpdate
+) -> Any:
+    user_data = user_in.model_dump(exclude_unset=True)
+    extra_data = {}
+    if "password" in user_data:
+        password = user_data["password"]
+        hashed_password = await get_password_hash_async(password)
+        extra_data["hashed_password"] = hashed_password
+    db_user.sqlmodel_update(user_data, update=extra_data)
+    session.add(db_user)
+    await commit(session)
+    await session.refresh(db_user)
+    return db_user
+
+
+async def get_user_by_email(*, session: AsyncSession, email: str) -> User | None:
+    statement = select(User).where(User.email == email)
+    session_user = (await session.exec(statement)).first()
+    return session_user
+
+
+async def handle_read_users(*, session: AsyncSession, skip: int, limit: int) -> Any:
+    """
+    Retrieve users.
+    """
+    count_statement = select(func.count()).select_from(User)
+    count = (await session.exec(count_statement)).one()
+    statement = (
+        select(User).order_by(col(User.created_at).desc()).offset(skip).limit(limit)
+    )
+    users = (await session.exec(statement)).all()
+    users_public = list(users)
+    return {"data": users_public, "count": count}
+
+
+async def handle_create_user(
+    *, client_ip: str, session: AsyncSession, current_user: User, user_in: UserCreate
+) -> Any:
+    """
+    Create new user.
+    """
+    user = await get_user_by_email(session=session, email=user_in.email)
+    if user:
+        raise DomainError(
+            status_code=400,
+            detail="The user with this email already exists in the system.",
+        )
+    user = await create_user(session=session, user_create=user_in)
+    if notifications_config.get_settings().emails_enabled and user_in.email:
+        email_data = await run_in_threadpool(
+            notifications_service.generate_new_account_email,
+            email_to=user_in.email,
+            username=user_in.email,
+            password=user_in.password,
+        )
+        await run_in_threadpool(
+            notifications_service.send_email,
+            email_to=user_in.email,
+            subject=email_data.subject,
+            html_content=email_data.html_content,
+        )
+    await audit_service.write_audit_log(
+        session,
+        username=current_user.email,
+        action="create_user",
+        client_ip=client_ip,
+        message=f"Created user {user_in.email}",
+    )
+    return user
+
+
+async def handle_update_user_me(
+    *, client_ip: str, session: AsyncSession, user_in: UserUpdateMe, current_user: User
+) -> Any:
+    """
+    Update own user.
+    """
+    if user_in.email:
+        existing_user = await get_user_by_email(session=session, email=user_in.email)
+        if existing_user and existing_user.id != current_user.id:
+            raise DomainError(
+                status_code=409, detail="User with this email already exists"
+            )
+    user_data = user_in.model_dump(exclude_unset=True)
+    current_user.sqlmodel_update(user_data)
+    session.add(current_user)
+    await commit(session)
+    await session.refresh(current_user)
+    await audit_service.write_audit_log(
+        session,
+        username=current_user.email,
+        action="update_user_me",
+        client_ip=client_ip,
+        message="Updated own profile",
+    )
+    return current_user
+
+
+async def handle_update_password_me(
+    *, client_ip: str, session: AsyncSession, body: UpdatePassword, current_user: User
+) -> Any:
+    """
+    Update own password.
+    """
+    verified, _ = await verify_password_async(
+        body.current_password, current_user.hashed_password
+    )
+    if not verified:
+        raise DomainError(status_code=400, detail="Incorrect password")
+    if body.current_password == body.new_password:
+        raise DomainError(
+            status_code=400, detail="New password cannot be the same as the current one"
+        )
+    hashed_password = await get_password_hash_async(body.new_password)
+    current_user.hashed_password = hashed_password
+    session.add(current_user)
+    await commit(session)
+    await audit_service.write_audit_log(
+        session,
+        username=current_user.email,
+        action="change_password",
+        client_ip=client_ip,
+        message="Changed own password",
+    )
+    return {"message": "Password updated successfully"}
+
+
+def handle_read_user_me(*, current_user: User) -> Any:
+    """
+    Get current user.
+    """
+    return current_user
+
+
+async def handle_delete_user_me(*, session: AsyncSession, current_user: User) -> Any:
+    """
+    Delete own user.
+    """
+    if current_user.is_superuser:
+        raise DomainError(
+            status_code=403, detail="Super users are not allowed to delete themselves"
+        )
+    await session.delete(current_user)
+    await commit(session)
+    return {"message": "User deleted successfully"}
+
+
+async def handle_register_user(*, session: AsyncSession, user_in: UserRegister) -> Any:
+    """
+    Create new user without the need to be logged in.
+    """
+    user = await get_user_by_email(session=session, email=user_in.email)
+    if user:
+        raise DomainError(
+            status_code=400,
+            detail="The user with this email already exists in the system",
+        )
+    user_create = user_in
+    user = await create_user(session=session, user_create=user_create)
+    return user
+
+
+async def handle_read_user_by_id(
+    *, user_id: uuid.UUID, session: AsyncSession, current_user: User
+) -> Any:
+    """
+    Get a specific user by id.
+    """
+    user = await session.get(User, user_id)
+    if user == current_user:
+        return user
+    if not current_user.is_superuser:
+        raise DomainError(
+            status_code=403, detail="The user doesn't have enough privileges"
+        )
+    if user is None:
+        raise DomainError(status_code=404, detail="User not found")
+    return user
+
+
+async def handle_update_user(
+    *,
+    client_ip: str,
+    session: AsyncSession,
+    current_user: User,
+    user_id: uuid.UUID,
+    user_in: UserUpdate,
+) -> Any:
+    """
+    Update a user.
+    """
+    db_user = await session.get(User, user_id)
+    if not db_user:
+        raise DomainError(
+            status_code=404, detail="The user with this id does not exist in the system"
+        )
+    if user_in.email:
+        existing_user = await get_user_by_email(session=session, email=user_in.email)
+        if existing_user and existing_user.id != user_id:
+            raise DomainError(
+                status_code=409, detail="User with this email already exists"
+            )
+    db_user = await update_user(session=session, db_user=db_user, user_in=user_in)
+    await audit_service.write_audit_log(
+        session,
+        username=current_user.email,
+        action="update_user",
+        client_ip=client_ip,
+        message=f"Updated user {db_user.email}",
+    )
+    return db_user
+
+
+async def handle_delete_user(
+    *, client_ip: str, session: AsyncSession, current_user: User, user_id: uuid.UUID
+) -> dict[str, Any]:
+    """
+    Delete a user.
+    """
+    user = await session.get(User, user_id)
+    if not user:
+        raise DomainError(status_code=404, detail="User not found")
+    if user == current_user:
+        raise DomainError(
+            status_code=403, detail="Super users are not allowed to delete themselves"
+        )
+    email = user.email
+    statement = delete(items_models.Item).where(
+        col(items_models.Item.owner_id) == user_id
+    )
+    await session.exec(statement)
+    await session.delete(user)
+    await commit(session)
+    await audit_service.write_audit_log(
+        session,
+        username=current_user.email,
+        action="delete_user",
+        client_ip=client_ip,
+        message=f"Deleted user {email}",
+        severity="WARNING",
+    )
+    return {"message": "User deleted successfully"}
+
+
+async def create_service_account(session: AsyncSession) -> User:
+    service_user = User(
+        email=f"apikey-{secrets.token_hex(4)}@{get_settings().SERVICE_ACCOUNT_DOMAIN}",
+        is_superuser=True,
+        is_active=True,
+        password_login_enabled=False,
+        hashed_password=await run_in_threadpool(
+            password_hash.hash, secrets.token_urlsafe(32)
+        ),
+        is_service_account=True,
+    )
+    session.add(service_user)
+    await session.flush()
+    return service_user

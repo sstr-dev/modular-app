@@ -1,0 +1,332 @@
+import uuid
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+
+from app.core.exceptions import DomainError
+from app.core.schemas import ErrorResponse, Message
+from app.modules.auth.dependencies import (
+    CurrentUser,
+    SessionDep,
+    get_client_ip,
+    get_current_active_superuser,
+)
+from app.modules.users import service
+from app.modules.users.schemas import (
+    UpdatePassword,
+    UserCreate,
+    UserPublic,
+    UserRegister,
+    UsersPublic,
+    UserUpdate,
+    UserUpdateMe,
+)
+
+router = APIRouter(prefix="/users", tags=["users"])
+
+
+@router.get(
+    "/",
+    dependencies=[Depends(get_current_active_superuser)],
+    response_model=UsersPublic,
+    summary="Read users",
+    description="Retrieve users.",
+    responses={
+        400: {"model": ErrorResponse, "description": "Invalid operation"},
+        401: {"model": ErrorResponse, "description": "Authentication required"},
+        403: {"model": ErrorResponse, "description": "Access denied"},
+        404: {"model": ErrorResponse, "description": "Resource not found"},
+        409: {"model": ErrorResponse, "description": "Conflicting data"},
+        503: {"model": ErrorResponse, "description": "Required service unavailable"},
+    },
+)
+async def read_users(
+    session: SessionDep,
+    skip: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=200)] = 100,
+) -> Any:
+    """
+    Retrieve users.
+    """
+    try:
+        return await service.handle_read_users(session=session, skip=skip, limit=limit)
+    except DomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+
+
+@router.post(
+    "/",
+    dependencies=[Depends(get_current_active_superuser)],
+    response_model=UserPublic,
+    summary="Create user",
+    description="Create new user.",
+    responses={
+        400: {"model": ErrorResponse, "description": "Invalid operation"},
+        401: {"model": ErrorResponse, "description": "Authentication required"},
+        403: {"model": ErrorResponse, "description": "Access denied"},
+        404: {"model": ErrorResponse, "description": "Resource not found"},
+        409: {"model": ErrorResponse, "description": "Conflicting data"},
+        503: {"model": ErrorResponse, "description": "Required service unavailable"},
+    },
+)
+async def create_user(
+    *,
+    request: Request,
+    session: SessionDep,
+    current_user: CurrentUser,
+    user_in: UserCreate,
+) -> Any:
+    """
+    Create new user.
+    """
+    try:
+        return await service.handle_create_user(
+            client_ip=get_client_ip(request),
+            session=session,
+            current_user=current_user,
+            user_in=user_in,
+        )
+    except DomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+
+
+@router.patch(
+    "/me",
+    response_model=UserPublic,
+    summary="Update user me",
+    description="Update own user.",
+    responses={
+        400: {"model": ErrorResponse, "description": "Invalid operation"},
+        401: {"model": ErrorResponse, "description": "Authentication required"},
+        403: {"model": ErrorResponse, "description": "Access denied"},
+        404: {"model": ErrorResponse, "description": "Resource not found"},
+        409: {"model": ErrorResponse, "description": "Conflicting data"},
+        503: {"model": ErrorResponse, "description": "Required service unavailable"},
+    },
+)
+async def update_user_me(
+    *,
+    request: Request,
+    session: SessionDep,
+    user_in: UserUpdateMe,
+    current_user: CurrentUser,
+) -> Any:
+    """
+    Update own user.
+    """
+    try:
+        return await service.handle_update_user_me(
+            client_ip=get_client_ip(request),
+            session=session,
+            user_in=user_in,
+            current_user=current_user,
+        )
+    except DomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+
+
+@router.patch(
+    "/me/password",
+    response_model=Message,
+    summary="Update password me",
+    description="Update own password.",
+    responses={
+        400: {"model": ErrorResponse, "description": "Invalid operation"},
+        401: {"model": ErrorResponse, "description": "Authentication required"},
+        403: {"model": ErrorResponse, "description": "Access denied"},
+        404: {"model": ErrorResponse, "description": "Resource not found"},
+        409: {"model": ErrorResponse, "description": "Conflicting data"},
+        503: {"model": ErrorResponse, "description": "Required service unavailable"},
+    },
+)
+async def update_password_me(
+    *,
+    request: Request,
+    session: SessionDep,
+    body: UpdatePassword,
+    current_user: CurrentUser,
+) -> Any:
+    """
+    Update own password.
+    """
+    try:
+        return await service.handle_update_password_me(
+            client_ip=get_client_ip(request),
+            session=session,
+            body=body,
+            current_user=current_user,
+        )
+    except DomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+
+
+@router.get(
+    "/me",
+    response_model=UserPublic,
+    summary="Read user me",
+    description="Get current user.",
+    responses={
+        400: {"model": ErrorResponse, "description": "Invalid operation"},
+        401: {"model": ErrorResponse, "description": "Authentication required"},
+        403: {"model": ErrorResponse, "description": "Access denied"},
+        404: {"model": ErrorResponse, "description": "Resource not found"},
+        409: {"model": ErrorResponse, "description": "Conflicting data"},
+        503: {"model": ErrorResponse, "description": "Required service unavailable"},
+    },
+)
+def read_user_me(current_user: CurrentUser) -> Any:
+    """
+    Get current user.
+    """
+    try:
+        return service.handle_read_user_me(current_user=current_user)
+    except DomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+
+
+@router.delete(
+    "/me",
+    response_model=Message,
+    summary="Delete user me",
+    description="Delete own user.",
+    responses={
+        400: {"model": ErrorResponse, "description": "Invalid operation"},
+        401: {"model": ErrorResponse, "description": "Authentication required"},
+        403: {"model": ErrorResponse, "description": "Access denied"},
+        404: {"model": ErrorResponse, "description": "Resource not found"},
+        409: {"model": ErrorResponse, "description": "Conflicting data"},
+        503: {"model": ErrorResponse, "description": "Required service unavailable"},
+    },
+)
+async def delete_user_me(session: SessionDep, current_user: CurrentUser) -> Any:
+    """
+    Delete own user.
+    """
+    try:
+        return await service.handle_delete_user_me(
+            session=session, current_user=current_user
+        )
+    except DomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+
+
+@router.post(
+    "/signup",
+    response_model=UserPublic,
+    summary="Register user",
+    description="Create new user without the need to be logged in.",
+    responses={
+        400: {"model": ErrorResponse, "description": "Invalid operation"},
+        401: {"model": ErrorResponse, "description": "Authentication required"},
+        403: {"model": ErrorResponse, "description": "Access denied"},
+        404: {"model": ErrorResponse, "description": "Resource not found"},
+        409: {"model": ErrorResponse, "description": "Conflicting data"},
+        503: {"model": ErrorResponse, "description": "Required service unavailable"},
+    },
+)
+async def register_user(session: SessionDep, user_in: UserRegister) -> Any:
+    """
+    Create new user without the need to be logged in.
+    """
+    try:
+        return await service.handle_register_user(session=session, user_in=user_in)
+    except DomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+
+
+@router.get(
+    "/{user_id}",
+    response_model=UserPublic,
+    summary="Read user by id",
+    description="Get a specific user by id.",
+    responses={
+        400: {"model": ErrorResponse, "description": "Invalid operation"},
+        401: {"model": ErrorResponse, "description": "Authentication required"},
+        403: {"model": ErrorResponse, "description": "Access denied"},
+        404: {"model": ErrorResponse, "description": "Resource not found"},
+        409: {"model": ErrorResponse, "description": "Conflicting data"},
+        503: {"model": ErrorResponse, "description": "Required service unavailable"},
+    },
+)
+async def read_user_by_id(
+    user_id: uuid.UUID, session: SessionDep, current_user: CurrentUser
+) -> Any:
+    """
+    Get a specific user by id.
+    """
+    try:
+        return await service.handle_read_user_by_id(
+            user_id=user_id, session=session, current_user=current_user
+        )
+    except DomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+
+
+@router.patch(
+    "/{user_id}",
+    dependencies=[Depends(get_current_active_superuser)],
+    response_model=UserPublic,
+    summary="Update user",
+    description="Update a user.",
+    responses={
+        400: {"model": ErrorResponse, "description": "Invalid operation"},
+        401: {"model": ErrorResponse, "description": "Authentication required"},
+        403: {"model": ErrorResponse, "description": "Access denied"},
+        404: {"model": ErrorResponse, "description": "Resource not found"},
+        409: {"model": ErrorResponse, "description": "Conflicting data"},
+        503: {"model": ErrorResponse, "description": "Required service unavailable"},
+    },
+)
+async def update_user(
+    *,
+    request: Request,
+    session: SessionDep,
+    current_user: CurrentUser,
+    user_id: uuid.UUID,
+    user_in: UserUpdate,
+) -> Any:
+    """
+    Update a user.
+    """
+    try:
+        return await service.handle_update_user(
+            client_ip=get_client_ip(request),
+            session=session,
+            current_user=current_user,
+            user_id=user_id,
+            user_in=user_in,
+        )
+    except DomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+
+
+@router.delete(
+    "/{user_id}",
+    dependencies=[Depends(get_current_active_superuser)],
+    summary="Delete user",
+    description="Delete a user.",
+    responses={
+        400: {"model": ErrorResponse, "description": "Invalid operation"},
+        401: {"model": ErrorResponse, "description": "Authentication required"},
+        403: {"model": ErrorResponse, "description": "Access denied"},
+        404: {"model": ErrorResponse, "description": "Resource not found"},
+        409: {"model": ErrorResponse, "description": "Conflicting data"},
+        503: {"model": ErrorResponse, "description": "Required service unavailable"},
+    },
+    response_model=Message,
+)
+async def delete_user(
+    request: Request, session: SessionDep, current_user: CurrentUser, user_id: uuid.UUID
+) -> Any:
+    """
+    Delete a user.
+    """
+    try:
+        return await service.handle_delete_user(
+            client_ip=get_client_ip(request),
+            session=session,
+            current_user=current_user,
+            user_id=user_id,
+        )
+    except DomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc

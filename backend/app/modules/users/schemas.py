@@ -1,0 +1,79 @@
+import re
+import uuid
+from datetime import datetime
+from typing import Any
+
+from pydantic import (
+    EmailStr,
+    Field,
+    ValidationInfo,
+    ValidatorFunctionWrapHandler,
+    field_validator,
+)
+
+from app.core.schemas import Schema
+from app.modules.users.config import SERVICE_ACCOUNT_DOMAIN_PATTERN
+
+
+class UserBase(Schema):
+    is_service_account: bool = False
+    email: EmailStr = Field(max_length=255)
+    is_active: bool = True
+    is_superuser: bool = False
+    full_name: str | None = Field(default=None, max_length=255)
+    password_login_enabled: bool = True
+
+
+class UserCreate(UserBase):
+    password: str = Field(min_length=8, max_length=128)
+
+
+class UserRegister(Schema):
+    email: EmailStr = Field(max_length=255)
+    password: str = Field(min_length=8, max_length=128)
+    full_name: str | None = Field(default=None, max_length=255)
+
+
+class UserUpdate(Schema):
+    email: EmailStr | None = Field(default=None, max_length=255)
+    is_active: bool | None = None
+    is_superuser: bool | None = None
+    full_name: str | None = Field(default=None, max_length=255)
+    password: str | None = Field(default=None, min_length=8, max_length=128)
+
+
+class UserUpdateMe(Schema):
+    full_name: str | None = Field(default=None, max_length=255)
+    email: EmailStr | None = Field(default=None, max_length=255)
+
+
+class UpdatePassword(Schema):
+    current_password: str = Field(min_length=8, max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)
+
+
+class UserPublic(UserBase):
+    id: uuid.UUID
+    created_at: datetime | None = None
+
+    @field_validator("email", mode="wrap")
+    @classmethod
+    def validate_public_email(
+        cls, value: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo
+    ) -> EmailStr:
+        """Allow internal generated addresses only for service-account responses."""
+        if (
+            info.data.get("is_service_account")
+            and isinstance(value, str)
+            and len(value) <= 255
+            and re.fullmatch(
+                rf"apikey-[0-9a-f]{{8}}@{SERVICE_ACCOUNT_DOMAIN_PATTERN}", value
+            )
+        ):
+            return EmailStr(value)
+        return handler(value)
+
+
+class UsersPublic(Schema):
+    data: list[UserPublic]
+    count: int
