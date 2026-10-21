@@ -102,6 +102,122 @@ async def handle_read_users(*, session: AsyncSession, skip: int, limit: int) -> 
     return {"data": users_public, "count": count}
 
 
+async def handle_update_user_roles(
+    *,
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    role_ids: list[int],
+    current_user: User,
+    client_ip: str,
+) -> User:
+    """Validate all roles before replacing assignments in one transaction."""
+    user = (
+        await session.exec(
+            select(User)
+            .where(User.id == user_id)
+            .options(selectinload(User.roles))
+            .with_for_update()
+        )
+    ).first()
+    if user is None:
+        raise DomainError(status_code=404, detail="User not found")
+    selected_ids = set(role_ids)
+    roles = (
+        list(
+            (
+                await session.exec(
+                    select(rbac_models.Role)
+                    .where(col(rbac_models.Role.id).in_(selected_ids))
+                    .order_by(rbac_models.Role.id)
+                )
+            ).all()
+        )
+        if selected_ids
+        else []
+    )
+    if len(roles) != len(selected_ids):
+        raise DomainError(status_code=422, detail="Unknown role IDs")
+    user.roles = roles
+    session.add(user)
+    await commit(session)
+    await audit_service.write_audit_log(
+        session,
+        username=current_user.email,
+        action="update_user_roles",
+        client_ip=client_ip,
+        message=f"Updated roles for user_id={user_id}: role_ids={sorted(selected_ids)}",
+    )
+    return user
+
+
+async def handle_read_user_permissions(
+    *, session: AsyncSession, user_id: uuid.UUID
+) -> dict[str, Any]:
+    """Return direct assignments only; inherited role permissions are excluded."""
+    if await session.get(User, user_id) is None:
+        raise DomainError(status_code=404, detail="User not found")
+    permissions = (
+        await session.exec(
+            select(rbac_models.Permission)
+            .join(
+                rbac_models.UserPermission,
+                rbac_models.UserPermission.permission_id == rbac_models.Permission.id,
+            )
+            .where(rbac_models.UserPermission.user_id == user_id)
+            .order_by(rbac_models.Permission.id)
+        )
+    ).all()
+    return {"data": list(permissions), "count": len(permissions)}
+
+
+async def handle_update_user_permissions(
+    *,
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    permission_ids: list[int],
+    current_user: User,
+    client_ip: str,
+) -> dict[str, Any]:
+    """Validate and replace direct assignments atomically, preserving roles."""
+    user = (
+        await session.exec(
+            select(User)
+            .where(User.id == user_id)
+            .options(selectinload(User.direct_permissions))
+            .with_for_update()
+        )
+    ).first()
+    if user is None:
+        raise DomainError(status_code=404, detail="User not found")
+    selected_ids = set(permission_ids)
+    permissions = (
+        list(
+            (
+                await session.exec(
+                    select(rbac_models.Permission)
+                    .where(col(rbac_models.Permission.id).in_(selected_ids))
+                    .order_by(rbac_models.Permission.id)
+                )
+            ).all()
+        )
+        if selected_ids
+        else []
+    )
+    if len(permissions) != len(selected_ids):
+        raise DomainError(status_code=422, detail="Unknown permission IDs")
+    user.direct_permissions = permissions
+    session.add(user)
+    await commit(session)
+    await audit_service.write_audit_log(
+        session,
+        username=current_user.email,
+        action="update_user_permissions",
+        client_ip=client_ip,
+        message=f"Updated direct permissions for user_id={user_id}: permission_ids={sorted(selected_ids)}",
+    )
+    return {"data": permissions, "count": len(permissions)}
+
+
 async def handle_create_user(
     *, client_ip: str, session: AsyncSession, current_user: User, user_in: UserCreate
 ) -> Any:

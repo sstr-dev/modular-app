@@ -4,6 +4,7 @@ from datetime import datetime
 from typing import Annotated, Any
 
 from pydantic import (
+    ConfigDict,
     EmailStr,
     Field,
     ValidationInfo,
@@ -44,6 +45,20 @@ class UserUpdate(Schema):
     is_superuser: bool | None = None
     full_name: str | None = Field(default=None, max_length=255)
     password: str | None = Field(default=None, min_length=8, max_length=128)
+
+
+class UserRolesUpdate(Schema):
+    """Replace role assignments without changing user account attributes."""
+
+    model_config = ConfigDict(extra="forbid")
+    role_ids: list[Annotated[int, Field(strict=True, gt=0)]]
+
+
+class UserPermissionsUpdate(Schema):
+    """Replace direct permissions without changing role assignments."""
+
+    model_config = ConfigDict(extra="forbid")
+    permission_ids: list[Annotated[int, Field(strict=True, gt=0)]]
 
 
 class UserUpdateMe(Schema):

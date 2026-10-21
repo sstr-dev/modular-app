@@ -11,18 +11,114 @@ from app.modules.auth.dependencies import (
     get_client_ip,
     get_current_active_superuser,
 )
+from app.modules.rbac.schemas import PermissionsPublic
 from app.modules.users import service
 from app.modules.users.schemas import (
     UpdatePassword,
     UserCreate,
+    UserPermissionsUpdate,
     UserPublic,
     UserRegister,
+    UserRolesUpdate,
     UsersPublic,
     UserUpdate,
     UserUpdateMe,
+    UserWithRolesPublic,
 )
 
 router = APIRouter(prefix="/users", tags=["users"])
+
+
+@router.get(
+    "/{user_id}/permissions",
+    dependencies=[Depends(get_current_active_superuser)],
+    response_model=PermissionsPublic,
+    summary="Read direct user permissions",
+    description="List direct permissions only, excluding inherited role permissions. Requires an active superuser.",
+    responses={
+        401: {"model": ErrorResponse, "description": "Authentication required"},
+        403: {"model": ErrorResponse, "description": "Access denied"},
+        404: {"model": ErrorResponse, "description": "User not found"},
+    },
+)
+async def read_user_permissions(user_id: uuid.UUID, session: SessionDep) -> Any:
+    try:
+        return await service.handle_read_user_permissions(
+            session=session, user_id=user_id
+        )
+    except DomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+
+
+@router.put(
+    "/{user_id}/permissions",
+    dependencies=[Depends(get_current_active_superuser)],
+    response_model=PermissionsPublic,
+    summary="Replace direct user permissions",
+    description=(
+        "Replace direct permissions only. An empty list removes all direct assignments. "
+        "Roles and inherited permissions remain unchanged. Requires an active superuser."
+    ),
+    responses={
+        401: {"model": ErrorResponse, "description": "Authentication required"},
+        403: {"model": ErrorResponse, "description": "Access denied"},
+        404: {"model": ErrorResponse, "description": "User not found"},
+        409: {"model": ErrorResponse, "description": "Conflicting data"},
+    },
+)
+async def update_user_permissions(
+    request: Request,
+    session: SessionDep,
+    current_user: CurrentUser,
+    user_id: uuid.UUID,
+    body: UserPermissionsUpdate,
+) -> Any:
+    try:
+        return await service.handle_update_user_permissions(
+            session=session,
+            user_id=user_id,
+            permission_ids=body.permission_ids,
+            current_user=current_user,
+            client_ip=get_client_ip(request),
+        )
+    except DomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+
+
+@router.put(
+    "/{user_id}/roles",
+    dependencies=[Depends(get_current_active_superuser)],
+    response_model=UserWithRolesPublic,
+    summary="Replace user roles",
+    description=(
+        "Replace the user's role assignments. An empty list removes all roles. "
+        "Account attributes, including superuser status, remain unchanged. "
+        "Requires an active superuser."
+    ),
+    responses={
+        401: {"model": ErrorResponse, "description": "Authentication required"},
+        403: {"model": ErrorResponse, "description": "Access denied"},
+        404: {"model": ErrorResponse, "description": "User not found"},
+        409: {"model": ErrorResponse, "description": "Conflicting data"},
+    },
+)
+async def update_user_roles(
+    request: Request,
+    session: SessionDep,
+    current_user: CurrentUser,
+    user_id: uuid.UUID,
+    body: UserRolesUpdate,
+) -> Any:
+    try:
+        return await service.handle_update_user_roles(
+            session=session,
+            user_id=user_id,
+            role_ids=body.role_ids,
+            current_user=current_user,
+            client_ip=get_client_ip(request),
+        )
+    except DomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
 
 
 @router.get(
