@@ -1,5 +1,6 @@
 import ipaddress
 import secrets
+import uuid
 from asyncio import to_thread as run_in_threadpool
 from datetime import UTC, datetime
 from typing import Any
@@ -202,6 +203,51 @@ async def handle_read_api_keys(*, session: AsyncSession, skip: int, limit: int) 
         "data": await get_api_keys(session, skip, limit),
         "count": await get_api_keys_count(session),
     }
+
+
+async def handle_read_own_api_keys(
+    *, session: AsyncSession, user_id: uuid.UUID, skip: int, limit: int
+) -> dict[str, Any]:
+    """Filter both the rows and the count by the authenticated owner."""
+    records = (
+        await session.exec(
+            select(ApiKey)
+            .where(ApiKey.user_id == user_id)
+            .order_by(ApiKey.id)
+            .offset(skip)
+            .limit(limit)
+        )
+    ).all()
+    count = (
+        await session.exec(
+            select(func.count()).select_from(ApiKey).where(ApiKey.user_id == user_id)
+        )
+    ).one()
+    return {"data": list(records), "count": count}
+
+
+async def handle_delete_own_api_key(
+    *, client_ip: str, session: AsyncSession, current_user: users_models.User, id: int
+) -> dict[str, Any]:
+    """Revoke only an owned key without deleting or deactivating its owner."""
+    api_key = (
+        await session.exec(
+            select(ApiKey).where(ApiKey.id == id, ApiKey.user_id == current_user.id)
+        )
+    ).first()
+    if api_key is None:
+        raise DomainError(status_code=404, detail="API key not found")
+    await session.delete(api_key)
+    await commit(session)
+    await audit_service.write_audit_log(
+        session,
+        username=current_user.email,
+        action="revoke_api_key",
+        client_ip=client_ip,
+        message=f"Revoked own API key id={id}",
+        severity="WARNING",
+    )
+    return {"message": "API key revoked"}
 
 
 async def handle_update_api_key(

@@ -6,13 +6,67 @@ from app.core.exceptions import DomainError
 from app.core.schemas import ErrorResponse, Message
 from app.modules.auth.dependencies import SessionDep, get_current_active_superuser
 from app.modules.rbac import service
-from app.modules.rbac.schemas import RoleCreate, RolePublic, RolesPublic, RoleUpdate
+from app.modules.rbac.schemas import (
+    PermissionsPublic,
+    RoleCreate,
+    RolePermissionsUpdate,
+    RolePublic,
+    RolesPublic,
+    RoleUpdate,
+)
 
 router = APIRouter(
     prefix="/roles",
     tags=["roles"],
     dependencies=[Depends(get_current_active_superuser)],
 )
+
+
+@router.get(
+    "/{role_id}/permissions",
+    response_model=PermissionsPublic,
+    summary="Read role permissions",
+    description="Read all permissions assigned to a role. Requires an active superuser.",
+    responses={
+        401: {"model": ErrorResponse, "description": "Authentication required"},
+        403: {"model": ErrorResponse, "description": "Access denied"},
+        404: {"model": ErrorResponse, "description": "Role not found"},
+    },
+)
+async def read_role_permissions(session: SessionDep, role_id: int) -> Any:
+    try:
+        return await service.handle_read_role_permissions(
+            session=session, role_id=role_id
+        )
+    except DomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+
+
+@router.put(
+    "/{role_id}/permissions",
+    response_model=PermissionsPublic,
+    summary="Replace role permissions",
+    description=(
+        "Replace all permission assignments for a role, including system roles. "
+        "An empty selection clears assignments. Unknown permission IDs are rejected "
+        "without changing existing assignments. Requires an active superuser."
+    ),
+    responses={
+        401: {"model": ErrorResponse, "description": "Authentication required"},
+        403: {"model": ErrorResponse, "description": "Access denied"},
+        404: {"model": ErrorResponse, "description": "Role not found"},
+        409: {"model": ErrorResponse, "description": "Conflicting data"},
+    },
+)
+async def update_role_permissions(
+    session: SessionDep, role_id: int, body: RolePermissionsUpdate
+) -> Any:
+    try:
+        return await service.handle_update_role_permissions(
+            session=session, role_id=role_id, permission_ids=body.permission_ids
+        )
+    except DomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
 
 
 @router.get(

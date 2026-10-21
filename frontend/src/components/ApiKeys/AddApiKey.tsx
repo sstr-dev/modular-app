@@ -2,7 +2,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { Copy, Plus } from "lucide-react"
 import { useState } from "react"
 
-import { ApiKeysService } from "@/client"
+import { type ApiKeyCreateResponse, ApiKeysService } from "@/client"
+import { client } from "@/client/client.gen"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -17,17 +18,27 @@ import useCustomToast from "@/hooks/useCustomToast"
 import { handleError } from "@/utils"
 import { ApiKeyForm, type ApiKeyFormData } from "./ApiKeyForm"
 
-export default function AddApiKey() {
+export default function AddApiKey({ own = false }: { own?: boolean }) {
   const [open, setOpen] = useState(false)
   const [createdKey, setCreatedKey] = useState<string | null>(null)
   const queryClient = useQueryClient()
   const { showSuccessToast, showErrorToast } = useCustomToast()
   const mutation = useMutation({
-    mutationFn: (body: ApiKeyFormData) => ApiKeysService.createApiKey({ body }),
+    mutationFn: (body: ApiKeyFormData) =>
+      own
+        ? client.post<{ 200: ApiKeyCreateResponse }, unknown, true>({
+            url: "/api/v1/users/me/api-keys/",
+            body,
+            headers: { "Content-Type": "application/json" },
+            security: [{ scheme: "bearer", type: "http" }],
+            throwOnError: true,
+          })
+        : ApiKeysService.createApiKey({ body }),
     gcTime: 0,
     onSuccess: ({ data }) => {
       setCreatedKey(data.key)
       void queryClient.invalidateQueries({ queryKey: ["api_keys"] })
+      void queryClient.invalidateQueries({ queryKey: ["own_api_keys"] })
       void queryClient.invalidateQueries({ queryKey: ["users"] })
       void queryClient.invalidateQueries({ queryKey: ["logs"] })
     },
@@ -79,7 +90,9 @@ export default function AddApiKey() {
           <DialogDescription>
             {createdKey
               ? "This key is shown only once. Copy it before closing."
-              : "Create a key for an integration with its own service account."}
+              : own
+                ? "Create a personal key with your account's access. Read-only keys restrict access to reading."
+                : "Create a key for an integration with its own service account."}
           </DialogDescription>
         </DialogHeader>
         {createdKey ? (

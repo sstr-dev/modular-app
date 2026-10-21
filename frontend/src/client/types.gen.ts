@@ -564,6 +564,8 @@ export type UpdatePassword = {
  * UserCreate
  */
 export type UserCreate = {
+    /** IDs of roles assigned to the new user. */
+    role_ids?: Array<number>;
     /**
      * Email
      */
@@ -690,6 +692,11 @@ export type UserUpdateMe = {
     email?: string | null;
 };
 
+/** Administrative user-list entry with assigned roles. */
+export type UserWithRolesPublic = UserPublic & {
+    roles: Array<RolePublic>;
+};
+
 /**
  * UsersPublic
  */
@@ -697,7 +704,7 @@ export type UsersPublic = {
     /**
      * Data
      */
-    data: Array<UserPublic>;
+    data: Array<UserWithRolesPublic>;
     /**
      * Count
      */

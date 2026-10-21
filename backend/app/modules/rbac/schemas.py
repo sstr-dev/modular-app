@@ -1,3 +1,5 @@
+from typing import Annotated
+
 from pydantic import ConfigDict, Field
 
 from app.core.schemas import Schema
@@ -24,6 +26,13 @@ class RoleUpdate(Schema):
     key: str | None = Field(default=None, max_length=50)
     name: str | None = Field(default=None, max_length=100)
     description: str | None = None
+
+
+class RolePermissionsUpdate(Schema):
+    """Replace a role's permission assignments with the supplied IDs."""
+
+    model_config = ConfigDict(extra="forbid")
+    permission_ids: list[Annotated[int, Field(strict=True, gt=0)]]
 
 
 class RolePublic(RoleBase):

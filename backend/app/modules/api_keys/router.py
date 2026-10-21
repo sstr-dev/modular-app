@@ -11,13 +11,88 @@ from app.modules.api_keys.schemas import (
     ApiKeyPublic,
     ApiKeysPublic,
     ApiKeyUpdate,
+    OwnApiKeyCreate,
 )
 from app.modules.auth.dependencies import (
+    ApiKeyDep,
     CurrentUser,
     SessionDep,
+    TokenDep,
     get_client_ip,
     get_current_active_superuser,
 )
+
+
+def require_personal_login(
+    current_user: CurrentUser, api_key: ApiKeyDep, token: TokenDep
+) -> None:
+    """Do not let API keys mint new credentials or manage personal keys."""
+    if api_key or not token or current_user.is_service_account:
+        raise HTTPException(status_code=403, detail="A personal user login is required")
+
+
+own_router = APIRouter(
+    prefix="/users/me/api-keys",
+    tags=["api_keys"],
+    dependencies=[Depends(require_personal_login)],
+    responses={
+        401: {"model": ErrorResponse, "description": "Authentication required"},
+        403: {"model": ErrorResponse, "description": "Personal user login required"},
+        404: {"model": ErrorResponse, "description": "API key not found"},
+    },
+)
+
+
+@own_router.get("/", response_model=ApiKeysPublic, summary="Read own API keys")
+async def read_own_api_keys(
+    session: SessionDep,
+    current_user: CurrentUser,
+    skip: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=200)] = 200,
+) -> Any:
+    """List only the caller's keys; raw keys and hashes are never returned."""
+    try:
+        return await service.handle_read_own_api_keys(
+            session=session, user_id=current_user.id, skip=skip, limit=limit
+        )
+    except DomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+
+
+@own_router.post("/", response_model=ApiKeyCreateResponse, summary="Create own API key")
+async def create_own_api_key(
+    request: Request,
+    session: SessionDep,
+    current_user: CurrentUser,
+    key_in: OwnApiKeyCreate,
+) -> Any:
+    """Create a key belonging to the caller. The raw key is shown only once."""
+    try:
+        return await service.handle_create_api_key(
+            client_ip=get_client_ip(request),
+            session=session,
+            current_user=current_user,
+            key_in=ApiKeyCreate(**key_in.model_dump(), user_id=current_user.id),
+        )
+    except DomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+
+
+@own_router.delete("/{id}", response_model=Message, summary="Revoke own API key")
+async def delete_own_api_key(
+    request: Request, session: SessionDep, current_user: CurrentUser, id: int
+) -> Any:
+    """Revoke an owned key; foreign and unknown IDs both return 404."""
+    try:
+        return await service.handle_delete_own_api_key(
+            client_ip=get_client_ip(request),
+            session=session,
+            current_user=current_user,
+            id=id,
+        )
+    except DomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+
 
 router = APIRouter(
     dependencies=[Depends(get_current_active_superuser)],

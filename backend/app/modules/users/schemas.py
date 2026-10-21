@@ -1,7 +1,7 @@
 import re
 import uuid
 from datetime import datetime
-from typing import Any
+from typing import Annotated, Any
 
 from pydantic import (
     EmailStr,
@@ -12,6 +12,7 @@ from pydantic import (
 )
 
 from app.core.schemas import Schema
+from app.modules.rbac.schemas import RolePublic
 from app.modules.users.config import SERVICE_ACCOUNT_DOMAIN_PATTERN
 
 
@@ -26,6 +27,9 @@ class UserBase(Schema):
 
 class UserCreate(UserBase):
     password: str = Field(min_length=8, max_length=128)
+    role_ids: list[Annotated[int, Field(strict=True, gt=0)]] = Field(
+        default_factory=list, description="IDs of roles assigned to the new user."
+    )
 
 
 class UserRegister(Schema):
@@ -74,6 +78,12 @@ class UserPublic(UserBase):
         return handler(value)
 
 
+class UserWithRolesPublic(UserPublic):
+    """Administrative user-list entry with explicitly loaded role assignments."""
+
+    roles: list[RolePublic]
+
+
 class UsersPublic(Schema):
-    data: list[UserPublic]
+    data: list[UserWithRolesPublic]
     count: int

@@ -3,7 +3,7 @@ import uuid
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import field_validator, model_validator
+from pydantic import ConfigDict, field_validator, model_validator
 
 from app.core.schemas import Schema
 
@@ -36,10 +36,12 @@ class ApiKeyBase(Schema):
         return _validate_allowed_ips(v)
 
 
-class ApiKeyCreate(Schema):
+class OwnApiKeyCreate(Schema):
+    """Create a personal key; ownership is set by the authenticated user."""
+
+    model_config = ConfigDict(extra="forbid")
     name: str = ""
     expires_at: datetime | None = None
-    user_id: uuid.UUID | None = None
     role: Literal["read_only", "read_write"] = "read_write"
     allowed_ips: str = "0.0.0.0/0"
 
@@ -47,6 +49,11 @@ class ApiKeyCreate(Schema):
     @classmethod
     def validate_allowed_ips(cls, v: str) -> str:
         return _validate_allowed_ips(v)
+
+
+class ApiKeyCreate(OwnApiKeyCreate):
+    model_config = ConfigDict(extra="ignore")
+    user_id: uuid.UUID | None = None
 
 
 class ApiKeyUpdate(Schema):

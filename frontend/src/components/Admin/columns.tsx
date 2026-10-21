@@ -1,10 +1,10 @@
-import type { UserPublic } from "@/client"
+import type { UserWithRolesPublic } from "@/client"
 import type { DataTableColumn } from "@/components/Common/DataTable"
 import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
 import { UserActionsMenu } from "./UserActionsMenu"
 
-export type UserTableData = UserPublic & {
+export type UserTableData = UserWithRolesPublic & {
   isCurrentUser: boolean
 }
 
@@ -38,11 +38,33 @@ export const columns: DataTableColumn<UserTableData>[] = [
     ),
   },
   {
+    id: "roles",
+    header: "Roles",
+    accessorFn: (user) => user.roles.map((role) => role.name).join(", "),
+    cell: ({ row }) => (
+      <div className="flex flex-wrap gap-1">
+        {row.original.roles.length ? (
+          row.original.roles.map((role) => (
+            <Badge
+              key={role.id}
+              variant="secondary"
+              title={role.description || role.key}
+            >
+              {role.name}
+            </Badge>
+          ))
+        ) : (
+          <span className="text-muted-foreground">No roles assigned</span>
+        )}
+      </div>
+    ),
+  },
+  {
     accessorKey: "is_superuser",
-    header: "Role",
+    header: "Superuser",
     cell: ({ row }) => (
       <Badge variant={row.original.is_superuser ? "default" : "secondary"}>
-        {row.original.is_superuser ? "Superuser" : "User"}
+        {row.original.is_superuser ? "Yes" : "No"}
       </Badge>
     ),
   },

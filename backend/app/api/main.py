@@ -18,6 +18,7 @@ api_router.include_router(notifications.router)
 api_router.include_router(items.router)
 api_router.include_router(audit.router)
 api_router.include_router(api_keys.router)
+api_router.include_router(api_keys.own_router)
 api_router.include_router(rbac.router)
 
 if get_app_settings().FASTAPI_ENV == "development":

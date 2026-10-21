@@ -3,6 +3,7 @@ import uuid
 from asyncio import to_thread as run_in_threadpool
 from typing import Any
 
+from sqlalchemy.orm import selectinload
 from sqlmodel import col, delete, func, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -16,6 +17,7 @@ from app.modules.audit import service as audit_service
 from app.modules.items import models as items_models
 from app.modules.notifications import config as notifications_config
 from app.modules.notifications import service as notifications_service
+from app.modules.rbac import models as rbac_models
 from app.modules.users.config import get_settings
 from app.modules.users.exceptions import DomainError
 from app.modules.users.models import User
@@ -31,10 +33,29 @@ from app.modules.users.schemas import (
 async def create_user(
     *, session: AsyncSession, user_create: UserCreate | UserRegister
 ) -> User:
+    role_ids = (
+        set(user_create.role_ids) if isinstance(user_create, UserCreate) else set()
+    )
+    roles = (
+        list(
+            (
+                await session.exec(
+                    select(rbac_models.Role).where(
+                        col(rbac_models.Role.id).in_(role_ids)
+                    )
+                )
+            ).all()
+        )
+        if role_ids
+        else []
+    )
+    if len(roles) != len(role_ids):
+        raise DomainError(status_code=422, detail="Unknown role IDs")
     db_obj = User.model_validate(
         user_create,
         update={"hashed_password": await get_password_hash_async(user_create.password)},
     )
+    db_obj.roles = roles
     session.add(db_obj)
     await commit(session)
     await session.refresh(db_obj)
@@ -70,7 +91,11 @@ async def handle_read_users(*, session: AsyncSession, skip: int, limit: int) -> 
     count_statement = select(func.count()).select_from(User)
     count = (await session.exec(count_statement)).one()
     statement = (
-        select(User).order_by(col(User.created_at).desc()).offset(skip).limit(limit)
+        select(User)
+        .options(selectinload(User.roles))
+        .order_by(col(User.created_at).desc())
+        .offset(skip)
+        .limit(limit)
     )
     users = (await session.exec(statement)).all()
     users_public = list(users)

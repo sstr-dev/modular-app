@@ -1,11 +1,13 @@
 from typing import Any
 
+from sqlalchemy import delete
 from sqlalchemy.exc import IntegrityError
-from sqlmodel import func, select
+from sqlmodel import col, func, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.core.database import commit
 from app.modules.rbac.exceptions import DomainError
-from app.modules.rbac.models import Permission, Role
+from app.modules.rbac.models import Permission, Role, RolePermission
 from app.modules.rbac.schemas import (
     PermissionCreate,
     PermissionUpdate,
@@ -54,6 +56,60 @@ async def handle_read_role(*, session: AsyncSession, role_id: int) -> Role:
     if record is None:
         raise DomainError(status_code=404, detail="Role not found")
     return record
+
+
+async def handle_read_role_permissions(
+    *, session: AsyncSession, role_id: int
+) -> dict[str, Any]:
+    """Read all permissions assigned to an existing role."""
+    await handle_read_role(session=session, role_id=role_id)
+    records = (
+        await session.exec(
+            select(Permission)
+            .join(RolePermission, RolePermission.permission_id == Permission.id)
+            .where(RolePermission.role_id == role_id)
+            .order_by(Permission.id)
+        )
+    ).all()
+    return {"data": list(records), "count": len(records)}
+
+
+async def handle_update_role_permissions(
+    *, session: AsyncSession, role_id: int, permission_ids: list[int]
+) -> dict[str, Any]:
+    """Validate the complete selection before atomically replacing assignments."""
+    role = (
+        await session.exec(select(Role).where(Role.id == role_id).with_for_update())
+    ).first()
+    if role is None:
+        raise DomainError(status_code=404, detail="Role not found")
+    selected_ids = set(permission_ids)
+    records = (
+        list(
+            (
+                await session.exec(
+                    select(Permission)
+                    .where(col(Permission.id).in_(selected_ids))
+                    .order_by(Permission.id)
+                )
+            ).all()
+        )
+        if selected_ids
+        else []
+    )
+    if len(records) != len(selected_ids):
+        raise DomainError(status_code=422, detail="Unknown permission IDs")
+    await session.execute(
+        delete(RolePermission).where(RolePermission.role_id == role_id)
+    )
+    session.add_all(
+        [
+            RolePermission(role_id=role_id, permission_id=id)
+            for id in sorted(selected_ids)
+        ]
+    )
+    await commit(session)
+    return {"data": records, "count": len(records)}
 
 
 async def handle_update_role(
