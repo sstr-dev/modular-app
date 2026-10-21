@@ -2,17 +2,15 @@ import pytest
 from pydantic import ValidationError
 from sqlalchemy.engine import make_url
 
-from app.core.config import Settings
-from app.core.db import create_db_engine
+from app.core.config import DatabaseSettings
+from app.core.database import database_scope
 
 
-def make_settings(url: str) -> Settings:
-    return Settings(
+def make_settings(url: str) -> DatabaseSettings:
+    return DatabaseSettings(
         _env_file=None,
-        PROJECT_NAME="Test",
-        SECRET_KEY="test-secret-with-enough-characters",
         DATABASE_URL=url,
-        FIRST_SUPERUSER="admin@example.com",
+        SQLALCHEMY_ECHO=False,
     )
 
 
@@ -27,12 +25,14 @@ def make_settings(url: str) -> Settings:
         ("sqlite+aiosqlite:///:memory:", "sqlite+aiosqlite"),
     ],
 )
-def test_database_url_selects_async_driver(url: str, driver: str) -> None:
+@pytest.mark.anyio
+async def test_database_url_selects_async_driver(url: str, driver: str) -> None:
     normalized = make_settings(url).DATABASE_URL
     assert make_url(normalized).drivername == driver
     # No connection is opened; both installed dialects must support AsyncEngine.
-    engine = create_db_engine(normalized)
-    assert engine.dialect.is_async
+    async with database_scope(make_settings(url)) as sessions:
+        engine = sessions.kw["bind"]
+        assert engine.dialect.is_async
 
 
 @pytest.mark.parametrize(

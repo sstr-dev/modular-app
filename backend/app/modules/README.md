@@ -2,8 +2,7 @@
 
 The active backend registers these domain routers through `app/api/main.py`, with
 common foundations in `app/core/`. Alembic and initial-user creation use the same
-domain models. Existing tests have not been migrated or run during this refactor.
-Importing a domain does not start a worker or open database connections.
+domain models.
 
 ## Ownership
 

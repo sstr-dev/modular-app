@@ -5,24 +5,33 @@ from httpx import AsyncClient
 from pwdlib.hashers.bcrypt import BcryptHasher
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from app.core.config import settings
+from app.core.config import get_app_settings
 from app.core.security import get_password_hash_async, verify_password_async
-from app.crud import create_user
-from app.models import User, UserCreate
-from app.utils import generate_password_reset_token
-from tests.utils.user import user_authentication_headers
-from tests.utils.utils import random_email, random_lower_string
+from app.modules.auth.service import generate_password_reset_token
+from app.modules.notifications import config as notification_config
+from app.modules.users.models import User
+from app.modules.users.schemas import UserCreate
+from app.modules.users.service import create_user
+from tests.modules.users.helpers import user_authentication_headers
+from tests.utils.utils import (
+    TEST_PASSWORD,
+    TEST_SUPERUSER_EMAIL,
+    random_email,
+    random_lower_string,
+)
 
 pytestmark = pytest.mark.anyio
 
 
 async def test_get_access_token(client: AsyncClient) -> None:
-    assert settings.FIRST_SUPERUSER_PASSWORD is not None
+    assert TEST_PASSWORD is not None
     login_data = {
-        "username": settings.FIRST_SUPERUSER,
-        "password": settings.FIRST_SUPERUSER_PASSWORD.get_secret_value(),
+        "username": TEST_SUPERUSER_EMAIL,
+        "password": TEST_PASSWORD,
     }
-    r = await client.post(f"{settings.API_V1_STR}/login/access-token", data=login_data)
+    r = await client.post(
+        f"{get_app_settings().API_V1_STR}/login/access-token", data=login_data
+    )
     tokens = r.json()
     assert r.status_code == 200
     assert "access_token" in tokens
@@ -31,10 +40,12 @@ async def test_get_access_token(client: AsyncClient) -> None:
 
 async def test_get_access_token_incorrect_password(client: AsyncClient) -> None:
     login_data = {
-        "username": settings.FIRST_SUPERUSER,
+        "username": TEST_SUPERUSER_EMAIL,
         "password": "incorrect",
     }
-    r = await client.post(f"{settings.API_V1_STR}/login/access-token", data=login_data)
+    r = await client.post(
+        f"{get_app_settings().API_V1_STR}/login/access-token", data=login_data
+    )
     assert r.status_code == 400
 
 
@@ -42,7 +53,7 @@ async def test_use_access_token(
     client: AsyncClient, superuser_token_headers: dict[str, str]
 ) -> None:
     r = await client.post(
-        f"{settings.API_V1_STR}/login/test-token",
+        f"{get_app_settings().API_V1_STR}/login/test-token",
         headers=superuser_token_headers,
     )
     result = r.json()
@@ -54,12 +65,16 @@ async def test_recovery_password(
     client: AsyncClient, normal_user_token_headers: dict[str, str]
 ) -> None:
     with (
-        patch("app.core.config.settings.SMTP_HOST", "smtp.example.com"),
-        patch("app.core.config.settings.SMTP_USER", "admin@example.com"),
+        patch.object(
+            notification_config.get_settings(), "SMTP_HOST", "smtp.example.com"
+        ),
+        patch.object(
+            notification_config.get_settings(), "SMTP_USER", "admin@example.com"
+        ),
     ):
         email = "test@example.com"
         r = await client.post(
-            f"{settings.API_V1_STR}/password-recovery/{email}",
+            f"{get_app_settings().API_V1_STR}/password-recovery/{email}",
             headers=normal_user_token_headers,
         )
         assert r.status_code == 200
@@ -73,7 +88,7 @@ async def test_recovery_password_user_not_exits(
 ) -> None:
     email = "jVgQr@example.com"
     r = await client.post(
-        f"{settings.API_V1_STR}/password-recovery/{email}",
+        f"{get_app_settings().API_V1_STR}/password-recovery/{email}",
         headers=normal_user_token_headers,
     )
     # Should return 200 with generic message to prevent email enumeration attacks
@@ -103,7 +118,7 @@ async def test_reset_password(client: AsyncClient, db: AsyncSession) -> None:
     data = {"new_password": new_password, "token": token}
 
     r = await client.post(
-        f"{settings.API_V1_STR}/reset-password/",
+        f"{get_app_settings().API_V1_STR}/reset-password/",
         headers=headers,
         json=data,
     )
@@ -121,7 +136,7 @@ async def test_reset_password_invalid_token(
 ) -> None:
     data = {"new_password": "changethis", "token": "invalid"}
     r = await client.post(
-        f"{settings.API_V1_STR}/reset-password/",
+        f"{get_app_settings().API_V1_STR}/reset-password/",
         headers=superuser_token_headers,
         json=data,
     )
@@ -152,7 +167,9 @@ async def test_login_with_bcrypt_password_upgrades_to_argon2(
     assert user.hashed_password.startswith("$2")
 
     login_data = {"username": email, "password": password}
-    r = await client.post(f"{settings.API_V1_STR}/login/access-token", data=login_data)
+    r = await client.post(
+        f"{get_app_settings().API_V1_STR}/login/access-token", data=login_data
+    )
     assert r.status_code == 200
     tokens = r.json()
     assert "access_token" in tokens
@@ -188,7 +205,9 @@ async def test_login_with_argon2_password_keeps_hash(
     original_hash = user.hashed_password
 
     login_data = {"username": email, "password": password}
-    r = await client.post(f"{settings.API_V1_STR}/login/access-token", data=login_data)
+    r = await client.post(
+        f"{get_app_settings().API_V1_STR}/login/access-token", data=login_data
+    )
     assert r.status_code == 200
     tokens = r.json()
     assert "access_token" in tokens

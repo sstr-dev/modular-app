@@ -11,7 +11,7 @@ SERVICE_ACCOUNT_DOMAIN_PATTERN = rf"{DOMAIN_LABEL}(?:\.{DOMAIN_LABEL})*"
 
 class UserSettings(ModuleSettings):
     SERVICE_ACCOUNT_DOMAIN: str = Field(
-        default="service-account.localhost",
+        default="service-account.internal",
         max_length=239,
         pattern=rf"^{SERVICE_ACCOUNT_DOMAIN_PATTERN}$",
     )

@@ -1,8 +1,9 @@
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from app import crud
-from app.models import Item, ItemCreate
-from tests.utils.user import create_random_user
+from app.modules.items import service as item_service
+from app.modules.items.models import Item
+from app.modules.items.schemas import ItemCreate
+from tests.modules.users.helpers import create_random_user
 from tests.utils.utils import random_lower_string
 
 
@@ -13,4 +14,6 @@ async def create_random_item(db: AsyncSession) -> Item:
     title = random_lower_string()
     description = random_lower_string()
     item_in = ItemCreate(title=title, description=description)
-    return await crud.create_item(session=db, item_in=item_in, owner_id=owner_id)
+    return await item_service.create_item(
+        session=db, item_in=item_in, owner_id=owner_id
+    )

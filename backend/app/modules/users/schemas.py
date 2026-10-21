@@ -60,7 +60,7 @@ class UserPublic(UserBase):
     @classmethod
     def validate_public_email(
         cls, value: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo
-    ) -> EmailStr:
+    ) -> str:
         """Allow internal generated addresses only for service-account responses."""
         if (
             info.data.get("is_service_account")
@@ -70,7 +70,7 @@ class UserPublic(UserBase):
                 rf"apikey-[0-9a-f]{{8}}@{SERVICE_ACCOUNT_DOMAIN_PATTERN}", value
             )
         ):
-            return EmailStr(value)
+            return value
         return handler(value)
 
 

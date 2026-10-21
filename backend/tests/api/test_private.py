@@ -5,15 +5,15 @@ from httpx import AsyncClient
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from app.core.config import settings
-from app.models import User
+from app.core.config import get_app_settings
+from app.modules.users.models import User
 
 pytestmark = pytest.mark.anyio
 
 
 async def test_create_user(client: AsyncClient, db: AsyncSession) -> None:
     r = await client.post(
-        f"{settings.API_V1_STR}/private/users/",
+        f"{get_app_settings().API_V1_STR}/private/users/",
         json={
             "email": "pollo@listo.com",
             "password": "password123",

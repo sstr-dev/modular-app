@@ -3,7 +3,11 @@ import string
 
 from httpx import AsyncClient
 
-from app.core.config import settings
+from app.core.config import get_app_settings
+
+TEST_SUPERUSER_EMAIL = "admin@example.com"
+TEST_USER_EMAIL = "test@example.com"
+TEST_PASSWORD = "test-password-123"
 
 
 def random_lower_string() -> str:
@@ -15,12 +19,14 @@ def random_email() -> str:
 
 
 async def get_superuser_token_headers(client: AsyncClient) -> dict[str, str]:
-    assert settings.FIRST_SUPERUSER_PASSWORD is not None
+    assert TEST_PASSWORD is not None
     login_data = {
-        "username": settings.FIRST_SUPERUSER,
-        "password": settings.FIRST_SUPERUSER_PASSWORD.get_secret_value(),
+        "username": TEST_SUPERUSER_EMAIL,
+        "password": TEST_PASSWORD,
     }
-    r = await client.post(f"{settings.API_V1_STR}/login/access-token", data=login_data)
+    r = await client.post(
+        f"{get_app_settings().API_V1_STR}/login/access-token", data=login_data
+    )
     tokens = r.json()
     a_token = tokens["access_token"]
     headers = {"Authorization": f"Bearer {a_token}"}

@@ -6,12 +6,16 @@ from httpx import AsyncClient
 from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from app.core.config import settings
-from app.crud import users
-from app.models import ApiKey, AuditLog, Item, User, UserPublic
+from app.core.config import get_app_settings
+from app.modules.api_keys.models import ApiKey
+from app.modules.audit.models import AuditLog
+from app.modules.auth import service as auth_service
+from app.modules.items.models import Item
+from app.modules.users.models import User
+from app.modules.users.schemas import UserPublic
 
 pytestmark = pytest.mark.anyio
-URL = f"{settings.API_V1_STR}/api-keys/"
+URL = f"{get_app_settings().API_V1_STR}/api-keys/"
 
 
 async def test_api_key_lifecycle(
@@ -42,10 +46,12 @@ async def test_api_key_lifecycle(
     assert owner and owner.is_service_account and not owner.password_login_enabled
     UserPublic.model_validate(owner)
 
-    me = await client.get(f"{settings.API_V1_STR}/users/me", headers=headers)
+    me = await client.get(f"{get_app_settings().API_V1_STR}/users/me", headers=headers)
     assert me.status_code == 200 and me.json()["id"] == str(owner_id)
     denied = await client.post(
-        f"{settings.API_V1_STR}/items/", headers=headers, json={"title": "Owned item"}
+        f"{get_app_settings().API_V1_STR}/items/",
+        headers=headers,
+        json={"title": "Owned item"},
     )
     assert denied.status_code == 403
 
@@ -57,7 +63,9 @@ async def test_api_key_lifecycle(
     assert edited.status_code == 200 and edited.json()["name"] == "Edited"
     assert edited.json()["allowed_ips"] == "127.0.0.1/32"
     item_response = await client.post(
-        f"{settings.API_V1_STR}/items/", headers=headers, json={"title": "Owned item"}
+        f"{get_app_settings().API_V1_STR}/items/",
+        headers=headers,
+        json={"title": "Owned item"},
     )
     assert item_response.status_code == 200
     item_id = uuid.UUID(item_response.json()["id"])
@@ -69,7 +77,7 @@ async def test_api_key_lifecycle(
     assert not owner.is_active
     assert await db.get(Item, item_id) is not None
     assert (
-        await client.get(f"{settings.API_V1_STR}/users/me", headers=headers)
+        await client.get(f"{get_app_settings().API_V1_STR}/users/me", headers=headers)
     ).status_code == 401
     events = (
         await db.exec(
@@ -153,7 +161,7 @@ async def test_expired_and_ip_restricted_keys(
         )
         assert response.status_code == 200
         me = await client.get(
-            f"{settings.API_V1_STR}/users/me",
+            f"{get_app_settings().API_V1_STR}/users/me",
             headers={"X-API-Key": response.json()["key"]},
         )
         assert me.status_code == status
@@ -172,6 +180,8 @@ async def test_password_login_disabled_for_service_account(
     owner = await db.get(User, key.user_id)
     assert owner
     assert (
-        await users.authenticate(session=db, email=owner.email, password="anything")
+        await auth_service.authenticate(
+            session=db, email=owner.email, password="anything"
+        )
         is None
     )

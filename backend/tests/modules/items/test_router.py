@@ -4,8 +4,8 @@ import pytest
 from httpx import AsyncClient
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from app.core.config import settings
-from tests.utils.item import create_random_item
+from app.core.config import get_app_settings
+from tests.modules.items.helpers import create_random_item
 
 pytestmark = pytest.mark.anyio
 
@@ -15,7 +15,7 @@ async def test_create_item(
 ) -> None:
     data = {"title": "Foo", "description": "Fighters"}
     response = await client.post(
-        f"{settings.API_V1_STR}/items/",
+        f"{get_app_settings().API_V1_STR}/items/",
         headers=superuser_token_headers,
         json=data,
     )
@@ -32,7 +32,7 @@ async def test_read_item(
 ) -> None:
     item = await create_random_item(db)
     response = await client.get(
-        f"{settings.API_V1_STR}/items/{item.id}",
+        f"{get_app_settings().API_V1_STR}/items/{item.id}",
         headers=superuser_token_headers,
     )
     assert response.status_code == 200
@@ -47,7 +47,7 @@ async def test_read_item_not_found(
     client: AsyncClient, superuser_token_headers: dict[str, str]
 ) -> None:
     response = await client.get(
-        f"{settings.API_V1_STR}/items/{uuid.uuid4()}",
+        f"{get_app_settings().API_V1_STR}/items/{uuid.uuid4()}",
         headers=superuser_token_headers,
     )
     assert response.status_code == 404
@@ -60,7 +60,7 @@ async def test_read_item_not_enough_permissions(
 ) -> None:
     item = await create_random_item(db)
     response = await client.get(
-        f"{settings.API_V1_STR}/items/{item.id}",
+        f"{get_app_settings().API_V1_STR}/items/{item.id}",
         headers=normal_user_token_headers,
     )
     assert response.status_code == 403
@@ -74,7 +74,7 @@ async def test_read_items(
     await create_random_item(db)
     await create_random_item(db)
     response = await client.get(
-        f"{settings.API_V1_STR}/items/",
+        f"{get_app_settings().API_V1_STR}/items/",
         headers=superuser_token_headers,
     )
     assert response.status_code == 200
@@ -88,7 +88,7 @@ async def test_update_item(
     item = await create_random_item(db)
     data = {"title": "Updated title", "description": "Updated description"}
     response = await client.put(
-        f"{settings.API_V1_STR}/items/{item.id}",
+        f"{get_app_settings().API_V1_STR}/items/{item.id}",
         headers=superuser_token_headers,
         json=data,
     )
@@ -105,7 +105,7 @@ async def test_update_item_not_found(
 ) -> None:
     data = {"title": "Updated title", "description": "Updated description"}
     response = await client.put(
-        f"{settings.API_V1_STR}/items/{uuid.uuid4()}",
+        f"{get_app_settings().API_V1_STR}/items/{uuid.uuid4()}",
         headers=superuser_token_headers,
         json=data,
     )
@@ -120,7 +120,7 @@ async def test_update_item_not_enough_permissions(
     item = await create_random_item(db)
     data = {"title": "Updated title", "description": "Updated description"}
     response = await client.put(
-        f"{settings.API_V1_STR}/items/{item.id}",
+        f"{get_app_settings().API_V1_STR}/items/{item.id}",
         headers=normal_user_token_headers,
         json=data,
     )
@@ -134,7 +134,7 @@ async def test_delete_item(
 ) -> None:
     item = await create_random_item(db)
     response = await client.delete(
-        f"{settings.API_V1_STR}/items/{item.id}",
+        f"{get_app_settings().API_V1_STR}/items/{item.id}",
         headers=superuser_token_headers,
     )
     assert response.status_code == 200
@@ -146,7 +146,7 @@ async def test_delete_item_not_found(
     client: AsyncClient, superuser_token_headers: dict[str, str]
 ) -> None:
     response = await client.delete(
-        f"{settings.API_V1_STR}/items/{uuid.uuid4()}",
+        f"{get_app_settings().API_V1_STR}/items/{uuid.uuid4()}",
         headers=superuser_token_headers,
     )
     assert response.status_code == 404
@@ -159,7 +159,7 @@ async def test_delete_item_not_enough_permissions(
 ) -> None:
     item = await create_random_item(db)
     response = await client.delete(
-        f"{settings.API_V1_STR}/items/{item.id}",
+        f"{get_app_settings().API_V1_STR}/items/{item.id}",
         headers=normal_user_token_headers,
     )
     assert response.status_code == 403
