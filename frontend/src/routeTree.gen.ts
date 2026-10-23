@@ -17,11 +17,15 @@ import { Route as SignupRouteImport } from './routes/signup'
 import { Route as LayoutIndexRouteImport } from './routes/_layout/index'
 import { Route as LayoutAdminRouteImport } from './routes/_layout/admin'
 import { Route as LayoutApiDocsRouteImport } from './routes/_layout/api-docs'
+import { Route as LayoutApplicationsRouteImport } from './routes/_layout/applications'
+import { Route as LayoutAppsRouteImport } from './routes/_layout/apps'
 import { Route as LayoutItemsRouteImport } from './routes/_layout/items'
 import { Route as LayoutKeysRouteImport } from './routes/_layout/keys'
 import { Route as LayoutLogsRouteImport } from './routes/_layout/logs'
+import { Route as LayoutNotesRouteImport } from './routes/_layout/notes'
 import { Route as LayoutSettingsRouteImport } from './routes/_layout/settings'
 import { Route as LayoutUiComponentsRouteImport } from './routes/_layout/ui-components'
+import { Route as LayoutWorkersRouteImport } from './routes/_layout/workers'
 
 const LayoutRoute = LayoutRouteImport.update({
   id: '/_layout',
@@ -62,6 +66,16 @@ const LayoutApiDocsRoute = LayoutApiDocsRouteImport.update({
   path: '/api-docs',
   getParentRoute: () => LayoutRoute,
 } as any)
+const LayoutApplicationsRoute = LayoutApplicationsRouteImport.update({
+  id: '/applications',
+  path: '/applications',
+  getParentRoute: () => LayoutRoute,
+} as any)
+const LayoutAppsRoute = LayoutAppsRouteImport.update({
+  id: '/apps',
+  path: '/apps',
+  getParentRoute: () => LayoutRoute,
+} as any)
 const LayoutItemsRoute = LayoutItemsRouteImport.update({
   id: '/items',
   path: '/items',
@@ -77,6 +91,11 @@ const LayoutLogsRoute = LayoutLogsRouteImport.update({
   path: '/logs',
   getParentRoute: () => LayoutRoute,
 } as any)
+const LayoutNotesRoute = LayoutNotesRouteImport.update({
+  id: '/notes',
+  path: '/notes',
+  getParentRoute: () => LayoutRoute,
+} as any)
 const LayoutSettingsRoute = LayoutSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
@@ -85,6 +104,11 @@ const LayoutSettingsRoute = LayoutSettingsRouteImport.update({
 const LayoutUiComponentsRoute = LayoutUiComponentsRouteImport.update({
   id: '/ui-components',
   path: '/ui-components',
+  getParentRoute: () => LayoutRoute,
+} as any)
+const LayoutWorkersRoute = LayoutWorkersRouteImport.update({
+  id: '/workers',
+  path: '/workers',
   getParentRoute: () => LayoutRoute,
 } as any)
 
@@ -96,11 +120,15 @@ export interface FileRoutesByFullPath {
   '/signup': typeof SignupRoute
   '/admin': typeof LayoutAdminRoute
   '/api-docs': typeof LayoutApiDocsRoute
+  '/applications': typeof LayoutApplicationsRoute
+  '/apps': typeof LayoutAppsRoute
   '/items': typeof LayoutItemsRoute
   '/keys': typeof LayoutKeysRoute
   '/logs': typeof LayoutLogsRoute
+  '/notes': typeof LayoutNotesRoute
   '/settings': typeof LayoutSettingsRoute
   '/ui-components': typeof LayoutUiComponentsRoute
+  '/workers': typeof LayoutWorkersRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
@@ -109,11 +137,15 @@ export interface FileRoutesByTo {
   '/signup': typeof SignupRoute
   '/admin': typeof LayoutAdminRoute
   '/api-docs': typeof LayoutApiDocsRoute
+  '/applications': typeof LayoutApplicationsRoute
+  '/apps': typeof LayoutAppsRoute
   '/items': typeof LayoutItemsRoute
   '/keys': typeof LayoutKeysRoute
   '/logs': typeof LayoutLogsRoute
+  '/notes': typeof LayoutNotesRoute
   '/settings': typeof LayoutSettingsRoute
   '/ui-components': typeof LayoutUiComponentsRoute
+  '/workers': typeof LayoutWorkersRoute
   '/': typeof LayoutIndexRoute
 }
 export interface FileRoutesById {
@@ -125,11 +157,15 @@ export interface FileRoutesById {
   '/signup': typeof SignupRoute
   '/_layout/admin': typeof LayoutAdminRoute
   '/_layout/api-docs': typeof LayoutApiDocsRoute
+  '/_layout/applications': typeof LayoutApplicationsRoute
+  '/_layout/apps': typeof LayoutAppsRoute
   '/_layout/items': typeof LayoutItemsRoute
   '/_layout/keys': typeof LayoutKeysRoute
   '/_layout/logs': typeof LayoutLogsRoute
+  '/_layout/notes': typeof LayoutNotesRoute
   '/_layout/settings': typeof LayoutSettingsRoute
   '/_layout/ui-components': typeof LayoutUiComponentsRoute
+  '/_layout/workers': typeof LayoutWorkersRoute
   '/_layout/': typeof LayoutIndexRoute
 }
 export interface FileRouteTypes {
@@ -142,11 +178,15 @@ export interface FileRouteTypes {
     | '/signup'
     | '/admin'
     | '/api-docs'
+    | '/applications'
+    | '/apps'
     | '/items'
     | '/keys'
     | '/logs'
+    | '/notes'
     | '/settings'
     | '/ui-components'
+    | '/workers'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
@@ -155,11 +195,15 @@ export interface FileRouteTypes {
     | '/signup'
     | '/admin'
     | '/api-docs'
+    | '/applications'
+    | '/apps'
     | '/items'
     | '/keys'
     | '/logs'
+    | '/notes'
     | '/settings'
     | '/ui-components'
+    | '/workers'
     | '/'
   id:
     | '__root__'
@@ -170,11 +214,15 @@ export interface FileRouteTypes {
     | '/signup'
     | '/_layout/admin'
     | '/_layout/api-docs'
+    | '/_layout/applications'
+    | '/_layout/apps'
     | '/_layout/items'
     | '/_layout/keys'
     | '/_layout/logs'
+    | '/_layout/notes'
     | '/_layout/settings'
     | '/_layout/ui-components'
+    | '/_layout/workers'
     | '/_layout/'
   fileRoutesById: FileRoutesById
 }
@@ -244,6 +292,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutApiDocsRouteImport
       parentRoute: typeof LayoutRoute
     }
+    '/_layout/applications': {
+      id: '/_layout/applications'
+      path: '/applications'
+      fullPath: '/applications'
+      preLoaderRoute: typeof LayoutApplicationsRouteImport
+      parentRoute: typeof LayoutRoute
+    }
+    '/_layout/apps': {
+      id: '/_layout/apps'
+      path: '/apps'
+      fullPath: '/apps'
+      preLoaderRoute: typeof LayoutAppsRouteImport
+      parentRoute: typeof LayoutRoute
+    }
     '/_layout/items': {
       id: '/_layout/items'
       path: '/items'
@@ -265,6 +327,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutLogsRouteImport
       parentRoute: typeof LayoutRoute
     }
+    '/_layout/notes': {
+      id: '/_layout/notes'
+      path: '/notes'
+      fullPath: '/notes'
+      preLoaderRoute: typeof LayoutNotesRouteImport
+      parentRoute: typeof LayoutRoute
+    }
     '/_layout/settings': {
       id: '/_layout/settings'
       path: '/settings'
@@ -279,28 +348,43 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutUiComponentsRouteImport
       parentRoute: typeof LayoutRoute
     }
+    '/_layout/workers': {
+      id: '/_layout/workers'
+      path: '/workers'
+      fullPath: '/workers'
+      preLoaderRoute: typeof LayoutWorkersRouteImport
+      parentRoute: typeof LayoutRoute
+    }
   }
 }
 
 interface LayoutRouteChildren {
   LayoutAdminRoute: typeof LayoutAdminRoute
   LayoutApiDocsRoute: typeof LayoutApiDocsRoute
+  LayoutApplicationsRoute: typeof LayoutApplicationsRoute
+  LayoutAppsRoute: typeof LayoutAppsRoute
   LayoutItemsRoute: typeof LayoutItemsRoute
   LayoutKeysRoute: typeof LayoutKeysRoute
   LayoutLogsRoute: typeof LayoutLogsRoute
+  LayoutNotesRoute: typeof LayoutNotesRoute
   LayoutSettingsRoute: typeof LayoutSettingsRoute
   LayoutUiComponentsRoute: typeof LayoutUiComponentsRoute
+  LayoutWorkersRoute: typeof LayoutWorkersRoute
   LayoutIndexRoute: typeof LayoutIndexRoute
 }
 
 const LayoutRouteChildren: LayoutRouteChildren = {
   LayoutAdminRoute: LayoutAdminRoute,
   LayoutApiDocsRoute: LayoutApiDocsRoute,
+  LayoutApplicationsRoute: LayoutApplicationsRoute,
+  LayoutAppsRoute: LayoutAppsRoute,
   LayoutItemsRoute: LayoutItemsRoute,
   LayoutKeysRoute: LayoutKeysRoute,
   LayoutLogsRoute: LayoutLogsRoute,
+  LayoutNotesRoute: LayoutNotesRoute,
   LayoutSettingsRoute: LayoutSettingsRoute,
   LayoutUiComponentsRoute: LayoutUiComponentsRoute,
+  LayoutWorkersRoute: LayoutWorkersRoute,
   LayoutIndexRoute: LayoutIndexRoute,
 }
 

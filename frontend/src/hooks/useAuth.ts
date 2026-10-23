@@ -20,7 +20,11 @@ export const hasPermission = (
   permission: string,
 ): boolean =>
   !!user?.is_active &&
-  (user.is_superuser === true || user.permissions.includes(permission))
+  (user.is_superuser === true ||
+    user.permissions.includes(permission) ||
+    (permission.startsWith("apps:launch:") &&
+      permission.length > "apps:launch:".length &&
+      user.permissions.includes("apps:launch:*")))
 
 const useAuth = () => {
   const navigate = useNavigate()

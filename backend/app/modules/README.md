@@ -12,6 +12,8 @@ domain models.
 - `api_keys`: API-key lifecycle, validation and orphaned-account cleanup.
 - `items`: item operations with reusable ownership validation.
 - `audit`: persistent audit events, queries and timestamp serialization.
+- `apps`: browser-app catalog, release jobs, scoped launches, user menus and audit integration.
+- `workers`: expiring Redis worker/task metadata, superuser monitoring and live events.
 - `notifications`: template rendering, SMTP delivery and explicit Celery registration.
 - `registry.py`: explicit domain model registration.
 - `app/core/`: configuration, Pydantic/ORM bases, database lifecycle, session
@@ -96,4 +98,12 @@ configured worker. Its SMTP task validates its payload and has no automatic retr
 because SMTP acceptance can be ambiguous after connection loss. Existing HTTP mail
 workflows still await delivery; audit writes remain in the calling workflow.
 Templates continue to load from `app/email-templates/`.
+
+
+## Notes
+
+`notes` provides SQL-backed private and shared notes with title, text, tags, search
+and pagination. `notes:read` permits reading owned private notes and shared notes;
+`notes:write` permits creating notes and editing visible notes. Only the creator
+can change visibility or delete a note (`notes:delete`).
 

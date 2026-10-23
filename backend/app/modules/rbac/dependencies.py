@@ -28,7 +28,7 @@ PermissionKeysDep = Annotated[frozenset[str], Depends(get_current_permission_key
 def require_permission(
     permission: str,
 ) -> Callable[..., Coroutine[Any, Any, users_models.User]]:
-    """Require an exact permission key and return the authenticated user.
+    """Require a permission key, supporting apps:launch:* for app launch rights.
 
     Authentication and API-key restrictions run through CurrentUser first.
     Superusers bypass the permission lookup, but not those restrictions.
@@ -42,7 +42,16 @@ def require_permission(
     async def check_permission(
         current_user: CurrentUser, permission_keys: PermissionKeysDep
     ) -> users_models.User:
-        if not current_user.is_superuser and permission not in permission_keys:
+        launch_all = (
+            permission.startswith("apps:launch:")
+            and len(permission) > len("apps:launch:")
+            and "apps:launch:*" in permission_keys
+        )
+        if (
+            not current_user.is_superuser
+            and permission not in permission_keys
+            and not launch_all
+        ):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="The user doesn't have the required permission",

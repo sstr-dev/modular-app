@@ -131,3 +131,163 @@ application startup do not create tables.
 directory must contain the built frontend; build it from the repository root with
 `bun run build`.
 
+
+## Celery worker monitoring and live events
+
+Start workers from `backend/` with `uv run python -m app.workers.main`.
+In VS Code, use **Backend: Celery Worker (.env)** or
+**Full stack: Backend + Worker + Frontend**. The starter loads the root `.env`,
+uses the prefork pool, and configures application logging.
+Restart existing workers after deploying the monitoring adapters. Give concurrent
+workers unique Celery hostnames (`WORKER_NAME`) so control commands remain unambiguous.
+API, producers and workers must share `CELERY_BROKER_URL`, `WORKER_TRACKING_URL`
+(or its broker-URL default), `WORKER_TRACKING_PREFIX`, `DATABASE_URL` and the apps'
+`WEBAPPS_ROOT` storage. Redis/Valkey is required for monitoring; no additional
+package, migration, result backend or monitoring service is needed.
+
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| `WORKER_NAME` | `modular@%h` | Worker hostname; Celery expands `%h` |
+| `WORKER_CONCURRENCY` | `1` | Parallel worker processes |
+| `WORKER_CONTEXT` | `worker` | Startup log label; does not select tasks or queues |
+| `WORKER_TRACKING_URL` | `CELERY_BROKER_URL` | Redis/Valkey monitoring and Pub/Sub connection |
+| `WORKER_TRACKING_PREFIX` | `modular-app:workers` | Namespace; use a different prefix per environment |
+| `WORKER_HEARTBEAT_SECONDS` | `5` | Supervisor heartbeat interval |
+| `WORKER_LEASE_SECONDS` | `20` | Presence lease; at least three heartbeat intervals |
+| `WORKER_RETENTION_SECONDS` | `86400` | Retain worker metadata after its last heartbeat |
+| `WORKER_TASK_RETENTION_SECONDS` | `86400` | Retain task metadata after its last update |
+| `WORKER_TRACKING_LIMIT` | `2000` | Maximum indexed workers and tasks per namespace |
+
+**Admin → Workers** is restricted to active superusers. It shows worker instance
+IDs, idle/busy/offline state, last heartbeat, queues, registered task types, and
+paginated task status with optional progress. Each worker start receives a new
+instance ID. Graceful shutdown publishes offline; a crash expires its lease.
+A lost worker lease makes unfinished tasks *unknown*, not failed. Neither lease
+expiry nor telemetry failure unlocks an application's active SQL job.
+
+Task transitions are recorded by Celery signals; apps publish authoritative
+completion and progress at safe checkpoints. Late messages cannot overwrite a
+terminal state. Redis records expire and the indexes are bounded. Arguments,
+results, exception details and credentials are not copied to monitoring storage.
+The existing application-job table still coordinates app installations; this
+feature adds no SQL history. Publishing or execution can continue if monitoring
+is unavailable, so telemetry is best-effort, not an execution audit.
+
+The generic `core/events.py` subscriber transports Redis Pub/Sub invalidations.
+`GET /workers/events` sends authenticated server-sent events, with a fresh
+superuser check on reconnect at least every minute. Authentication uses request
+headers, never URL tokens, and its DB session closes before streaming. The
+frontend reconnects with backoff, refreshes snapshots after reconnect, and keeps
+15-second polling as recovery for missed notifications or an unavailable stream.
+Streaming responses disable proxy buffering; proxies must also permit streaming.
+Subscriptions and heartbeat threads release their resources on shutdown.
+
+Pending application jobs are cancelled atomically in their existing SQL record.
+Running apps receive a cooperative cancellation request and stop at a checkpoint
+before activation; downloads/extraction already in progress finish first. Work
+past its final checkpoint can still succeed. Other task types support pending
+revocation only; worker processes are never force-terminated. Cancelling an
+unknown task or retrying an arbitrary task is not inferred from monitoring data.
+Use the Apps page for a new domain-validated installation/check/update attempt.
+
+
+## Configurable container commands
+
+The root `.env` accepts JSON arrays for `CONTAINER_COMMAND`, `COMPOSE_COMMAND`
+and `CONTAINER_SERVICES`. Tool defaults are `["docker"]`, `["docker", "compose"]`
+and `["valkey"]`. The example environment selects `["podman"]` and
+`["podman-compose"]`; set `CONTAINER_SERVICES=["valkey","postgres"]` to select
+both infrastructure services. Configure the PostgreSQL credentials required by
+the existing Compose file when using it.
+
+From the repository root, `bash scripts/containers.sh start` starts exactly the
+selected services using `up -d --no-deps`. `stop`, `restart` and `status` use the
+same selection. Dependencies must be included explicitly. `CONTAINER_SERVICES=[]`
+is a no-op and never expands to all services. Add `--dry-run` to review the command
+without invoking the container engine. These operations do not delete volumes.
+
+`bash scripts/container.sh ...` and `bash scripts/compose.sh ...` remain raw
+command wrappers: their explicit arguments are forwarded unchanged and are not
+filtered by `CONTAINER_SERVICES`. Commands run from the repository root, with
+Compose's normal configuration discovery, without shell evaluation. The new
+`containers.sh` entry point does not depend on the archived local process manager.
+
+
+`COMPOSE_PROFILES` uses Compose's comma-separated format, for example
+`COMPOSE_PROFILES=postgres,debug`; an empty value enables no additional profiles.
+The wrappers read it from the root `.env` (process environment takes precedence)
+and pass it to Compose. `--dry-run` shows the effective profile value.
+`CONTAINER_SERVICES` still limits selected-service operations: enabling a profile
+does not append additional services to that list. Raw `compose.sh up` uses normal
+[Compose profile semantics](https://docs.docker.com/compose/how-tos/profiles/).
+
+## User apps, launch sessions and audit
+
+**My apps** lists enabled catalog entries permitted by `apps:read` and
+`apps:launch:<slug>` (or `apps:launch:*`). Managers do not automatically gain launch
+rights; active superusers retain their usual bypass. The sidebar and catalog use
+`GET /apps/menu`, while the separate Admin → Apps page manages catalog entries.
+
+`POST /apps/{app_id}/launch` checks access again. External apps use their configured
+URL; installed releases receive an app/user/release-scoped random capability URL.
+App sessions live only in Redis/Valkey using `WORKER_TRACKING_URL` (falling back to
+`CELERY_BROKER_URL`), under a separate app-session key namespace. Redis stores only
+a hash of the capability plus the user, app, generation and revision.
+`APP_LAUNCH_TTL_SECONDS` defaults to 900 (60–3600). While the app page remains open,
+the authenticated frontend calls `POST /apps/{app_id}/session/renew` every third
+of that interval and on focus/reconnection. Only the session owner can renew an
+unexpired session. The asset URL and iframe remain unchanged, preserving app state
+and device connections. Renewals are not additional launch audit events.
+Closing the host page stops renewal, including for an app opened in a separate
+window. Browser suspension may delay timers past expiry; expired sessions must
+be reopened. Redis loss makes sessions unavailable; it never bypasses access checks.
+Manual **Reload app** creates a fresh session and reloads the frame. Existing JWT
+launch URLs from before this change must be reopened once. Renewal failures show
+an inline message without unloading the frame. Asset requests recheck the user's active status, launch rights,
+app enablement and release revision. Tickets cannot authenticate normal API calls.
+They are not stored in audit messages. API and frontend may run on different origins.
+
+Local app content is sandboxed both by HTTP Content-Security-Policy and by the
+iframe by default (`trusted_content=false`). Scripts, forms and downloads work, but access to the main frontend's
+storage, cookies and DOM is blocked. Consequently localStorage, IndexedDB and
+service workers are unavailable in these isolated app sessions. The admin option
+**Trusted app content** enables `allow-same-origin` in both sandbox policies and
+delegates Serial/USB permissions to the iframe. Enable it only for trusted apps:
+when served on the main frontend origin, they can access its storage and login
+tokens. Existing apps remain isolated after the migration. Changing this option
+invalidates existing launch tickets; reopen the app afterward. Packages must
+use relative asset URLs (including module imports); root-relative URLs and
+server-side SPA route fallback are not provided. External sites can refuse
+embedding via their own response headers; configure those apps to open separately.
+
+The existing audit table records `apps.create`, `apps.update`, `apps.delete`,
+`apps.launch`, manual dispatch requests, and queued/succeeded/failed/cancelled job
+outcomes. User actions include the caller and client IP; worker outcomes use
+`worker` and correlate through `app_id` and `job_id`. Configuration values, launch
+tickets and uploaded content are excluded. Audit rows commit with domain changes.
+
+Deleting an app requires `apps:manage` and no queued/running job. It removes its
+catalog entry, job records and individual launch permission assignments, then
+cleans up captured release files. Wildcard permissions and audit rows remain.
+A cleanup failure is reported and audited; orphan files cannot be launched through
+the removed catalog entry. No migration is required for these additions.
+
+
+Public browser apps: enable **Public access** (`public_access`, default false) in
+Admin → Apps, then use **Open public app** to obtain the direct URL. Installed files
+are served at `/api/v1/apps/{slug}/public/{asset_path}` without authentication,
+launch permissions, Redis sessions, expiration or automatic renewal. The existing
+sandbox/trusted-content setting still applies. Management remains authenticated;
+the catalog UI still requires login and `apps:read`, but includes public apps
+without individual launch grants. Disabling public access or the app blocks new
+public file requests immediately; already loaded content cannot be withdrawn.
+Public URLs use the current release. External apps retain their own authentication.
+
+
+Notes are available from the sidebar and the dashboard's Recent notes section.
+Each note has a title, plain text, tags and a creator-controlled Private/Shared
+setting. Private notes remain visible only to their creator, including against
+other superusers. Shared notes are visible to users with `notes:read`; users with
+`notes:write` can edit them. Only the creator can change visibility or delete
+(`notes:delete`). Apply migration `f29d6e01c348` before using Notes. It seeds read
+access for viewer, and read/write/delete access for user/admin. No Redis is needed.

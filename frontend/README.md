@@ -1,123 +1,129 @@
-# FastAPI Project - Frontend
+# Modular App frontend
 
-The frontend is built with [Vite](https://vitejs.dev/), [React](https://react.dev/), [TypeScript](https://www.typescriptlang.org/), [TanStack Query](https://tanstack.com/query), [TanStack Router](https://tanstack.com/router), [Tailwind CSS](https://tailwindcss.com/), and [shadcn/ui](https://ui.shadcn.com/).
+React, TypeScript, Vite, TanStack Router/Query, Tailwind CSS and shadcn/ui.
+Use Bun for installation and scripts. Backend setup is documented in
+[backend/README.md](../backend/README.md).
 
-## Requirements
+## Development
 
-- [Bun](https://bun.sh/)
-
-## Quick Start
-
-From the project root, install the dependencies and start the frontend development server:
+From the repository root:
 
 ```bash
-bun install
-bun run dev
+bun install --frozen-lockfile
 ```
 
-Then open <http://localhost:5173/> in your browser.
+For the separate Vite server, set `VITE_API_URL=http://localhost:8000` in
+`frontend/.env`. Use an origin without `/api/v1`; generated methods include that
+prefix. The backend reads the root `.env`, not `frontend/.env`. Include
+`http://localhost:5173` in its comma-separated `CORS_ORIGINS` setting.
 
-Run `uv run bash scripts/prestart.sh` and `uv run fastapi dev` from the `backend` directory, with PostgreSQL running in Docker Compose. See [../development.md](../development.md) for the complete setup.
-
-To serve the frontend with FastAPI, run `bun run build` from the `frontend` directory and open `http://localhost:8000`.
-
-Check `frontend/package.json` to see the other available commands.
-
-## Removing the Frontend
-
-If you are developing an API-only app and want to remove the frontend, you can do it easily:
-
-* Remove the `./frontend` directory.
-
-* In the `backend/app/main.py` file, remove the `app.frontend()` call.
-
-* In the `backend/Dockerfile` file, remove the frontend build stage and the `COPY --from=frontend-build` instruction.
-
-* In the `compose.override.yml` file, remove the `playwright` service.
-
-* In the `.github/workflows/deploy.yml` file, remove the **Set up Bun**, **Install frontend dependencies**, and **Build frontend** steps.
-
-* In the `.fastapicloudignore` file, remove the `!backend/app/frontend/` entry.
-
-Done, you now have an API-only app. 🤓
-
-## Generate Client
-
-### Automatically
-
-* From the project root, run the script:
+Prepare the database following the backend README and start the API from `backend/`
+with `uv run --locked fastapi dev app/main.py`. Then, from the repository root:
 
 ```bash
-bash ./scripts/generate-client.sh
+bun run --filter frontend dev
 ```
 
-* Commit the changes.
+Open <http://localhost:5173/>. Vite updates the development UI without a production
+build. This setup does not require PostgreSQL specifically; SQLite is also supported.
 
-### Manually
+## Build and serve with FastAPI
 
-* Make sure the backend is running.
+From the repository root:
 
-* Download the OpenAPI JSON file from `http://localhost:8000/api/v1/openapi.json` and copy it to a new file `openapi.json` at the root of the `frontend` directory.
+```bash
+bun run --filter frontend build
+```
 
-* To generate the frontend client, run:
+The build type-checks the frontend and writes assets to `backend/app/frontend/`,
+replacing the previous generated output. Set `SERVE_FRONTEND=true` in the backend
+configuration and open <http://localhost:8000/>. Leave `VITE_API_URL` unset or empty
+when using the same origin. Vite variables are embedded at build time: rebuild
+when changing them or frontend source. Restarting FastAPI alone serves the old build.
+
+For API-only operation, set `SERVE_FRONTEND=false`; deleting frontend files or
+changing application code is unnecessary.
+
+## API client and generated files
+
+From the repository root:
+
+```bash
+uv run bash scripts/generate-client.sh
+```
+
+The script exports OpenAPI by importing `app.main` with `FASTAPI_ENV=development`,
+generates the TypeScript client and runs the frontend linter with automatic fixes.
+Backend dependencies and valid configuration must be available. No running API or
+database migration is needed. Review generated and formatting changes before committing.
+
+Alternatively, with a development/test API running, save `/api/v1/openapi.json` as
+`frontend/openapi.json`, then run from `frontend/`:
 
 ```bash
 bun run generate-client
 ```
 
-* Commit the changes.
+Configuration is in `openapi-ts.config.ts`. Services are grouped by OpenAPI tags.
+Only schema-visible operations are generated; installed-app file-serving routes
+are intentionally excluded. Regenerate after API/schema changes, then rebuild if
+using the FastAPI-served frontend.
 
-Regenerate the client whenever backend changes affect the OpenAPI schema.
+Do not manually edit `src/client/`, `src/routeTree.gen.ts` or `backend/app/frontend/`.
+The client generator, TanStack Router plugin and Vite build overwrite those files.
 
-## Using a Remote API
+## Structure and features
 
-By default, the built frontend uses the same origin as the FastAPI app. If you want to use a remote API while running the Vite development server, you can set the environment variable `VITE_API_URL` to the URL of the remote API. For example, you can set it in the `frontend/.env` file:
+- `src/routes/`: dashboard, apps, notes, settings, administration and worker pages.
+- `src/components/`: shared UI, sidebar and navigation.
+- `src/hooks/useAuth.ts`: current user and effective permission checks.
+- `src/hooks/useAppsMenu.ts`: permission-filtered app catalog shared by menu and dashboard.
+- `src/client/`: generated API types, SDK and HTTP client.
+- `src/lib/`: shared frontend utilities.
+- `public/assets/images/`: logos and favicon.
 
-```env
-VITE_API_URL=https://my-domain.example.com
-```
+The dashboard displays launchable apps and recent private/shared notes. Menu and
+page access depend on permissions returned by `/users/me`; backend authorization
+remains authoritative. Private notes are never exposed to other users. Shared
+notes can be edited with write permission, but only their creator can change
+visibility or delete them.
 
-Then, when you run the frontend, it will use that URL as the base URL for the API.
+Breadcrumbs follow routes and selected apps. `data-page-title` and
+`data-page-description` hide duplicate headings when header breadcrumbs are shown.
+Page actions include opening windows and reloading the current app. Protected app
+sessions renew without frame reload; public apps use a stable direct URL without
+session renewal. Worker live updates use an authenticated API event stream.
 
-## Code Structure
+Set `VITE_BRAND_NAME` for page-title branding. Logo assets are selected by
+`src/components/Common/Logo.tsx`; the favicon is declared in `index.html`.
 
-The frontend code is structured as follows:
+## Validation
 
-* `frontend/src` - The main frontend code.
-* `frontend/public` - Static assets.
-* `frontend/src/client` - The generated OpenAPI client.
-* `frontend/src/components` - The components of the frontend, including the shadcn/ui components in `frontend/src/components/ui`.
-* `frontend/src/hooks` - Custom hooks.
-* `frontend/src/lib` - Shared frontend utilities.
-* `frontend/src/routes` - The frontend routes and pages.
-
-## End-to-End Testing with Playwright
-
-The frontend includes initial end-to-end tests using Playwright. To run the tests, you need to have the Docker Compose stack running. Start the stack with the following command:
-
-```bash
-docker compose run --rm backend bash scripts/prestart.sh
-docker compose up -d --wait backend
-```
-
-Then, you can run the tests with the following command:
-
-```bash
-bunx playwright test
-```
-
-You can also run your tests in UI mode to see the browser and interact with it running:
+From `frontend/`:
 
 ```bash
-bunx playwright test --ui
+bunx tsc -p tsconfig.build.json --noEmit
+bun run lint
 ```
 
-To stop and remove the Docker Compose stack and clean the data created in tests, use the following command:
+`lint` applies fixes, including unsafe Biome fixes; review the diff. To check without
+modifying files, use `bunx biome check src`.
+
+## Playwright
+
+Existing tests live in `tests/`. Configure the backend, database and test credentials
+before running them; inspect `playwright.config.ts` and test setup for requirements.
+The supplied root Compose file does not define a `backend` service.
+
+From `frontend/`:
 
 ```bash
-docker compose down -v
+bun run test
+bun run test:ui
 ```
 
-To update the tests, navigate to the tests directory and modify the existing test files or add new ones as needed.
-
-For more information on writing and running Playwright tests, refer to the official [Playwright documentation](https://playwright.dev/docs/intro).
+By default Playwright starts or reuses the Vite server at `http://localhost:5173`.
+Set `PLAYWRIGHT_BASE_URL` to target an already running frontend; in that mode
+Playwright does not start the server. Tests can modify application data, so use a
+separate test database. These commands are documented here, not run during README
+maintenance.

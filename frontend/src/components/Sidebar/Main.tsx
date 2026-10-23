@@ -113,7 +113,9 @@ export function Main({ items }: MainProps) {
                   <CollapsibleContent>
                     <SidebarMenuSub>
                       {item.items?.map((child) => (
-                        <SidebarMenuSubItem key={child.title}>
+                        <SidebarMenuSubItem
+                          key={`${child.path}:${JSON.stringify(child.search ?? {})}`}
+                        >
                           <SidebarMenuSubButton
                             isActive={isChildActive(child)}
                             data-active={isChildActive(child) || undefined}

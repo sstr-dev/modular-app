@@ -3,12 +3,15 @@ from fastapi import APIRouter
 from app.api.routes import health
 from app.core.config import get_app_settings
 from app.modules.api_keys import router as api_keys
+from app.modules.apps import router as apps
 from app.modules.audit import router as audit
 from app.modules.auth import router as auth
 from app.modules.items import router as items
+from app.modules.notes import router as notes
 from app.modules.notifications import router as notifications
 from app.modules.rbac import router as rbac
 from app.modules.users import router as users
+from app.modules.workers import router as workers
 
 api_router = APIRouter()
 api_router.include_router(auth.router)
@@ -16,10 +19,13 @@ api_router.include_router(users.router)
 api_router.include_router(health.router)
 api_router.include_router(notifications.router)
 api_router.include_router(items.router)
+api_router.include_router(notes.router)
 api_router.include_router(audit.router)
 api_router.include_router(api_keys.router)
 api_router.include_router(api_keys.own_router)
 api_router.include_router(rbac.router)
+api_router.include_router(apps.router)
+api_router.include_router(workers.router)
 
 if get_app_settings().FASTAPI_ENV == "development":
     from app.api.routes import private

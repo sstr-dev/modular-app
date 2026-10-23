@@ -159,6 +159,560 @@ export type ApiKeysPublic = {
 };
 
 /**
+ * ApplicationCreate
+ */
+export type ApplicationCreate = {
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Description
+   */
+  description?: string;
+  /**
+   * Category
+   */
+  category?: string;
+  /**
+   * Icon
+   *
+   * Frontend icon identifier
+   */
+  icon?: string;
+  /**
+   * Is Enabled
+   */
+  is_enabled?: boolean;
+  /**
+   * Sort Order
+   */
+  sort_order?: number;
+  /**
+   * Url
+   *
+   * External launch URL
+   */
+  url?: string;
+  /**
+   * Homepage
+   */
+  homepage?: string;
+  /**
+   * Embedded
+   */
+  embedded?: boolean;
+  /**
+   * Trusted Content
+   */
+  trusted_content?: boolean;
+  /**
+   * Frame Maximized
+   */
+  frame_maximized?: boolean;
+  /**
+   * Public Access
+   */
+  public_access?: boolean;
+  /**
+   * Entrypoint
+   */
+  entrypoint?: string;
+  /**
+   * Install Method
+   */
+  install_method: 'external' | 'upload' | 'github_release';
+  /**
+   * Repository
+   *
+   * GitHub owner/repository
+   */
+  repository?: string;
+  /**
+   * Asset Pattern
+   */
+  asset_pattern?: string;
+  /**
+   * Strip Directory
+   */
+  strip_directory?: string;
+  /**
+   * Entry Pattern
+   */
+  entry_pattern?: string;
+  /**
+   * Check Interval
+   */
+  check_interval?: number;
+  /**
+   * Id
+   *
+   * Immutable slug used in URLs and app permission keys
+   */
+  id: string;
+};
+
+/**
+ * ApplicationJobCreate
+ */
+export type ApplicationJobCreate = {
+  /**
+   * Operation
+   */
+  operation: 'install' | 'update' | 'check' | 'rollback';
+};
+
+/**
+ * ApplicationJobPublic
+ */
+export type ApplicationJobPublic = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Application Id
+   */
+  application_id: string;
+  /**
+   * Operation
+   */
+  operation: string;
+  /**
+   * Status
+   */
+  status: string;
+  /**
+   * Task Id
+   */
+  task_id: string;
+  /**
+   * Created At
+   */
+  created_at: number;
+  /**
+   * Started At
+   */
+  started_at?: number | null;
+  /**
+   * Finished At
+   */
+  finished_at?: number | null;
+  /**
+   * Error
+   */
+  error?: string | null;
+};
+
+/**
+ * ApplicationJobsPublic
+ */
+export type ApplicationJobsPublic = {
+  /**
+   * Data
+   */
+  data: Array<ApplicationJobPublic>;
+  /**
+   * Count
+   */
+  count: number;
+};
+
+/**
+ * ApplicationLaunch
+ */
+export type ApplicationLaunch = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Description
+   */
+  description: string;
+  /**
+   * Category
+   */
+  category: string;
+  /**
+   * Icon
+   */
+  icon: string;
+  /**
+   * Embedded
+   */
+  embedded: boolean;
+  /**
+   * Trusted Content
+   */
+  trusted_content: boolean;
+  /**
+   * Frame Maximized
+   */
+  frame_maximized: boolean;
+  /**
+   * Public Access
+   */
+  public_access: boolean;
+  /**
+   * Install Method
+   */
+  install_method: 'external' | 'upload' | 'github_release';
+  /**
+   * Ready
+   */
+  ready: boolean;
+  /**
+   * Url
+   */
+  url: string;
+  /**
+   * Expires At
+   */
+  expires_at?: number | null;
+  /**
+   * Session Token
+   */
+  session_token?: string | null;
+};
+
+/**
+ * ApplicationMenu
+ */
+export type ApplicationMenu = {
+  /**
+   * Data
+   */
+  data: Array<ApplicationMenuItem>;
+  /**
+   * Count
+   */
+  count: number;
+};
+
+/**
+ * ApplicationMenuItem
+ */
+export type ApplicationMenuItem = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Description
+   */
+  description: string;
+  /**
+   * Category
+   */
+  category: string;
+  /**
+   * Icon
+   */
+  icon: string;
+  /**
+   * Embedded
+   */
+  embedded: boolean;
+  /**
+   * Trusted Content
+   */
+  trusted_content: boolean;
+  /**
+   * Frame Maximized
+   */
+  frame_maximized: boolean;
+  /**
+   * Public Access
+   */
+  public_access: boolean;
+  /**
+   * Install Method
+   */
+  install_method: 'external' | 'upload' | 'github_release';
+  /**
+   * Ready
+   */
+  ready: boolean;
+};
+
+/**
+ * ApplicationPublic
+ */
+export type ApplicationPublic = {
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Description
+   */
+  description?: string;
+  /**
+   * Category
+   */
+  category?: string;
+  /**
+   * Icon
+   *
+   * Frontend icon identifier
+   */
+  icon?: string;
+  /**
+   * Is Enabled
+   */
+  is_enabled?: boolean;
+  /**
+   * Sort Order
+   */
+  sort_order?: number;
+  /**
+   * Url
+   *
+   * External launch URL
+   */
+  url?: string;
+  /**
+   * Homepage
+   */
+  homepage?: string;
+  /**
+   * Embedded
+   */
+  embedded?: boolean;
+  /**
+   * Trusted Content
+   */
+  trusted_content?: boolean;
+  /**
+   * Frame Maximized
+   */
+  frame_maximized?: boolean;
+  /**
+   * Public Access
+   */
+  public_access?: boolean;
+  /**
+   * Entrypoint
+   */
+  entrypoint?: string;
+  /**
+   * Install Method
+   */
+  install_method: 'external' | 'upload' | 'github_release';
+  /**
+   * Repository
+   *
+   * GitHub owner/repository
+   */
+  repository?: string;
+  /**
+   * Asset Pattern
+   */
+  asset_pattern?: string;
+  /**
+   * Strip Directory
+   */
+  strip_directory?: string;
+  /**
+   * Entry Pattern
+   */
+  entry_pattern?: string;
+  /**
+   * Check Interval
+   */
+  check_interval?: number;
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Revision
+   */
+  revision: number;
+  /**
+   * Current Generation
+   */
+  current_generation?: string | null;
+  /**
+   * Previous Generation
+   */
+  previous_generation?: string | null;
+  /**
+   * Version
+   */
+  version?: string | null;
+  /**
+   * Backup Version
+   */
+  backup_version?: string | null;
+  /**
+   * Latest Version
+   */
+  latest_version?: string | null;
+  /**
+   * Last Check
+   */
+  last_check?: number | null;
+  /**
+   * Last Update
+   */
+  last_update?: number | null;
+  /**
+   * Error
+   */
+  error?: string | null;
+  /**
+   * Public Url
+   */
+  readonly public_url: string | null;
+  /**
+   * Permission Key
+   *
+   * Permission identifier; enforcement and assignment happen in services.
+   */
+  readonly permission_key: string;
+};
+
+/**
+ * ApplicationSessionPublic
+ */
+export type ApplicationSessionPublic = {
+  /**
+   * Expires At
+   */
+  expires_at: number;
+};
+
+/**
+ * ApplicationSessionRenew
+ */
+export type ApplicationSessionRenew = {
+  /**
+   * Session Token
+   */
+  session_token: string;
+};
+
+/**
+ * ApplicationUpdate
+ *
+ * Partial configuration update; slug and release state are server-managed.
+ *
+ * The service must validate the merged configuration before saving it.
+ */
+export type ApplicationUpdate = {
+  /**
+   * Name
+   */
+  name?: string | null;
+  /**
+   * Description
+   */
+  description?: string | null;
+  /**
+   * Category
+   */
+  category?: string | null;
+  /**
+   * Icon
+   */
+  icon?: string | null;
+  /**
+   * Is Enabled
+   */
+  is_enabled?: boolean | null;
+  /**
+   * Sort Order
+   */
+  sort_order?: number | null;
+  /**
+   * Url
+   */
+  url?: string | null;
+  /**
+   * Homepage
+   */
+  homepage?: string | null;
+  /**
+   * Embedded
+   */
+  embedded?: boolean | null;
+  /**
+   * Trusted Content
+   */
+  trusted_content?: boolean | null;
+  /**
+   * Frame Maximized
+   */
+  frame_maximized?: boolean | null;
+  /**
+   * Public Access
+   */
+  public_access?: boolean | null;
+  /**
+   * Entrypoint
+   */
+  entrypoint?: string | null;
+  /**
+   * Install Method
+   */
+  install_method?: 'external' | 'upload' | 'github_release' | null;
+  /**
+   * Repository
+   */
+  repository?: string | null;
+  /**
+   * Asset Pattern
+   */
+  asset_pattern?: string | null;
+  /**
+   * Strip Directory
+   */
+  strip_directory?: string | null;
+  /**
+   * Entry Pattern
+   */
+  entry_pattern?: string | null;
+  /**
+   * Check Interval
+   */
+  check_interval?: number | null;
+};
+
+/**
+ * ApplicationsPublic
+ */
+export type ApplicationsPublic = {
+  /**
+   * Data
+   */
+  data: Array<ApplicationPublic>;
+  /**
+   * Count
+   */
+  count: number;
+};
+
+/**
+ * Body_apps-upload_application
+ */
+export type Body_apps_upload_application = {
+  /**
+   * Archive
+   */
+  archive: Blob | File;
+};
+
+/**
  * Body_login-login_access_token
  */
 export type Body_login_login_access_token = {
@@ -349,6 +903,150 @@ export type NewPassword = {
 };
 
 /**
+ * NoteInput
+ *
+ * Editable note fields; plain text only, with creator-controlled visibility.
+ */
+export type NoteInput = {
+  /**
+   * Title
+   *
+   * Title, trimmed on save; whitespace-only titles are rejected
+   */
+  title: string;
+  /**
+   * Text
+   *
+   * Plain-text content; not interpreted as HTML
+   */
+  text?: string;
+  /**
+   * Tags
+   *
+   * Up to 20 tags, each at most 50 characters; trimmed, empty entries removed and duplicates collapsed
+   */
+  tags?: Array<string>;
+  /**
+   * Is Shared
+   *
+   * False: private to creator. True: readable by users with notes:read and editable with notes:write. Only creator may change visibility.
+   */
+  is_shared?: boolean;
+};
+
+/**
+ * NotePublic
+ */
+export type NotePublic = {
+  /**
+   * Title
+   *
+   * Title, trimmed on save; whitespace-only titles are rejected
+   */
+  title: string;
+  /**
+   * Text
+   *
+   * Plain-text content; not interpreted as HTML
+   */
+  text?: string;
+  /**
+   * Tags
+   *
+   * Up to 20 tags, each at most 50 characters; trimmed, empty entries removed and duplicates collapsed
+   */
+  tags?: Array<string>;
+  /**
+   * Is Shared
+   *
+   * False: private to creator. True: readable by users with notes:read and editable with notes:write. Only creator may change visibility.
+   */
+  is_shared?: boolean;
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Owner Id
+   *
+   * Immutable ID of the user who created the note
+   */
+  owner_id: string;
+  /**
+   * Revision
+   *
+   * Starts at 1 and increases with every successful update
+   */
+  revision: number;
+  /**
+   * Created At
+   *
+   * Creation timestamp in UTC
+   */
+  created_at: string;
+  /**
+   * Updated At
+   *
+   * Last successful modification timestamp in UTC
+   */
+  updated_at: string;
+};
+
+/**
+ * NoteUpdate
+ *
+ * Full replacement plus optimistic concurrency check.
+ */
+export type NoteUpdate = {
+  /**
+   * Title
+   *
+   * Title, trimmed on save; whitespace-only titles are rejected
+   */
+  title: string;
+  /**
+   * Text
+   *
+   * Plain-text content; not interpreted as HTML
+   */
+  text?: string;
+  /**
+   * Tags
+   *
+   * Up to 20 tags, each at most 50 characters; trimmed, empty entries removed and duplicates collapsed
+   */
+  tags?: Array<string>;
+  /**
+   * Is Shared
+   *
+   * False: private to creator. True: readable by users with notes:read and editable with notes:write. Only creator may change visibility.
+   */
+  is_shared?: boolean;
+  /**
+   * Revision
+   *
+   * Current revision returned by the read endpoint; stale values cause HTTP 409
+   */
+  revision: number;
+};
+
+/**
+ * NotesPublic
+ */
+export type NotesPublic = {
+  /**
+   * Data
+   */
+  data: Array<NotePublic>;
+  /**
+   * Count
+   *
+   * Total accessible matches before pagination
+   */
+  count: number;
+};
+
+/**
  * OwnApiKeyCreate
  *
  * Create a personal key; ownership is set by the authenticated user.
@@ -478,6 +1176,20 @@ export type PrivateUserCreate = {
    * Is Verified
    */
   is_verified?: boolean;
+};
+
+/**
+ * RevokeTask
+ */
+export type RevokeTask = {
+  /**
+   * Worker
+   */
+  worker?: string | null;
+  /**
+   * Task Id
+   */
+  task_id: string;
 };
 
 /**
@@ -896,6 +1608,292 @@ export type ValidationError = {
   ctx?: {
     [key: string]: unknown;
   };
+};
+
+/**
+ * WorkerPublic
+ */
+export type WorkerPublic = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * State
+   */
+  state: 'idle' | 'busy' | 'offline';
+  /**
+   * Started At
+   */
+  started_at: number;
+  /**
+   * Last Seen
+   */
+  last_seen: number;
+  /**
+   * Concurrency
+   */
+  concurrency: number;
+  /**
+   * Active Tasks
+   */
+  active_tasks: number;
+  /**
+   * Processed
+   */
+  processed: number;
+  /**
+   * Queues
+   */
+  queues: Array<string>;
+  /**
+   * Task Types
+   */
+  task_types: Array<string>;
+};
+
+/**
+ * WorkerTask
+ */
+export type WorkerTask = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * State
+   */
+  state: 'queued' | 'reserved' | 'scheduled' | 'active' | 'retrying' | 'succeeded' | 'failed' | 'cancelled' | 'unknown';
+  /**
+   * Worker Id
+   */
+  worker_id?: string | null;
+  /**
+   * Worker Name
+   */
+  worker_name?: string | null;
+  /**
+   * Eta
+   */
+  eta?: string | null;
+  /**
+   * Created At
+   */
+  created_at: number;
+  /**
+   * Updated At
+   */
+  updated_at: number;
+  /**
+   * Started At
+   */
+  started_at?: number | null;
+  /**
+   * Finished At
+   */
+  finished_at?: number | null;
+  /**
+   * Progress
+   */
+  progress?: number | null;
+  /**
+   * Attempt
+   */
+  attempt?: number;
+  /**
+   * Cancel Requested
+   */
+  cancel_requested?: boolean;
+};
+
+/**
+ * WorkerTasksPublic
+ */
+export type WorkerTasksPublic = {
+  /**
+   * Data
+   */
+  data: Array<WorkerTask>;
+  /**
+   * Count
+   */
+  count: number;
+  /**
+   * Retention Seconds
+   */
+  retention_seconds: number;
+};
+
+/**
+ * WorkersPublic
+ */
+export type WorkersPublic = {
+  /**
+   * Observed At
+   */
+  observed_at: number;
+  /**
+   * Workers
+   */
+  workers: Array<WorkerPublic>;
+  /**
+   * Events Url
+   */
+  events_url: string;
+  /**
+   * Retention Seconds
+   */
+  retention_seconds: number;
+};
+
+/**
+ * ApplicationPublic
+ */
+export type ApplicationPublicWritable = {
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Description
+   */
+  description?: string;
+  /**
+   * Category
+   */
+  category?: string;
+  /**
+   * Icon
+   *
+   * Frontend icon identifier
+   */
+  icon?: string;
+  /**
+   * Is Enabled
+   */
+  is_enabled?: boolean;
+  /**
+   * Sort Order
+   */
+  sort_order?: number;
+  /**
+   * Url
+   *
+   * External launch URL
+   */
+  url?: string;
+  /**
+   * Homepage
+   */
+  homepage?: string;
+  /**
+   * Embedded
+   */
+  embedded?: boolean;
+  /**
+   * Trusted Content
+   */
+  trusted_content?: boolean;
+  /**
+   * Frame Maximized
+   */
+  frame_maximized?: boolean;
+  /**
+   * Public Access
+   */
+  public_access?: boolean;
+  /**
+   * Entrypoint
+   */
+  entrypoint?: string;
+  /**
+   * Install Method
+   */
+  install_method: 'external' | 'upload' | 'github_release';
+  /**
+   * Repository
+   *
+   * GitHub owner/repository
+   */
+  repository?: string;
+  /**
+   * Asset Pattern
+   */
+  asset_pattern?: string;
+  /**
+   * Strip Directory
+   */
+  strip_directory?: string;
+  /**
+   * Entry Pattern
+   */
+  entry_pattern?: string;
+  /**
+   * Check Interval
+   */
+  check_interval?: number;
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Revision
+   */
+  revision: number;
+  /**
+   * Current Generation
+   */
+  current_generation?: string | null;
+  /**
+   * Previous Generation
+   */
+  previous_generation?: string | null;
+  /**
+   * Version
+   */
+  version?: string | null;
+  /**
+   * Backup Version
+   */
+  backup_version?: string | null;
+  /**
+   * Latest Version
+   */
+  latest_version?: string | null;
+  /**
+   * Last Check
+   */
+  last_check?: number | null;
+  /**
+   * Last Update
+   */
+  last_update?: number | null;
+  /**
+   * Error
+   */
+  error?: string | null;
+};
+
+/**
+ * ApplicationsPublic
+ */
+export type ApplicationsPublicWritable = {
+  /**
+   * Data
+   */
+  data: Array<ApplicationPublicWritable>;
+  /**
+   * Count
+   */
+  count: number;
 };
 
 export type loginLoginAccessTokenData = {
@@ -2130,6 +3128,227 @@ export type itemsUpdateItemResponses = {
 
 export type itemsUpdateItemResponse = itemsUpdateItemResponses[keyof itemsUpdateItemResponses];
 
+export type notesReadNotesData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Skip
+     *
+     * Number of matching notes to skip
+     */
+    skip?: number;
+    /**
+     * Limit
+     *
+     * Maximum number of notes returned
+     */
+    limit?: number;
+    /**
+     * Q
+     *
+     * Case-insensitive substring search in title, text and tags; whitespace is trimmed
+     */
+    q?: string;
+    /**
+     * Scope
+     *
+     * all: own private and all shared notes; private: own private notes; shared: all shared notes
+     */
+    scope?: 'all' | 'private' | 'shared';
+  };
+  url: '/api/v1/notes/';
+};
+
+export type notesReadNotesErrors = {
+  /**
+   * Authentication required or invalid credentials
+   */
+  401: ErrorResponse;
+  /**
+   * Missing Notes permission or operation restricted to the creator
+   */
+  403: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type notesReadNotesError = notesReadNotesErrors[keyof notesReadNotesErrors];
+
+export type notesReadNotesResponses = {
+  /**
+   * Successful Response
+   */
+  200: NotesPublic;
+};
+
+export type notesReadNotesResponse = notesReadNotesResponses[keyof notesReadNotesResponses];
+
+export type notesCreateNoteData = {
+  body: NoteInput;
+  path?: never;
+  query?: never;
+  url: '/api/v1/notes/';
+};
+
+export type notesCreateNoteErrors = {
+  /**
+   * Authentication required or invalid credentials
+   */
+  401: ErrorResponse;
+  /**
+   * Missing Notes permission or operation restricted to the creator
+   */
+  403: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type notesCreateNoteError = notesCreateNoteErrors[keyof notesCreateNoteErrors];
+
+export type notesCreateNoteResponses = {
+  /**
+   * Successful Response
+   */
+  201: NotePublic;
+};
+
+export type notesCreateNoteResponse = notesCreateNoteResponses[keyof notesCreateNoteResponses];
+
+export type notesDeleteNoteData = {
+  body?: never;
+  path: {
+    /**
+     * Note Id
+     */
+    note_id: string;
+  };
+  query?: never;
+  url: '/api/v1/notes/{note_id}';
+};
+
+export type notesDeleteNoteErrors = {
+  /**
+   * Authentication required or invalid credentials
+   */
+  401: ErrorResponse;
+  /**
+   * Missing Notes permission or operation restricted to the creator
+   */
+  403: ErrorResponse;
+  /**
+   * Note missing or private to another user
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type notesDeleteNoteError = notesDeleteNoteErrors[keyof notesDeleteNoteErrors];
+
+export type notesDeleteNoteResponses = {
+  /**
+   * Successful Response
+   */
+  200: Message;
+};
+
+export type notesDeleteNoteResponse = notesDeleteNoteResponses[keyof notesDeleteNoteResponses];
+
+export type notesReadNoteData = {
+  body?: never;
+  path: {
+    /**
+     * Note Id
+     */
+    note_id: string;
+  };
+  query?: never;
+  url: '/api/v1/notes/{note_id}';
+};
+
+export type notesReadNoteErrors = {
+  /**
+   * Authentication required or invalid credentials
+   */
+  401: ErrorResponse;
+  /**
+   * Missing Notes permission or operation restricted to the creator
+   */
+  403: ErrorResponse;
+  /**
+   * Note missing or private to another user
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type notesReadNoteError = notesReadNoteErrors[keyof notesReadNoteErrors];
+
+export type notesReadNoteResponses = {
+  /**
+   * Successful Response
+   */
+  200: NotePublic;
+};
+
+export type notesReadNoteResponse = notesReadNoteResponses[keyof notesReadNoteResponses];
+
+export type notesUpdateNoteData = {
+  body: NoteUpdate;
+  path: {
+    /**
+     * Note Id
+     */
+    note_id: string;
+  };
+  query?: never;
+  url: '/api/v1/notes/{note_id}';
+};
+
+export type notesUpdateNoteErrors = {
+  /**
+   * Authentication required or invalid credentials
+   */
+  401: ErrorResponse;
+  /**
+   * Missing Notes permission or operation restricted to the creator
+   */
+  403: ErrorResponse;
+  /**
+   * Note missing or private to another user
+   */
+  404: ErrorResponse;
+  /**
+   * Revision conflict; fetch the current note before retrying
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type notesUpdateNoteError = notesUpdateNoteErrors[keyof notesUpdateNoteErrors];
+
+export type notesUpdateNoteResponses = {
+  /**
+   * Successful Response
+   */
+  200: NotePublic;
+};
+
+export type notesUpdateNoteResponse = notesUpdateNoteResponses[keyof notesUpdateNoteResponses];
+
 export type logsReadLogsData = {
   body?: never;
   path?: never;
@@ -3181,6 +4400,723 @@ export type permissionsUpdatePermissionResponses = {
 };
 
 export type permissionsUpdatePermissionResponse = permissionsUpdatePermissionResponses[keyof permissionsUpdatePermissionResponses];
+
+export type appsReadApplicationsData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Skip
+     */
+    skip?: number;
+    /**
+     * Limit
+     */
+    limit?: number;
+  };
+  url: '/api/v1/apps/';
+};
+
+export type appsReadApplicationsErrors = {
+  /**
+   * Required permission missing
+   */
+  403: ErrorResponse;
+  /**
+   * Application or job not found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflicting record or active job
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+  /**
+   * Job persisted but broker publication failed
+   */
+  503: ErrorResponse;
+};
+
+export type appsReadApplicationsError = appsReadApplicationsErrors[keyof appsReadApplicationsErrors];
+
+export type appsReadApplicationsResponses = {
+  /**
+   * Successful Response
+   */
+  200: ApplicationsPublic;
+};
+
+export type appsReadApplicationsResponse = appsReadApplicationsResponses[keyof appsReadApplicationsResponses];
+
+export type appsCreateApplicationData = {
+  body: ApplicationCreate;
+  path?: never;
+  query?: never;
+  url: '/api/v1/apps/';
+};
+
+export type appsCreateApplicationErrors = {
+  /**
+   * Required permission missing
+   */
+  403: ErrorResponse;
+  /**
+   * Application or job not found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflicting record or active job
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+  /**
+   * Job persisted but broker publication failed
+   */
+  503: ErrorResponse;
+};
+
+export type appsCreateApplicationError = appsCreateApplicationErrors[keyof appsCreateApplicationErrors];
+
+export type appsCreateApplicationResponses = {
+  /**
+   * Successful Response
+   */
+  201: ApplicationPublic;
+};
+
+export type appsCreateApplicationResponse = appsCreateApplicationResponses[keyof appsCreateApplicationResponses];
+
+export type appsReadMenuData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Skip
+     */
+    skip?: number;
+    /**
+     * Limit
+     */
+    limit?: number;
+  };
+  url: '/api/v1/apps/menu';
+};
+
+export type appsReadMenuErrors = {
+  /**
+   * Required permission missing
+   */
+  403: ErrorResponse;
+  /**
+   * Application or job not found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflicting record or active job
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+  /**
+   * Job persisted but broker publication failed
+   */
+  503: ErrorResponse;
+};
+
+export type appsReadMenuError = appsReadMenuErrors[keyof appsReadMenuErrors];
+
+export type appsReadMenuResponses = {
+  /**
+   * Successful Response
+   */
+  200: ApplicationMenu;
+};
+
+export type appsReadMenuResponse = appsReadMenuResponses[keyof appsReadMenuResponses];
+
+export type appsLaunchApplicationData = {
+  body?: never;
+  path: {
+    /**
+     * App Id
+     */
+    app_id: string;
+  };
+  query?: never;
+  url: '/api/v1/apps/{app_id}/launch';
+};
+
+export type appsLaunchApplicationErrors = {
+  /**
+   * Required permission missing
+   */
+  403: ErrorResponse;
+  /**
+   * Application or job not found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflicting record or active job
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+  /**
+   * Job persisted but broker publication failed
+   */
+  503: ErrorResponse;
+};
+
+export type appsLaunchApplicationError = appsLaunchApplicationErrors[keyof appsLaunchApplicationErrors];
+
+export type appsLaunchApplicationResponses = {
+  /**
+   * Successful Response
+   */
+  200: ApplicationLaunch;
+};
+
+export type appsLaunchApplicationResponse = appsLaunchApplicationResponses[keyof appsLaunchApplicationResponses];
+
+export type appsRenewApplicationSessionData = {
+  body: ApplicationSessionRenew;
+  path: {
+    /**
+     * App Id
+     */
+    app_id: string;
+  };
+  query?: never;
+  url: '/api/v1/apps/{app_id}/session/renew';
+};
+
+export type appsRenewApplicationSessionErrors = {
+  /**
+   * Required permission missing
+   */
+  403: ErrorResponse;
+  /**
+   * Application or job not found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflicting record or active job
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+  /**
+   * Job persisted but broker publication failed
+   */
+  503: ErrorResponse;
+};
+
+export type appsRenewApplicationSessionError = appsRenewApplicationSessionErrors[keyof appsRenewApplicationSessionErrors];
+
+export type appsRenewApplicationSessionResponses = {
+  /**
+   * Successful Response
+   */
+  200: ApplicationSessionPublic;
+};
+
+export type appsRenewApplicationSessionResponse = appsRenewApplicationSessionResponses[keyof appsRenewApplicationSessionResponses];
+
+export type appsDeleteApplicationData = {
+  body?: never;
+  path: {
+    /**
+     * App Id
+     */
+    app_id: string;
+  };
+  query?: never;
+  url: '/api/v1/apps/{app_id}';
+};
+
+export type appsDeleteApplicationErrors = {
+  /**
+   * Required permission missing
+   */
+  403: ErrorResponse;
+  /**
+   * Application or job not found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflicting record or active job
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+  /**
+   * Job persisted but broker publication failed
+   */
+  503: ErrorResponse;
+};
+
+export type appsDeleteApplicationError = appsDeleteApplicationErrors[keyof appsDeleteApplicationErrors];
+
+export type appsDeleteApplicationResponses = {
+  /**
+   * Successful Response
+   */
+  200: Message;
+};
+
+export type appsDeleteApplicationResponse = appsDeleteApplicationResponses[keyof appsDeleteApplicationResponses];
+
+export type appsUpdateApplicationData = {
+  body: ApplicationUpdate;
+  path: {
+    /**
+     * App Id
+     */
+    app_id: string;
+  };
+  query?: never;
+  url: '/api/v1/apps/{app_id}';
+};
+
+export type appsUpdateApplicationErrors = {
+  /**
+   * Required permission missing
+   */
+  403: ErrorResponse;
+  /**
+   * Application or job not found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflicting record or active job
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+  /**
+   * Job persisted but broker publication failed
+   */
+  503: ErrorResponse;
+};
+
+export type appsUpdateApplicationError = appsUpdateApplicationErrors[keyof appsUpdateApplicationErrors];
+
+export type appsUpdateApplicationResponses = {
+  /**
+   * Successful Response
+   */
+  200: ApplicationPublic;
+};
+
+export type appsUpdateApplicationResponse = appsUpdateApplicationResponses[keyof appsUpdateApplicationResponses];
+
+export type appsReadJobsData = {
+  body?: never;
+  path: {
+    /**
+     * App Id
+     */
+    app_id: string;
+  };
+  query?: {
+    /**
+     * Skip
+     */
+    skip?: number;
+    /**
+     * Limit
+     */
+    limit?: number;
+  };
+  url: '/api/v1/apps/{app_id}/jobs';
+};
+
+export type appsReadJobsErrors = {
+  /**
+   * Required permission missing
+   */
+  403: ErrorResponse;
+  /**
+   * Application or job not found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflicting record or active job
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+  /**
+   * Job persisted but broker publication failed
+   */
+  503: ErrorResponse;
+};
+
+export type appsReadJobsError = appsReadJobsErrors[keyof appsReadJobsErrors];
+
+export type appsReadJobsResponses = {
+  /**
+   * Successful Response
+   */
+  200: ApplicationJobsPublic;
+};
+
+export type appsReadJobsResponse = appsReadJobsResponses[keyof appsReadJobsResponses];
+
+export type appsCreateJobData = {
+  body: ApplicationJobCreate;
+  path: {
+    /**
+     * App Id
+     */
+    app_id: string;
+  };
+  query?: never;
+  url: '/api/v1/apps/{app_id}/jobs';
+};
+
+export type appsCreateJobErrors = {
+  /**
+   * Required permission missing
+   */
+  403: ErrorResponse;
+  /**
+   * Application or job not found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflicting record or active job
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+  /**
+   * Job persisted but broker publication failed
+   */
+  503: ErrorResponse;
+};
+
+export type appsCreateJobError = appsCreateJobErrors[keyof appsCreateJobErrors];
+
+export type appsCreateJobResponses = {
+  /**
+   * Successful Response
+   */
+  202: ApplicationJobPublic;
+};
+
+export type appsCreateJobResponse = appsCreateJobResponses[keyof appsCreateJobResponses];
+
+export type appsUploadApplicationData = {
+  body: Body_apps_upload_application;
+  path: {
+    /**
+     * App Id
+     */
+    app_id: string;
+  };
+  query?: never;
+  url: '/api/v1/apps/{app_id}/upload';
+};
+
+export type appsUploadApplicationErrors = {
+  /**
+   * Required permission missing
+   */
+  403: ErrorResponse;
+  /**
+   * Application or job not found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflicting record or active job
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+  /**
+   * Job persisted but broker publication failed
+   */
+  503: ErrorResponse;
+};
+
+export type appsUploadApplicationError = appsUploadApplicationErrors[keyof appsUploadApplicationErrors];
+
+export type appsUploadApplicationResponses = {
+  /**
+   * Successful Response
+   */
+  202: ApplicationJobPublic;
+};
+
+export type appsUploadApplicationResponse = appsUploadApplicationResponses[keyof appsUploadApplicationResponses];
+
+export type appsReadJobData = {
+  body?: never;
+  path: {
+    /**
+     * App Id
+     */
+    app_id: string;
+    /**
+     * Job Id
+     */
+    job_id: string;
+  };
+  query?: never;
+  url: '/api/v1/apps/{app_id}/jobs/{job_id}';
+};
+
+export type appsReadJobErrors = {
+  /**
+   * Required permission missing
+   */
+  403: ErrorResponse;
+  /**
+   * Application or job not found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflicting record or active job
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+  /**
+   * Job persisted but broker publication failed
+   */
+  503: ErrorResponse;
+};
+
+export type appsReadJobError = appsReadJobErrors[keyof appsReadJobErrors];
+
+export type appsReadJobResponses = {
+  /**
+   * Successful Response
+   */
+  200: ApplicationJobPublic;
+};
+
+export type appsReadJobResponse = appsReadJobResponses[keyof appsReadJobResponses];
+
+export type appsDispatchJobData = {
+  body?: never;
+  path: {
+    /**
+     * App Id
+     */
+    app_id: string;
+    /**
+     * Job Id
+     */
+    job_id: string;
+  };
+  query?: never;
+  url: '/api/v1/apps/{app_id}/jobs/{job_id}/dispatch';
+};
+
+export type appsDispatchJobErrors = {
+  /**
+   * Required permission missing
+   */
+  403: ErrorResponse;
+  /**
+   * Application or job not found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflicting record or active job
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+  /**
+   * Job persisted but broker publication failed
+   */
+  503: ErrorResponse;
+};
+
+export type appsDispatchJobError = appsDispatchJobErrors[keyof appsDispatchJobErrors];
+
+export type appsDispatchJobResponses = {
+  /**
+   * Successful Response
+   */
+  202: ApplicationJobPublic;
+};
+
+export type appsDispatchJobResponse = appsDispatchJobResponses[keyof appsDispatchJobResponses];
+
+export type workersReadWorkersData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/workers/';
+};
+
+export type workersReadWorkersErrors = {
+  /**
+   * Superuser required
+   */
+  403: ErrorResponse;
+  /**
+   * Worker monitoring unavailable
+   */
+  503: ErrorResponse;
+};
+
+export type workersReadWorkersError = workersReadWorkersErrors[keyof workersReadWorkersErrors];
+
+export type workersReadWorkersResponses = {
+  /**
+   * Successful Response
+   */
+  200: WorkersPublic;
+};
+
+export type workersReadWorkersResponse = workersReadWorkersResponses[keyof workersReadWorkersResponses];
+
+export type workersReadTasksData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Skip
+     */
+    skip?: number;
+    /**
+     * Limit
+     */
+    limit?: number;
+    /**
+     * State
+     */
+    state?: 'queued' | 'reserved' | 'scheduled' | 'active' | 'retrying' | 'succeeded' | 'failed' | 'cancelled' | 'unknown' | null;
+  };
+  url: '/api/v1/workers/tasks';
+};
+
+export type workersReadTasksErrors = {
+  /**
+   * Superuser required
+   */
+  403: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+  /**
+   * Worker monitoring unavailable
+   */
+  503: ErrorResponse;
+};
+
+export type workersReadTasksError = workersReadTasksErrors[keyof workersReadTasksErrors];
+
+export type workersReadTasksResponses = {
+  /**
+   * Successful Response
+   */
+  200: WorkerTasksPublic;
+};
+
+export type workersReadTasksResponse = workersReadTasksResponses[keyof workersReadTasksResponses];
+
+export type workersRevokeTaskData = {
+  body: RevokeTask;
+  path?: never;
+  query?: never;
+  url: '/api/v1/workers/revoke';
+};
+
+export type workersRevokeTaskErrors = {
+  /**
+   * Superuser required
+   */
+  403: ErrorResponse;
+  /**
+   * Task record missing or expired
+   */
+  404: ErrorResponse;
+  /**
+   * Finished task or unsupported cancellation
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+  /**
+   * Worker monitoring unavailable
+   */
+  503: ErrorResponse;
+};
+
+export type workersRevokeTaskError = workersRevokeTaskErrors[keyof workersRevokeTaskErrors];
+
+export type workersRevokeTaskResponses = {
+  /**
+   * Successful Response
+   */
+  200: Message;
+};
+
+export type workersRevokeTaskResponse = workersRevokeTaskResponses[keyof workersRevokeTaskResponses];
+
+export type workersWorkerEventsData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/workers/events';
+};
+
+export type workersWorkerEventsErrors = {
+  /**
+   * Superuser required
+   */
+  403: ErrorResponse;
+  /**
+   * Worker monitoring unavailable
+   */
+  503: ErrorResponse;
+};
+
+export type workersWorkerEventsError = workersWorkerEventsErrors[keyof workersWorkerEventsErrors];
+
+export type workersWorkerEventsResponses = {
+  /**
+   * Successful Response
+   */
+  200: string;
+};
+
+export type workersWorkerEventsResponse = workersWorkerEventsResponses[keyof workersWorkerEventsResponses];
 
 export type privateCreateUserData = {
   body: PrivateUserCreate;

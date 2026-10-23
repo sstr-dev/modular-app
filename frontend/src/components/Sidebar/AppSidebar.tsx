@@ -1,10 +1,12 @@
 import {
+  AppWindow,
   BookOpen,
   Briefcase,
   Home,
   KeyRound,
   PanelsTopLeft,
   ScrollText,
+  Server,
   Shield,
   ShieldCheck,
   Users,
@@ -18,6 +20,7 @@ import {
   SidebarFooter,
   SidebarHeader,
 } from "@/components/ui/sidebar"
+import useAppsMenu from "@/hooks/useAppsMenu"
 import useAuth from "@/hooks/useAuth"
 import { type Item, Main } from "./Main"
 import { User } from "./User"
@@ -30,6 +33,7 @@ const baseItems: Item[] = [
 
 export function AppSidebar() {
   const { user: currentUser, can } = useAuth()
+  const appMenu = useAppsMenu()
 
   const adminItems: NonNullable<Item["items"]> = []
   if (currentUser?.is_superuser) {
@@ -56,19 +60,36 @@ export function AppSidebar() {
       },
     )
   }
+  if (can("apps:read") && can("apps:manage"))
+    adminItems.push({ icon: AppWindow, title: "Apps", path: "/apps" })
   if (can("audit:read"))
     adminItems.push({ icon: ScrollText, title: "Logs", path: "/logs" })
   if (can("api_keys:manage"))
     adminItems.push({ icon: KeyRound, title: "API Keys", path: "/keys" })
   if (currentUser?.is_superuser) {
     adminItems.push(
+      { icon: Server, title: "Workers", path: "/workers" },
       { icon: BookOpen, title: "API Docs", path: "/api-docs" },
       { icon: PanelsTopLeft, title: "UI Components", path: "/ui-components" },
     )
   }
-  const items: Item[] = adminItems.length
-    ? [...baseItems, { icon: Users, title: "Admin", items: adminItems }]
-    : baseItems
+  const items: Item[] = [...baseItems]
+  if (can("notes:read"))
+    items.push({ icon: BookOpen, title: "Notes", path: "/notes" })
+  if (can("apps:read"))
+    items.push({
+      icon: AppWindow,
+      title: "Apps",
+      path: "/applications",
+      items: appMenu.data?.map((app) => ({
+        icon: AppWindow,
+        title: app.name,
+        path: "/applications",
+        search: { app: app.id },
+      })),
+    })
+  if (adminItems.length)
+    items.push({ icon: Users, title: "Admin", items: adminItems })
 
   return (
     <Sidebar collapsible="icon">

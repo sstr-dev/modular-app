@@ -35,7 +35,7 @@ function Iframe({
 				width="100%"
 				height={height}
 				loading={loading}
-				className={cn("block rounded-md border border-input", className)}
+				className={cn("block rounded-md", className)}
 				{...props}
 				src={src}
 				srcDoc={srcDoc}

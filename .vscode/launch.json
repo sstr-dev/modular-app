@@ -18,6 +18,18 @@
       "subProcess": true
     },
     {
+      "name": "Backend: Celery Worker (.env)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "app.workers.main",
+      "cwd": "${workspaceFolder}/backend",
+      "envFile": "${workspaceFolder}/.env",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "subProcess": true
+    },
+    {
       "type": "chrome",
       "request": "launch",
       "name": "Frontend: Chrome",
@@ -158,6 +170,15 @@
       "name": "Full stack: Backend + Frontend",
       "configurations": [
         "Backend: FastAPI",
+        "Frontend: Chrome"
+      ],
+      "stopAll": true
+    },
+    {
+      "name": "Full stack: Backend + Worker + Frontend",
+      "configurations": [
+        "Backend: FastAPI",
+        "Backend: Celery Worker (.env)",
         "Frontend: Chrome"
       ],
       "stopAll": true

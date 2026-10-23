@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 
 import type { ApiKeysPublic } from "@/client"
 import { client } from "@/client/client.gen"
@@ -18,8 +18,7 @@ const tabsConfig = [
   { value: "my-profile", title: "My profile", component: UserInformation },
   { value: "password", title: "Password", component: ChangePassword },
 
-  //<TabsTrigger value="api-keys">API Keys</TabsTrigger>
-  { value: "api-keys", title: "API keys", component: AddApiKey },
+  { value: "api-keys", title: "API keys", component: null },
   { value: "danger-zone", title: "Danger zone", component: DeleteAccount },
 ]
 
@@ -41,14 +40,20 @@ export const Route = createFileRoute("/_layout/settings")({
 })
 
 function UserSettings() {
-  const { user: currentUser } = useAuth()
+  const { user: currentUser, can } = useAuth()
+  const canReadKeys = can("user_api_keys:read_own")
+  const canCreateKeys = can("user_api_keys:create_own")
+  const canDeleteKeys = can("user_api_keys:delete_own")
+  const canManageKeys =
+    !currentUser?.is_service_account &&
+    (canReadKeys || canCreateKeys || canDeleteKeys)
   const { tab = "my-profile" } = Route.useSearch()
   const navigate = Route.useNavigate()
   const [page, setPage] = useState(0)
   const pageSize = 20
   const keys = useQuery({
     queryKey: ["own_api_keys", currentUser?.id, page],
-    enabled: !!currentUser && tab === "api-keys",
+    enabled: canManageKeys && canReadKeys && tab === "api-keys",
     queryFn: async () => {
       const { data } = await client.get<{ 200: ApiKeysPublic }, unknown, true>({
         url: "/api/v1/users/me/api-keys/",
@@ -59,11 +64,24 @@ function UserSettings() {
       return data
     },
   })
-  // can we remove filter for superusers?
-  //const finalTabs = currentUser?.is_superuser
-  //	? tabsConfig.slice(0, 3)
-  //	: tabsConfig;
-  const finalTabs = tabsConfig
+  const finalTabs = tabsConfig.filter((entry) =>
+    entry.value === "api-keys"
+      ? canManageKeys
+      : entry.value === "danger-zone"
+        ? !currentUser?.is_superuser
+        : true,
+  )
+  const activeTab = finalTabs.some((entry) => entry.value === tab)
+    ? tab
+    : "my-profile"
+  useEffect(() => {
+    if (currentUser && tab !== activeTab) {
+      void navigate({
+        search: (previous) => ({ ...previous, tab: activeTab }),
+        replace: true,
+      })
+    }
+  }, [currentUser, tab, activeTab, navigate])
 
   if (!currentUser) {
     return null
@@ -81,7 +99,7 @@ function UserSettings() {
       </div>
 
       <Tabs
-        value={tab}
+        value={activeTab}
         onValueChange={(value) => {
           void navigate({ search: (previous) => ({ ...previous, tab: value }) })
         }}
@@ -93,69 +111,81 @@ function UserSettings() {
             </TabsTrigger>
           ))}
         </TabsList>
-        {finalTabs.map((tab) => (
-          <TabsContent key={tab.value} value={tab.value}>
-            <tab.component />
-          </TabsContent>
-        ))}
-        <TabsContent value="api-keys" className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-xl font-semibold">My API Keys</h2>
-              <p className="text-sm text-muted-foreground">
-                Manage personal keys for integrations using your account.
-              </p>
-            </div>
-            <AddApiKey own />
-          </div>
-          {keys.isPending ? (
-            <p role="status">Loading API keys…</p>
-          ) : keys.isError ? (
-            <div role="alert" className="space-y-3">
-              <p>Unable to load your API keys.</p>
-              <Button
-                variant="outline"
-                disabled={keys.isFetching}
-                onClick={() => keys.refetch()}
-              >
-                Retry
-              </Button>
-            </div>
-          ) : (
-            <>
-              <DataTable
-                columns={ownColumns}
-                data={keys.data.data}
-                manualPagination
-                emptyMessage="No personal API keys found."
-              />
-              <div className="flex flex-wrap items-center justify-between gap-3">
+        {finalTabs
+          .filter((tab) => tab.component)
+          .map((tab) => (
+            <TabsContent key={tab.value} value={tab.value}>
+              {tab.component && <tab.component />}
+            </TabsContent>
+          ))}
+        {canManageKeys && (
+          <TabsContent value="api-keys" className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-semibold">My API Keys</h2>
                 <p className="text-sm text-muted-foreground">
-                  {keys.data.count} keys · Page {page + 1}
+                  Manage personal keys for integrations using your account.
                 </p>
-                <div className="flex gap-2">
-                  <Button
-                    variant="outline"
-                    disabled={page === 0 || keys.isFetching}
-                    onClick={() => setPage(page - 1)}
-                  >
-                    Previous
-                  </Button>
-                  <Button
-                    variant="outline"
-                    disabled={
-                      (page + 1) * pageSize >= keys.data.count ||
-                      keys.isFetching
-                    }
-                    onClick={() => setPage(page + 1)}
-                  >
-                    Next
-                  </Button>
-                </div>
               </div>
-            </>
-          )}
-        </TabsContent>
+              {canCreateKeys && <AddApiKey own />}
+            </div>
+            {!canReadKeys ? (
+              <p className="text-sm text-muted-foreground">
+                You do not have permission to view existing keys.
+              </p>
+            ) : keys.isPending ? (
+              <p role="status">Loading API keys…</p>
+            ) : keys.isError ? (
+              <div role="alert" className="space-y-3">
+                <p>Unable to load your API keys.</p>
+                <Button
+                  variant="outline"
+                  disabled={keys.isFetching}
+                  onClick={() => keys.refetch()}
+                >
+                  Retry
+                </Button>
+              </div>
+            ) : (
+              <>
+                <DataTable
+                  columns={
+                    canDeleteKeys
+                      ? ownColumns
+                      : ownColumns.filter((column) => column.id !== "actions")
+                  }
+                  data={keys.data.data}
+                  manualPagination
+                  emptyMessage="No personal API keys found."
+                />
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-sm text-muted-foreground">
+                    {keys.data.count} keys · Page {page + 1}
+                  </p>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="outline"
+                      disabled={page === 0 || keys.isFetching}
+                      onClick={() => setPage(page - 1)}
+                    >
+                      Previous
+                    </Button>
+                    <Button
+                      variant="outline"
+                      disabled={
+                        (page + 1) * pageSize >= keys.data.count ||
+                        keys.isFetching
+                      }
+                      onClick={() => setPage(page + 1)}
+                    >
+                      Next
+                    </Button>
+                  </div>
+                </div>
+              </>
+            )}
+          </TabsContent>
+        )}
       </Tabs>
     </div>
   )
