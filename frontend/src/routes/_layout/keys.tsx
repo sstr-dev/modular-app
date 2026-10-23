@@ -1,7 +1,6 @@
 import { useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute, redirect } from "@tanstack/react-router"
 import { Suspense, useState } from "react"
-
 import {
   type ApiKeyPublic,
   ApiKeysService,
@@ -20,12 +19,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { hasPermission } from "@/hooks/useAuth"
 
 export const Route = createFileRoute("/_layout/keys")({
+  staticData: { breadcrumb: "API Keys" },
   component: ApiKeys,
   beforeLoad: async () => {
     const { data: user } = await UsersService.readUserMe()
-    if (!user.is_superuser) throw redirect({ to: "/" })
+    if (!hasPermission(user, "api_keys:manage")) throw redirect({ to: "/" })
   },
   head: () => ({
     meta: [
@@ -152,11 +153,13 @@ function ApiKeysTable() {
 
 function ApiKeys() {
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">API Keys</h1>
-          <p className="text-muted-foreground">
+          <h1 data-page-title className="text-xl font-semibold tracking-tight">
+            API Keys
+          </h1>
+          <p data-page-description className="text-sm text-muted-foreground">
             Manage access for integrations and service accounts
           </p>
         </div>

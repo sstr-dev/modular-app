@@ -5,9 +5,7 @@ from typing import Any
 from sqlmodel import col, func, or_, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from app.modules.audit.exceptions import DomainError
 from app.modules.audit.models import AuditLog
-from app.modules.users import models as users_models
 
 _SENSITIVE_TOKEN = re.compile(
     "(password|secret|community|pre-shared-key|preshared-key|key)(\\s+)\\S+",
@@ -43,7 +41,6 @@ async def write_audit_log(
 async def handle_read_logs(
     *,
     session: AsyncSession,
-    current_user: users_models.User,
     skip: int,
     limit: int,
     search: str,
@@ -52,14 +49,12 @@ async def handle_read_logs(
     from_date: datetime | None,
     to_date: datetime | None,
 ) -> Any:
-    """List audit logs, newest first. Requires an active superuser.
+    """List audit logs, newest first. Requires audit:read or an active superuser, enforced by the router.
 
     Filter by username or message text, exact action or severity, and inclusive
     date bounds. Returns a paginated list and the total number of matching logs.
     Timestamps are displayed in the application's configured time zone.
     """
-    if not current_user.is_superuser:
-        raise DomainError(status_code=403, detail="Not enough privileges")
     query = select(AuditLog)
     if search:
         query = query.where(

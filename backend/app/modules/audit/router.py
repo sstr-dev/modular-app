@@ -1,22 +1,27 @@
 from datetime import datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 
+from app.core.dependencies import SessionDep
 from app.core.exceptions import DomainError
 from app.core.schemas import ErrorResponse
 from app.modules.audit import service
 from app.modules.audit.schemas import LogsPublic
-from app.modules.auth.dependencies import CurrentUser, SessionDep
+from app.modules.rbac.dependencies import require_permission
 
-router = APIRouter(prefix="/logs", tags=["logs"])
+router = APIRouter(
+    prefix="/logs",
+    tags=["logs"],
+    dependencies=[Depends(require_permission("audit:read"))],
+)
 
 
 @router.get(
     "/",
     response_model=LogsPublic,
     summary="Read logs",
-    description="List audit logs, newest first. Requires an active superuser.\n\nFilter by username or message text, exact action or severity, and inclusive\ndate bounds. Returns a paginated list and the total number of matching logs.\nTimestamps are displayed in the application's configured time zone.",
+    description="List audit logs, newest first. Requires audit:read or an active superuser.\n\nFilter by username or message text, exact action or severity, and inclusive\ndate bounds. Returns a paginated list and the total number of matching logs.\nTimestamps are displayed in the application's configured time zone.",
     responses={
         400: {"model": ErrorResponse, "description": "Invalid operation"},
         401: {"model": ErrorResponse, "description": "Authentication required"},
@@ -28,7 +33,6 @@ router = APIRouter(prefix="/logs", tags=["logs"])
 )
 async def read_logs(
     session: SessionDep,
-    current_user: CurrentUser,
     skip: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=200)] = 100,
     search: str = "",
@@ -37,7 +41,7 @@ async def read_logs(
     from_date: datetime | None = None,
     to_date: datetime | None = None,
 ) -> Any:
-    """List audit logs, newest first. Requires an active superuser.
+    """List audit logs, newest first. Requires audit:read or an active superuser.
 
     Filter by username or message text, exact action or severity, and inclusive
     date bounds. Returns a paginated list and the total number of matching logs.
@@ -46,7 +50,6 @@ async def read_logs(
     try:
         return await service.handle_read_logs(
             session=session,
-            current_user=current_user,
             skip=skip,
             limit=limit,
             search=search,

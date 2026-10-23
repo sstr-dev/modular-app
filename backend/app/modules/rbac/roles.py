@@ -2,10 +2,11 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
+from app.core.dependencies import SessionDep
 from app.core.exceptions import DomainError
 from app.core.schemas import ErrorResponse, Message
-from app.modules.auth.dependencies import SessionDep, get_current_active_superuser
 from app.modules.rbac import service
+from app.modules.rbac.dependencies import require_permission
 from app.modules.rbac.schemas import (
     PermissionsPublic,
     RoleCreate,
@@ -18,7 +19,7 @@ from app.modules.rbac.schemas import (
 router = APIRouter(
     prefix="/roles",
     tags=["roles"],
-    dependencies=[Depends(get_current_active_superuser)],
+    dependencies=[Depends(require_permission("admin:rbac_manage"))],
 )
 
 
@@ -26,7 +27,7 @@ router = APIRouter(
     "/{role_id}/permissions",
     response_model=PermissionsPublic,
     summary="Read role permissions",
-    description="Read all permissions assigned to a role. Requires an active superuser.",
+    description="Read all permissions assigned to a role. Requires admin:rbac_manage or an active superuser.",
     responses={
         401: {"model": ErrorResponse, "description": "Authentication required"},
         403: {"model": ErrorResponse, "description": "Access denied"},
@@ -49,7 +50,7 @@ async def read_role_permissions(session: SessionDep, role_id: int) -> Any:
     description=(
         "Replace all permission assignments for a role, including system roles. "
         "An empty selection clears assignments. Unknown permission IDs are rejected "
-        "without changing existing assignments. Requires an active superuser."
+        "without changing existing assignments. Requires admin:rbac_manage or an active superuser."
     ),
     responses={
         401: {"model": ErrorResponse, "description": "Authentication required"},
@@ -73,7 +74,7 @@ async def update_role_permissions(
     "/",
     response_model=RolesPublic,
     summary="Read roles",
-    description="List roles ordered by ID, including the total count before pagination.\n\nRequires an active superuser.",
+    description="List roles ordered by ID, including the total count before pagination.\n\nRequires admin:rbac_manage or an active superuser.",
     responses={
         400: {"model": ErrorResponse, "description": "Invalid operation"},
         401: {"model": ErrorResponse, "description": "Authentication required"},
@@ -92,7 +93,7 @@ async def read_roles(
 ) -> Any:
     """List roles ordered by ID, including the total count before pagination.
 
-    Requires an active superuser.
+    Requires admin:rbac_manage or an active superuser.
     """
     try:
         return await service.handle_read_roles(session=session, skip=skip, limit=limit)
@@ -105,7 +106,7 @@ async def read_roles(
     response_model=RolePublic,
     status_code=201,
     summary="Create role",
-    description="Create a role. Requires an active superuser.\n\nDuplicate keys return 409. New records are not system records.\nSupplying is_system or unknown fields returns 422.",
+    description="Create a role. Requires admin:rbac_manage or an active superuser.\n\nDuplicate keys return 409. New records are not system records.\nSupplying is_system or unknown fields returns 422.",
     responses={
         400: {"model": ErrorResponse, "description": "Invalid operation"},
         401: {"model": ErrorResponse, "description": "Authentication required"},
@@ -116,7 +117,7 @@ async def read_roles(
     },
 )
 async def create_role(session: SessionDep, body: RoleCreate) -> Any:
-    """Create a role. Requires an active superuser.
+    """Create a role. Requires admin:rbac_manage or an active superuser.
 
     Duplicate keys return 409. New records are not system records.
     Supplying is_system or unknown fields returns 422.
@@ -131,7 +132,7 @@ async def create_role(session: SessionDep, body: RoleCreate) -> Any:
     "/{role_id}",
     response_model=RolePublic,
     summary="Read role",
-    description="Retrieve a role by ID. Requires an active superuser.\n\nReturns 404 if the role does not exist.",
+    description="Retrieve a role by ID. Requires admin:rbac_manage or an active superuser.\n\nReturns 404 if the role does not exist.",
     responses={
         400: {"model": ErrorResponse, "description": "Invalid operation"},
         401: {"model": ErrorResponse, "description": "Authentication required"},
@@ -142,7 +143,7 @@ async def create_role(session: SessionDep, body: RoleCreate) -> Any:
     },
 )
 async def read_role(session: SessionDep, role_id: int) -> Any:
-    """Retrieve a role by ID. Requires an active superuser.
+    """Retrieve a role by ID. Requires admin:rbac_manage or an active superuser.
 
     Returns 404 if the role does not exist.
     """
@@ -156,7 +157,7 @@ async def read_role(session: SessionDep, role_id: int) -> Any:
     "/{role_id}",
     response_model=RolePublic,
     summary="Update role",
-    description="Partially update a role. Requires an active superuser.\n\nOmitted fields remain unchanged. Description may be cleared with null.\nKey and name cannot be null. Supplying is_system or unknown fields returns 422.\nReturns 404 for an unknown ID or 409 for a duplicate key.",
+    description="Partially update a role. Requires admin:rbac_manage or an active superuser.\n\nOmitted fields remain unchanged. Description may be cleared with null.\nKey and name cannot be null. Supplying is_system or unknown fields returns 422.\nReturns 404 for an unknown ID or 409 for a duplicate key.",
     responses={
         400: {"model": ErrorResponse, "description": "Invalid operation"},
         401: {"model": ErrorResponse, "description": "Authentication required"},
@@ -167,7 +168,7 @@ async def read_role(session: SessionDep, role_id: int) -> Any:
     },
 )
 async def update_role(session: SessionDep, role_id: int, body: RoleUpdate) -> Any:
-    """Partially update a role. Requires an active superuser.
+    """Partially update a role. Requires admin:rbac_manage or an active superuser.
 
     Omitted fields remain unchanged. Description may be cleared with null.
     Key and name cannot be null. Supplying is_system or unknown fields returns 422.
@@ -185,7 +186,7 @@ async def update_role(session: SessionDep, role_id: int, body: RoleUpdate) -> An
     "/{role_id}",
     response_model=Message,
     summary="Delete role",
-    description="Delete a role and its assignments. Requires an active superuser.\n\nRelated users and permissions are preserved. Returns 404 for an unknown ID.",
+    description="Delete a role and its assignments. Requires admin:rbac_manage or an active superuser.\n\nRelated users and permissions are preserved. Returns 404 for an unknown ID.",
     responses={
         400: {"model": ErrorResponse, "description": "Invalid operation"},
         401: {"model": ErrorResponse, "description": "Authentication required"},
@@ -196,7 +197,7 @@ async def update_role(session: SessionDep, role_id: int, body: RoleUpdate) -> An
     },
 )
 async def delete_role(session: SessionDep, role_id: int) -> Any:
-    """Delete a role and its assignments. Requires an active superuser.
+    """Delete a role and its assignments. Requires admin:rbac_manage or an active superuser.
 
     Related users and permissions are preserved. Returns 404 for an unknown ID.
     """

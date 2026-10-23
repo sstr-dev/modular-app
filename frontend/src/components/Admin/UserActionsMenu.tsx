@@ -76,6 +76,7 @@ export const UserActionsMenu = ({ user }: UserActionsMenuProps) => {
         throwOnError: true,
       }),
     onSuccess: async () => {
+      void queryClient.invalidateQueries({ queryKey: ["currentUser"] })
       setRolesOpen(false)
       showSuccessToast("User roles updated successfully")
       await queryClient.invalidateQueries({ queryKey: ["users"] })
@@ -143,6 +144,7 @@ export const UserActionsMenu = ({ user }: UserActionsMenuProps) => {
         throwOnError: true,
       }),
     onSuccess: ({ data }) => {
+      void queryClient.invalidateQueries({ queryKey: ["currentUser"] })
       queryClient.setQueryData(["users", user.id, "direct_permissions"], data)
       setPermissionDraft(null)
       setPermissionsOpen(false)

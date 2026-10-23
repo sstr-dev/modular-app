@@ -93,6 +93,14 @@ class UserPublic(UserBase):
         return handler(value)
 
 
+class UserMePublic(UserPublic):
+    """Current user with assigned permission keys."""
+
+    permissions: list[str] = Field(
+        description="Union of role and direct permission keys."
+    )
+
+
 class UserWithRolesPublic(UserPublic):
     """Administrative user-list entry with explicitly loaded role assignments."""
 

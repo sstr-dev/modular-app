@@ -19,8 +19,8 @@ from app.modules.auth.dependencies import (
     SessionDep,
     TokenDep,
     get_client_ip,
-    get_current_active_superuser,
 )
+from app.modules.rbac.dependencies import require_permission
 
 
 def require_personal_login(
@@ -37,13 +37,22 @@ own_router = APIRouter(
     dependencies=[Depends(require_personal_login)],
     responses={
         401: {"model": ErrorResponse, "description": "Authentication required"},
-        403: {"model": ErrorResponse, "description": "Personal user login required"},
+        403: {
+            "model": ErrorResponse,
+            "description": "Personal login and required permission needed",
+        },
         404: {"model": ErrorResponse, "description": "API key not found"},
     },
 )
 
 
-@own_router.get("/", response_model=ApiKeysPublic, summary="Read own API keys")
+@own_router.get(
+    "/",
+    response_model=ApiKeysPublic,
+    summary="Read own API keys",
+    dependencies=[Depends(require_permission("user_api_keys:read_own"))],
+    description="Requires user_api_keys:read_own or an active superuser, plus a personal user login.",
+)
 async def read_own_api_keys(
     session: SessionDep,
     current_user: CurrentUser,
@@ -59,7 +68,13 @@ async def read_own_api_keys(
         raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
 
 
-@own_router.post("/", response_model=ApiKeyCreateResponse, summary="Create own API key")
+@own_router.post(
+    "/",
+    response_model=ApiKeyCreateResponse,
+    summary="Create own API key",
+    dependencies=[Depends(require_permission("user_api_keys:create_own"))],
+    description="Requires user_api_keys:create_own or an active superuser, plus a personal user login.",
+)
 async def create_own_api_key(
     request: Request,
     session: SessionDep,
@@ -78,7 +93,13 @@ async def create_own_api_key(
         raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
 
 
-@own_router.delete("/{id}", response_model=Message, summary="Revoke own API key")
+@own_router.delete(
+    "/{id}",
+    response_model=Message,
+    summary="Revoke own API key",
+    dependencies=[Depends(require_permission("user_api_keys:delete_own"))],
+    description="Requires user_api_keys:delete_own or an active superuser, plus a personal user login.",
+)
 async def delete_own_api_key(
     request: Request, session: SessionDep, current_user: CurrentUser, id: int
 ) -> Any:
@@ -95,7 +116,7 @@ async def delete_own_api_key(
 
 
 router = APIRouter(
-    dependencies=[Depends(get_current_active_superuser)],
+    dependencies=[Depends(require_permission("api_keys:manage"))],
     prefix="/api-keys",
     tags=["api_keys"],
 )
@@ -105,7 +126,7 @@ router = APIRouter(
     "/",
     response_model=ApiKeyCreateResponse,
     summary="Create api key",
-    description="Mint a new API key. The raw key is returned ONLY in this response.",
+    description="Requires api_keys:manage or an active superuser. Creating keys for other users or service accounts requires a superuser. The raw key is returned only once.",
     responses={
         400: {"model": ErrorResponse, "description": "Invalid operation"},
         401: {"model": ErrorResponse, "description": "Authentication required"},
@@ -140,7 +161,7 @@ async def create_api_key(
     "/",
     response_model=ApiKeysPublic,
     summary="Read api keys",
-    description="Retrieve API keys (hashed_key is never returned).",
+    description="Requires api_keys:manage or an active superuser. Retrieve API keys without hashes.",
     responses={
         400: {"model": ErrorResponse, "description": "Invalid operation"},
         401: {"model": ErrorResponse, "description": "Authentication required"},
@@ -170,7 +191,7 @@ async def read_api_keys(
     "/{id}",
     response_model=ApiKeyPublic,
     summary="Update api key",
-    description="Update an existing API key (name, role, expiry, active status, allowed IPs).",
+    description="Requires api_keys:manage or an active superuser. Update name, role, expiry, active status or allowed IPs.",
     responses={
         400: {"model": ErrorResponse, "description": "Invalid operation"},
         401: {"model": ErrorResponse, "description": "Authentication required"},
@@ -207,7 +228,7 @@ async def update_api_key(
     "/{id}",
     response_model=Message,
     summary="Delete api key",
-    description="Revoke an API key.",
+    description="Requires api_keys:manage or an active superuser. Revoke an API key.",
     responses={
         400: {"model": ErrorResponse, "description": "Invalid operation"},
         401: {"model": ErrorResponse, "description": "Authentication required"},

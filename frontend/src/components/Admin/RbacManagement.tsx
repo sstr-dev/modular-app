@@ -83,6 +83,7 @@ function RecordEditor({
       }
     },
     onSuccess: async () => {
+      void queryClient.invalidateQueries({ queryKey: ["currentUser"] })
       await queryClient.invalidateQueries({ queryKey: ["admin", resource] })
       showSuccessToast(
         `${resource === "roles" ? "Role" : "Permission"} ${record ? "updated" : "created"} successfully`,
@@ -283,6 +284,7 @@ export default function RbacManagement({ resource }: { resource: Resource }) {
       return data
     },
     onSuccess: (data, { roleId }) => {
+      void queryClient.invalidateQueries({ queryKey: ["currentUser"] })
       queryClient.setQueryData(["admin", "roles", roleId, "permissions"], data)
       setPermissionDraft(null)
       showSuccessToast("Role permissions updated successfully")
@@ -300,6 +302,7 @@ export default function RbacManagement({ resource }: { resource: Resource }) {
       }
     },
     onSuccess: async () => {
+      void queryClient.invalidateQueries({ queryKey: ["currentUser"] })
       if (query.data?.data.length === 1 && page > 0) setPage(page - 1)
       await queryClient.invalidateQueries({ queryKey: ["admin", resource] })
       showSuccessToast(

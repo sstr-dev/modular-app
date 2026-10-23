@@ -11,11 +11,13 @@ from app.modules.auth.dependencies import (
     get_client_ip,
     get_current_active_superuser,
 )
+from app.modules.rbac.dependencies import require_permission
 from app.modules.rbac.schemas import PermissionsPublic
 from app.modules.users import service
 from app.modules.users.schemas import (
     UpdatePassword,
     UserCreate,
+    UserMePublic,
     UserPermissionsUpdate,
     UserPublic,
     UserRegister,
@@ -31,10 +33,10 @@ router = APIRouter(prefix="/users", tags=["users"])
 
 @router.get(
     "/{user_id}/permissions",
-    dependencies=[Depends(get_current_active_superuser)],
+    dependencies=[Depends(require_permission("admin:rbac_manage"))],
     response_model=PermissionsPublic,
     summary="Read direct user permissions",
-    description="List direct permissions only, excluding inherited role permissions. Requires an active superuser.",
+    description="List direct permissions only, excluding inherited role permissions. Requires admin:rbac_manage or an active superuser.",
     responses={
         401: {"model": ErrorResponse, "description": "Authentication required"},
         403: {"model": ErrorResponse, "description": "Access denied"},
@@ -52,12 +54,12 @@ async def read_user_permissions(user_id: uuid.UUID, session: SessionDep) -> Any:
 
 @router.put(
     "/{user_id}/permissions",
-    dependencies=[Depends(get_current_active_superuser)],
+    dependencies=[Depends(require_permission("admin:rbac_manage"))],
     response_model=PermissionsPublic,
     summary="Replace direct user permissions",
     description=(
         "Replace direct permissions only. An empty list removes all direct assignments. "
-        "Roles and inherited permissions remain unchanged. Requires an active superuser."
+        "Roles and inherited permissions remain unchanged. Requires admin:rbac_manage or an active superuser."
     ),
     responses={
         401: {"model": ErrorResponse, "description": "Authentication required"},
@@ -87,13 +89,13 @@ async def update_user_permissions(
 
 @router.put(
     "/{user_id}/roles",
-    dependencies=[Depends(get_current_active_superuser)],
+    dependencies=[Depends(require_permission("admin:rbac_manage"))],
     response_model=UserWithRolesPublic,
     summary="Replace user roles",
     description=(
         "Replace the user's role assignments. An empty list removes all roles. "
         "Account attributes, including superuser status, remain unchanged. "
-        "Requires an active superuser."
+        "Requires admin:rbac_manage or an active superuser."
     ),
     responses={
         401: {"model": ErrorResponse, "description": "Authentication required"},
@@ -258,9 +260,9 @@ async def update_password_me(
 
 @router.get(
     "/me",
-    response_model=UserPublic,
+    response_model=UserMePublic,
     summary="Read user me",
-    description="Get current user.",
+    description="Get the current user with permission keys from roles and direct assignments. Superuser access is indicated separately by is_superuser.",
     responses={
         400: {"model": ErrorResponse, "description": "Invalid operation"},
         401: {"model": ErrorResponse, "description": "Authentication required"},
@@ -270,12 +272,14 @@ async def update_password_me(
         503: {"model": ErrorResponse, "description": "Required service unavailable"},
     },
 )
-def read_user_me(current_user: CurrentUser) -> Any:
+async def read_user_me(session: SessionDep, current_user: CurrentUser) -> Any:
     """
     Get current user.
     """
     try:
-        return service.handle_read_user_me(current_user=current_user)
+        return await service.handle_read_user_me(
+            session=session, current_user=current_user
+        )
     except DomainError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
 

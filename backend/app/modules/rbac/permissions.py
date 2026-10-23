@@ -2,10 +2,11 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
+from app.core.dependencies import SessionDep
 from app.core.exceptions import DomainError
 from app.core.schemas import ErrorResponse, Message
-from app.modules.auth.dependencies import SessionDep, get_current_active_superuser
 from app.modules.rbac import service
+from app.modules.rbac.dependencies import require_permission
 from app.modules.rbac.schemas import (
     PermissionCreate,
     PermissionPublic,
@@ -16,7 +17,7 @@ from app.modules.rbac.schemas import (
 router = APIRouter(
     prefix="/permissions",
     tags=["permissions"],
-    dependencies=[Depends(get_current_active_superuser)],
+    dependencies=[Depends(require_permission("admin:rbac_manage"))],
 )
 
 
@@ -24,7 +25,7 @@ router = APIRouter(
     "/",
     response_model=PermissionsPublic,
     summary="Read permissions",
-    description="List permissions ordered by ID, including the total count before pagination.\n\nRequires an active superuser.",
+    description="List permissions ordered by ID, including the total count before pagination.\n\nRequires admin:rbac_manage or an active superuser.",
     responses={
         400: {"model": ErrorResponse, "description": "Invalid operation"},
         401: {"model": ErrorResponse, "description": "Authentication required"},
@@ -43,7 +44,7 @@ async def read_permissions(
 ) -> Any:
     """List permissions ordered by ID, including the total count before pagination.
 
-    Requires an active superuser.
+    Requires admin:rbac_manage or an active superuser.
     """
     try:
         return await service.handle_read_permissions(
@@ -58,7 +59,7 @@ async def read_permissions(
     response_model=PermissionPublic,
     status_code=201,
     summary="Create permission",
-    description="Create a permission. Requires an active superuser.\n\nDuplicate keys return 409. New records are not system records.\nSupplying is_system or unknown fields returns 422.",
+    description="Create a permission. Requires admin:rbac_manage or an active superuser.\n\nDuplicate keys return 409. New records are not system records.\nSupplying is_system or unknown fields returns 422.",
     responses={
         400: {"model": ErrorResponse, "description": "Invalid operation"},
         401: {"model": ErrorResponse, "description": "Authentication required"},
@@ -69,7 +70,7 @@ async def read_permissions(
     },
 )
 async def create_permission(session: SessionDep, body: PermissionCreate) -> Any:
-    """Create a permission. Requires an active superuser.
+    """Create a permission. Requires admin:rbac_manage or an active superuser.
 
     Duplicate keys return 409. New records are not system records.
     Supplying is_system or unknown fields returns 422.
@@ -84,7 +85,7 @@ async def create_permission(session: SessionDep, body: PermissionCreate) -> Any:
     "/{permission_id}",
     response_model=PermissionPublic,
     summary="Read permission",
-    description="Retrieve a permission by ID. Requires an active superuser.\n\nReturns 404 if the permission does not exist.",
+    description="Retrieve a permission by ID. Requires admin:rbac_manage or an active superuser.\n\nReturns 404 if the permission does not exist.",
     responses={
         400: {"model": ErrorResponse, "description": "Invalid operation"},
         401: {"model": ErrorResponse, "description": "Authentication required"},
@@ -95,7 +96,7 @@ async def create_permission(session: SessionDep, body: PermissionCreate) -> Any:
     },
 )
 async def read_permission(session: SessionDep, permission_id: int) -> Any:
-    """Retrieve a permission by ID. Requires an active superuser.
+    """Retrieve a permission by ID. Requires admin:rbac_manage or an active superuser.
 
     Returns 404 if the permission does not exist.
     """
@@ -111,7 +112,7 @@ async def read_permission(session: SessionDep, permission_id: int) -> Any:
     "/{permission_id}",
     response_model=PermissionPublic,
     summary="Update permission",
-    description="Partially update a permission. Requires an active superuser.\n\nOmitted fields remain unchanged. Description and category may be cleared with null.\nKey cannot be null. Supplying is_system or unknown fields returns 422.\nReturns 404 for an unknown ID or 409 for a duplicate key.",
+    description="Partially update a permission. Requires admin:rbac_manage or an active superuser.\n\nOmitted fields remain unchanged. Description and category may be cleared with null.\nKey cannot be null. Supplying is_system or unknown fields returns 422.\nReturns 404 for an unknown ID or 409 for a duplicate key.",
     responses={
         400: {"model": ErrorResponse, "description": "Invalid operation"},
         401: {"model": ErrorResponse, "description": "Authentication required"},
@@ -124,7 +125,7 @@ async def read_permission(session: SessionDep, permission_id: int) -> Any:
 async def update_permission(
     session: SessionDep, permission_id: int, body: PermissionUpdate
 ) -> Any:
-    """Partially update a permission. Requires an active superuser.
+    """Partially update a permission. Requires admin:rbac_manage or an active superuser.
 
     Omitted fields remain unchanged. Description and category may be cleared with null.
     Key cannot be null. Supplying is_system or unknown fields returns 422.
@@ -142,7 +143,7 @@ async def update_permission(
     "/{permission_id}",
     response_model=Message,
     summary="Delete permission",
-    description="Delete a permission and its assignments. Requires an active superuser.\n\nRelated users and roles are preserved. Returns 404 for an unknown ID.",
+    description="Delete a permission and its assignments. Requires admin:rbac_manage or an active superuser.\n\nRelated users and roles are preserved. Returns 404 for an unknown ID.",
     responses={
         400: {"model": ErrorResponse, "description": "Invalid operation"},
         401: {"model": ErrorResponse, "description": "Authentication required"},
@@ -153,7 +154,7 @@ async def update_permission(
     },
 )
 async def delete_permission(session: SessionDep, permission_id: int) -> Any:
-    """Delete a permission and its assignments. Requires an active superuser.
+    """Delete a permission and its assignments. Requires admin:rbac_manage or an active superuser.
 
     Related users and roles are preserved. Returns 404 for an unknown ID.
     """

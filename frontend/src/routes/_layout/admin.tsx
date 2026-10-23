@@ -9,7 +9,7 @@ import RbacManagement from "@/components/Admin/RbacManagement"
 import { DataTable } from "@/components/Common/DataTable"
 import PendingUsers from "@/components/Pending/PendingUsers"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import useAuth from "@/hooks/useAuth"
+import useAuth, { hasPermission } from "@/hooks/useAuth"
 
 function getUsersQueryOptions() {
   return {
@@ -20,6 +20,7 @@ function getUsersQueryOptions() {
 }
 
 export const Route = createFileRoute("/_layout/admin")({
+  staticData: { breadcrumb: "Administration" },
   component: Admin,
   validateSearch: (
     search: Record<string, unknown>,
@@ -29,12 +30,15 @@ export const Route = createFileRoute("/_layout/admin")({
         ? search.tab
         : "users",
   }),
-  beforeLoad: async () => {
+  beforeLoad: async ({ search }) => {
     const { data: user } = await UsersService.readUserMe()
-    if (!user.is_superuser) {
+    if (!user.is_superuser && !hasPermission(user, "admin:rbac_manage")) {
       throw redirect({
         to: "/",
       })
+    }
+    if (search.tab === "users" && !user.is_superuser) {
+      throw redirect({ to: "/admin", search: { tab: "roles" } })
     }
   },
   head: () => ({
@@ -71,11 +75,14 @@ function UsersTable() {
 function Admin() {
   const { tab } = Route.useSearch()
   const navigate = Route.useNavigate()
+  const { user, can } = useAuth()
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Administration</h1>
-        <p className="text-muted-foreground">
+        <h1 data-page-title className="text-xl font-semibold tracking-tight">
+          Administration
+        </h1>
+        <p data-page-description className="text-sm text-muted-foreground">
           Manage users, roles and permissions
         </p>
       </div>
@@ -93,23 +100,33 @@ function Admin() {
         className="gap-6"
       >
         <TabsList aria-label="Administration sections">
-          <TabsTrigger value="users">Users</TabsTrigger>
-          <TabsTrigger value="roles">Roles</TabsTrigger>
-          <TabsTrigger value="permissions">Permissions</TabsTrigger>
+          {user?.is_superuser && <TabsTrigger value="users">Users</TabsTrigger>}
+          {can("admin:rbac_manage") && (
+            <TabsTrigger value="roles">Roles</TabsTrigger>
+          )}
+          {can("admin:rbac_manage") && (
+            <TabsTrigger value="permissions">Permissions</TabsTrigger>
+          )}
         </TabsList>
-        <TabsContent value="users" className="space-y-4">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-xl font-semibold">Users</h2>
-            <AddUser />
-          </div>
-          <UsersTable />
-        </TabsContent>
-        <TabsContent value="roles">
-          <RbacManagement resource="roles" />
-        </TabsContent>
-        <TabsContent value="permissions">
-          <RbacManagement resource="permissions" />
-        </TabsContent>
+        {user?.is_superuser && (
+          <TabsContent value="users" className="space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-xl font-semibold">Users</h2>
+              <AddUser />
+            </div>
+            <UsersTable />
+          </TabsContent>
+        )}
+        {can("admin:rbac_manage") && (
+          <TabsContent value="roles">
+            <RbacManagement resource="roles" />
+          </TabsContent>
+        )}
+        {can("admin:rbac_manage") && (
+          <TabsContent value="permissions">
+            <RbacManagement resource="permissions" />
+          </TabsContent>
+        )}
       </Tabs>
     </div>
   )

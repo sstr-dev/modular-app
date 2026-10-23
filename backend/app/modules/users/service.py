@@ -18,6 +18,7 @@ from app.modules.items import models as items_models
 from app.modules.notifications import config as notifications_config
 from app.modules.notifications import service as notifications_service
 from app.modules.rbac import models as rbac_models
+from app.modules.rbac import service as rbac_service
 from app.modules.users.config import get_settings
 from app.modules.users.exceptions import DomainError
 from app.modules.users.models import User
@@ -310,11 +311,15 @@ async def handle_update_password_me(
     return {"message": "Password updated successfully"}
 
 
-def handle_read_user_me(*, current_user: User) -> Any:
-    """
-    Get current user.
-    """
-    return current_user
+async def handle_read_user_me(*, session: AsyncSession, current_user: User) -> Any:
+    """Get the current user and the union of assigned permission keys."""
+    permissions = await rbac_service.get_user_permission_keys(
+        session=session, user_id=current_user.id
+    )
+    return {
+        **current_user.model_dump(exclude={"hashed_password"}),
+        "permissions": sorted(permissions),
+    }
 
 
 async def handle_delete_user_me(*, session: AsyncSession, current_user: User) -> Any:

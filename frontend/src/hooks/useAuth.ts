@@ -4,7 +4,7 @@ import { useNavigate } from "@tanstack/react-router"
 import {
   type Body_login_login_access_token as AccessToken,
   LoginService,
-  type UserPublic,
+  type UserMePublic,
   type UserRegister,
   UsersService,
 } from "@/client"
@@ -15,12 +15,19 @@ const isLoggedIn = () => {
   return localStorage.getItem("access_token") !== null
 }
 
+export const hasPermission = (
+  user: UserMePublic | null | undefined,
+  permission: string,
+): boolean =>
+  !!user?.is_active &&
+  (user.is_superuser === true || user.permissions.includes(permission))
+
 const useAuth = () => {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { showErrorToast } = useCustomToast()
 
-  const { data: user } = useQuery<UserPublic | null, Error>({
+  const { data: user } = useQuery<UserMePublic | null, Error>({
     queryKey: ["currentUser"],
     queryFn: async () => (await UsersService.readUserMe()).data,
     enabled: isLoggedIn(),
@@ -43,6 +50,7 @@ const useAuth = () => {
       body: data,
     })
     localStorage.setItem("access_token", response.data.access_token)
+    queryClient.clear()
   }
 
   const loginMutation = useMutation({
@@ -55,6 +63,7 @@ const useAuth = () => {
 
   const logout = () => {
     localStorage.removeItem("access_token")
+    queryClient.clear()
     navigate({ to: "/login" })
   }
 
@@ -63,6 +72,7 @@ const useAuth = () => {
     loginMutation,
     logout,
     user,
+    can: (permission: string) => hasPermission(user, permission),
   }
 }
 

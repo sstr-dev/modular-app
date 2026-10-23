@@ -4,6 +4,7 @@ import { UsersService } from "@/client";
 import { Iframe } from "@/components/ui/iframe";
 
 export const Route = createFileRoute("/_layout/api-docs")({
+	staticData: { breadcrumb: "API Docs" },
 	component: ApiDocs,
 	beforeLoad: async () => {
 		const { data: user } = await UsersService.readUserMe();
@@ -21,7 +22,9 @@ function ApiDocs() {
 
 	return (
 		<div className="space-y-6">
-			<h1 className="text-2xl font-bold tracking-tight">API Docs</h1>
+			<h1 data-page-title className="text-xl font-semibold tracking-tight">
+				API Docs
+			</h1>
 			<Iframe
 				src={`${apiUrl}/docs`}
 				title="Swagger API documentation"

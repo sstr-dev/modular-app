@@ -1,3 +1,4 @@
+import uuid
 from typing import Any
 
 from sqlalchemy import delete
@@ -7,7 +8,13 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.database import commit
 from app.modules.rbac.exceptions import DomainError
-from app.modules.rbac.models import Permission, Role, RolePermission
+from app.modules.rbac.models import (
+    Permission,
+    Role,
+    RolePermission,
+    UserPermission,
+    UserRole,
+)
 from app.modules.rbac.schemas import (
     PermissionCreate,
     PermissionUpdate,
@@ -16,12 +23,31 @@ from app.modules.rbac.schemas import (
 )
 
 
+async def get_user_permission_keys(
+    *, session: AsyncSession, user_id: uuid.UUID
+) -> frozenset[str]:
+    """Read the union of role permissions and direct user permissions."""
+    direct = (
+        select(Permission.key)
+        .join(UserPermission, UserPermission.permission_id == Permission.id)
+        .where(UserPermission.user_id == user_id)
+    )
+    inherited = (
+        select(Permission.key)
+        .join(RolePermission, RolePermission.permission_id == Permission.id)
+        .join(UserRole, UserRole.role_id == RolePermission.role_id)
+        .where(UserRole.user_id == user_id)
+    )
+    result = await session.execute(direct.union(inherited))
+    return frozenset(result.scalars().all())
+
+
 async def handle_read_roles(
     *, session: AsyncSession, skip: int, limit: int
 ) -> dict[str, Any]:
     """List roles ordered by ID, including the total count before pagination.
 
-    Requires an active superuser.
+    Requires admin:rbac_manage or an active superuser.
     """
     count = (await session.exec(select(func.count()).select_from(Role))).one()
     records = (
@@ -31,7 +57,7 @@ async def handle_read_roles(
 
 
 async def handle_create_role(*, session: AsyncSession, body: RoleCreate) -> Role:
-    """Create a role. Requires an active superuser.
+    """Create a role. Requires admin:rbac_manage or an active superuser.
 
     Duplicate keys return 409. New records are not system records.
     Supplying is_system or unknown fields returns 422.
@@ -48,7 +74,7 @@ async def handle_create_role(*, session: AsyncSession, body: RoleCreate) -> Role
 
 
 async def handle_read_role(*, session: AsyncSession, role_id: int) -> Role:
-    """Retrieve a role by ID. Requires an active superuser.
+    """Retrieve a role by ID. Requires admin:rbac_manage or an active superuser.
 
     Returns 404 if the role does not exist.
     """
@@ -115,7 +141,7 @@ async def handle_update_role_permissions(
 async def handle_update_role(
     *, session: AsyncSession, role_id: int, body: RoleUpdate
 ) -> Role:
-    """Partially update a role. Requires an active superuser.
+    """Partially update a role. Requires admin:rbac_manage or an active superuser.
 
     Omitted fields remain unchanged. Description may be cleared with null.
     Key and name cannot be null. Supplying is_system or unknown fields returns 422.
@@ -137,7 +163,7 @@ async def handle_update_role(
 
 
 async def handle_delete_role(*, session: AsyncSession, role_id: int) -> dict[str, Any]:
-    """Delete a role and its assignments. Requires an active superuser.
+    """Delete a role and its assignments. Requires admin:rbac_manage or an active superuser.
 
     Related users and permissions are preserved. Returns 404 for an unknown ID.
     """
@@ -152,7 +178,7 @@ async def handle_read_permissions(
 ) -> dict[str, Any]:
     """List permissions ordered by ID, including the total count before pagination.
 
-    Requires an active superuser.
+    Requires admin:rbac_manage or an active superuser.
     """
     count = (await session.exec(select(func.count()).select_from(Permission))).one()
     records = (
@@ -166,7 +192,7 @@ async def handle_read_permissions(
 async def handle_create_permission(
     *, session: AsyncSession, body: PermissionCreate
 ) -> Permission:
-    """Create a permission. Requires an active superuser.
+    """Create a permission. Requires admin:rbac_manage or an active superuser.
 
     Duplicate keys return 409. New records are not system records.
     Supplying is_system or unknown fields returns 422.
@@ -185,7 +211,7 @@ async def handle_create_permission(
 async def handle_read_permission(
     *, session: AsyncSession, permission_id: int
 ) -> Permission:
-    """Retrieve a permission by ID. Requires an active superuser.
+    """Retrieve a permission by ID. Requires admin:rbac_manage or an active superuser.
 
     Returns 404 if the permission does not exist.
     """
@@ -198,7 +224,7 @@ async def handle_read_permission(
 async def handle_update_permission(
     *, session: AsyncSession, permission_id: int, body: PermissionUpdate
 ) -> Permission:
-    """Partially update a permission. Requires an active superuser.
+    """Partially update a permission. Requires admin:rbac_manage or an active superuser.
 
     Omitted fields remain unchanged. Description and category may be cleared with null.
     Key cannot be null. Supplying is_system or unknown fields returns 422.
@@ -222,7 +248,7 @@ async def handle_update_permission(
 async def handle_delete_permission(
     *, session: AsyncSession, permission_id: int
 ) -> dict[str, Any]:
-    """Delete a permission and its assignments. Requires an active superuser.
+    """Delete a permission and its assignments. Requires admin:rbac_manage or an active superuser.
 
     Related users and roles are preserved. Returns 404 for an unknown ID.
     """

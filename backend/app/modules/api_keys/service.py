@@ -178,6 +178,11 @@ async def handle_create_api_key(
     """
     Mint a new API key. The raw key is returned ONLY in this response.
     """
+    if not current_user.is_superuser and key_in.user_id != current_user.id:
+        raise DomainError(
+            status_code=403,
+            detail="Only superusers may create keys for other users or service accounts",
+        )
     if (
         key_in.user_id is not None
         and await session.get(users_models.User, key_in.user_id) is None
