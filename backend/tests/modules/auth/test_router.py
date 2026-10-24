@@ -1,7 +1,7 @@
 from unittest.mock import patch
 
 import pytest
-from httpx import AsyncClient
+from httpx2 import AsyncClient
 from pwdlib.hashers.bcrypt import BcryptHasher
 from sqlmodel.ext.asyncio.session import AsyncSession
 

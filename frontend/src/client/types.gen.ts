@@ -221,7 +221,7 @@ export type ApplicationCreate = {
   /**
    * Install Method
    */
-  install_method: 'external' | 'upload' | 'github_release';
+  install_method: 'external' | 'upload' | 'github_release' | 'github_repo_files';
   /**
    * Repository
    *
@@ -361,7 +361,7 @@ export type ApplicationLaunch = {
   /**
    * Install Method
    */
-  install_method: 'external' | 'upload' | 'github_release';
+  install_method: 'external' | 'upload' | 'github_release' | 'github_repo_files';
   /**
    * Ready
    */
@@ -437,7 +437,7 @@ export type ApplicationMenuItem = {
   /**
    * Install Method
    */
-  install_method: 'external' | 'upload' | 'github_release';
+  install_method: 'external' | 'upload' | 'github_release' | 'github_repo_files';
   /**
    * Ready
    */
@@ -507,7 +507,7 @@ export type ApplicationPublic = {
   /**
    * Install Method
    */
-  install_method: 'external' | 'upload' | 'github_release';
+  install_method: 'external' | 'upload' | 'github_release' | 'github_repo_files';
   /**
    * Repository
    *
@@ -665,7 +665,7 @@ export type ApplicationUpdate = {
   /**
    * Install Method
    */
-  install_method?: 'external' | 'upload' | 'github_release' | null;
+  install_method?: 'external' | 'upload' | 'github_release' | 'github_repo_files' | null;
   /**
    * Repository
    */
@@ -743,6 +743,26 @@ export type Body_login_login_access_token = {
 };
 
 /**
+ * Body_plugins-install_plugin
+ */
+export type Body_plugins_install_plugin = {
+  /**
+   * File
+   */
+  file: Blob | File;
+};
+
+/**
+ * DeleteResponse
+ */
+export type DeleteResponse = {
+  /**
+   * Count
+   */
+  count: number;
+};
+
+/**
  * ErrorResponse
  */
 export type ErrorResponse = {
@@ -777,6 +797,21 @@ export type ItemCreate = {
 };
 
 /**
+ * ItemInput
+ */
+export type ItemInput = {
+  /**
+   * Namespace
+   */
+  namespace: string;
+  /**
+   * Key
+   */
+  key: string;
+  value: JsonValue;
+};
+
+/**
  * ItemPublic
  */
 export type ItemPublic = {
@@ -800,6 +835,21 @@ export type ItemPublic = {
    * Created At
    */
   created_at?: string | null;
+};
+
+/**
+ * ItemResponse
+ */
+export type ItemResponse = {
+  /**
+   * Namespace
+   */
+  namespace: string;
+  /**
+   * Key
+   */
+  key: string | null;
+  value: JsonValue;
 };
 
 /**
@@ -829,6 +879,8 @@ export type ItemsPublic = {
    */
   count: number;
 };
+
+export type JsonValue = unknown;
 
 /**
  * LogPublic
@@ -886,6 +938,16 @@ export type Message = {
    * Message
    */
   message: string;
+};
+
+/**
+ * NamespaceResponse
+ */
+export type NamespaceResponse = {
+  /**
+   * Namespaces
+   */
+  namespaces: Array<string>;
 };
 
 /**
@@ -1150,6 +1212,156 @@ export type PermissionsPublic = {
    * Data
    */
   data: Array<PermissionPublic>;
+  /**
+   * Count
+   */
+  count: number;
+};
+
+/**
+ * PluginConfiguration
+ */
+export type PluginConfiguration = {
+  /**
+   * Config
+   */
+  config: {
+    [key: string]: JsonValue;
+  };
+};
+
+/**
+ * PluginDirectorySettings
+ */
+export type PluginDirectorySettings = {
+  /**
+   * Plugins Dir
+   */
+  plugins_dir: string | null;
+  /**
+   * Errors
+   */
+  errors: {
+    [key: string]: string;
+  };
+};
+
+/**
+ * PluginMenu
+ */
+export type PluginMenu = {
+  /**
+   * Data
+   */
+  data: Array<PluginMenuItem>;
+};
+
+/**
+ * PluginMenuItem
+ */
+export type PluginMenuItem = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * App Id
+   */
+  app_id: string;
+};
+
+/**
+ * PluginNavigation
+ */
+export type PluginNavigation = {
+  /**
+   * Show In Nav
+   */
+  show_in_nav: boolean;
+};
+
+/**
+ * PluginPublic
+ */
+export type PluginPublic = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Version
+   */
+  version: string;
+  /**
+   * Description
+   */
+  description?: string;
+  /**
+   * Author
+   */
+  author?: string | null;
+  /**
+   * Homepage
+   */
+  homepage?: string | null;
+  /**
+   * License
+   */
+  license?: string | null;
+  /**
+   * App Id
+   */
+  app_id?: string | null;
+  /**
+   * Permission
+   */
+  permission?: string | null;
+  /**
+   * Show In Nav
+   */
+  show_in_nav?: boolean;
+  /**
+   * Enabled
+   */
+  enabled: boolean;
+  /**
+   * Status
+   */
+  status: 'disabled' | 'running' | 'error';
+  /**
+   * Config
+   */
+  config: {
+    [key: string]: JsonValue;
+  };
+  /**
+   * Config Schema
+   */
+  config_schema: {
+    [key: string]: JsonValue;
+  };
+  /**
+   * Error
+   */
+  error?: string | null;
+};
+
+/**
+ * PluginsPublic
+ */
+export type PluginsPublic = {
+  /**
+   * Data
+   */
+  data: Array<PluginPublic>;
   /**
    * Count
    */
@@ -1817,7 +2029,7 @@ export type ApplicationPublicWritable = {
   /**
    * Install Method
    */
-  install_method: 'external' | 'upload' | 'github_release';
+  install_method: 'external' | 'upload' | 'github_release' | 'github_repo_files';
   /**
    * Repository
    *
@@ -1895,6 +2107,343 @@ export type ApplicationsPublicWritable = {
    */
   count: number;
 };
+
+export type pluginsReadPluginSettingsData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/plugins/settings';
+};
+
+export type pluginsReadPluginSettingsErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Active superuser required
+   */
+  403: ErrorResponse;
+  /**
+   * Plugin not installed
+   */
+  404: ErrorResponse;
+  /**
+   * Invalid configuration
+   */
+  422: unknown;
+};
+
+export type pluginsReadPluginSettingsError = pluginsReadPluginSettingsErrors[keyof pluginsReadPluginSettingsErrors];
+
+export type pluginsReadPluginSettingsResponses = {
+  /**
+   * Successful Response
+   */
+  200: PluginDirectorySettings;
+};
+
+export type pluginsReadPluginSettingsResponse = pluginsReadPluginSettingsResponses[keyof pluginsReadPluginSettingsResponses];
+
+export type pluginsInstallPluginData = {
+  body: Body_plugins_install_plugin;
+  path?: never;
+  query?: never;
+  url: '/api/v1/plugins/install';
+};
+
+export type pluginsInstallPluginErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Active superuser required
+   */
+  403: ErrorResponse;
+  /**
+   * Plugin not installed
+   */
+  404: ErrorResponse;
+  /**
+   * Invalid configuration
+   */
+  422: unknown;
+};
+
+export type pluginsInstallPluginError = pluginsInstallPluginErrors[keyof pluginsInstallPluginErrors];
+
+export type pluginsInstallPluginResponses = {
+  /**
+   * Successful Response
+   */
+  200: PluginsPublic;
+};
+
+export type pluginsInstallPluginResponse = pluginsInstallPluginResponses[keyof pluginsInstallPluginResponses];
+
+export type pluginsUpdatePluginNavigationData = {
+  body: PluginNavigation;
+  path: {
+    /**
+     * Plugin Id
+     */
+    plugin_id: string;
+  };
+  query?: never;
+  url: '/api/v1/plugins/{plugin_id}/navigation';
+};
+
+export type pluginsUpdatePluginNavigationErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Active superuser required
+   */
+  403: ErrorResponse;
+  /**
+   * Plugin not installed
+   */
+  404: ErrorResponse;
+  /**
+   * Invalid configuration
+   */
+  422: unknown;
+};
+
+export type pluginsUpdatePluginNavigationError = pluginsUpdatePluginNavigationErrors[keyof pluginsUpdatePluginNavigationErrors];
+
+export type pluginsUpdatePluginNavigationResponses = {
+  /**
+   * Successful Response
+   */
+  200: PluginPublic;
+};
+
+export type pluginsUpdatePluginNavigationResponse = pluginsUpdatePluginNavigationResponses[keyof pluginsUpdatePluginNavigationResponses];
+
+export type pluginsListPluginsData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/plugins/';
+};
+
+export type pluginsListPluginsErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Active superuser required
+   */
+  403: ErrorResponse;
+  /**
+   * Plugin not installed
+   */
+  404: ErrorResponse;
+  /**
+   * Invalid configuration
+   */
+  422: unknown;
+};
+
+export type pluginsListPluginsError = pluginsListPluginsErrors[keyof pluginsListPluginsErrors];
+
+export type pluginsListPluginsResponses = {
+  /**
+   * Successful Response
+   */
+  200: PluginsPublic;
+};
+
+export type pluginsListPluginsResponse = pluginsListPluginsResponses[keyof pluginsListPluginsResponses];
+
+export type pluginsReadPluginData = {
+  body?: never;
+  path: {
+    /**
+     * Plugin Id
+     */
+    plugin_id: string;
+  };
+  query?: never;
+  url: '/api/v1/plugins/{plugin_id}';
+};
+
+export type pluginsReadPluginErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Active superuser required
+   */
+  403: ErrorResponse;
+  /**
+   * Plugin not installed
+   */
+  404: ErrorResponse;
+  /**
+   * Invalid configuration
+   */
+  422: unknown;
+};
+
+export type pluginsReadPluginError = pluginsReadPluginErrors[keyof pluginsReadPluginErrors];
+
+export type pluginsReadPluginResponses = {
+  /**
+   * Successful Response
+   */
+  200: PluginPublic;
+};
+
+export type pluginsReadPluginResponse = pluginsReadPluginResponses[keyof pluginsReadPluginResponses];
+
+export type pluginsConfigurePluginData = {
+  body: PluginConfiguration;
+  path: {
+    /**
+     * Plugin Id
+     */
+    plugin_id: string;
+  };
+  query?: never;
+  url: '/api/v1/plugins/{plugin_id}/config';
+};
+
+export type pluginsConfigurePluginErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Active superuser required
+   */
+  403: ErrorResponse;
+  /**
+   * Plugin not installed
+   */
+  404: ErrorResponse;
+  /**
+   * Invalid configuration
+   */
+  422: unknown;
+};
+
+export type pluginsConfigurePluginError = pluginsConfigurePluginErrors[keyof pluginsConfigurePluginErrors];
+
+export type pluginsConfigurePluginResponses = {
+  /**
+   * Successful Response
+   */
+  200: PluginPublic;
+};
+
+export type pluginsConfigurePluginResponse = pluginsConfigurePluginResponses[keyof pluginsConfigurePluginResponses];
+
+export type pluginsStartPluginData = {
+  body?: never;
+  path: {
+    /**
+     * Plugin Id
+     */
+    plugin_id: string;
+  };
+  query?: never;
+  url: '/api/v1/plugins/{plugin_id}/start';
+};
+
+export type pluginsStartPluginErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Active superuser required
+   */
+  403: ErrorResponse;
+  /**
+   * Plugin not installed
+   */
+  404: ErrorResponse;
+  /**
+   * Invalid configuration
+   */
+  422: unknown;
+};
+
+export type pluginsStartPluginError = pluginsStartPluginErrors[keyof pluginsStartPluginErrors];
+
+export type pluginsStartPluginResponses = {
+  /**
+   * Successful Response
+   */
+  200: PluginPublic;
+};
+
+export type pluginsStartPluginResponse = pluginsStartPluginResponses[keyof pluginsStartPluginResponses];
+
+export type pluginsStopPluginData = {
+  body?: never;
+  path: {
+    /**
+     * Plugin Id
+     */
+    plugin_id: string;
+  };
+  query?: never;
+  url: '/api/v1/plugins/{plugin_id}/stop';
+};
+
+export type pluginsStopPluginErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Active superuser required
+   */
+  403: ErrorResponse;
+  /**
+   * Plugin not installed
+   */
+  404: ErrorResponse;
+  /**
+   * Invalid configuration
+   */
+  422: unknown;
+};
+
+export type pluginsStopPluginError = pluginsStopPluginErrors[keyof pluginsStopPluginErrors];
+
+export type pluginsStopPluginResponses = {
+  /**
+   * Successful Response
+   */
+  200: PluginPublic;
+};
+
+export type pluginsStopPluginResponse = pluginsStopPluginResponses[keyof pluginsStopPluginResponses];
+
+export type pluginsReadPluginMenuData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/plugin-menu/';
+};
+
+export type pluginsReadPluginMenuResponses = {
+  /**
+   * Successful Response
+   */
+  200: PluginMenu;
+};
+
+export type pluginsReadPluginMenuResponse = pluginsReadPluginMenuResponses[keyof pluginsReadPluginMenuResponses];
 
 export type loginLoginAccessTokenData = {
   body: Body_login_login_access_token;
@@ -2146,6 +2695,252 @@ export type loginRecoverPasswordHtmlContentResponses = {
 };
 
 export type loginRecoverPasswordHtmlContentResponse = loginRecoverPasswordHtmlContentResponses[keyof loginRecoverPasswordHtmlContentResponses];
+
+export type datastoreListNamespacesData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/datastore/list';
+};
+
+export type datastoreListNamespacesErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Active superuser required; API-key restrictions apply
+   */
+  403: ErrorResponse;
+  /**
+   * User or requested item not found
+   */
+  404: ErrorResponse;
+};
+
+export type datastoreListNamespacesError = datastoreListNamespacesErrors[keyof datastoreListNamespacesErrors];
+
+export type datastoreListNamespacesResponses = {
+  /**
+   * Successful Response
+   */
+  200: NamespaceResponse;
+};
+
+export type datastoreListNamespacesResponse = datastoreListNamespacesResponses[keyof datastoreListNamespacesResponses];
+
+export type datastoreDeleteItemData = {
+  body?: never;
+  path?: never;
+  query: {
+    /**
+     * Namespace
+     */
+    namespace: string;
+    /**
+     * Key
+     */
+    key?: string | null;
+  };
+  url: '/api/v1/datastore/item';
+};
+
+export type datastoreDeleteItemErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Active superuser required; API-key restrictions apply
+   */
+  403: ErrorResponse;
+  /**
+   * User or requested item not found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type datastoreDeleteItemError = datastoreDeleteItemErrors[keyof datastoreDeleteItemErrors];
+
+export type datastoreDeleteItemResponses = {
+  /**
+   * Successful Response
+   */
+  200: DeleteResponse;
+};
+
+export type datastoreDeleteItemResponse = datastoreDeleteItemResponses[keyof datastoreDeleteItemResponses];
+
+export type datastoreGetItemData = {
+  body?: never;
+  path?: never;
+  query: {
+    /**
+     * Namespace
+     */
+    namespace: string;
+    /**
+     * Key
+     */
+    key?: string | null;
+  };
+  url: '/api/v1/datastore/item';
+};
+
+export type datastoreGetItemErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Active superuser required; API-key restrictions apply
+   */
+  403: ErrorResponse;
+  /**
+   * User or requested item not found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type datastoreGetItemError = datastoreGetItemErrors[keyof datastoreGetItemErrors];
+
+export type datastoreGetItemResponses = {
+  /**
+   * Successful Response
+   */
+  200: ItemResponse;
+};
+
+export type datastoreGetItemResponse = datastoreGetItemResponses[keyof datastoreGetItemResponses];
+
+export type datastoreSetItemData = {
+  body: ItemInput;
+  path?: never;
+  query?: never;
+  url: '/api/v1/datastore/item';
+};
+
+export type datastoreSetItemErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Active superuser required; API-key restrictions apply
+   */
+  403: ErrorResponse;
+  /**
+   * User or requested item not found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type datastoreSetItemError = datastoreSetItemErrors[keyof datastoreSetItemErrors];
+
+export type datastoreSetItemResponses = {
+  /**
+   * Successful Response
+   */
+  200: ItemResponse;
+};
+
+export type datastoreSetItemResponse = datastoreSetItemResponses[keyof datastoreSetItemResponses];
+
+export type datastoreDeleteNamespaceData = {
+  body?: never;
+  path?: never;
+  query: {
+    /**
+     * Namespace
+     */
+    namespace: string;
+  };
+  url: '/api/v1/datastore/namespace';
+};
+
+export type datastoreDeleteNamespaceErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Active superuser required; API-key restrictions apply
+   */
+  403: ErrorResponse;
+  /**
+   * User or requested item not found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type datastoreDeleteNamespaceError = datastoreDeleteNamespaceErrors[keyof datastoreDeleteNamespaceErrors];
+
+export type datastoreDeleteNamespaceResponses = {
+  /**
+   * Successful Response
+   */
+  200: DeleteResponse;
+};
+
+export type datastoreDeleteNamespaceResponse = datastoreDeleteNamespaceResponses[keyof datastoreDeleteNamespaceResponses];
+
+export type datastoreRegisterNamespaceData = {
+  body?: never;
+  path?: never;
+  query: {
+    /**
+     * Namespace
+     */
+    namespace: string;
+  };
+  url: '/api/v1/datastore/namespace';
+};
+
+export type datastoreRegisterNamespaceErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Active superuser required; API-key restrictions apply
+   */
+  403: ErrorResponse;
+  /**
+   * User or requested item not found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type datastoreRegisterNamespaceError = datastoreRegisterNamespaceErrors[keyof datastoreRegisterNamespaceErrors];
+
+export type datastoreRegisterNamespaceResponses = {
+  /**
+   * Successful Response
+   */
+  200: NamespaceResponse;
+};
+
+export type datastoreRegisterNamespaceResponse = datastoreRegisterNamespaceResponses[keyof datastoreRegisterNamespaceResponses];
 
 export type usersReadUserPermissionsData = {
   body?: never;

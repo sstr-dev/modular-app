@@ -12,6 +12,10 @@ from app.api.main import api_router
 from app.core.config import get_app_settings, get_database_settings
 from app.core.database import database_scope
 from app.core.logging import setup_logging
+from app.modules.plugins.config import get_settings as get_plugin_settings
+from app.modules.plugins.registry import INSTALLED_PLUGINS
+from app.modules.plugins.router import dynamic_routes
+from app.modules.plugins.service import PluginManager
 
 logger = logging.getLogger(__name__)
 
@@ -67,9 +71,19 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         # )
         # scheduler.start()
 
+        manager = PluginManager(
+            session_factory,
+            INSTALLED_PLUGINS,
+            plugins_dir=get_plugin_settings().PLUGINS_DIR,
+            routes_changed=dynamic_routes(app, get_app_settings().API_V1_STR),
+        )
+        app.state.plugin_manager = manager
         try:
+            await manager.start()
             yield
         finally:
+            await manager.close()
+            del app.state.plugin_manager
             del app.state.module_session_factory
             # scheduler.shutdown()
             logger.info("Backend stopping")

@@ -1,55 +1,47 @@
 # DataStore
 
-DataStore stores JSON values in the application's database. Core components and modules
-can use it without creating their own tables. After the normal Alembic setup, it is ready
-to use with SQLite or PostgreSQL.
+Shared persistent JSON storage for backend modules and plugins, without individual
+models. Apply the normal Alembic migration (`alembic upgrade head`) before use.
+SQLite and PostgreSQL are supported.
 
-Each value has a **namespace** and a **key**. A namespace groups related data; a key
-identifies one item. Saving an item creates its namespace automatically.
+## Manager
 
-## Using it in code
-
-Import `DataStore` from `app.core.database.datastore` and pass it the shared `Database`.
-In API handlers, use `get_container(request.app).datastore`. All methods are async.
+Import `DataStore` from `app.core.datastore` and construct it with the application's
+async session factory (`request.app.state.module_session_factory` in API handlers).
+Workers and plugins can pass the session factory provided by `database_scope`.
+All methods are async and own an independent transaction.
 
 | Method | Purpose |
 | --- | --- |
-| `set_item(namespace, key, value)` | Create or replace a JSON value |
-| `get_item(namespace, key)` | Read a value; raises `KeyError` if missing |
-| `delete_item(namespace, key)` | Delete an item; return the deleted count |
-| `get_namespace(namespace)` | Read all items as a key/value mapping |
-| `list_namespaces()` | List namespace names |
-| `register_namespace(namespace)` | Create an empty namespace if needed |
-| `delete_item(namespace)` | Clear a namespace but keep its name |
-| `delete_namespace(namespace)` | Remove a namespace and its items |
+| `register_namespace(namespace)` | Register an empty namespace, idempotently |
+| `list_namespaces()` | List namespaces in ascending order |
+| `set_item(namespace, key, value)` | Atomically create namespace and insert/replace value |
+| `get_item(namespace, key)` | Read value; missing items raise `KeyError` |
+| `get_namespace(namespace)` | Read key/value mapping; absent namespace returns `{}` |
+| `delete_item(namespace, key)` | Delete one item; return deleted count |
+| `delete_item(namespace)` | Clear items, retain namespace |
+| `delete_namespace(namespace)` | Delete namespace and its items; return whether it existed |
 
-Each call commits its own transaction. Names and keys are case-sensitive, cannot be blank
-or contain NUL, and have a maximum length of 255 characters. JSON null is a valid value.
+Values may be any JSON value, including null. Non-finite numbers are rejected.
+Names and keys are case-sensitive, contain 1–255 characters, cannot be blank or
+contain NUL. Namespaces organize shared data, rather than isolating plugin access.
+Use a stable module/plugin-specific namespace, or agree on one for shared data.
+Concurrent writes to the same key use last-write-wins semantics.
 
-## Browser and API
+## Superuser API
 
-Open **DataStore** (`/tools/datastore`) to select a namespace and view, edit or delete its
-items. To create a namespace, enter its name and save the first item.
+Every endpoint requires an active superuser. Normal users cannot read or write
+this store through the API. Existing API-key restrictions still apply.
 
 | Endpoint | Purpose |
 | --- | --- |
 | `GET /api/v1/datastore/list` | List namespaces |
-| `GET /api/v1/datastore/item` | Read an item or a whole namespace |
-| `POST /api/v1/datastore/item` | Save a JSON body with `namespace`, `key` and `value` |
-| `DELETE /api/v1/datastore/item` | Delete an item or clear a namespace |
+| `GET /api/v1/datastore/item` | Read one item or a namespace |
+| `POST /api/v1/datastore/item` | Upsert JSON body containing `namespace`, `key`, `value` |
+| `DELETE /api/v1/datastore/item` | Delete one item or clear namespace |
+| `POST /api/v1/datastore/namespace` | Register empty namespace |
+| `DELETE /api/v1/datastore/namespace` | Remove namespace and all items |
 
-For GET and DELETE, supply `namespace` and optionally `key` as query parameters.
-Omitting `key` addresses the whole namespace. Namespaces organize data; they do not
-provide separate access permissions.
-
-## Menu settings
-
-The menu editor lets you change names and icons for built-in pages and menu groups.
-DataStore keeps these settings in two namespaces:
-
-- `navigation.defaults`: standard icons supplied by the application setup.
-- `navigation.overrides`: your saved changes, identified by page path or original group path.
-
-An explicit override takes priority over the stored default, followed by the module's
-`FrontendPage.icon` and finally a generic link icon. Restoring defaults removes only the
-override. Changes remain stored when a module is disabled and return when it is enabled.
+Except for POST item, pass `namespace` and optional `key` as query parameters.
+Omitting `key` on item GET/DELETE addresses all items in the namespace.
+A missing individual item returns 404; invalid names or values return 422.

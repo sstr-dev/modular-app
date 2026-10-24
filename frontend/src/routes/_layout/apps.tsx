@@ -9,6 +9,11 @@ import {
   AppsService,
   UsersService,
 } from "@/client"
+import { ConfirmDialog } from "@/components/Common/ConfirmDialog"
+import { DataTable } from "@/components/Common/DataTable"
+import { PageHeader } from "@/components/Common/PageHeader"
+import { QueryState } from "@/components/Common/QueryState"
+import { StatusBadge } from "@/components/Common/StatusBadge"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -23,6 +28,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { LoadingButton } from "@/components/ui/loading-button"
+import { Textarea } from "@/components/ui/textarea"
 import useAuth, { hasPermission } from "@/hooks/useAuth"
 import useCustomToast from "@/hooks/useCustomToast"
 import { handleError } from "@/utils"
@@ -282,20 +288,16 @@ function Apps() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 data-page-title className="text-xl font-semibold">
-            Apps
-          </h1>
-          <p data-page-description className="text-sm text-muted-foreground">
-            Manage the browser-app catalog and installed releases.
-          </p>
-        </div>
-        <Button onClick={() => edit()}>
-          <Plus />
-          New app
-        </Button>
-      </div>
+      <PageHeader
+        title="Apps"
+        description="Manage the browser-app catalog and installed releases."
+        actions={
+          <Button onClick={() => edit()}>
+            <Plus />
+            New app
+          </Button>
+        }
+      />
       <div className="grid items-start gap-6 xl:grid-cols-2">
         <section className="space-y-3" aria-label="Applications">
           {catalog.isPending ? (
@@ -434,7 +436,8 @@ function Apps() {
                 </p>
               )}
               <div className="flex flex-wrap gap-2">
-                {selected.install_method === "github_release" && (
+                {(selected.install_method === "github_release" ||
+                  selected.install_method === "github_repo_files") && (
                   <>
                     <Button
                       disabled={actionsDisabled}
@@ -506,63 +509,74 @@ function Apps() {
                   <RefreshCw />
                 </Button>
               </div>
-              {jobs.isPending ? (
-                <p role="status">Loading jobs…</p>
-              ) : jobs.isError ? (
-                <p role="alert">Unable to load jobs. Use Refresh to retry.</p>
-              ) : (
-                <div className="space-y-3">
-                  {jobs.data.count === 0 && (
-                    <p className="text-sm text-muted-foreground">
-                      No jobs yet.
-                    </p>
-                  )}
+              <QueryState
+                pending={jobs.isPending}
+                error={jobs.isError}
+                loadingMessage="Loading jobs…"
+                errorMessage="Unable to load jobs. Use Refresh to retry."
+              />
+              {jobs.isSuccess && (
+                <>
                   {jobs.data.count > jobs.data.data.length && (
                     <p className="text-sm text-muted-foreground">
                       Showing the latest {jobs.data.data.length} of{" "}
                       {jobs.data.count} jobs.
                     </p>
                   )}
-                  {jobs.data.data.map((job) => (
-                    <div
-                      key={job.id}
-                      className="space-y-1 rounded-md border p-3 text-sm"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span>{job.operation}</span>
-                        <Badge
-                          variant={
-                            job.status === "failed"
-                              ? "destructive"
-                              : "secondary"
-                          }
-                        >
-                          {job.status}
-                        </Badge>
-                      </div>
-                      <p className="text-xs text-muted-foreground">
-                        {new Date(job.created_at * 1000).toLocaleString()}
-                      </p>
-                      {job.error && (
-                        <p className="break-words text-destructive">
-                          {job.error}
-                        </p>
-                      )}
-                      {job.status === "queued" && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={jobMutation.isPending}
-                          onClick={() =>
-                            jobMutation.mutate({ dispatch: job.id })
-                          }
-                        >
-                          Retry dispatch
-                        </Button>
-                      )}
-                    </div>
-                  ))}
-                </div>
+                  <DataTable
+                    data={jobs.data.data}
+                    emptyMessage="No jobs yet."
+                    columns={[
+                      { accessorKey: "operation", header: "Operation" },
+                      {
+                        accessorKey: "status",
+                        header: "Status",
+                        cell: ({ row }) => (
+                          <StatusBadge
+                            status={row.original.status}
+                            variant="secondary"
+                          />
+                        ),
+                      },
+                      {
+                        accessorKey: "created_at",
+                        header: "Created",
+                        cell: ({ row }) =>
+                          new Date(
+                            row.original.created_at * 1000,
+                          ).toLocaleString(),
+                      },
+                      {
+                        accessorKey: "error",
+                        header: "Error",
+                        cell: ({ row }) => (
+                          <span className="whitespace-normal break-words text-destructive">
+                            {row.original.error || "—"}
+                          </span>
+                        ),
+                      },
+                      {
+                        id: "actions",
+                        header: "Actions",
+                        cell: ({ row }) =>
+                          row.original.status === "queued" && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={jobMutation.isPending}
+                              onClick={() =>
+                                jobMutation.mutate({
+                                  dispatch: row.original.id,
+                                })
+                              }
+                            >
+                              Retry dispatch
+                            </Button>
+                          ),
+                      },
+                    ]}
+                  />
+                </>
               )}
             </>
           )}
@@ -644,6 +658,9 @@ function Apps() {
                   <option value="external">External link</option>
                   <option value="upload">ZIP upload</option>
                   <option value="github_release">GitHub release</option>
+                  <option value="github_repo_files">
+                    GitHub repository files
+                  </option>
                 </select>
               </div>
               <div className="space-y-2">
@@ -700,7 +717,8 @@ function Apps() {
                       />
                     </div>
                   ))}
-                  {draft.install_method === "github_release" && (
+                  {(draft.install_method === "github_release" ||
+                    draft.install_method === "github_repo_files") && (
                     <>
                       <div className="space-y-2">
                         <Label htmlFor={`${formId}-repo`}>
@@ -723,20 +741,38 @@ function Apps() {
                       </div>
                       <div className="space-y-2">
                         <Label htmlFor={`${formId}-asset`}>
-                          ZIP asset pattern
+                          {draft.install_method === "github_repo_files"
+                            ? "Repository files (one path per line)"
+                            : "ZIP asset pattern"}
                         </Label>
-                        <Input
-                          id={`${formId}-asset`}
-                          placeholder="e.g. browser-app-*.zip"
-                          maxLength={200}
-                          value={draft.asset_pattern}
-                          onChange={(event) =>
-                            setDraft({
-                              ...draft,
-                              asset_pattern: event.target.value,
-                            })
-                          }
-                        />
+                        {draft.install_method === "github_repo_files" ? (
+                          <Textarea
+                            id={`${formId}-asset`}
+                            placeholder="index.html"
+                            required
+                            maxLength={200}
+                            value={draft.asset_pattern}
+                            onChange={(event) =>
+                              setDraft({
+                                ...draft,
+                                asset_pattern: event.target.value,
+                              })
+                            }
+                          />
+                        ) : (
+                          <Input
+                            id={`${formId}-asset`}
+                            placeholder="e.g. browser-app-*.zip"
+                            maxLength={200}
+                            value={draft.asset_pattern}
+                            onChange={(event) =>
+                              setDraft({
+                                ...draft,
+                                asset_pattern: event.target.value,
+                              })
+                            }
+                          />
+                        )}
                       </div>
                       <div className="space-y-2">
                         <Label htmlFor={`${formId}-interval`}>
@@ -866,70 +902,37 @@ function Apps() {
           </form>
         </DialogContent>
       </Dialog>
-      <Dialog
+      <ConfirmDialog
         open={rollbackOpen}
-        onOpenChange={(open) => {
-          if (!jobMutation.isPending) setRollbackOpen(open)
-        }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Roll back application?</DialogTitle>
-            <DialogDescription>
-              Switch {selected?.name} to version{" "}
-              {selected?.backup_version || "previous"}.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              disabled={jobMutation.isPending}
-              onClick={() => setRollbackOpen(false)}
-            >
-              Cancel
-            </Button>
-            <LoadingButton
-              loading={jobMutation.isPending}
-              onClick={() => jobMutation.mutate("rollback")}
-            >
-              Roll back
-            </LoadingButton>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-      <Dialog
+        onOpenChange={setRollbackOpen}
+        title="Roll back application?"
+        description={
+          <>
+            Switch {selected?.name} to version{" "}
+            {selected?.backup_version || "previous"}.
+          </>
+        }
+        confirmLabel="Roll back"
+        pending={jobMutation.isPending}
+        onConfirm={() => jobMutation.mutate("rollback")}
+      />
+      <ConfirmDialog
         open={deleteOpen}
-        onOpenChange={(open) => {
-          if (!remove.isPending) setDeleteOpen(open)
-        }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Delete application?</DialogTitle>
-            <DialogDescription>
-              Delete {selected?.name}, its installed releases, job records and
-              individual launch permission assignments. Audit entries remain.
-              This cannot be undone.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              disabled={remove.isPending}
-              onClick={() => setDeleteOpen(false)}
-            >
-              Keep app
-            </Button>
-            <LoadingButton
-              variant="destructive"
-              loading={remove.isPending}
-              onClick={() => remove.mutate()}
-            >
-              Delete application
-            </LoadingButton>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        onOpenChange={setDeleteOpen}
+        title="Delete application?"
+        description={
+          <>
+            Delete {selected?.name}, its installed releases, job records and
+            individual launch permission assignments. Audit entries remain. This
+            cannot be undone.
+          </>
+        }
+        confirmLabel="Delete application"
+        cancelLabel="Keep app"
+        pending={remove.isPending}
+        destructive
+        onConfirm={() => remove.mutate()}
+      />
     </div>
   )
 }

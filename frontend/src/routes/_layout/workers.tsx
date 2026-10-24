@@ -9,17 +9,13 @@ import {
   WorkersService,
   type WorkerTask,
 } from "@/client"
+import { ConfirmDialog } from "@/components/Common/ConfirmDialog"
+import { DataTable, type DataTableColumn } from "@/components/Common/DataTable"
+import { PageHeader } from "@/components/Common/PageHeader"
+import { QueryState } from "@/components/Common/QueryState"
+import { StatusBadge } from "@/components/Common/StatusBadge"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
-import { LoadingButton } from "@/components/ui/loading-button"
 import useAuth from "@/hooks/useAuth"
 import useCustomToast from "@/hooks/useCustomToast"
 import useWorkerEvents from "@/hooks/useWorkerEvents"
@@ -99,53 +95,142 @@ function Workers() {
       ])
     },
   })
+  const columns: DataTableColumn<WorkerTask>[] = [
+    {
+      accessorKey: "name",
+      header: "Task",
+      cell: ({ row }) => (
+        <div>
+          <p className="font-medium">{row.original.name}</p>
+          <p className="break-all font-mono text-xs text-muted-foreground">
+            {row.original.id}
+          </p>
+        </div>
+      ),
+    },
+    {
+      accessorKey: "state",
+      header: "Status",
+      cell: ({ row }) => (
+        <div className="flex flex-wrap gap-2">
+          <StatusBadge status={row.original.state} />
+          {row.original.cancel_requested && (
+            <Badge variant="outline">Cancellation requested</Badge>
+          )}
+        </div>
+      ),
+    },
+    {
+      accessorKey: "worker_name",
+      header: "Worker",
+      cell: ({ row }) => row.original.worker_name || "Not assigned",
+    },
+    {
+      accessorKey: "updated_at",
+      header: "Updated",
+      cell: ({ row }) => date(row.original.updated_at),
+    },
+    {
+      accessorKey: "attempt",
+      header: "Attempt",
+      cell: ({ row }) => (row.original.attempt ?? 0) + 1,
+    },
+    {
+      accessorKey: "eta",
+      header: "Scheduled for",
+      cell: ({ row }) =>
+        row.original.eta ? new Date(row.original.eta).toLocaleString() : "—",
+    },
+    {
+      accessorKey: "progress",
+      header: "Progress",
+      cell: ({ row }) =>
+        row.original.progress == null ? (
+          "—"
+        ) : (
+          <div className="flex items-center gap-2">
+            <progress
+              max={100}
+              value={row.original.progress}
+              aria-label={`Progress for ${row.original.name}`}
+              className="h-2 w-20"
+            />
+            <span>{row.original.progress}%</span>
+          </div>
+        ),
+    },
+    {
+      id: "actions",
+      header: "Actions",
+      cell: ({ row }) => {
+        const task = row.original
+        const cancellable =
+          ["queued", "reserved", "scheduled", "retrying"].includes(
+            task.state,
+          ) ||
+          (task.state === "active" && task.name === "app.apps.run_job")
+        return (
+          cancellable && (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={
+                task.cancel_requested || revoke.isPending || tasks.isError
+              }
+              onClick={() =>
+                setTarget({ task_id: task.id, worker: task.worker_name })
+              }
+            >
+              Cancel task
+            </Button>
+          )
+        )
+      },
+    },
+  ]
   if (!allowed) return <p role="alert">Superuser access required.</p>
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 data-page-title className="text-xl font-semibold">
-            Workers
-          </h1>
-          <p data-page-description className="text-sm text-muted-foreground">
-            Worker presence, current tasks and temporary task status.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Badge
-            variant={live === "live" ? "secondary" : "outline"}
-            role="status"
-          >
-            {live === "live"
-              ? "Live"
-              : live === "unauthorized"
-                ? "Access expired"
-                : "Polling · reconnecting"}
-          </Badge>
-          <Button
-            variant="outline"
-            disabled={snapshot.isFetching || tasks.isFetching}
-            onClick={() => {
-              void refresh()
-            }}
-          >
-            <RefreshCw />
-            Refresh
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        title="Workers"
+        description="Worker presence, current tasks and temporary task status."
+        actions={
+          <div className="flex items-center gap-2">
+            <Badge
+              variant={live === "live" ? "secondary" : "outline"}
+              role="status"
+            >
+              {live === "live"
+                ? "Live"
+                : live === "unauthorized"
+                  ? "Access expired"
+                  : "Polling · reconnecting"}
+            </Badge>
+            <Button
+              variant="outline"
+              disabled={snapshot.isFetching || tasks.isFetching}
+              onClick={() => {
+                void refresh()
+              }}
+            >
+              <RefreshCw />
+              Refresh
+            </Button>
+          </div>
+        }
+      />
       <p className="text-sm text-muted-foreground">
         Live updates with a 15-second polling fallback. Offline means the worker
         lease expired or the worker stopped; it does not prove that its tasks
         failed.
       </p>
-      {snapshot.isPending && <p role="status">Loading worker registry…</p>}
-      {snapshot.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          Worker registry unavailable. Displayed data may be outdated.
-        </p>
-      )}
+      <QueryState
+        pending={snapshot.isPending}
+        error={snapshot.isError}
+        loadingMessage="Loading worker registry…"
+        errorMessage="Worker registry unavailable. Displayed data may be outdated."
+      />
       {snapshot.data && (
         <>
           <p className="text-sm text-muted-foreground">
@@ -248,12 +333,12 @@ function Workers() {
             </select>
           </div>
         </div>
-        {tasks.isPending && <p role="status">Loading tasks…</p>}
-        {tasks.isError && (
-          <p role="alert" className="text-sm text-destructive">
-            Task tracking unavailable. Displayed data may be outdated.
-          </p>
-        )}
+        <QueryState
+          pending={tasks.isPending}
+          error={tasks.isError}
+          loadingMessage="Loading tasks…"
+          errorMessage="Task tracking unavailable. Displayed data may be outdated."
+        />
         {tasks.data && (
           <>
             <p className="text-sm text-muted-foreground">
@@ -262,76 +347,12 @@ function Workers() {
               updates. No arguments, results or SQL history. Unknown tasks lost
               their worker lease.
             </p>
-            {tasks.data.data.length === 0 && (
-              <p className="rounded-md border p-4 text-sm text-muted-foreground">
-                No tasks in this view.
-              </p>
-            )}
-            {tasks.data.data.map((task) => (
-              <div key={task.id} className="space-y-2 rounded-lg border p-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex min-w-0 flex-wrap items-center gap-2">
-                    <h3 className="break-all font-medium">{task.name}</h3>
-                    <Badge
-                      variant={
-                        task.state === "failed" ? "destructive" : "outline"
-                      }
-                    >
-                      {task.state}
-                    </Badge>
-                    {task.cancel_requested && (
-                      <Badge variant="outline">Cancellation requested</Badge>
-                    )}
-                  </div>
-                  {(["queued", "reserved", "scheduled", "retrying"].includes(
-                    task.state,
-                  ) ||
-                    (task.state === "active" &&
-                      task.name === "app.apps.run_job")) && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={
-                        task.cancel_requested ||
-                        revoke.isPending ||
-                        tasks.isError
-                      }
-                      onClick={() =>
-                        setTarget({
-                          task_id: task.id,
-                          worker: task.worker_name,
-                        })
-                      }
-                    >
-                      Cancel task
-                    </Button>
-                  )}
-                </div>
-                <p className="break-all font-mono text-xs text-muted-foreground">
-                  {task.id}
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  Worker: {task.worker_name || "Not assigned"} · Updated:{" "}
-                  {date(task.updated_at)} · Attempt {(task.attempt ?? 0) + 1}
-                </p>
-                {task.eta && (
-                  <p className="text-sm text-muted-foreground">
-                    Scheduled for: {new Date(task.eta).toLocaleString()}
-                  </p>
-                )}
-                {task.progress != null && (
-                  <div className="flex items-center gap-3">
-                    <progress
-                      className="h-2 w-full"
-                      max={100}
-                      value={task.progress}
-                      aria-label={`Progress for ${task.name}`}
-                    />
-                    <span className="text-xs">{task.progress}%</span>
-                  </div>
-                )}
-              </div>
-            ))}
+            <DataTable
+              columns={columns}
+              data={tasks.data.data}
+              manualPagination
+              emptyMessage="No tasks in this view."
+            />
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm text-muted-foreground">
                 {tasks.data.count} retained tasks · Page {page + 1}
@@ -358,41 +379,27 @@ function Workers() {
           </>
         )}
       </section>
-      <Dialog
+      <ConfirmDialog
         open={target !== null}
         onOpenChange={(open) => {
-          if (!open && !revoke.isPending) setTarget(null)
+          if (!open) setTarget(null)
         }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Cancel task?</DialogTitle>
-            <DialogDescription>
-              Request cancellation of {target?.task_id}. Running application
-              jobs stop at the next safe checkpoint. Work already completing may
-              still succeed; no worker process is terminated.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              disabled={revoke.isPending}
-              onClick={() => setTarget(null)}
-            >
-              Keep task
-            </Button>
-            <LoadingButton
-              variant="destructive"
-              loading={revoke.isPending}
-              onClick={() => {
-                if (target) revoke.mutate(target)
-              }}
-            >
-              Cancel task
-            </LoadingButton>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        title="Cancel task?"
+        description={
+          <>
+            Request cancellation of {target?.task_id}. Running application jobs
+            stop at the next safe checkpoint. Work already completing may still
+            succeed; no worker process is terminated.
+          </>
+        }
+        confirmLabel="Cancel task"
+        cancelLabel="Keep task"
+        pending={revoke.isPending}
+        destructive
+        onConfirm={() => {
+          if (target) revoke.mutate(target)
+        }}
+      />
     </div>
   )
 }

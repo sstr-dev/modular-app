@@ -1,3 +1,4 @@
+import re
 from typing import Any, Literal
 from urllib.parse import quote
 
@@ -51,7 +52,7 @@ class ApplicationBase(Schema):
     frame_maximized: bool = False
     public_access: bool = False
     entrypoint: str = Field(default="index.html", min_length=1, max_length=200)
-    install_method: Literal["external", "upload", "github_release"]
+    install_method: Literal["external", "upload", "github_release", "github_repo_files"]
     repository: str = Field(
         default="", max_length=200, description="GitHub owner/repository"
     )
@@ -85,8 +86,22 @@ class ApplicationCreate(ApplicationBase):
     def validate_source(self) -> ApplicationCreate:
         if self.install_method == "external" and not self.url:
             raise ValueError("External applications require a URL")
-        if self.install_method == "github_release" and not self.repository:
-            raise ValueError("GitHub release installations require a repository")
+        if (
+            self.install_method in {"github_release", "github_repo_files"}
+            and not self.repository
+        ):
+            raise ValueError("GitHub installations require a repository")
+        if self.install_method == "github_repo_files":
+            if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", self.repository):
+                raise ValueError("Repository must use owner/repository notation")
+            _relative_path(self.repository)
+            paths = self.asset_pattern.splitlines()
+            if not paths or len(paths) != len(set(paths)):
+                raise ValueError("Select unique repository files, one path per line")
+            for path in paths:
+                if not path:
+                    raise ValueError("Repository file paths cannot be empty")
+                _relative_path(path)
         return self
 
 
@@ -111,7 +126,9 @@ class ApplicationUpdate(Schema):
     frame_maximized: bool | None = None
     public_access: bool | None = None
     entrypoint: str | None = Field(default=None, min_length=1, max_length=200)
-    install_method: Literal["external", "upload", "github_release"] | None = None
+    install_method: (
+        Literal["external", "upload", "github_release", "github_repo_files"] | None
+    ) = None
     repository: str | None = Field(default=None, max_length=200)
     asset_pattern: str | None = Field(default=None, max_length=200)
     strip_directory: str | None = Field(default=None, max_length=200)
@@ -207,7 +224,7 @@ class ApplicationMenuItem(Schema):
     trusted_content: bool
     frame_maximized: bool
     public_access: bool
-    install_method: Literal["external", "upload", "github_release"]
+    install_method: Literal["external", "upload", "github_release", "github_repo_files"]
     ready: bool
 
 

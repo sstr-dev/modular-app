@@ -1,7 +1,7 @@
 import random
 import string
 
-from httpx import AsyncClient
+from httpx2 import AsyncClient
 
 from app.core.config import get_app_settings
 

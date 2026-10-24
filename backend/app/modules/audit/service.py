@@ -1,5 +1,5 @@
 import re
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlmodel import col, func, or_, select
@@ -68,14 +68,10 @@ async def handle_read_logs(
     if severity:
         query = query.where(col(AuditLog.severity) == severity)
     if from_date is not None:
-        fd = (
-            from_date.replace(tzinfo=None)
-            if from_date.tzinfo is not None
-            else from_date
-        )
+        fd = from_date.replace(tzinfo=UTC) if from_date.tzinfo is None else from_date
         query = query.where(col(AuditLog.timestamp) >= fd)
     if to_date is not None:
-        td = to_date.replace(tzinfo=None) if to_date.tzinfo is not None else to_date
+        td = to_date.replace(tzinfo=UTC) if to_date.tzinfo is None else to_date
         query = query.where(col(AuditLog.timestamp) <= td)
     count = (
         await session.exec(select(func.count()).select_from(query.subquery()))

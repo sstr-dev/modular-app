@@ -19,10 +19,12 @@ import { Route as LayoutAdminRouteImport } from './routes/_layout/admin'
 import { Route as LayoutApiDocsRouteImport } from './routes/_layout/api-docs'
 import { Route as LayoutApplicationsRouteImport } from './routes/_layout/applications'
 import { Route as LayoutAppsRouteImport } from './routes/_layout/apps'
+import { Route as LayoutDatastoreRouteImport } from './routes/_layout/datastore'
 import { Route as LayoutItemsRouteImport } from './routes/_layout/items'
 import { Route as LayoutKeysRouteImport } from './routes/_layout/keys'
 import { Route as LayoutLogsRouteImport } from './routes/_layout/logs'
 import { Route as LayoutNotesRouteImport } from './routes/_layout/notes'
+import { Route as LayoutPluginsRouteImport } from './routes/_layout/plugins'
 import { Route as LayoutSettingsRouteImport } from './routes/_layout/settings'
 import { Route as LayoutUiComponentsRouteImport } from './routes/_layout/ui-components'
 import { Route as LayoutWorkersRouteImport } from './routes/_layout/workers'
@@ -76,6 +78,11 @@ const LayoutAppsRoute = LayoutAppsRouteImport.update({
   path: '/apps',
   getParentRoute: () => LayoutRoute,
 } as any)
+const LayoutDatastoreRoute = LayoutDatastoreRouteImport.update({
+  id: '/datastore',
+  path: '/datastore',
+  getParentRoute: () => LayoutRoute,
+} as any)
 const LayoutItemsRoute = LayoutItemsRouteImport.update({
   id: '/items',
   path: '/items',
@@ -94,6 +101,11 @@ const LayoutLogsRoute = LayoutLogsRouteImport.update({
 const LayoutNotesRoute = LayoutNotesRouteImport.update({
   id: '/notes',
   path: '/notes',
+  getParentRoute: () => LayoutRoute,
+} as any)
+const LayoutPluginsRoute = LayoutPluginsRouteImport.update({
+  id: '/plugins',
+  path: '/plugins',
   getParentRoute: () => LayoutRoute,
 } as any)
 const LayoutSettingsRoute = LayoutSettingsRouteImport.update({
@@ -122,10 +134,12 @@ export interface FileRoutesByFullPath {
   '/api-docs': typeof LayoutApiDocsRoute
   '/applications': typeof LayoutApplicationsRoute
   '/apps': typeof LayoutAppsRoute
+  '/datastore': typeof LayoutDatastoreRoute
   '/items': typeof LayoutItemsRoute
   '/keys': typeof LayoutKeysRoute
   '/logs': typeof LayoutLogsRoute
   '/notes': typeof LayoutNotesRoute
+  '/plugins': typeof LayoutPluginsRoute
   '/settings': typeof LayoutSettingsRoute
   '/ui-components': typeof LayoutUiComponentsRoute
   '/workers': typeof LayoutWorkersRoute
@@ -139,10 +153,12 @@ export interface FileRoutesByTo {
   '/api-docs': typeof LayoutApiDocsRoute
   '/applications': typeof LayoutApplicationsRoute
   '/apps': typeof LayoutAppsRoute
+  '/datastore': typeof LayoutDatastoreRoute
   '/items': typeof LayoutItemsRoute
   '/keys': typeof LayoutKeysRoute
   '/logs': typeof LayoutLogsRoute
   '/notes': typeof LayoutNotesRoute
+  '/plugins': typeof LayoutPluginsRoute
   '/settings': typeof LayoutSettingsRoute
   '/ui-components': typeof LayoutUiComponentsRoute
   '/workers': typeof LayoutWorkersRoute
@@ -159,10 +175,12 @@ export interface FileRoutesById {
   '/_layout/api-docs': typeof LayoutApiDocsRoute
   '/_layout/applications': typeof LayoutApplicationsRoute
   '/_layout/apps': typeof LayoutAppsRoute
+  '/_layout/datastore': typeof LayoutDatastoreRoute
   '/_layout/items': typeof LayoutItemsRoute
   '/_layout/keys': typeof LayoutKeysRoute
   '/_layout/logs': typeof LayoutLogsRoute
   '/_layout/notes': typeof LayoutNotesRoute
+  '/_layout/plugins': typeof LayoutPluginsRoute
   '/_layout/settings': typeof LayoutSettingsRoute
   '/_layout/ui-components': typeof LayoutUiComponentsRoute
   '/_layout/workers': typeof LayoutWorkersRoute
@@ -180,10 +198,12 @@ export interface FileRouteTypes {
     | '/api-docs'
     | '/applications'
     | '/apps'
+    | '/datastore'
     | '/items'
     | '/keys'
     | '/logs'
     | '/notes'
+    | '/plugins'
     | '/settings'
     | '/ui-components'
     | '/workers'
@@ -197,10 +217,12 @@ export interface FileRouteTypes {
     | '/api-docs'
     | '/applications'
     | '/apps'
+    | '/datastore'
     | '/items'
     | '/keys'
     | '/logs'
     | '/notes'
+    | '/plugins'
     | '/settings'
     | '/ui-components'
     | '/workers'
@@ -216,10 +238,12 @@ export interface FileRouteTypes {
     | '/_layout/api-docs'
     | '/_layout/applications'
     | '/_layout/apps'
+    | '/_layout/datastore'
     | '/_layout/items'
     | '/_layout/keys'
     | '/_layout/logs'
     | '/_layout/notes'
+    | '/_layout/plugins'
     | '/_layout/settings'
     | '/_layout/ui-components'
     | '/_layout/workers'
@@ -306,6 +330,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutAppsRouteImport
       parentRoute: typeof LayoutRoute
     }
+    '/_layout/datastore': {
+      id: '/_layout/datastore'
+      path: '/datastore'
+      fullPath: '/datastore'
+      preLoaderRoute: typeof LayoutDatastoreRouteImport
+      parentRoute: typeof LayoutRoute
+    }
     '/_layout/items': {
       id: '/_layout/items'
       path: '/items'
@@ -332,6 +363,13 @@ declare module '@tanstack/react-router' {
       path: '/notes'
       fullPath: '/notes'
       preLoaderRoute: typeof LayoutNotesRouteImport
+      parentRoute: typeof LayoutRoute
+    }
+    '/_layout/plugins': {
+      id: '/_layout/plugins'
+      path: '/plugins'
+      fullPath: '/plugins'
+      preLoaderRoute: typeof LayoutPluginsRouteImport
       parentRoute: typeof LayoutRoute
     }
     '/_layout/settings': {
@@ -363,10 +401,12 @@ interface LayoutRouteChildren {
   LayoutApiDocsRoute: typeof LayoutApiDocsRoute
   LayoutApplicationsRoute: typeof LayoutApplicationsRoute
   LayoutAppsRoute: typeof LayoutAppsRoute
+  LayoutDatastoreRoute: typeof LayoutDatastoreRoute
   LayoutItemsRoute: typeof LayoutItemsRoute
   LayoutKeysRoute: typeof LayoutKeysRoute
   LayoutLogsRoute: typeof LayoutLogsRoute
   LayoutNotesRoute: typeof LayoutNotesRoute
+  LayoutPluginsRoute: typeof LayoutPluginsRoute
   LayoutSettingsRoute: typeof LayoutSettingsRoute
   LayoutUiComponentsRoute: typeof LayoutUiComponentsRoute
   LayoutWorkersRoute: typeof LayoutWorkersRoute
@@ -378,10 +418,12 @@ const LayoutRouteChildren: LayoutRouteChildren = {
   LayoutApiDocsRoute: LayoutApiDocsRoute,
   LayoutApplicationsRoute: LayoutApplicationsRoute,
   LayoutAppsRoute: LayoutAppsRoute,
+  LayoutDatastoreRoute: LayoutDatastoreRoute,
   LayoutItemsRoute: LayoutItemsRoute,
   LayoutKeysRoute: LayoutKeysRoute,
   LayoutLogsRoute: LayoutLogsRoute,
   LayoutNotesRoute: LayoutNotesRoute,
+  LayoutPluginsRoute: LayoutPluginsRoute,
   LayoutSettingsRoute: LayoutSettingsRoute,
   LayoutUiComponentsRoute: LayoutUiComponentsRoute,
   LayoutWorkersRoute: LayoutWorkersRoute,

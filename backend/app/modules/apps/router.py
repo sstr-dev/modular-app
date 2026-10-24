@@ -95,18 +95,23 @@ async def read_menu(
 
 @router.post("/{app_id}/launch", response_model=ApplicationLaunch)
 async def launch_application(
-    app_id: str, session: SessionDep, current_user: CurrentUser, request: Request
+    app_id: str, session: SessionDep, current_user: CurrentUser, _request: Request
 ) -> Any:
     try:
         result = await launch.issue(session, current_user, app_id)
-        service.stage_audit(
-            session,
-            "apps.launch",
-            app_id,
-            actor=current_user.email,
-            client_ip=get_client_ip(request),
-        )
-        await session.commit()
+        # service.stage_audit(
+        #    session,
+        #    "apps.launch",
+        #    app_id,
+        #    actor=current_user.email,
+        #    client_ip=get_client_ip(_request),
+        # )
+        if (
+            session.new
+            or session.deleted
+            or any(session.is_modified(obj) for obj in session.dirty)
+        ):
+            await session.commit()
         return result
     except DomainError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc

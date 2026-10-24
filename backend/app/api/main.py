@@ -6,15 +6,22 @@ from app.modules.api_keys import router as api_keys
 from app.modules.apps import router as apps
 from app.modules.audit import router as audit
 from app.modules.auth import router as auth
+from app.modules.datastore import router as datastore
 from app.modules.items import router as items
 from app.modules.notes import router as notes
 from app.modules.notifications import router as notifications
+from app.modules.plugins import router as plugins
+from app.modules.plugins.registry import INSTALLED_PLUGINS
 from app.modules.rbac import router as rbac
 from app.modules.users import router as users
 from app.modules.workers import router as workers
 
 api_router = APIRouter()
+api_router.include_router(plugins.router)
+api_router.include_router(plugins.menu_router)
+plugins.register_plugin_routes(api_router, INSTALLED_PLUGINS)
 api_router.include_router(auth.router)
+api_router.include_router(datastore.router)
 api_router.include_router(users.router)
 api_router.include_router(health.router)
 api_router.include_router(notifications.router)

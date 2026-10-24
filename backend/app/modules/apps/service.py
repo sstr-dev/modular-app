@@ -14,7 +14,7 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path, PurePosixPath
 from typing import Any, BinaryIO
 
-import httpx
+import httpx2
 from pydantic import ValidationError
 from sqlalchemy import delete, update
 from sqlmodel import col, func, select
@@ -22,6 +22,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.database import commit
 from app.core.exceptions import DomainError
+from app.modules.apps import repository as repository_source
 from app.modules.apps.config import get_settings
 from app.modules.apps.models import ApplicationJob, ApplicationRecord
 from app.modules.apps.schemas import ApplicationCreate, ApplicationUpdate
@@ -202,9 +203,12 @@ async def create_job(
         )
     if operation == "rollback" and not app.previous_generation:
         raise DomainError(status_code=409, detail="No previous generation available")
-    if operation == "check" and app.install_method != "github_release":
+    if operation == "check" and app.install_method not in {
+        "github_release",
+        "github_repo_files",
+    }:
         raise DomainError(
-            status_code=422, detail="Version checks require a GitHub release source"
+            status_code=422, detail="Version checks require a GitHub source"
         )
     if (
         operation in {"install", "update"}
@@ -305,7 +309,7 @@ def release_path(app_id: str, generation: str) -> Path:
 def github_release(repository: str) -> dict[str, Any]:
     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository):
         raise ValueError("Repository must use owner/repository notation")
-    with httpx.Client(timeout=30) as client:
+    with httpx2.Client(timeout=30) as client:
         response = client.get(
             f"https://api.github.com/repos/{repository}/releases/latest",
             headers={"Accept": "application/vnd.github+json"},
@@ -322,9 +326,9 @@ def download_asset(url: str, destination: Path) -> None:
         "objects.githubusercontent.com",
     }
     destination.parent.mkdir(parents=True, exist_ok=True)
-    with httpx.Client(timeout=60, follow_redirects=False) as client:
+    with httpx2.Client(timeout=60, follow_redirects=False) as client:
         for _ in range(6):
-            parsed = httpx.URL(url)
+            parsed = httpx2.URL(url)
             if (
                 parsed.scheme != "https"
                 or parsed.host not in allowed_hosts
@@ -468,6 +472,8 @@ async def run_job(
             release = (
                 await to_thread(github_release, app.repository)
                 if app.install_method == "github_release"
+                else await to_thread(repository_source.snapshot, app)
+                if app.install_method == "github_repo_files"
                 else None
             )
             if release is not None:
@@ -479,7 +485,11 @@ async def run_job(
                 version = job.id
             if job.operation != "check":
                 temporary_archive = archive_path(job.archive_name or f"{job.id}.zip")
-                if release is not None:
+                if release is not None and app.install_method == "github_repo_files":
+                    await to_thread(
+                        repository_source.download, app, release, temporary_archive
+                    )
+                elif release is not None:
                     assets = [
                         asset
                         for asset in release.get("assets", [])

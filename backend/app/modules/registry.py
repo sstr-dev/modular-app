@@ -6,6 +6,17 @@ from app.core.models import mapper_registry
 
 
 def load_models() -> None:
-    for domain in ("rbac", "users", "items", "api_keys", "audit", "apps", "notes"):
+    # import_module("app.core.datastore")
+    for domain in (
+        "datastore",
+        "plugins",
+        "rbac",
+        "users",
+        "items",
+        "api_keys",
+        "audit",
+        "apps",
+        "notes",
+    ):
         import_module(f"app.modules.{domain}.models")
     mapper_registry.configure()

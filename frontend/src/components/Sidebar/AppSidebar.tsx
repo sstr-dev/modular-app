@@ -1,16 +1,20 @@
+import { useQuery } from "@tanstack/react-query"
 import {
   AppWindow,
   BookOpen,
   Briefcase,
+  Database,
   Home,
   KeyRound,
   PanelsTopLeft,
+  Plug,
   ScrollText,
   Server,
   Shield,
   ShieldCheck,
   Users,
 } from "lucide-react"
+import { PluginsService } from "@/client"
 
 import { SidebarAppearance } from "@/components/Common/Appearance"
 import { Logo } from "@/components/Common/Logo"
@@ -34,6 +38,12 @@ const baseItems: Item[] = [
 export function AppSidebar() {
   const { user: currentUser, can } = useAuth()
   const appMenu = useAppsMenu()
+  const pluginMenu = useQuery({
+    queryKey: ["plugin_menu", currentUser?.id],
+    queryFn: async () => (await PluginsService.readPluginMenu()).data.data,
+    enabled: can("apps:read"),
+    refetchInterval: 5000,
+  })
 
   const adminItems: NonNullable<Item["items"]> = []
   if (currentUser?.is_superuser) {
@@ -69,6 +79,8 @@ export function AppSidebar() {
   if (currentUser?.is_superuser) {
     adminItems.push(
       { icon: Server, title: "Workers", path: "/workers" },
+      { icon: Database, title: "Datastore", path: "/datastore" },
+      { icon: Plug, title: "Plugins", path: "/plugins" },
       { icon: BookOpen, title: "API Docs", path: "/api-docs" },
       { icon: PanelsTopLeft, title: "UI Components", path: "/ui-components" },
     )
@@ -86,6 +98,17 @@ export function AppSidebar() {
         title: app.name,
         path: "/applications",
         search: { app: app.id },
+      })),
+    })
+  if (can("apps:read") && pluginMenu.data?.length)
+    items.push({
+      icon: Plug,
+      title: "Plugin apps",
+      items: pluginMenu.data.map((plugin) => ({
+        icon: AppWindow,
+        title: plugin.name,
+        path: "/applications",
+        search: { app: plugin.app_id },
       })),
     })
   if (adminItems.length)
