@@ -33,6 +33,8 @@ class WorkerTask(Schema):
     progress: int | None = Field(default=None, ge=0, le=100)
     attempt: int = 0
     cancel_requested: bool = False
+    error: str | None = None
+    retry_at: float | None = None
 
 
 class WorkerPublic(Schema):

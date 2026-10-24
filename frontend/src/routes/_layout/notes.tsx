@@ -5,9 +5,11 @@ import {
   redirect,
   useBlocker,
 } from "@tanstack/react-router"
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 import { type NotePublic, NotesService, UsersService } from "@/client"
+import { PageHeader } from "@/components/Common/PageHeader"
+import { SavedFilters, useSavedFilters } from "@/components/Common/SavedFilters"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -47,6 +49,7 @@ function Editor({ note }: { note?: NotePublic }) {
   const navigate = Route.useNavigate()
   const client = useQueryClient()
   const dirty = useRef(false)
+  const [changed, setChanged] = useState(false)
   const [title, setTitle] = useState(note?.title ?? "")
   const [text, setText] = useState(note?.text ?? "")
   const [tags, setTags] = useState(note?.tags?.join(", ") ?? "")
@@ -80,6 +83,7 @@ function Editor({ note }: { note?: NotePublic }) {
     },
     onSuccess: (saved) => {
       dirty.current = false
+      setChanged(false)
       client.setQueryData(["note", user?.id, saved.id], saved)
       void client.invalidateQueries({ queryKey: ["notes"] })
       void navigate({ search: { note: saved.id } })
@@ -89,6 +93,7 @@ function Editor({ note }: { note?: NotePublic }) {
     mutationFn: () => NotesService.deleteNote({ path: { note_id: note!.id } }),
     onSuccess: () => {
       dirty.current = false
+      setChanged(false)
       client.removeQueries({
         queryKey: ["note", user?.id, note?.id],
         exact: true,
@@ -101,16 +106,40 @@ function Editor({ note }: { note?: NotePublic }) {
   if (!note && !writable) return <p>Select a note to read it.</p>
   return (
     <form
-      className="space-y-4 rounded-lg border p-4"
+      className="min-w-0 space-y-4 rounded-xl border bg-card p-4 sm:p-6"
       onChange={() => {
         dirty.current = true
+        setChanged(true)
+      }}
+      onKeyDown={(event) => {
+        if (
+          (event.ctrlKey || event.metaKey) &&
+          event.key.toLowerCase() === "s"
+        ) {
+          event.preventDefault()
+          if (writable && !busy && title.trim() && (changed || !note))
+            event.currentTarget.requestSubmit()
+        }
       }}
       onSubmit={(event) => {
         event.preventDefault()
         if (writable && !busy) save.mutate()
       }}
     >
-      <h2 className="text-lg font-semibold">{note ? "Note" : "New note"}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold">{note ? "Note" : "New note"}</h2>
+        <span role="status" className="text-xs text-muted-foreground">
+          {remove.isPending
+            ? "Deleting note…"
+            : save.isPending
+              ? "Saving changes…"
+              : changed
+                ? "Unsaved changes"
+                : note
+                  ? "Saved"
+                  : "New draft"}
+        </span>
+      </div>
       <fieldset disabled={busy} className="space-y-4">
         <div className="space-y-2">
           <Label htmlFor="note-title">Title</Label>
@@ -130,7 +159,8 @@ function Editor({ note }: { note?: NotePublic }) {
             id="note-text"
             value={text}
             onChange={(e) => setText(e.target.value)}
-            rows={12}
+            className="min-h-72 resize-y leading-relaxed sm:min-h-96"
+            rows={16}
             maxLength={100000}
             readOnly={!writable}
             placeholder="Write your note…"
@@ -155,6 +185,7 @@ function Editor({ note }: { note?: NotePublic }) {
               onCheckedChange={(value) => {
                 setShared(value === true)
                 dirty.current = true
+                setChanged(true)
               }}
             />
             Shared note
@@ -172,7 +203,10 @@ function Editor({ note }: { note?: NotePublic }) {
         )}
         <div className="flex flex-wrap gap-2">
           {writable && (
-            <Button type="submit" disabled={busy || !title.trim()}>
+            <Button
+              type="submit"
+              disabled={busy || !title.trim() || (!!note && !changed)}
+            >
               {save.isPending ? "Saving…" : "Save note"}
             </Button>
           )}
@@ -208,15 +242,30 @@ function Editor({ note }: { note?: NotePublic }) {
 function Notes() {
   const { user, can } = useAuth()
   const { note: noteId } = Route.useSearch()
-  const [search, setSearch] = useState("")
-  const [scope, setScope] = useState<"all" | "private" | "shared">("all")
-  const [page, setPage] = useState(0)
+  const filters = useSavedFilters("notes", user?.id, {
+    search: "",
+    scope: "all",
+    page: "0",
+  })
+  const search = filters.filters.search
+  const scope =
+    filters.filters.scope === "private" || filters.filters.scope === "shared"
+      ? filters.filters.scope
+      : "all"
+  const page = Math.max(0, Number.parseInt(filters.filters.page, 10) || 0)
+  const setPage = (value: number) =>
+    filters.setFilters({ ...filters.filters, page: String(value) })
+  const [query, setQuery] = useState(search)
+  useEffect(() => {
+    const timer = setTimeout(() => setQuery(search), 250)
+    return () => clearTimeout(timer)
+  }, [search])
   const list = useQuery({
-    queryKey: ["notes", user?.id, search, scope, page],
+    queryKey: ["notes", user?.id, query, scope, page],
     queryFn: async ({ signal }) =>
       (
         await NotesService.readNotes({
-          query: { q: search, scope, skip: page * 20, limit: 20 },
+          query: { q: query, scope, skip: page * 20, limit: 20 },
           signal,
         })
       ).data,
@@ -238,21 +287,21 @@ function Notes() {
     return <p role="alert">You do not have permission to view notes.</p>
   return (
     <div className="space-y-4">
-      <h1 data-page-title className="text-xl font-semibold">
-        Notes
-      </h1>
-      <p data-page-description className="text-sm text-muted-foreground">
-        Your private notes and notes shared with the team.
-      </p>
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        <section aria-label="Notes list" className="space-y-4">
-          {can("notes:write") && (
+      <PageHeader
+        title="Notes"
+        description="Your private notes and notes shared with the team."
+        actions={
+          can("notes:write") && (
             <Button asChild>
               <Link to="/notes" search={{ note: undefined }}>
                 New note
               </Link>
             </Button>
-          )}
+          )
+        }
+      />
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(280px,1fr)_minmax(0,2fr)]">
+        <section aria-label="Notes list" className="min-w-0 space-y-4">
           <Input
             aria-label="Search notes"
             type="search"
@@ -260,8 +309,11 @@ function Notes() {
             placeholder="Search title, text or tags"
             value={search}
             onChange={(e) => {
-              setSearch(e.target.value)
-              setPage(0)
+              filters.setFilters({
+                ...filters.filters,
+                search: e.target.value,
+                page: "0",
+              })
             }}
           />
           <label className="flex items-center gap-2">
@@ -270,8 +322,11 @@ function Notes() {
               className="rounded-md border bg-background p-2"
               value={scope}
               onChange={(e) => {
-                setScope(e.target.value as typeof scope)
-                setPage(0)
+                filters.setFilters({
+                  ...filters.filters,
+                  scope: e.target.value,
+                  page: "0",
+                })
               }}
             >
               <option value="all">All notes</option>
@@ -279,6 +334,7 @@ function Notes() {
               <option value="shared">Shared notes</option>
             </select>
           </label>
+          <SavedFilters key={user?.id} state={filters} />
           {list.isPending ? (
             <p role="status">Loading notes…</p>
           ) : list.isError ? (
@@ -296,7 +352,11 @@ function Notes() {
           ) : (
             <>
               {list.data.data.length === 0 && (
-                <p className="text-muted-foreground">No notes found.</p>
+                <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+                  {search || scope !== "all"
+                    ? "No matching notes. Try another search or reset your filters."
+                    : "No notes yet. Create your first note to get started."}
+                </div>
               )}
               <div className="grid gap-3">
                 {list.data.data.map((note) => (
@@ -305,9 +365,9 @@ function Notes() {
                     to="/notes"
                     search={{ note: note.id }}
                     aria-current={noteId === note.id ? "page" : undefined}
-                    className="space-y-2 rounded-lg border p-4 hover:bg-muted/50 aria-[current=page]:bg-muted"
+                    className="min-w-0 space-y-2 rounded-lg border p-4 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:border-primary aria-[current=page]:bg-muted"
                   >
-                    <h2 className="font-semibold">{note.title}</h2>
+                    <h2 className="break-words font-semibold">{note.title}</h2>
                     <p className="line-clamp-2 whitespace-pre-wrap text-sm text-muted-foreground">
                       {note.text}
                     </p>
@@ -321,6 +381,12 @@ function Notes() {
                         </Badge>
                       ))}
                     </div>
+                    <time
+                      dateTime={note.updated_at}
+                      className="block text-xs text-muted-foreground"
+                    >
+                      Updated {new Date(note.updated_at).toLocaleString()}
+                    </time>
                   </Link>
                 ))}
               </div>
@@ -332,7 +398,9 @@ function Notes() {
                 >
                   Previous
                 </Button>
-                <span>Page {page + 1}</span>
+                <span className="text-sm text-muted-foreground">
+                  Page {page + 1} · {list.data.count} notes
+                </span>
                 <Button
                   variant="outline"
                   disabled={(page + 1) * 20 >= list.data.count}

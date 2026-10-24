@@ -1,10 +1,11 @@
 import json
+from contextlib import contextmanager
 
 import httpx2
 import pytest
 from pydantic import ValidationError
 
-from app.modules.apps import config, repository, service
+from app.modules.apps import config, repository, resilience, service
 from app.modules.apps.models import ApplicationRecord
 from app.modules.apps.schemas import ApplicationCreate
 
@@ -25,6 +26,13 @@ def source(tmp_path, monkeypatch):
 
 @pytest.fixture
 def github(monkeypatch):
+    # Request protection has separate Redis integration tests.
+    @contextmanager
+    def request(client, url, **kwargs):
+        with client.stream("GET", url, **kwargs) as response:
+            yield response
+
+    monkeypatch.setattr(resilience, "request", request)
     state = {
         "commit": COMMIT,
         "content": b"<h1>PaintPort</h1>",

@@ -11,8 +11,10 @@ import {
 } from "@/client"
 import { ConfirmDialog } from "@/components/Common/ConfirmDialog"
 import { DataTable } from "@/components/Common/DataTable"
+import { DetailPanel, LiveFeedback } from "@/components/Common/DetailPanel"
 import { PageHeader } from "@/components/Common/PageHeader"
 import { QueryState } from "@/components/Common/QueryState"
+import { useSavedFilters } from "@/components/Common/SavedFilters"
 import { StatusBadge } from "@/components/Common/StatusBadge"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -128,12 +130,15 @@ const releaseFields = [
 ] as const
 
 function Apps() {
-  const { can } = useAuth()
+  const { can, user } = useAuth()
   const allowed = can("apps:read") && can("apps:manage")
   const queryClient = useQueryClient()
   const { showSuccessToast, showErrorToast } = useCustomToast()
   const formId = useId()
-  const [page, setPage] = useState(0)
+  const remembered = useSavedFilters("apps", user?.id, { page: "0" })
+  const page = Math.max(0, Number.parseInt(remembered.filters.page, 10) || 0)
+  const setPage = (value: number) =>
+    remembered.setFilters({ page: String(value) })
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [editor, setEditor] = useState<"create" | "edit" | null>(null)
   const [draft, setDraft] = useState<ApplicationCreate>(defaults)
@@ -298,7 +303,13 @@ function Apps() {
           </Button>
         }
       />
-      <div className="grid items-start gap-6 xl:grid-cols-2">
+      <LiveFeedback
+        updatedAt={catalog.dataUpdatedAt}
+        fetching={catalog.isFetching}
+        error={catalog.isError}
+        interval={10}
+      />
+      <div className="space-y-4">
         <section className="space-y-3" aria-label="Applications">
           {catalog.isPending ? (
             <p role="status">Loading applications…</p>
@@ -375,212 +386,236 @@ function Apps() {
             </>
           )}
         </section>
-        <section
-          className="space-y-4 rounded-lg border p-4"
-          aria-label="Application management"
+        <DetailPanel
+          open={!!selectedId}
+          title={selected?.name ?? "Application details"}
+          description="Configuration, releases and background jobs"
+          onOpenChange={(open) => {
+            if (
+              !open &&
+              !jobMutation.isPending &&
+              (!archive || window.confirm("Discard the selected upload?"))
+            ) {
+              setSelectedId(null)
+              setArchive(null)
+            }
+          }}
         >
-          {!selected ? (
-            <p className="text-muted-foreground">
-              Select an app to manage its configuration and releases.
-            </p>
-          ) : (
-            <>
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="font-semibold">{selected.name}</h2>
-                <Button
-                  variant="outline"
-                  disabled={actionsDisabled}
-                  onClick={() => edit(selected)}
-                >
-                  Edit
-                </Button>
-              </div>
-              <dl className="grid grid-cols-2 gap-2 text-sm">
-                <dt>Current version</dt>
-                <dd>{selected.version || "—"}</dd>
-                <dt>Latest version</dt>
-                <dd>{selected.latest_version || "—"}</dd>
-                <dt>Rollback version</dt>
-                <dd>{selected.backup_version || "—"}</dd>
-                <dt>Launch permission</dt>
-                <dd className="break-all font-mono text-xs">
-                  {selected.permission_key}
-                </dd>
-              </dl>
-              {selected.public_url && (
-                <Button asChild variant="outline">
-                  <a
-                    href={
-                      selected.public_url.startsWith("/")
-                        ? `${(import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "")}${selected.public_url}`
-                        : selected.public_url
-                    }
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Open public app
-                  </a>
-                </Button>
-              )}
-              {selected.error && (
-                <p
-                  role="alert"
-                  className="break-words text-sm text-destructive"
-                >
-                  {selected.error}
-                </p>
-              )}
-              {busy && (
-                <p role="status" className="text-sm">
-                  An application job is queued or running.
-                </p>
-              )}
-              <div className="flex flex-wrap gap-2">
-                {(selected.install_method === "github_release" ||
-                  selected.install_method === "github_repo_files") && (
-                  <>
-                    <Button
-                      disabled={actionsDisabled}
-                      onClick={() => jobMutation.mutate("check")}
-                    >
-                      Check version
-                    </Button>
-                    <Button
-                      disabled={actionsDisabled}
-                      onClick={() =>
-                        jobMutation.mutate(
-                          selected.current_generation ? "update" : "install",
-                        )
-                      }
-                    >
-                      {selected.current_generation ? "Update" : "Install"}
-                    </Button>
-                  </>
-                )}
-                <Button
-                  variant="destructive"
-                  disabled={actionsDisabled || remove.isPending}
-                  onClick={() => setDeleteOpen(true)}
-                >
-                  Delete app
-                </Button>
-                {selected.previous_generation && (
+          <section className="space-y-4" aria-label="Application management">
+            {!selected ? (
+              <p className="text-muted-foreground">
+                Select an app to manage its configuration and releases.
+              </p>
+            ) : (
+              <>
+                <div className="flex items-center justify-between gap-3">
+                  <h2 className="font-semibold">{selected.name}</h2>
                   <Button
                     variant="outline"
                     disabled={actionsDisabled}
-                    onClick={() => setRollbackOpen(true)}
+                    onClick={() => edit(selected)}
                   >
-                    Roll back
+                    Edit
+                  </Button>
+                </div>
+                <dl className="grid grid-cols-2 gap-2 text-sm">
+                  <dt>Current version</dt>
+                  <dd>{selected.version || "—"}</dd>
+                  <dt>Latest version</dt>
+                  <dd>{selected.latest_version || "—"}</dd>
+                  <dt>Rollback version</dt>
+                  <dd>{selected.backup_version || "—"}</dd>
+                  <dt>Launch permission</dt>
+                  <dd className="break-all font-mono text-xs">
+                    {selected.permission_key}
+                  </dd>
+                </dl>
+                {selected.public_url && (
+                  <Button asChild variant="outline">
+                    <a
+                      href={
+                        selected.public_url.startsWith("/")
+                          ? `${(import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "")}${selected.public_url}`
+                          : selected.public_url
+                      }
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Open public app
+                    </a>
                   </Button>
                 )}
-              </div>
-              {selected.install_method === "upload" && (
-                <div className="space-y-2">
-                  <Label htmlFor={`${formId}-archive`}>ZIP archive</Label>
-                  <Input
-                    key={`${selected.id}-${uploadVersion}`}
-                    id={`${formId}-archive`}
-                    type="file"
-                    accept=".zip,application/zip"
-                    disabled={actionsDisabled}
-                    onChange={(event) =>
-                      setArchive(event.target.files?.[0] ?? null)
-                    }
-                  />
-                  <LoadingButton
-                    loading={jobMutation.isPending}
-                    disabled={actionsDisabled || !archive}
-                    onClick={() => jobMutation.mutate("upload")}
+                {selected.error && (
+                  <p
+                    role="alert"
+                    className="break-words text-sm text-destructive"
                   >
-                    Upload and install
-                  </LoadingButton>
-                </div>
-              )}
-              <div className="flex items-center justify-between">
-                <h3 className="font-medium">Jobs</h3>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Refresh jobs"
-                  onClick={() => {
-                    void refresh()
-                  }}
-                >
-                  <RefreshCw />
-                </Button>
-              </div>
-              <QueryState
-                pending={jobs.isPending}
-                error={jobs.isError}
-                loadingMessage="Loading jobs…"
-                errorMessage="Unable to load jobs. Use Refresh to retry."
-              />
-              {jobs.isSuccess && (
-                <>
-                  {jobs.data.count > jobs.data.data.length && (
-                    <p className="text-sm text-muted-foreground">
-                      Showing the latest {jobs.data.data.length} of{" "}
-                      {jobs.data.count} jobs.
-                    </p>
+                    {selected.error}
+                  </p>
+                )}
+                {busy && (
+                  <p role="status" className="text-sm">
+                    An application job is queued or running.
+                  </p>
+                )}
+                <div className="flex flex-wrap gap-2">
+                  {(selected.install_method === "github_release" ||
+                    selected.install_method === "github_repo_files") && (
+                    <>
+                      <Button
+                        disabled={actionsDisabled}
+                        onClick={() => jobMutation.mutate("check")}
+                      >
+                        Check version
+                      </Button>
+                      <Button
+                        disabled={actionsDisabled}
+                        onClick={() =>
+                          jobMutation.mutate(
+                            selected.current_generation ? "update" : "install",
+                          )
+                        }
+                      >
+                        {selected.current_generation ? "Update" : "Install"}
+                      </Button>
+                    </>
                   )}
-                  <DataTable
-                    data={jobs.data.data}
-                    emptyMessage="No jobs yet."
-                    columns={[
-                      { accessorKey: "operation", header: "Operation" },
-                      {
-                        accessorKey: "status",
-                        header: "Status",
-                        cell: ({ row }) => (
-                          <StatusBadge
-                            status={row.original.status}
-                            variant="secondary"
-                          />
-                        ),
-                      },
-                      {
-                        accessorKey: "created_at",
-                        header: "Created",
-                        cell: ({ row }) =>
-                          new Date(
-                            row.original.created_at * 1000,
-                          ).toLocaleString(),
-                      },
-                      {
-                        accessorKey: "error",
-                        header: "Error",
-                        cell: ({ row }) => (
-                          <span className="whitespace-normal break-words text-destructive">
-                            {row.original.error || "—"}
-                          </span>
-                        ),
-                      },
-                      {
-                        id: "actions",
-                        header: "Actions",
-                        cell: ({ row }) =>
-                          row.original.status === "queued" && (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              disabled={jobMutation.isPending}
-                              onClick={() =>
-                                jobMutation.mutate({
-                                  dispatch: row.original.id,
-                                })
-                              }
-                            >
-                              Retry dispatch
-                            </Button>
+                  <Button
+                    variant="destructive"
+                    disabled={actionsDisabled || remove.isPending}
+                    onClick={() => setDeleteOpen(true)}
+                  >
+                    Delete app
+                  </Button>
+                  {selected.previous_generation && (
+                    <Button
+                      variant="outline"
+                      disabled={actionsDisabled}
+                      onClick={() => setRollbackOpen(true)}
+                    >
+                      Roll back
+                    </Button>
+                  )}
+                </div>
+                {selected.install_method === "upload" && (
+                  <div className="space-y-2">
+                    <Label htmlFor={`${formId}-archive`}>ZIP archive</Label>
+                    <Input
+                      key={`${selected.id}-${uploadVersion}`}
+                      id={`${formId}-archive`}
+                      type="file"
+                      accept=".zip,application/zip"
+                      disabled={actionsDisabled}
+                      onChange={(event) =>
+                        setArchive(event.target.files?.[0] ?? null)
+                      }
+                    />
+                    <LoadingButton
+                      loading={jobMutation.isPending}
+                      disabled={actionsDisabled || !archive}
+                      onClick={() => jobMutation.mutate("upload")}
+                    >
+                      Upload and install
+                    </LoadingButton>
+                  </div>
+                )}
+                <div className="flex items-center justify-between">
+                  <h3 className="font-medium">Jobs</h3>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Refresh jobs"
+                    onClick={() => {
+                      void refresh()
+                    }}
+                  >
+                    <RefreshCw />
+                  </Button>
+                </div>
+                <LiveFeedback
+                  updatedAt={jobs.dataUpdatedAt}
+                  fetching={jobs.isFetching}
+                  error={jobs.isError}
+                  interval={3}
+                />
+                <p role="status" aria-live="polite" className="text-sm">
+                  {jobs.data?.data[0]
+                    ? `Latest job: ${jobs.data.data[0].operation} · ${jobs.data.data[0].status}`
+                    : ""}
+                </p>
+                <QueryState
+                  pending={jobs.isPending}
+                  error={jobs.isError}
+                  loadingMessage="Loading jobs…"
+                  errorMessage="Unable to load jobs. Use Refresh to retry."
+                />
+                {jobs.isSuccess && (
+                  <>
+                    {jobs.data.count > jobs.data.data.length && (
+                      <p className="text-sm text-muted-foreground">
+                        Showing the latest {jobs.data.data.length} of{" "}
+                        {jobs.data.count} jobs.
+                      </p>
+                    )}
+                    <DataTable
+                      data={jobs.data.data}
+                      emptyMessage="No jobs yet."
+                      columns={[
+                        { accessorKey: "operation", header: "Operation" },
+                        {
+                          accessorKey: "status",
+                          header: "Status",
+                          cell: ({ row }) => (
+                            <StatusBadge
+                              status={row.original.status}
+                              variant="secondary"
+                            />
                           ),
-                      },
-                    ]}
-                  />
-                </>
-              )}
-            </>
-          )}
-        </section>
+                        },
+                        {
+                          accessorKey: "created_at",
+                          header: "Created",
+                          cell: ({ row }) =>
+                            new Date(
+                              row.original.created_at * 1000,
+                            ).toLocaleString(),
+                        },
+                        {
+                          accessorKey: "error",
+                          header: "Error",
+                          cell: ({ row }) => (
+                            <span className="whitespace-normal break-words text-destructive">
+                              {row.original.error || "—"}
+                            </span>
+                          ),
+                        },
+                        {
+                          id: "actions",
+                          header: "Actions",
+                          cell: ({ row }) =>
+                            row.original.status === "queued" && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={jobMutation.isPending}
+                                onClick={() =>
+                                  jobMutation.mutate({
+                                    dispatch: row.original.id,
+                                  })
+                                }
+                              >
+                                Retry dispatch
+                              </Button>
+                            ),
+                        },
+                      ]}
+                    />
+                  </>
+                )}
+              </>
+            )}
+          </section>
+        </DetailPanel>
       </div>
       <Dialog
         open={editor !== null}

@@ -64,6 +64,24 @@ def read_tasks(skip: int, limit: int, state: TaskState | None) -> WorkerTasksPub
     )
 
 
+def read_task(task_id: str) -> WorkerTask:
+    try:
+        record = store.read_task(task_id)
+        if record is None:
+            raise DomainError(
+                status_code=404, detail="Task tracking record expired or missing"
+            )
+        task = WorkerTask.model_validate(record)
+        if task.state in {"active", "reserved", "scheduled"} and task.worker_id:
+            workers = {worker["id"]: worker for worker in store.read_workers()}
+            worker = workers.get(task.worker_id)
+            if worker is None or worker["state"] == "offline":
+                task.state = "unknown"
+        return task
+    except RedisError as exc:
+        raise DomainError(status_code=503, detail="Task tracking unavailable") from exc
+
+
 async def revoke_task(
     session: AsyncSession,
     worker: str | None,

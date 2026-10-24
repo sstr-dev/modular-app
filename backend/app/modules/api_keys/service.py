@@ -23,7 +23,7 @@ _PREFIX_LEN = 12
 
 
 def generate_raw_key() -> str:
-    return f"ncmcp_{secrets.token_urlsafe(32)}"
+    return f"ak_{secrets.token_urlsafe(32)}"
 
 
 async def create_api_key(

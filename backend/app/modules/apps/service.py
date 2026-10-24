@@ -23,6 +23,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.core.database import commit
 from app.core.exceptions import DomainError
 from app.modules.apps import repository as repository_source
+from app.modules.apps import resilience
 from app.modules.apps.config import get_settings
 from app.modules.apps.models import ApplicationJob, ApplicationRecord
 from app.modules.apps.schemas import ApplicationCreate, ApplicationUpdate
@@ -310,12 +311,14 @@ def github_release(repository: str) -> dict[str, Any]:
     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository):
         raise ValueError("Repository must use owner/repository notation")
     with httpx2.Client(timeout=30) as client:
-        response = client.get(
+        with resilience.request(
+            client,
             f"https://api.github.com/repos/{repository}/releases/latest",
             headers={"Accept": "application/vnd.github+json"},
-        )
-        response.raise_for_status()
-        return response.json()
+        ) as response:
+            response.raise_for_status()
+            response.read()
+            return response.json()
 
 
 def download_asset(url: str, destination: Path) -> None:
@@ -335,7 +338,7 @@ def download_asset(url: str, destination: Path) -> None:
                 or parsed.port not in (None, 443)
             ):
                 raise ValueError("Unsupported release asset URL")
-            with client.stream("GET", url) as response:
+            with resilience.request(client, url) as response:
                 if response.is_redirect:
                     url = str(response.url.join(response.headers["location"]))
                     continue
@@ -421,6 +424,8 @@ async def run_job(
     session: AsyncSession,
     job_id: str,
     progress: Callable[[int], Awaitable[bool]] | None = None,
+    *,
+    retry_attempt: int | None = None,
 ) -> None:
     """Claim once; prepare files outside DB transactions; activate with a revision guard.
 
@@ -531,6 +536,7 @@ async def run_job(
         if result.rowcount != 1:
             raise ValueError("Application configuration changed during the job")
         job.status = "succeeded"
+        job.error = None
         job.finished_at = time.time()
         job.active_application_id = None
         session.add(job)
@@ -549,6 +555,18 @@ async def run_job(
         # Reload after rollback; never dereference expired async ORM attributes.
         job = await session.get(ApplicationJob, job_id)
         if job is not None:
+            if (
+                job.operation == "check"
+                and retry_attempt is not None
+                and retry_attempt < resilience.get_settings().APP_CHECK_MAX_RETRIES
+                and resilience.transient(exc)
+            ):
+                # Retain the unique active slot while the broker schedules a retry.
+                job.status = "queued"
+                job.error = resilience.reason(exc)
+                session.add(job)
+                await session.commit()
+                raise resilience.RetryableCheck(exc, retry_attempt) from exc
             message = f"{type(exc).__name__}: {exc}"[:2000]
             job.status = "failed"
             outcome = "cancelled" if isinstance(exc, AppJobCancelled) else "failed"

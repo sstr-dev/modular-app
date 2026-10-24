@@ -1,6 +1,6 @@
 """Bounded, expiring monitoring records with atomic task transitions.
 
-No arguments, results, exceptions or credentials are stored. Monitoring failures
+No arguments, results, raw exceptions or credentials are stored. Monitoring failures
 must never turn completed domain work into a failed operation.
 """
 
@@ -84,6 +84,9 @@ def task_change(task_id: str, name: str, state: str, **fields: Any) -> None:
     now = time()
     if state in TERMINAL:
         record["finished_at"] = now
+    if state in {"active", "succeeded", "cancelled"}:
+        record["error"] = None
+        record["retry_at"] = None
     if state == "succeeded":
         record["progress"] = 100
     try:

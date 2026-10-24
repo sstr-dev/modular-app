@@ -1924,6 +1924,14 @@ export type WorkerTask = {
    * Cancel Requested
    */
   cancel_requested?: boolean;
+  /**
+   * Error
+   */
+  error?: string | null;
+  /**
+   * Retry At
+   */
+  retry_at?: number | null;
 };
 
 /**
@@ -5842,6 +5850,44 @@ export type workersReadTasksResponses = {
 };
 
 export type workersReadTasksResponse = workersReadTasksResponses[keyof workersReadTasksResponses];
+
+export type workersReadTaskData = {
+  body?: never;
+  path: {
+    /**
+     * Task Id
+     */
+    task_id: string;
+  };
+  query?: never;
+  url: '/api/v1/workers/tasks/{task_id}';
+};
+
+export type workersReadTaskErrors = {
+  /**
+   * Superuser required
+   */
+  403: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+  /**
+   * Worker monitoring unavailable
+   */
+  503: ErrorResponse;
+};
+
+export type workersReadTaskError = workersReadTaskErrors[keyof workersReadTaskErrors];
+
+export type workersReadTaskResponses = {
+  /**
+   * Successful Response
+   */
+  200: WorkerTask;
+};
+
+export type workersReadTaskResponse = workersReadTaskResponses[keyof workersReadTaskResponses];
 
 export type workersRevokeTaskData = {
   body: RevokeTask;

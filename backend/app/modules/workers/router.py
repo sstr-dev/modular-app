@@ -18,6 +18,7 @@ from app.modules.workers.schemas import (
     RevokeTask,
     TaskState,
     WorkersPublic,
+    WorkerTask,
     WorkerTasksPublic,
 )
 from app.workers.config import get_settings
@@ -52,6 +53,15 @@ def read_tasks(
     """No task arguments/results or SQL history; unknown means lease lost, not failed."""
     try:
         return service.read_tasks(skip, limit, state)
+    except DomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+
+
+@router.get("/tasks/{task_id}", dependencies=superuser, response_model=WorkerTask)
+def read_task(task_id: str) -> WorkerTask:
+    """Read a task independently of the current list page or status filter."""
+    try:
+        return service.read_task(task_id)
     except DomainError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
 

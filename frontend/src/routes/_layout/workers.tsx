@@ -11,8 +11,14 @@ import {
 } from "@/client"
 import { ConfirmDialog } from "@/components/Common/ConfirmDialog"
 import { DataTable, type DataTableColumn } from "@/components/Common/DataTable"
+import {
+  DetailPanel,
+  LiveFeedback,
+  RetryCountdown,
+} from "@/components/Common/DetailPanel"
 import { PageHeader } from "@/components/Common/PageHeader"
 import { QueryState } from "@/components/Common/QueryState"
+import { SavedFilters, useSavedFilters } from "@/components/Common/SavedFilters"
 import { StatusBadge } from "@/components/Common/StatusBadge"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -51,8 +57,19 @@ function Workers() {
   const { showSuccessToast, showErrorToast } = useCustomToast()
   const filterId = useId()
   const [target, setTarget] = useState<RevokeTask | null>(null)
-  const [page, setPage] = useState(0)
-  const [state, setState] = useState<WorkerTask["state"] | "">("")
+  const savedFilters = useSavedFilters("worker-tasks", user?.id, {
+    state: "",
+    page: "0",
+  })
+  const page = Math.max(0, Number.parseInt(savedFilters.filters.page, 10) || 0)
+  const state = states.includes(
+    savedFilters.filters.state as WorkerTask["state"],
+  )
+    ? (savedFilters.filters.state as WorkerTask["state"])
+    : ""
+  const setPage = (value: number) =>
+    savedFilters.setFilters({ ...savedFilters.filters, page: String(value) })
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null)
   const allowed = !!user?.is_superuser
   const snapshot = useQuery({
     queryKey: ["workers"],
@@ -71,6 +88,15 @@ function Workers() {
       ).data,
     enabled: allowed,
     refetchInterval: 15000,
+    retry: false,
+  })
+  const detail = useQuery({
+    queryKey: ["worker_tasks", "detail", user?.id, selectedTaskId],
+    queryFn: async () =>
+      (await WorkersService.readTask({ path: { task_id: selectedTaskId! } }))
+        .data,
+    enabled: allowed && !!selectedTaskId,
+    refetchInterval: 3000,
     retry: false,
   })
   const live = useWorkerEvents(snapshot.data?.events_url, allowed)
@@ -134,6 +160,30 @@ function Workers() {
       accessorKey: "attempt",
       header: "Attempt",
       cell: ({ row }) => (row.original.attempt ?? 0) + 1,
+    },
+    {
+      id: "duration",
+      header: "Elapsed",
+      cell: ({ row }) => {
+        const task = row.original
+        if (!task.started_at) return "—"
+        const end =
+          task.finished_at ??
+          (task.state === "unknown" ? task.updated_at : Date.now() / 1000)
+        return `${Math.max(0, Math.round(end - task.started_at))} s`
+      },
+    },
+    {
+      id: "details",
+      header: "Details",
+      cell: ({ row }) => (
+        <Button
+          variant="link"
+          onClick={() => setSelectedTaskId(row.original.id)}
+        >
+          Task details
+        </Button>
+      ),
     },
     {
       accessorKey: "eta",
@@ -320,8 +370,10 @@ function Workers() {
               className="h-9 rounded-md border bg-background px-3 text-sm"
               value={state}
               onChange={(event) => {
-                setState(event.target.value as typeof state)
-                setPage(0)
+                savedFilters.setFilters({
+                  state: event.target.value,
+                  page: "0",
+                })
               }}
             >
               <option value="">All statuses</option>
@@ -333,6 +385,14 @@ function Workers() {
             </select>
           </div>
         </div>
+        <SavedFilters state={savedFilters} />
+        <LiveFeedback
+          updatedAt={tasks.dataUpdatedAt}
+          fetching={tasks.isFetching}
+          error={tasks.isError}
+          interval={15}
+          live={live}
+        />
         <QueryState
           pending={tasks.isPending}
           error={tasks.isError}
@@ -379,6 +439,109 @@ function Workers() {
           </>
         )}
       </section>
+      <DetailPanel
+        open={!!selectedTaskId}
+        onOpenChange={(open) => {
+          if (!open) setSelectedTaskId(null)
+        }}
+        title="Task details"
+        description={selectedTaskId ?? ""}
+      >
+        <LiveFeedback
+          updatedAt={detail.dataUpdatedAt}
+          fetching={detail.isFetching}
+          error={detail.isError}
+          interval={3}
+          live={live}
+        />
+        <QueryState
+          pending={detail.isPending}
+          error={detail.isError}
+          loadingMessage="Loading task…"
+          errorMessage="Task unavailable or expired. Previous data may be outdated."
+          onRetry={() => void detail.refetch()}
+        />
+        {detail.data && (
+          <>
+            <h2 className="break-all font-semibold">{detail.data.name}</h2>
+            <div role="status" aria-live="polite">
+              <StatusBadge status={detail.data.state} />
+              {detail.data.cancel_requested && (
+                <span> Cancellation requested</span>
+              )}
+            </div>
+            <dl className="space-y-3 text-sm">
+              <div>
+                <dt>Worker</dt>
+                <dd>{detail.data.worker_name || "Not assigned"}</dd>
+              </div>
+              <div>
+                <dt>Created</dt>
+                <dd>{date(detail.data.created_at)}</dd>
+              </div>
+              <div>
+                <dt>Started</dt>
+                <dd>
+                  {detail.data.started_at ? date(detail.data.started_at) : "—"}
+                </dd>
+              </div>
+              <div>
+                <dt>Finished</dt>
+                <dd>
+                  {detail.data.finished_at
+                    ? date(detail.data.finished_at)
+                    : "—"}
+                </dd>
+              </div>
+              <div>
+                <dt>Retries</dt>
+                <dd>{detail.data.attempt}</dd>
+              </div>
+            </dl>
+            {detail.data.progress != null && (
+              <div>
+                <progress
+                  className="w-full"
+                  max={100}
+                  value={detail.data.progress}
+                  aria-label="Task progress"
+                />
+                <span>{detail.data.progress}%</span>
+              </div>
+            )}
+            {detail.data.retry_at && (
+              <RetryCountdown at={detail.data.retry_at} />
+            )}
+            {detail.data.error && (
+              <p role="alert" className="text-destructive">
+                {detail.data.error}
+              </p>
+            )}
+            {(["queued", "reserved", "scheduled", "retrying"].includes(
+              detail.data.state,
+            ) ||
+              (detail.data.state === "active" &&
+                detail.data.name === "app.apps.run_job")) && (
+              <Button
+                variant="outline"
+                disabled={
+                  detail.isError ||
+                  detail.data.cancel_requested ||
+                  revoke.isPending
+                }
+                onClick={() =>
+                  setTarget({
+                    task_id: detail.data.id,
+                    worker: detail.data.worker_name,
+                  })
+                }
+              >
+                Cancel task
+              </Button>
+            )}
+          </>
+        )}
+      </DetailPanel>
       <ConfirmDialog
         open={target !== null}
         onOpenChange={(open) => {

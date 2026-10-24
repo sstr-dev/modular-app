@@ -112,9 +112,8 @@ async function mockPlugins(
 test("configure, start and stop a preinstalled plugin", async ({ page }) => {
   await mockPlugins(page)
   await page.goto("/plugins")
-  await expect(
-    page.getByRole("heading", { name: "Example", exact: true }),
-  ).toBeVisible()
+  await page.getByRole("button", { name: "Open Example details" }).click()
+  await expect(page.getByRole("dialog")).toBeVisible()
   await page.getByLabel("Configuration (JSON)").fill('{"message":"hello"}')
   await expect(
     page.getByRole("button", { name: "Start plugin", exact: true }),
@@ -124,19 +123,26 @@ test("configure, start and stop a preinstalled plugin", async ({ page }) => {
     page.getByRole("button", { name: "Start plugin", exact: true }),
   ).toBeEnabled()
   await page.getByRole("button", { name: "Start plugin", exact: true }).click()
-  await expect(page.getByText("running", { exact: true })).toBeVisible()
+  await expect(
+    page.getByRole("dialog").getByText("running", { exact: true }),
+  ).toBeVisible()
   page.once("dialog", (dialog) => dialog.dismiss())
   await page.getByRole("button", { name: "Stop plugin", exact: true }).click()
-  await expect(page.getByText("running", { exact: true })).toBeVisible()
+  await expect(
+    page.getByRole("dialog").getByText("running", { exact: true }),
+  ).toBeVisible()
   page.once("dialog", (dialog) => dialog.accept())
   await page.getByRole("button", { name: "Stop plugin", exact: true }).click()
-  await expect(page.getByText("disabled", { exact: true })).toBeVisible()
+  await expect(
+    page.getByRole("dialog").getByText("disabled", { exact: true }),
+  ).toBeVisible()
   await expect(page.getByLabel("Configuration (JSON)")).toHaveValue(/hello/)
 })
 
 test("invalid JSON and server validation preserve edits", async ({ page }) => {
   const backend = await mockPlugins(page)
   await page.goto("/plugins")
+  await page.getByRole("button", { name: "Open Example details" }).click()
   for (const value of ["null", "[]", "{", '{"number":1e400}']) {
     await page.getByLabel("Configuration (JSON)").fill(value)
     await page.getByRole("button", { name: "Save configuration" }).click()
@@ -158,9 +164,12 @@ test("invalid JSON and server validation preserve edits", async ({ page }) => {
 test("lifecycle errors expose retry instead of success", async ({ page }) => {
   await mockPlugins(page, { failStart: true })
   await page.goto("/plugins")
+  await page.getByRole("button", { name: "Open Example details" }).click()
   await page.getByRole("button", { name: "Start plugin", exact: true }).click()
   await expect(page.getByRole("button", { name: "Retry start" })).toBeVisible()
-  await expect(page.getByText("error", { exact: true })).toBeVisible()
+  await expect(
+    page.getByRole("dialog").getByText("error", { exact: true }),
+  ).toBeVisible()
 })
 
 test("empty registry explains registration", async ({ page }) => {
@@ -183,6 +192,7 @@ test("non-superusers cannot manage plugins", async ({ page }) => {
 test("manifest metadata and navigation visibility", async ({ page }) => {
   await mockPlugins(page)
   await page.goto("/plugins")
+  await page.getByRole("button", { name: "Open Example details" }).click()
   await expect(page.getByText("Example Team", { exact: true })).toBeVisible()
   await expect(page.getByText("MIT", { exact: true })).toBeVisible()
   await expect(
@@ -196,11 +206,14 @@ test("manifest metadata and navigation visibility", async ({ page }) => {
     page.getByRole("button", { name: "Plugin apps", exact: true }),
   ).toHaveCount(0)
   await page.getByRole("button", { name: "Start plugin", exact: true }).click()
+  await page.getByRole("button", { name: "Close", exact: true }).click()
   await page.getByRole("button", { name: "Plugin apps", exact: true }).click()
   await expect(
     page.getByRole("link", { name: "Example", exact: true }),
   ).toHaveAttribute("href", /app=sample/)
+  await page.getByRole("button", { name: "Open Example details" }).click()
   await page.getByRole("switch", { name: "Show in navigation" }).click()
+  await page.getByRole("button", { name: "Close", exact: true }).click()
   await expect(
     page.getByRole("button", { name: "Plugin apps", exact: true }),
   ).toHaveCount(0)
@@ -223,4 +236,46 @@ test("install a plugin ZIP without restarting", async ({ page }) => {
     page.getByRole("heading", { name: "Example", exact: true }),
   ).toBeVisible()
   await expect(page.getByText("No plugins installed")).toHaveCount(0)
+})
+
+test("saved filters persist and can be deleted", async ({ page }) => {
+  await mockPlugins(page)
+  await page.goto("/plugins")
+  await page.getByLabel("Search plugins").fill("missing")
+  await page.getByLabel("Filter name").fill("My filter")
+  await page.getByRole("button", { name: "Save filter", exact: true }).click()
+  await page.getByRole("button", { name: "Reset filters" }).click()
+  await expect(
+    page.getByRole("button", { name: "Open Example details" }),
+  ).toBeVisible()
+  await page.getByLabel("Saved filters").selectOption("My filter")
+  await page.reload()
+  await expect(page.getByLabel("Search plugins")).toHaveValue("missing")
+  await expect(
+    page.getByRole("button", { name: "Open Example details" }),
+  ).toHaveCount(0)
+  await page.getByLabel("Saved filters").selectOption("My filter")
+  await page.getByRole("button", { name: "Delete filter" }).click()
+  await page.reload()
+  await expect(page.getByLabel("Saved filters").locator("option")).toHaveCount(
+    1,
+  )
+})
+
+test("detail panel protects edits and restores keyboard focus", async ({
+  page,
+}) => {
+  await mockPlugins(page)
+  await page.goto("/plugins")
+  const trigger = page.getByRole("button", { name: "Open Example details" })
+  await trigger.click()
+  await page.getByLabel("Configuration (JSON)").fill('{"message":"unsaved"}')
+  page.once("dialog", (dialog) => dialog.dismiss())
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("dialog")).toBeVisible()
+  await expect(page.getByLabel("Configuration (JSON)")).toHaveValue(/unsaved/)
+  page.once("dialog", (dialog) => dialog.accept())
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("dialog")).toHaveCount(0)
+  await expect(trigger).toBeFocused()
 })

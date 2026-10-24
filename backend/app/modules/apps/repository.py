@@ -9,6 +9,7 @@ from urllib.parse import quote
 
 import httpx2
 
+from app.modules.apps import resilience
 from app.modules.apps.config import get_settings
 from app.modules.apps.models import ApplicationRecord
 from app.modules.apps.schemas import _relative_path
@@ -19,8 +20,8 @@ def metadata(repository: str, endpoint: str) -> dict:
         raise ValueError("Repository must use owner/repository notation")
     _relative_path(repository)
     with httpx2.Client(timeout=30, follow_redirects=False) as client:
-        with client.stream(
-            "GET",
+        with resilience.request(
+            client,
             f"https://api.github.com/repos/{repository}/{endpoint}",
             headers={"Accept": "application/vnd.github+json"},
         ) as response:
@@ -94,7 +95,7 @@ def download(app: ApplicationRecord, resolved: dict, destination: Path) -> None:
         for item in resolved["files"]:
             path = item["path"]
             url = f"https://raw.githubusercontent.com/{app.repository}/{resolved['commit']}/{quote(path, safe='/')}"
-            with client.stream("GET", url) as response:
+            with resilience.request(client, url) as response:
                 response.raise_for_status()
                 size = 0
                 with archive.open(path, "w") as output:
