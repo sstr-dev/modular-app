@@ -11,7 +11,11 @@ from fastapi.routing import APIRoute
 from app.api.main import api_router
 from app.core.config import get_app_settings, get_database_settings
 from app.core.database import database_scope
+from app.core.domain_events import EVENTS, register_events
+from app.core.lifecycle import emit_lifecycle, register_lifecycle_events
 from app.core.logging import setup_logging
+from app.modules.jobs.events import RuleReceiver
+from app.modules.notifications.event_handlers import register_event_handlers
 from app.modules.plugins.config import get_settings as get_plugin_settings
 from app.modules.plugins.registry import INSTALLED_PLUGINS
 from app.modules.plugins.router import dynamic_routes
@@ -78,13 +82,32 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             routes_changed=dynamic_routes(app, get_app_settings().API_V1_STR),
         )
         app.state.plugin_manager = manager
+        app.state.event_bus = manager.events
+        register_events(manager.events)
+        register_lifecycle_events(manager.events)
+        job_rules = RuleReceiver(manager.events, session_factory)
+        for event in EVENTS:
+            job_rules.bind(event)
+        app.state.job_rules = job_rules
+        event_examples = register_event_handlers(manager.events)
+        session_factory.configure(info={"event_bus": manager.events})
         try:
             await manager.start()
+            await emit_lifecycle(manager.events, "app.started", "fastapi", app)
             yield
         finally:
-            await manager.close()
-            del app.state.plugin_manager
-            del app.state.module_session_factory
+            try:
+                await emit_lifecycle(manager.events, "app.stopping", "fastapi", app)
+            finally:
+                job_rules.close()
+                del app.state.job_rules
+                event_examples.close()
+                try:
+                    await manager.close()
+                finally:
+                    del app.state.event_bus
+                    del app.state.plugin_manager
+                    del app.state.module_session_factory
             # scheduler.shutdown()
             logger.info("Backend stopping")
 

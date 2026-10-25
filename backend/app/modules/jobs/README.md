@@ -1,0 +1,8 @@
+# Jobs
+
+The central guide for using jobs, event rules, webhooks, recurring schedules,
+cleanup, and new job/task handlers is [Jobs and schedules](../../../../docs/jobs.md).
+
+[Starting and stopping processes](../../../../docs/operations.md) ·
+[Settings](../../../../docs/settings.md) ·
+[Documentation index](../../../../docs/README.md)

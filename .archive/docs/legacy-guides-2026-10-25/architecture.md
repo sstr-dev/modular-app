@@ -46,7 +46,7 @@ No repository keeps a global session. Agents use only transport contracts.
 
 `WORKER_CONTEXT` selects plain, Flask or FastAPI context inside a dedicated Celery worker.
 Flask creates an application context per task. FastAPI creates an application lifespan on
-a separate loop per task; see [operations](operations.md#task-submitters-and-execution-contexts)
+a separate loop per task; see [operations](../operations.md#task-submitters-and-execution-contexts)
 for accessing its resources. HTTP servers do not embed queue consumers.
 
 ## Dispatch and tracking

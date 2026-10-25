@@ -20,6 +20,7 @@ from sqlalchemy import delete, update
 from sqlmodel import col, func, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.core import domain_events
 from app.core.database import commit
 from app.core.exceptions import DomainError
 from app.modules.apps import repository as repository_source
@@ -119,6 +120,9 @@ async def create_application(
     stage_audit(session, "apps.create", record.id, actor=actor, client_ip=client_ip)
     await commit(session)
     await session.refresh(record)
+    await domain_events.publish(
+        session, "apps.created", domain_events.ApplicationCreated(app_id=record.id)
+    )
     return record
 
 

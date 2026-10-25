@@ -1,5 +1,6 @@
 import os
 from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 import pytest
@@ -110,6 +111,7 @@ async def db(
 @pytest.fixture
 async def client(
     db_engine: AsyncEngine,
+    monkeypatch: pytest.MonkeyPatch,
     db: AsyncSession,  # noqa: ARG001
 ) -> AsyncGenerator[AsyncClient]:
     sessions = async_sessionmaker(
@@ -119,6 +121,13 @@ async def client(
     async def override_get_session() -> AsyncGenerator[AsyncSession]:
         async with sessions() as session:
             yield session
+
+    @asynccontextmanager
+    async def test_database_scope(_settings):
+        yield sessions
+
+    # Built-in plugins access the database during lifespan startup already.
+    monkeypatch.setattr("app.main.database_scope", test_database_scope)
 
     previous_override = app.dependency_overrides.get(get_session)
     app.dependency_overrides[get_session] = override_get_session

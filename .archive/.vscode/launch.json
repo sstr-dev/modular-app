@@ -1,0 +1,227 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Backend: FastAPI",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "uvicorn",
+      "args": [
+        "app.main:app",
+        "--reload"
+      ],
+      "cwd": "${workspaceFolder}/backend",
+      "envFile": "${workspaceFolder}/.env",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "subProcess": true
+    },
+    {
+      "name": "Backend: Celery Worker (.env)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "app.workers.main",
+      "cwd": "${workspaceFolder}/backend",
+      "envFile": "${workspaceFolder}/.env",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "subProcess": true
+    },
+    {
+      "name": "Backend: Celery Beat (.env)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "app.workers.beat",
+      "cwd": "${workspaceFolder}/backend",
+      "envFile": "${workspaceFolder}/.env",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "subProcess": true
+    },
+    {
+      "type": "chrome",
+      "request": "launch",
+      "name": "Frontend: Chrome",
+      "url": "http://127.0.0.1:5173",
+      "webRoot": "${workspaceFolder}/frontend",
+      "preLaunchTask": "Frontend: dev server"
+    },
+    {
+      "name": "Legacy: FastAPI",
+      "type": "debugpy",
+      "request": "launch",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "cwd": "${workspaceFolder}",
+      "envFile": "${workspaceFolder}/.env",
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "module": "app.api.fastapi.main",
+      "jinja": true
+    },
+    {
+      "name": "Legacy: Flask (standalone)",
+      "type": "debugpy",
+      "request": "launch",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "cwd": "${workspaceFolder}",
+      "envFile": "${workspaceFolder}/.env",
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "module": "app.flask_app.main",
+      "jinja": true,
+      "env": {
+        "FLASK_PROXY_PREFIX": "false"
+      }
+    },
+    {
+      "name": "Legacy: Example Agent",
+      "type": "debugpy",
+      "request": "launch",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "cwd": "${workspaceFolder}",
+      "envFile": "${workspaceFolder}/.env",
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "module": "app.agents.example"
+    },
+    {
+      "name": "Legacy: Worker (.env configuration)",
+      "type": "debugpy",
+      "request": "launch",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "cwd": "${workspaceFolder}",
+      "envFile": "${workspaceFolder}/.env",
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "module": "app.workers.main",
+      "subProcess": true
+    },
+    {
+      "name": "Legacy: FastAPI (routing demo)",
+      "type": "debugpy",
+      "request": "launch",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "cwd": "${workspaceFolder}",
+      "envFile": "${workspaceFolder}/.env",
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "module": "app.api.fastapi.main",
+      "jinja": true,
+      "env": {
+        "TASK_ROUTES": "{\"app.tasks.example\":{\"queue\":\"celery\"},\"app.tasks.add\":{\"queue\":\"celery\"},\"app.tasks.progress\":{\"queue\":\"celery\"},\"app.tasks.reverse\":{\"queue\":\"routing-demo\"}}",
+        "APP_MODULES": "[\"app.modules.tasks.module\"]",
+        "API_HOST": "127.0.0.1",
+        "API_PORT": "8000",
+        "SERVE_FRONTEND": "true",
+        "MOUNT_FLASK": "true",
+        "FLASK_PROXY_PREFIX": "false"
+      }
+    },
+    {
+      "name": "Legacy: Worker (primary routing demo)",
+      "type": "debugpy",
+      "request": "launch",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "cwd": "${workspaceFolder}",
+      "envFile": "${workspaceFolder}/.env",
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "module": "app.workers.main",
+      "subProcess": true,
+      "env": {
+        "TASK_ROUTES": "{\"app.tasks.example\":{\"queue\":\"celery\"},\"app.tasks.add\":{\"queue\":\"celery\"},\"app.tasks.progress\":{\"queue\":\"celery\"},\"app.tasks.reverse\":{\"queue\":\"routing-demo\"}}",
+        "APP_MODULES": "[\"app.modules.tasks.module\"]",
+        "WORKER_NAME": "debug-primary@%h",
+        "WORKER_CONCURRENCY": "1",
+        "WORKER_QUEUES": "[\"celery\"]",
+        "WORKER_TASKS": "[\"app.tasks.example\",\"app.tasks.add\",\"app.tasks.progress\"]",
+        "WORKER_CONTEXT": "worker"
+      }
+    },
+    {
+      "name": "Legacy: Worker (second routing demo)",
+      "type": "debugpy",
+      "request": "launch",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "cwd": "${workspaceFolder}",
+      "envFile": "${workspaceFolder}/.env",
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "module": "app.workers.main",
+      "subProcess": true,
+      "env": {
+        "TASK_ROUTES": "{\"app.tasks.example\":{\"queue\":\"celery\"},\"app.tasks.add\":{\"queue\":\"celery\"},\"app.tasks.progress\":{\"queue\":\"celery\"},\"app.tasks.reverse\":{\"queue\":\"routing-demo\"}}",
+        "APP_MODULES": "[\"app.modules.tasks.module\"]",
+        "WORKER_NAME": "debug-routing@%h",
+        "WORKER_CONCURRENCY": "1",
+        "WORKER_QUEUES": "[\"routing-demo\"]",
+        "WORKER_TASKS": "[\"app.tasks.reverse\"]",
+        "WORKER_CONTEXT": "worker"
+      }
+    },
+    {
+      "name": "Alembic (current revision)",
+      "type": "debugpy",
+      "request": "launch",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "cwd": "${workspaceFolder}/backend",
+      "envFile": "${workspaceFolder}/.env",
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "module": "alembic",
+      "args": [
+        "current"
+      ]
+    }
+  ],
+  "compounds": [
+    {
+      "name": "Full stack: Backend + Frontend",
+      "configurations": [
+        "Backend: FastAPI",
+        "Frontend: Chrome"
+      ],
+      "stopAll": true
+    },
+    {
+      "name": "Full stack: Backend + Worker + Frontend",
+      "configurations": [
+        "Backend: FastAPI",
+        "Backend: Celery Worker (.env)",
+        "Frontend: Chrome"
+      ],
+      "stopAll": true
+    },
+    {
+      "name": "Full stack: Backend + Worker + Beat + Frontend",
+      "configurations": [
+        "Backend: FastAPI",
+        "Backend: Celery Worker (.env)",
+        "Backend: Celery Beat (.env)",
+        "Frontend: Chrome"
+      ],
+      "stopAll": true
+    },
+    {
+      "name": "Legacy: Local API + worker + agent (.env)",
+      "configurations": [
+        "Legacy: FastAPI",
+        "Legacy: Worker (.env configuration)",
+        "Legacy: Example Agent"
+      ],
+      "stopAll": true
+    },
+    {
+      "name": "Legacy: Routing demo (API + two workers)",
+      "configurations": [
+        "Legacy: FastAPI (routing demo)",
+        "Legacy: Worker (primary routing demo)",
+        "Legacy: Worker (second routing demo)"
+      ],
+      "stopAll": true
+    }
+  ]
+}

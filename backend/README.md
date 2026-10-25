@@ -1,5 +1,12 @@
 # FastAPI Backend
 
+[Central handbook](../docs/README.md) · [Installation and operations](../docs/operations.md) ·
+[Settings and effects](../docs/settings.md) · [Plugins](../docs/plugins.md) ·
+[Jobs and scheduler](../docs/jobs.md) · [Events/Lifecycle](../docs/events.md)
+
+This page supplements the handbook with backend scripts and technical details.
+Settings defaults and current process workflows are maintained centrally in the handbook.
+
 ## Requirements and configuration
 
 Use Python 3.14 and [uv](https://docs.astral.sh/uv/). Run backend commands from
@@ -84,7 +91,7 @@ belong to `BootstrapSettings` in `app/modules/users/config.py` and are loaded on
 for initialization.
 
 Service-account addresses use `SERVICE_ACCOUNT_DOMAIN`, defaulting to
-`service-account.localhost`. Changing this setting affects newly created service
+`service-account.internal`. Changing this setting affects newly created service
 accounts; existing addresses remain unchanged.
 
 ## Migrations

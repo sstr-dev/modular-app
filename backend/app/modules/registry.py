@@ -17,6 +17,7 @@ def load_models() -> None:
         "audit",
         "apps",
         "notes",
+        "jobs",
     ):
         import_module(f"app.modules.{domain}.models")
     mapper_registry.configure()

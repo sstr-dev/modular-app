@@ -91,10 +91,9 @@ def load(folder: Path, manifest: PluginManifest, fingerprint: str) -> type[Plugi
             for hook in ("start", "stop")
         ):
             raise ValueError("Plugin must implement async start and stop")
-        if definition.router is not None and not isinstance(
-            definition.router, APIRouter
-        ):
-            raise ValueError("Plugin router must be an APIRouter")
+        for router in (definition.router,):
+            if router is not None and not isinstance(router, APIRouter):
+                raise ValueError("Plugin router must be an APIRouter")
         if not isinstance(definition.config_model, type) or not issubclass(
             definition.config_model, BaseModel
         ):

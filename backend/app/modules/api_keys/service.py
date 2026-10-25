@@ -9,6 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import func, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.core import domain_events
 from app.core.database import commit
 from app.core.security import password_hash
 from app.modules.api_keys.exceptions import DomainError
@@ -45,6 +46,11 @@ async def create_api_key(
     session.add(api_key)
     await commit(session)
     await session.refresh(api_key)
+    await domain_events.publish(
+        session,
+        "api_keys.created",
+        domain_events.ApiKeyCreated(api_key_id=api_key.id, user_id=api_key.user_id),
+    )
     return (api_key, raw_key)
 
 

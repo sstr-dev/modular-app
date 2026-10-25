@@ -2,7 +2,7 @@
 
 ## Your first module
 
-Complete the [local setup](../README.md#get-started) first. Run the following commands
+Complete the [local setup](../../../README.md#get-started) first. Run the following commands
 from the repository root with the virtual environment active. This tutorial adds a
 small HTTP endpoint without new dependencies or database tables.
 
@@ -153,7 +153,7 @@ changes. Disabling a module does not purge queued messages, SQL records or Redis
 drain its queue before removing its workers. There is no automatic task/schema discovery
 beyond configured factories, hot reload or plugin download.
 
-See [modules](modules.md), [operations](operations.md) and
+See [modules](modules.md), [operations](../operations.md) and
 [partial builds](containers.md#partial-builds-and-targeted-replacement).
 
 ### Shared browser events

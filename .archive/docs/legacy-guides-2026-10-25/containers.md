@@ -2,7 +2,7 @@
 
 The commands below use repository wrappers and read `CONTAINER_COMMAND` and
 `COMPOSE_COMMAND` from `.env`. The sample selects Podman and its Compose provider;
-Docker remains selectable. See [command configuration](settings.md#container-commands).
+Docker remains selectable. See [command configuration](../settings.md#container-commands).
 The wrappers require the project's installed `.venv` environment.
 
 ## Simple build command

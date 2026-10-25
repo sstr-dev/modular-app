@@ -38,7 +38,7 @@ async def get_user_permission_keys(
         .join(UserRole, UserRole.role_id == RolePermission.role_id)
         .where(UserRole.user_id == user_id)
     )
-    result = await session.execute(direct.union(inherited))
+    result = await session.exec(direct.union(inherited))
     return frozenset(result.scalars().all())
 
 
@@ -125,9 +125,7 @@ async def handle_update_role_permissions(
     )
     if len(records) != len(selected_ids):
         raise DomainError(status_code=422, detail="Unknown permission IDs")
-    await session.execute(
-        delete(RolePermission).where(RolePermission.role_id == role_id)
-    )
+    await session.exec(delete(RolePermission).where(RolePermission.role_id == role_id))
     session.add_all(
         [
             RolePermission(role_id=role_id, permission_id=id)

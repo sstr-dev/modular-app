@@ -70,4 +70,4 @@ Supported formats are PNG, JPEG, GIF, WebP, AVIF, SVG, ICO and BMP. Files and de
 data URLs are limited to **1 MiB**. SVG markup is displayed as an image.
 
 Restart the app after changing branding. The name and logo appear on both regular
-and embedded pages. See [.env.example](../.env.example) for the default settings.
+and embedded pages. See [.env.example](../../../.env.example) for the default settings.

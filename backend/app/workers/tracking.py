@@ -13,13 +13,20 @@ from app.workers.presence import WorkerPresence
 def register_tracking(application: Celery) -> None:
     """Connect process-local signals without opening sockets at import time."""
 
+    def tracking_enabled(name: str) -> bool:
+        return not getattr(application.tasks.get(name), "monitoring_disabled", False)
+
     def worker_init(sender: Any, **_: Any) -> None:
         if sender.app is application:
             application.conf.monitoring_worker_id = uuid4().hex
             application.conf.monitoring_worker_name = sender.hostname
 
     def published(sender: str, headers: dict[str, Any], **_: Any) -> None:
-        if sender in application.tasks and not sender.startswith("celery."):
+        if (
+            sender in application.tasks
+            and not sender.startswith("celery.")
+            and tracking_enabled(sender)
+        ):
             store.task_change(
                 headers["id"],
                 sender,
@@ -29,7 +36,7 @@ def register_tracking(application: Celery) -> None:
             )
 
     def received(sender: Any, request: Any, **_: Any) -> None:
-        if sender.app is application:
+        if sender.app is application and tracking_enabled(request.name):
             store.task_change(
                 request.id,
                 request.name,
@@ -41,7 +48,7 @@ def register_tracking(application: Celery) -> None:
             )
 
     def started(sender: Any, task_id: str, **_: Any) -> None:
-        if sender.app is application:
+        if sender.app is application and tracking_enabled(sender.name):
             store.task_change(
                 task_id,
                 sender.name,
@@ -53,8 +60,10 @@ def register_tracking(application: Celery) -> None:
             )
 
     def finished(sender: Any, task_id: str, state: str, **_: Any) -> None:
-        if sender.app is not application or getattr(
-            sender, "monitoring_managed", False
+        if (
+            not tracking_enabled(sender.name)
+            or sender.app is not application
+            or getattr(sender, "monitoring_managed", False)
         ):
             return
         states = {
@@ -71,11 +80,11 @@ def register_tracking(application: Celery) -> None:
     def failed(sender: Any, task_id: str, **_: Any) -> None:
         # Also runs in the supervisor for a lost child process, where postrun
         # cannot fire. This records telemetry, never unlocks domain work.
-        if sender.app is application:
+        if sender.app is application and tracking_enabled(sender.name):
             store.task_change(task_id, sender.name, "failed")
 
     def revoked(sender: Any, request: Any, **_: Any) -> None:
-        if sender.app is application:
+        if sender.app is application and tracking_enabled(request.name):
             store.task_change(request.id, request.name, "cancelled")
 
     for signal, handler in (

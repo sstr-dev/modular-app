@@ -880,6 +880,86 @@ export type ItemsPublic = {
   count: number;
 };
 
+/**
+ * JobInput
+ */
+export type JobInput = {
+  /**
+   * Handler
+   */
+  handler: string;
+  /**
+   * Payload
+   */
+  payload?: {
+    [key: string]: unknown;
+  };
+  /**
+   * Max Attempts
+   */
+  max_attempts?: number;
+};
+
+/**
+ * JobPublic
+ */
+export type JobPublic = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Handler
+   */
+  handler: string;
+  /**
+   * Schedule Id
+   */
+  schedule_id: string | null;
+  /**
+   * Result
+   */
+  result: {
+    [key: string]: unknown;
+  } | null;
+  /**
+   * Actor
+   */
+  actor: string | null;
+  /**
+   * Status
+   */
+  status: 'queued' | 'running' | 'retrying' | 'succeeded' | 'failed';
+  /**
+   * Attempts
+   */
+  attempts: number;
+  /**
+   * Max Attempts
+   */
+  max_attempts: number;
+  /**
+   * Created At
+   */
+  created_at: number;
+  /**
+   * Started At
+   */
+  started_at: number | null;
+  /**
+   * Finished At
+   */
+  finished_at: number | null;
+  /**
+   * Retry At
+   */
+  retry_at: number | null;
+  /**
+   * Error
+   */
+  error: string | null;
+};
+
 export type JsonValue = unknown;
 
 /**
@@ -1500,6 +1580,210 @@ export type RolesPublic = {
    * Count
    */
   count: number;
+};
+
+/**
+ * RuleInput
+ */
+export type RuleInput = {
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Event
+   */
+  event: string;
+  /**
+   * Enabled
+   */
+  enabled?: boolean;
+  /**
+   * Conditions
+   */
+  conditions?: {
+    [key: string]: unknown;
+  };
+  /**
+   * Handler
+   */
+  handler: string;
+  /**
+   * Config
+   */
+  config?: {
+    [key: string]: unknown;
+  };
+  /**
+   * Max Attempts
+   */
+  max_attempts?: number;
+};
+
+/**
+ * RulePublic
+ */
+export type RulePublic = {
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Event
+   */
+  event: string;
+  /**
+   * Enabled
+   */
+  enabled?: boolean;
+  /**
+   * Conditions
+   */
+  conditions?: {
+    [key: string]: unknown;
+  };
+  /**
+   * Handler
+   */
+  handler: string;
+  /**
+   * Config
+   */
+  config?: {
+    [key: string]: unknown;
+  };
+  /**
+   * Max Attempts
+   */
+  max_attempts?: number;
+  /**
+   * Id
+   */
+  id: string;
+};
+
+/**
+ * ScheduleInput
+ */
+export type ScheduleInput = {
+  /**
+   * Handler
+   */
+  handler: string;
+  /**
+   * Payload
+   */
+  payload?: {
+    [key: string]: unknown;
+  };
+  /**
+   * Max Attempts
+   */
+  max_attempts?: number;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Enabled
+   */
+  enabled?: boolean;
+  /**
+   * Interval Seconds
+   */
+  interval_seconds?: number;
+  /**
+   * Next Run At
+   */
+  next_run_at: number;
+};
+
+/**
+ * SchedulePublic
+ */
+export type SchedulePublic = {
+  /**
+   * Handler
+   */
+  handler: string;
+  /**
+   * Payload
+   */
+  payload?: {
+    [key: string]: unknown;
+  };
+  /**
+   * Max Attempts
+   */
+  max_attempts?: number;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Enabled
+   */
+  enabled?: boolean;
+  /**
+   * Interval Seconds
+   */
+  interval_seconds?: number;
+  /**
+   * Next Run At
+   */
+  next_run_at: number;
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Revision
+   */
+  revision: number;
+  /**
+   * Last Job Id
+   */
+  last_job_id: string | null;
+};
+
+/**
+ * ScheduleUpdate
+ */
+export type ScheduleUpdate = {
+  /**
+   * Handler
+   */
+  handler: string;
+  /**
+   * Payload
+   */
+  payload?: {
+    [key: string]: unknown;
+  };
+  /**
+   * Max Attempts
+   */
+  max_attempts?: number;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Enabled
+   */
+  enabled?: boolean;
+  /**
+   * Interval Seconds
+   */
+  interval_seconds?: number;
+  /**
+   * Next Run At
+   */
+  next_run_at: number;
+  /**
+   * Revision
+   */
+  revision: number;
 };
 
 /**
@@ -4151,6 +4435,639 @@ export type notesUpdateNoteResponses = {
 };
 
 export type notesUpdateNoteResponse = notesUpdateNoteResponses[keyof notesUpdateNoteResponses];
+
+export type jobsListHandlersData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/jobs/handlers';
+};
+
+export type jobsListHandlersErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Superuser required
+   */
+  403: ErrorResponse;
+  /**
+   * Job or rule not found
+   */
+  404: ErrorResponse;
+  /**
+   * Job is not pending
+   */
+  409: ErrorResponse;
+};
+
+export type jobsListHandlersError = jobsListHandlersErrors[keyof jobsListHandlersErrors];
+
+export type jobsListHandlersResponses = {
+  /**
+   * Response Jobs-List Handlers
+   *
+   * Successful Response
+   */
+  200: Array<string>;
+};
+
+export type jobsListHandlersResponse = jobsListHandlersResponses[keyof jobsListHandlersResponses];
+
+export type jobsListEventsData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/jobs/events';
+};
+
+export type jobsListEventsErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Superuser required
+   */
+  403: ErrorResponse;
+  /**
+   * Job or rule not found
+   */
+  404: ErrorResponse;
+  /**
+   * Job is not pending
+   */
+  409: ErrorResponse;
+};
+
+export type jobsListEventsError = jobsListEventsErrors[keyof jobsListEventsErrors];
+
+export type jobsListEventsResponses = {
+  /**
+   * Response Jobs-List Events
+   *
+   * Successful Response
+   */
+  200: Array<string>;
+};
+
+export type jobsListEventsResponse = jobsListEventsResponses[keyof jobsListEventsResponses];
+
+export type jobsListRulesData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Skip
+     */
+    skip?: number;
+    /**
+     * Limit
+     */
+    limit?: number;
+  };
+  url: '/api/v1/jobs/rules';
+};
+
+export type jobsListRulesErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Superuser required
+   */
+  403: ErrorResponse;
+  /**
+   * Job or rule not found
+   */
+  404: ErrorResponse;
+  /**
+   * Job is not pending
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type jobsListRulesError = jobsListRulesErrors[keyof jobsListRulesErrors];
+
+export type jobsListRulesResponses = {
+  /**
+   * Response Jobs-List Rules
+   *
+   * Successful Response
+   */
+  200: Array<RulePublic>;
+};
+
+export type jobsListRulesResponse = jobsListRulesResponses[keyof jobsListRulesResponses];
+
+export type jobsCreateRuleData = {
+  body: RuleInput;
+  path?: never;
+  query?: never;
+  url: '/api/v1/jobs/rules';
+};
+
+export type jobsCreateRuleErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Superuser required
+   */
+  403: ErrorResponse;
+  /**
+   * Job or rule not found
+   */
+  404: ErrorResponse;
+  /**
+   * Job is not pending
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type jobsCreateRuleError = jobsCreateRuleErrors[keyof jobsCreateRuleErrors];
+
+export type jobsCreateRuleResponses = {
+  /**
+   * Successful Response
+   */
+  201: RulePublic;
+};
+
+export type jobsCreateRuleResponse = jobsCreateRuleResponses[keyof jobsCreateRuleResponses];
+
+export type jobsDeleteRuleData = {
+  body?: never;
+  path: {
+    /**
+     * Rule Id
+     */
+    rule_id: string;
+  };
+  query?: never;
+  url: '/api/v1/jobs/rules/{rule_id}';
+};
+
+export type jobsDeleteRuleErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Superuser required
+   */
+  403: ErrorResponse;
+  /**
+   * Job or rule not found
+   */
+  404: ErrorResponse;
+  /**
+   * Job is not pending
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type jobsDeleteRuleError = jobsDeleteRuleErrors[keyof jobsDeleteRuleErrors];
+
+export type jobsDeleteRuleResponses = {
+  /**
+   * Successful Response
+   */
+  200: Message;
+};
+
+export type jobsDeleteRuleResponse = jobsDeleteRuleResponses[keyof jobsDeleteRuleResponses];
+
+export type jobsUpdateRuleData = {
+  body: RuleInput;
+  path: {
+    /**
+     * Rule Id
+     */
+    rule_id: string;
+  };
+  query?: never;
+  url: '/api/v1/jobs/rules/{rule_id}';
+};
+
+export type jobsUpdateRuleErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Superuser required
+   */
+  403: ErrorResponse;
+  /**
+   * Job or rule not found
+   */
+  404: ErrorResponse;
+  /**
+   * Job is not pending
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type jobsUpdateRuleError = jobsUpdateRuleErrors[keyof jobsUpdateRuleErrors];
+
+export type jobsUpdateRuleResponses = {
+  /**
+   * Successful Response
+   */
+  200: RulePublic;
+};
+
+export type jobsUpdateRuleResponse = jobsUpdateRuleResponses[keyof jobsUpdateRuleResponses];
+
+export type jobsListJobsData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Skip
+     */
+    skip?: number;
+    /**
+     * Limit
+     */
+    limit?: number;
+  };
+  url: '/api/v1/jobs/';
+};
+
+export type jobsListJobsErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Superuser required
+   */
+  403: ErrorResponse;
+  /**
+   * Job or rule not found
+   */
+  404: ErrorResponse;
+  /**
+   * Job is not pending
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type jobsListJobsError = jobsListJobsErrors[keyof jobsListJobsErrors];
+
+export type jobsListJobsResponses = {
+  /**
+   * Response Jobs-List Jobs
+   *
+   * Successful Response
+   */
+  200: Array<JobPublic>;
+};
+
+export type jobsListJobsResponse = jobsListJobsResponses[keyof jobsListJobsResponses];
+
+export type jobsCreateJobData = {
+  body: JobInput;
+  path?: never;
+  query?: never;
+  url: '/api/v1/jobs/';
+};
+
+export type jobsCreateJobErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Superuser required
+   */
+  403: ErrorResponse;
+  /**
+   * Job or rule not found
+   */
+  404: ErrorResponse;
+  /**
+   * Job is not pending
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type jobsCreateJobError = jobsCreateJobErrors[keyof jobsCreateJobErrors];
+
+export type jobsCreateJobResponses = {
+  /**
+   * Successful Response
+   */
+  201: JobPublic;
+};
+
+export type jobsCreateJobResponse = jobsCreateJobResponses[keyof jobsCreateJobResponses];
+
+export type jobsListSchedulesData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Skip
+     */
+    skip?: number;
+    /**
+     * Limit
+     */
+    limit?: number;
+  };
+  url: '/api/v1/jobs/schedules';
+};
+
+export type jobsListSchedulesErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Superuser required
+   */
+  403: ErrorResponse;
+  /**
+   * Job or rule not found
+   */
+  404: ErrorResponse;
+  /**
+   * Job is not pending
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type jobsListSchedulesError = jobsListSchedulesErrors[keyof jobsListSchedulesErrors];
+
+export type jobsListSchedulesResponses = {
+  /**
+   * Response Jobs-List Schedules
+   *
+   * Successful Response
+   */
+  200: Array<SchedulePublic>;
+};
+
+export type jobsListSchedulesResponse = jobsListSchedulesResponses[keyof jobsListSchedulesResponses];
+
+export type jobsCreateScheduleData = {
+  body: ScheduleInput;
+  path?: never;
+  query?: never;
+  url: '/api/v1/jobs/schedules';
+};
+
+export type jobsCreateScheduleErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Superuser required
+   */
+  403: ErrorResponse;
+  /**
+   * Job or rule not found
+   */
+  404: ErrorResponse;
+  /**
+   * Job is not pending
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type jobsCreateScheduleError = jobsCreateScheduleErrors[keyof jobsCreateScheduleErrors];
+
+export type jobsCreateScheduleResponses = {
+  /**
+   * Successful Response
+   */
+  201: SchedulePublic;
+};
+
+export type jobsCreateScheduleResponse = jobsCreateScheduleResponses[keyof jobsCreateScheduleResponses];
+
+export type jobsDeleteScheduleData = {
+  body?: never;
+  path: {
+    /**
+     * Schedule Id
+     */
+    schedule_id: string;
+  };
+  query?: never;
+  url: '/api/v1/jobs/schedules/{schedule_id}';
+};
+
+export type jobsDeleteScheduleErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Superuser required
+   */
+  403: ErrorResponse;
+  /**
+   * Job or rule not found
+   */
+  404: ErrorResponse;
+  /**
+   * Job is not pending
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type jobsDeleteScheduleError = jobsDeleteScheduleErrors[keyof jobsDeleteScheduleErrors];
+
+export type jobsDeleteScheduleResponses = {
+  /**
+   * Successful Response
+   */
+  200: Message;
+};
+
+export type jobsDeleteScheduleResponse = jobsDeleteScheduleResponses[keyof jobsDeleteScheduleResponses];
+
+export type jobsUpdateScheduleData = {
+  body: ScheduleUpdate;
+  path: {
+    /**
+     * Schedule Id
+     */
+    schedule_id: string;
+  };
+  query?: never;
+  url: '/api/v1/jobs/schedules/{schedule_id}';
+};
+
+export type jobsUpdateScheduleErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Superuser required
+   */
+  403: ErrorResponse;
+  /**
+   * Job or rule not found
+   */
+  404: ErrorResponse;
+  /**
+   * Job is not pending
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type jobsUpdateScheduleError = jobsUpdateScheduleErrors[keyof jobsUpdateScheduleErrors];
+
+export type jobsUpdateScheduleResponses = {
+  /**
+   * Successful Response
+   */
+  200: SchedulePublic;
+};
+
+export type jobsUpdateScheduleResponse = jobsUpdateScheduleResponses[keyof jobsUpdateScheduleResponses];
+
+export type jobsReadJobData = {
+  body?: never;
+  path: {
+    /**
+     * Job Id
+     */
+    job_id: string;
+  };
+  query?: never;
+  url: '/api/v1/jobs/{job_id}';
+};
+
+export type jobsReadJobErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Superuser required
+   */
+  403: ErrorResponse;
+  /**
+   * Job or rule not found
+   */
+  404: ErrorResponse;
+  /**
+   * Job is not pending
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type jobsReadJobError = jobsReadJobErrors[keyof jobsReadJobErrors];
+
+export type jobsReadJobResponses = {
+  /**
+   * Successful Response
+   */
+  200: JobPublic;
+};
+
+export type jobsReadJobResponse = jobsReadJobResponses[keyof jobsReadJobResponses];
+
+export type jobsDispatchJobData = {
+  body?: never;
+  path: {
+    /**
+     * Job Id
+     */
+    job_id: string;
+  };
+  query?: never;
+  url: '/api/v1/jobs/{job_id}/dispatch';
+};
+
+export type jobsDispatchJobErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Superuser required
+   */
+  403: ErrorResponse;
+  /**
+   * Job or rule not found
+   */
+  404: ErrorResponse;
+  /**
+   * Job is not pending
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type jobsDispatchJobError = jobsDispatchJobErrors[keyof jobsDispatchJobErrors];
+
+export type jobsDispatchJobResponses = {
+  /**
+   * Successful Response
+   */
+  200: JobPublic;
+};
+
+export type jobsDispatchJobResponse = jobsDispatchJobResponses[keyof jobsDispatchJobResponses];
 
 export type logsReadLogsData = {
   body?: never;

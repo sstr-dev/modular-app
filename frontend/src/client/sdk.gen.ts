@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type ServerSentEventsResult, type TDataShape, urlSearchParamsBodySerializer } from './client';
 import { client } from './client.gen';
-import type { apiKeysCreateApiKeyData, apiKeysCreateApiKeyErrors, apiKeysCreateApiKeyResponses, apiKeysCreateOwnApiKeyData, apiKeysCreateOwnApiKeyErrors, apiKeysCreateOwnApiKeyResponses, apiKeysDeleteApiKeyData, apiKeysDeleteApiKeyErrors, apiKeysDeleteApiKeyResponses, apiKeysDeleteOwnApiKeyData, apiKeysDeleteOwnApiKeyErrors, apiKeysDeleteOwnApiKeyResponses, apiKeysReadApiKeysData, apiKeysReadApiKeysErrors, apiKeysReadApiKeysResponses, apiKeysReadOwnApiKeysData, apiKeysReadOwnApiKeysErrors, apiKeysReadOwnApiKeysResponses, apiKeysUpdateApiKeyData, apiKeysUpdateApiKeyErrors, apiKeysUpdateApiKeyResponses, appsCreateApplicationData, appsCreateApplicationErrors, appsCreateApplicationResponses, appsCreateJobData, appsCreateJobErrors, appsCreateJobResponses, appsDeleteApplicationData, appsDeleteApplicationErrors, appsDeleteApplicationResponses, appsDispatchJobData, appsDispatchJobErrors, appsDispatchJobResponses, appsLaunchApplicationData, appsLaunchApplicationErrors, appsLaunchApplicationResponses, appsReadApplicationsData, appsReadApplicationsErrors, appsReadApplicationsResponses, appsReadJobData, appsReadJobErrors, appsReadJobResponses, appsReadJobsData, appsReadJobsErrors, appsReadJobsResponses, appsReadMenuData, appsReadMenuErrors, appsReadMenuResponses, appsRenewApplicationSessionData, appsRenewApplicationSessionErrors, appsRenewApplicationSessionResponses, appsUpdateApplicationData, appsUpdateApplicationErrors, appsUpdateApplicationResponses, appsUploadApplicationData, appsUploadApplicationErrors, appsUploadApplicationResponses, datastoreDeleteItemData, datastoreDeleteItemErrors, datastoreDeleteItemResponses, datastoreDeleteNamespaceData, datastoreDeleteNamespaceErrors, datastoreDeleteNamespaceResponses, datastoreGetItemData, datastoreGetItemErrors, datastoreGetItemResponses, datastoreListNamespacesData, datastoreListNamespacesErrors, datastoreListNamespacesResponses, datastoreRegisterNamespaceData, datastoreRegisterNamespaceErrors, datastoreRegisterNamespaceResponses, datastoreSetItemData, datastoreSetItemErrors, datastoreSetItemResponses, itemsCreateItemData, itemsCreateItemErrors, itemsCreateItemResponses, itemsDeleteItemData, itemsDeleteItemErrors, itemsDeleteItemResponses, itemsReadItemData, itemsReadItemErrors, itemsReadItemResponses, itemsReadItemsData, itemsReadItemsErrors, itemsReadItemsResponses, itemsUpdateItemData, itemsUpdateItemErrors, itemsUpdateItemResponses, loginLoginAccessTokenData, loginLoginAccessTokenErrors, loginLoginAccessTokenResponses, loginRecoverPasswordData, loginRecoverPasswordErrors, loginRecoverPasswordHtmlContentData, loginRecoverPasswordHtmlContentErrors, loginRecoverPasswordHtmlContentResponses, loginRecoverPasswordResponses, loginResetPasswordData, loginResetPasswordErrors, loginResetPasswordResponses, loginTestTokenData, loginTestTokenErrors, loginTestTokenResponses, logsReadLogsData, logsReadLogsErrors, logsReadLogsResponses, notesCreateNoteData, notesCreateNoteErrors, notesCreateNoteResponses, notesDeleteNoteData, notesDeleteNoteErrors, notesDeleteNoteResponses, notesReadNoteData, notesReadNoteErrors, notesReadNoteResponses, notesReadNotesData, notesReadNotesErrors, notesReadNotesResponses, notesUpdateNoteData, notesUpdateNoteErrors, notesUpdateNoteResponses, permissionsCreatePermissionData, permissionsCreatePermissionErrors, permissionsCreatePermissionResponses, permissionsDeletePermissionData, permissionsDeletePermissionErrors, permissionsDeletePermissionResponses, permissionsReadPermissionData, permissionsReadPermissionErrors, permissionsReadPermissionResponses, permissionsReadPermissionsData, permissionsReadPermissionsErrors, permissionsReadPermissionsResponses, permissionsUpdatePermissionData, permissionsUpdatePermissionErrors, permissionsUpdatePermissionResponses, pluginsConfigurePluginData, pluginsConfigurePluginErrors, pluginsConfigurePluginResponses, pluginsInstallPluginData, pluginsInstallPluginErrors, pluginsInstallPluginResponses, pluginsListPluginsData, pluginsListPluginsErrors, pluginsListPluginsResponses, pluginsReadPluginData, pluginsReadPluginErrors, pluginsReadPluginMenuData, pluginsReadPluginMenuResponses, pluginsReadPluginResponses, pluginsReadPluginSettingsData, pluginsReadPluginSettingsErrors, pluginsReadPluginSettingsResponses, pluginsStartPluginData, pluginsStartPluginErrors, pluginsStartPluginResponses, pluginsStopPluginData, pluginsStopPluginErrors, pluginsStopPluginResponses, pluginsUpdatePluginNavigationData, pluginsUpdatePluginNavigationErrors, pluginsUpdatePluginNavigationResponses, privateCreateUserData, privateCreateUserErrors, privateCreateUserResponses, rolesCreateRoleData, rolesCreateRoleErrors, rolesCreateRoleResponses, rolesDeleteRoleData, rolesDeleteRoleErrors, rolesDeleteRoleResponses, rolesReadRoleData, rolesReadRoleErrors, rolesReadRolePermissionsData, rolesReadRolePermissionsErrors, rolesReadRolePermissionsResponses, rolesReadRoleResponses, rolesReadRolesData, rolesReadRolesErrors, rolesReadRolesResponses, rolesUpdateRoleData, rolesUpdateRoleErrors, rolesUpdateRolePermissionsData, rolesUpdateRolePermissionsErrors, rolesUpdateRolePermissionsResponses, rolesUpdateRoleResponses, usersCreateUserData, usersCreateUserErrors, usersCreateUserResponses, usersDeleteUserData, usersDeleteUserErrors, usersDeleteUserMeData, usersDeleteUserMeErrors, usersDeleteUserMeResponses, usersDeleteUserResponses, usersReadUserByIdData, usersReadUserByIdErrors, usersReadUserByIdResponses, usersReadUserMeData, usersReadUserMeErrors, usersReadUserMeResponses, usersReadUserPermissionsData, usersReadUserPermissionsErrors, usersReadUserPermissionsResponses, usersReadUsersData, usersReadUsersErrors, usersReadUsersResponses, usersRegisterUserData, usersRegisterUserErrors, usersRegisterUserResponses, usersUpdatePasswordMeData, usersUpdatePasswordMeErrors, usersUpdatePasswordMeResponses, usersUpdateUserData, usersUpdateUserErrors, usersUpdateUserMeData, usersUpdateUserMeErrors, usersUpdateUserMeResponses, usersUpdateUserPermissionsData, usersUpdateUserPermissionsErrors, usersUpdateUserPermissionsResponses, usersUpdateUserResponses, usersUpdateUserRolesData, usersUpdateUserRolesErrors, usersUpdateUserRolesResponses, utilsHealthCheckData, utilsHealthCheckResponses, utilsTestEmailData, utilsTestEmailErrors, utilsTestEmailResponses, workersReadTaskData, workersReadTaskErrors, workersReadTaskResponses, workersReadTasksData, workersReadTasksErrors, workersReadTasksResponses, workersReadWorkersData, workersReadWorkersErrors, workersReadWorkersResponses, workersRevokeTaskData, workersRevokeTaskErrors, workersRevokeTaskResponses, workersWorkerEventsData, workersWorkerEventsErrors, workersWorkerEventsResponse, workersWorkerEventsResponses } from './types.gen';
+import type { apiKeysCreateApiKeyData, apiKeysCreateApiKeyErrors, apiKeysCreateApiKeyResponses, apiKeysCreateOwnApiKeyData, apiKeysCreateOwnApiKeyErrors, apiKeysCreateOwnApiKeyResponses, apiKeysDeleteApiKeyData, apiKeysDeleteApiKeyErrors, apiKeysDeleteApiKeyResponses, apiKeysDeleteOwnApiKeyData, apiKeysDeleteOwnApiKeyErrors, apiKeysDeleteOwnApiKeyResponses, apiKeysReadApiKeysData, apiKeysReadApiKeysErrors, apiKeysReadApiKeysResponses, apiKeysReadOwnApiKeysData, apiKeysReadOwnApiKeysErrors, apiKeysReadOwnApiKeysResponses, apiKeysUpdateApiKeyData, apiKeysUpdateApiKeyErrors, apiKeysUpdateApiKeyResponses, appsCreateApplicationData, appsCreateApplicationErrors, appsCreateApplicationResponses, appsCreateJobData, appsCreateJobErrors, appsCreateJobResponses, appsDeleteApplicationData, appsDeleteApplicationErrors, appsDeleteApplicationResponses, appsDispatchJobData, appsDispatchJobErrors, appsDispatchJobResponses, appsLaunchApplicationData, appsLaunchApplicationErrors, appsLaunchApplicationResponses, appsReadApplicationsData, appsReadApplicationsErrors, appsReadApplicationsResponses, appsReadJobData, appsReadJobErrors, appsReadJobResponses, appsReadJobsData, appsReadJobsErrors, appsReadJobsResponses, appsReadMenuData, appsReadMenuErrors, appsReadMenuResponses, appsRenewApplicationSessionData, appsRenewApplicationSessionErrors, appsRenewApplicationSessionResponses, appsUpdateApplicationData, appsUpdateApplicationErrors, appsUpdateApplicationResponses, appsUploadApplicationData, appsUploadApplicationErrors, appsUploadApplicationResponses, datastoreDeleteItemData, datastoreDeleteItemErrors, datastoreDeleteItemResponses, datastoreDeleteNamespaceData, datastoreDeleteNamespaceErrors, datastoreDeleteNamespaceResponses, datastoreGetItemData, datastoreGetItemErrors, datastoreGetItemResponses, datastoreListNamespacesData, datastoreListNamespacesErrors, datastoreListNamespacesResponses, datastoreRegisterNamespaceData, datastoreRegisterNamespaceErrors, datastoreRegisterNamespaceResponses, datastoreSetItemData, datastoreSetItemErrors, datastoreSetItemResponses, itemsCreateItemData, itemsCreateItemErrors, itemsCreateItemResponses, itemsDeleteItemData, itemsDeleteItemErrors, itemsDeleteItemResponses, itemsReadItemData, itemsReadItemErrors, itemsReadItemResponses, itemsReadItemsData, itemsReadItemsErrors, itemsReadItemsResponses, itemsUpdateItemData, itemsUpdateItemErrors, itemsUpdateItemResponses, jobsCreateJobData, jobsCreateJobErrors, jobsCreateJobResponses, jobsCreateRuleData, jobsCreateRuleErrors, jobsCreateRuleResponses, jobsCreateScheduleData, jobsCreateScheduleErrors, jobsCreateScheduleResponses, jobsDeleteRuleData, jobsDeleteRuleErrors, jobsDeleteRuleResponses, jobsDeleteScheduleData, jobsDeleteScheduleErrors, jobsDeleteScheduleResponses, jobsDispatchJobData, jobsDispatchJobErrors, jobsDispatchJobResponses, jobsListEventsData, jobsListEventsErrors, jobsListEventsResponses, jobsListHandlersData, jobsListHandlersErrors, jobsListHandlersResponses, jobsListJobsData, jobsListJobsErrors, jobsListJobsResponses, jobsListRulesData, jobsListRulesErrors, jobsListRulesResponses, jobsListSchedulesData, jobsListSchedulesErrors, jobsListSchedulesResponses, jobsReadJobData, jobsReadJobErrors, jobsReadJobResponses, jobsUpdateRuleData, jobsUpdateRuleErrors, jobsUpdateRuleResponses, jobsUpdateScheduleData, jobsUpdateScheduleErrors, jobsUpdateScheduleResponses, loginLoginAccessTokenData, loginLoginAccessTokenErrors, loginLoginAccessTokenResponses, loginRecoverPasswordData, loginRecoverPasswordErrors, loginRecoverPasswordHtmlContentData, loginRecoverPasswordHtmlContentErrors, loginRecoverPasswordHtmlContentResponses, loginRecoverPasswordResponses, loginResetPasswordData, loginResetPasswordErrors, loginResetPasswordResponses, loginTestTokenData, loginTestTokenErrors, loginTestTokenResponses, logsReadLogsData, logsReadLogsErrors, logsReadLogsResponses, notesCreateNoteData, notesCreateNoteErrors, notesCreateNoteResponses, notesDeleteNoteData, notesDeleteNoteErrors, notesDeleteNoteResponses, notesReadNoteData, notesReadNoteErrors, notesReadNoteResponses, notesReadNotesData, notesReadNotesErrors, notesReadNotesResponses, notesUpdateNoteData, notesUpdateNoteErrors, notesUpdateNoteResponses, permissionsCreatePermissionData, permissionsCreatePermissionErrors, permissionsCreatePermissionResponses, permissionsDeletePermissionData, permissionsDeletePermissionErrors, permissionsDeletePermissionResponses, permissionsReadPermissionData, permissionsReadPermissionErrors, permissionsReadPermissionResponses, permissionsReadPermissionsData, permissionsReadPermissionsErrors, permissionsReadPermissionsResponses, permissionsUpdatePermissionData, permissionsUpdatePermissionErrors, permissionsUpdatePermissionResponses, pluginsConfigurePluginData, pluginsConfigurePluginErrors, pluginsConfigurePluginResponses, pluginsInstallPluginData, pluginsInstallPluginErrors, pluginsInstallPluginResponses, pluginsListPluginsData, pluginsListPluginsErrors, pluginsListPluginsResponses, pluginsReadPluginData, pluginsReadPluginErrors, pluginsReadPluginMenuData, pluginsReadPluginMenuResponses, pluginsReadPluginResponses, pluginsReadPluginSettingsData, pluginsReadPluginSettingsErrors, pluginsReadPluginSettingsResponses, pluginsStartPluginData, pluginsStartPluginErrors, pluginsStartPluginResponses, pluginsStopPluginData, pluginsStopPluginErrors, pluginsStopPluginResponses, pluginsUpdatePluginNavigationData, pluginsUpdatePluginNavigationErrors, pluginsUpdatePluginNavigationResponses, privateCreateUserData, privateCreateUserErrors, privateCreateUserResponses, rolesCreateRoleData, rolesCreateRoleErrors, rolesCreateRoleResponses, rolesDeleteRoleData, rolesDeleteRoleErrors, rolesDeleteRoleResponses, rolesReadRoleData, rolesReadRoleErrors, rolesReadRolePermissionsData, rolesReadRolePermissionsErrors, rolesReadRolePermissionsResponses, rolesReadRoleResponses, rolesReadRolesData, rolesReadRolesErrors, rolesReadRolesResponses, rolesUpdateRoleData, rolesUpdateRoleErrors, rolesUpdateRolePermissionsData, rolesUpdateRolePermissionsErrors, rolesUpdateRolePermissionsResponses, rolesUpdateRoleResponses, usersCreateUserData, usersCreateUserErrors, usersCreateUserResponses, usersDeleteUserData, usersDeleteUserErrors, usersDeleteUserMeData, usersDeleteUserMeErrors, usersDeleteUserMeResponses, usersDeleteUserResponses, usersReadUserByIdData, usersReadUserByIdErrors, usersReadUserByIdResponses, usersReadUserMeData, usersReadUserMeErrors, usersReadUserMeResponses, usersReadUserPermissionsData, usersReadUserPermissionsErrors, usersReadUserPermissionsResponses, usersReadUsersData, usersReadUsersErrors, usersReadUsersResponses, usersRegisterUserData, usersRegisterUserErrors, usersRegisterUserResponses, usersUpdatePasswordMeData, usersUpdatePasswordMeErrors, usersUpdatePasswordMeResponses, usersUpdateUserData, usersUpdateUserErrors, usersUpdateUserMeData, usersUpdateUserMeErrors, usersUpdateUserMeResponses, usersUpdateUserPermissionsData, usersUpdateUserPermissionsErrors, usersUpdateUserPermissionsResponses, usersUpdateUserResponses, usersUpdateUserRolesData, usersUpdateUserRolesErrors, usersUpdateUserRolesResponses, utilsHealthCheckData, utilsHealthCheckResponses, utilsTestEmailData, utilsTestEmailErrors, utilsTestEmailResponses, workersReadTaskData, workersReadTaskErrors, workersReadTaskResponses, workersReadTasksData, workersReadTasksErrors, workersReadTasksResponses, workersReadWorkersData, workersReadWorkersErrors, workersReadWorkersResponses, workersRevokeTaskData, workersRevokeTaskErrors, workersRevokeTaskResponses, workersWorkerEventsData, workersWorkerEventsErrors, workersWorkerEventsResponse, workersWorkerEventsResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
   /**
@@ -744,6 +744,224 @@ export class NotesService {
         'Content-Type': 'application/json',
         ...options.headers
       }
+    });
+  }
+}
+
+export class JobsService {
+  /**
+   * List Handlers
+   *
+   * List registered handler names. Handlers must also exist in the worker.
+   */
+  public static listHandlers<ThrowOnError extends boolean = true>(options?: Options<jobsListHandlersData, ThrowOnError>): RequestResult<jobsListHandlersResponses, jobsListHandlersErrors, ThrowOnError> {
+    return (options?.client ?? client).get<jobsListHandlersResponses, jobsListHandlersErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/jobs/handlers',
+      ...options
+    });
+  }
+
+  /**
+   * List Events
+   *
+   * List events explicitly bound to persistent job rules in this API process.
+   */
+  public static listEvents<ThrowOnError extends boolean = true>(options?: Options<jobsListEventsData, ThrowOnError>): RequestResult<jobsListEventsResponses, jobsListEventsErrors, ThrowOnError> {
+    return (options?.client ?? client).get<jobsListEventsResponses, jobsListEventsErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/jobs/events',
+      ...options
+    });
+  }
+
+  /**
+   * List Rules
+   *
+   * List rules including configuration; restricted to superusers.
+   */
+  public static listRules<ThrowOnError extends boolean = true>(options?: Options<jobsListRulesData, ThrowOnError>): RequestResult<jobsListRulesResponses, jobsListRulesErrors, ThrowOnError> {
+    return (options?.client ?? client).get<jobsListRulesResponses, jobsListRulesErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/jobs/rules',
+      ...options
+    });
+  }
+
+  /**
+   * Create Rule
+   *
+   * Create a rule. Conditions are exact top-level payload field matches (AND).
+   */
+  public static createRule<ThrowOnError extends boolean = true>(options: Options<jobsCreateRuleData, ThrowOnError>): RequestResult<jobsCreateRuleResponses, jobsCreateRuleErrors, ThrowOnError> {
+    return (options.client ?? client).post<jobsCreateRuleResponses, jobsCreateRuleErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/jobs/rules',
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+      }
+    });
+  }
+
+  /**
+   * Delete Rule
+   *
+   * Delete a rule; existing jobs remain available.
+   */
+  public static deleteRule<ThrowOnError extends boolean = true>(options: Options<jobsDeleteRuleData, ThrowOnError>): RequestResult<jobsDeleteRuleResponses, jobsDeleteRuleErrors, ThrowOnError> {
+    return (options.client ?? client).delete<jobsDeleteRuleResponses, jobsDeleteRuleErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/jobs/rules/{rule_id}',
+      ...options
+    });
+  }
+
+  /**
+   * Update Rule
+   *
+   * Replace or disable a rule. Already queued jobs retain their configuration.
+   */
+  public static updateRule<ThrowOnError extends boolean = true>(options: Options<jobsUpdateRuleData, ThrowOnError>): RequestResult<jobsUpdateRuleResponses, jobsUpdateRuleErrors, ThrowOnError> {
+    return (options.client ?? client).put<jobsUpdateRuleResponses, jobsUpdateRuleErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/jobs/rules/{rule_id}',
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+      }
+    });
+  }
+
+  /**
+   * List Jobs
+   *
+   * List persistent job status and attempts, newest first; payloads are omitted.
+   */
+  public static listJobs<ThrowOnError extends boolean = true>(options?: Options<jobsListJobsData, ThrowOnError>): RequestResult<jobsListJobsResponses, jobsListJobsErrors, ThrowOnError> {
+    return (options?.client ?? client).get<jobsListJobsResponses, jobsListJobsErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/jobs/',
+      ...options
+    });
+  }
+
+  /**
+   * Create Job
+   *
+   * Persist and dispatch a job. Broker failures leave it queued with an error.
+   */
+  public static createJob<ThrowOnError extends boolean = true>(options: Options<jobsCreateJobData, ThrowOnError>): RequestResult<jobsCreateJobResponses, jobsCreateJobErrors, ThrowOnError> {
+    return (options.client ?? client).post<jobsCreateJobResponses, jobsCreateJobErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/jobs/',
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+      }
+    });
+  }
+
+  /**
+   * List Schedules
+   *
+   * List recurring schedules; execution requires one beat process and a worker.
+   */
+  public static listSchedules<ThrowOnError extends boolean = true>(options?: Options<jobsListSchedulesData, ThrowOnError>): RequestResult<jobsListSchedulesResponses, jobsListSchedulesErrors, ThrowOnError> {
+    return (options?.client ?? client).get<jobsListSchedulesResponses, jobsListSchedulesErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/jobs/schedules',
+      ...options
+    });
+  }
+
+  /**
+   * Create Schedule
+   *
+   * Create an interval schedule. Missed runs coalesce; active jobs never overlap.
+   */
+  public static createSchedule<ThrowOnError extends boolean = true>(options: Options<jobsCreateScheduleData, ThrowOnError>): RequestResult<jobsCreateScheduleResponses, jobsCreateScheduleErrors, ThrowOnError> {
+    return (options.client ?? client).post<jobsCreateScheduleResponses, jobsCreateScheduleErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/jobs/schedules',
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+      }
+    });
+  }
+
+  /**
+   * Delete Schedule
+   *
+   * Remove future scheduling; already created jobs are retained and executed.
+   */
+  public static deleteSchedule<ThrowOnError extends boolean = true>(options: Options<jobsDeleteScheduleData, ThrowOnError>): RequestResult<jobsDeleteScheduleResponses, jobsDeleteScheduleErrors, ThrowOnError> {
+    return (options.client ?? client).delete<jobsDeleteScheduleResponses, jobsDeleteScheduleErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/jobs/schedules/{schedule_id}',
+      ...options
+    });
+  }
+
+  /**
+   * Update Schedule
+   *
+   * Replace or pause a schedule using its revision. Existing jobs remain intact.
+   */
+  public static updateSchedule<ThrowOnError extends boolean = true>(options: Options<jobsUpdateScheduleData, ThrowOnError>): RequestResult<jobsUpdateScheduleResponses, jobsUpdateScheduleErrors, ThrowOnError> {
+    return (options.client ?? client).put<jobsUpdateScheduleResponses, jobsUpdateScheduleErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/jobs/schedules/{schedule_id}',
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+      }
+    });
+  }
+
+  /**
+   * Read Job
+   *
+   * Read durable status; handler exception details and payloads are not exposed.
+   */
+  public static readJob<ThrowOnError extends boolean = true>(options: Options<jobsReadJobData, ThrowOnError>): RequestResult<jobsReadJobResponses, jobsReadJobErrors, ThrowOnError> {
+    return (options.client ?? client).get<jobsReadJobResponses, jobsReadJobErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/jobs/{job_id}',
+      ...options
+    });
+  }
+
+  /**
+   * Dispatch Job
+   *
+   * Redispatch a pending job after broker failure, preserving attempt limits.
+   */
+  public static dispatchJob<ThrowOnError extends boolean = true>(options: Options<jobsDispatchJobData, ThrowOnError>): RequestResult<jobsDispatchJobResponses, jobsDispatchJobErrors, ThrowOnError> {
+    return (options.client ?? client).post<jobsDispatchJobResponses, jobsDispatchJobErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/jobs/{job_id}/dispatch',
+      ...options
     });
   }
 }

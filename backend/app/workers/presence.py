@@ -60,6 +60,10 @@ class WorkerPresence(bootsteps.StartStopStep):
                     logger.warning("Worker heartbeat unavailable")
                 # Recover current work after a temporary monitoring-store outage.
                 for request in active:
+                    if getattr(
+                        worker.app.tasks.get(request.name), "monitoring_disabled", False
+                    ):
+                        continue
                     store.task_change(
                         request.id,
                         request.name,

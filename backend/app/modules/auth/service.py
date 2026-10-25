@@ -6,7 +6,7 @@ import jwt
 from jwt.exceptions import InvalidTokenError
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from app.core import security
+from app.core import domain_events, security
 from app.core.database import commit
 from app.core.security import verify_password_async
 from app.modules.audit import service as audit_service
@@ -98,9 +98,11 @@ async def handle_login_access_token(
         session, username=email, action="login_success", client_ip=client_ip
     )
     access_token_expires = timedelta(minutes=get_settings().ACCESS_TOKEN_EXPIRE_MINUTES)
-    return {
-        "access_token": create_access_token(user.id, expires_delta=access_token_expires)
-    }
+    token = create_access_token(user.id, expires_delta=access_token_expires)
+    await domain_events.publish(
+        session, "auth.login_succeeded", domain_events.UserLoggedIn(user_id=user.id)
+    )
+    return {"access_token": token}
 
 
 def handle_test_token(*, current_user: users_models.User) -> Any:

@@ -86,7 +86,7 @@ Keep disabled runtime modules in the schema list to prevent accidental drop sugg
 Schema changes occur only through migrations; `create_all()` is restricted to isolated tests.
 
 Use `alembic history` to inspect the migration sequence. Individual changes are documented
-in the [migration files](../migrations/versions/).
+in the [migration files](../../migrations/versions).
 
 ## Schema change workflow
 

@@ -224,3 +224,33 @@ async def test_manifest_metadata_validation_and_response(manager, plugin_type):
         PluginManifest(
             id="unsafe", name="Unsafe", version="1", homepage="javascript:alert(1)"
         )
+
+
+@pytest.mark.parametrize("fail_start", [False, True])
+async def test_event_handlers_removed_on_stop_or_failed_start(
+    manager, plugin_type, monkeypatch, fail_start
+):
+    from pydantic import BaseModel
+
+    class Changed(BaseModel):
+        pass
+
+    seen = []
+
+    async def start(_self, context, _config):
+        context.events.register("example.changed", Changed)
+        context.events.subscribe(
+            "example.changed",
+            lambda event, data, caller: seen.append((event, data, caller)),
+        )
+        if fail_start:
+            raise RuntimeError("start failed")
+
+    monkeypatch.setattr(plugin_type, "start", start)
+    await manager.update("example", enabled=True)
+    await manager.events.emit("example.changed", {})
+    assert len(seen) == (0 if fail_start else 1)
+    await manager.update("example", enabled=False)
+    seen.clear()
+    await manager.events.emit("example.changed", {})
+    assert seen == []

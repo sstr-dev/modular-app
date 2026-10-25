@@ -35,7 +35,7 @@ class DataStore:
     async def register_namespace(self, namespace: str) -> None:
         """Register a namespace idempotently, including when it has no items."""
         async with self.session_factory.begin() as session:
-            await session.execute(
+            await session.exec(
                 self._insert(session)(Namespace)
                 .values(name=validate_name(namespace))
                 .on_conflict_do_nothing(index_elements=["name"])
@@ -45,7 +45,9 @@ class DataStore:
         """Return registered namespace names in ascending order, including empty ones."""
         async with self.session_factory.begin() as session:
             return list(
-                await session.scalars(select(Namespace.name).order_by(Namespace.name))
+                (
+                    await session.exec(select(Namespace.name).order_by(Namespace.name))
+                ).scalars()
             )
 
     async def get_namespace(self, namespace: str) -> dict[str, JsonValue]:
@@ -55,7 +57,7 @@ class DataStore:
             namespace: Namespace to read; an absent or empty namespace returns {}.
         """
         async with self.session_factory.begin() as session:
-            rows = await session.execute(
+            rows = await session.exec(
                 select(NamespaceItem.key, NamespaceItem.value)
                 .where(NamespaceItem.namespace == validate_name(namespace))
                 .order_by(NamespaceItem.key)
@@ -96,7 +98,7 @@ class DataStore:
         # Reject nonportable JSON before any database writes.
         json.dumps(value, allow_nan=False)
         async with self.session_factory.begin() as session:
-            await session.execute(
+            await session.exec(
                 self._insert(session)(Namespace)
                 .values(name=namespace)
                 .on_conflict_do_nothing(index_elements=["name"])
@@ -104,7 +106,7 @@ class DataStore:
             statement = self._insert(session)(NamespaceItem).values(
                 namespace=namespace, key=key, value=value
             )
-            await session.execute(
+            await session.exec(
                 statement.on_conflict_do_update(
                     index_elements=["namespace", "key"],
                     set_={"value": statement.excluded.value},
@@ -127,7 +129,9 @@ class DataStore:
         if key is not None:
             statement = statement.where(NamespaceItem.key == validate_name(key))
         async with self.session_factory.begin() as session:
-            deleted = await session.scalars(statement.returning(NamespaceItem.key))
+            deleted = (
+                await session.exec(statement.returning(NamespaceItem.key))
+            ).scalars()
             return len(list(deleted))
 
     async def delete_namespace(self, namespace: str) -> bool:
@@ -137,9 +141,9 @@ class DataStore:
             True if the namespace existed, otherwise False.
         """
         async with self.session_factory.begin() as session:
-            result = await session.scalar(
+            result = await session.exec(
                 delete(Namespace)
                 .where(Namespace.name == validate_name(namespace))
                 .returning(Namespace.name)
             )
-            return result is not None
+            return result.scalar_one_or_none() is not None

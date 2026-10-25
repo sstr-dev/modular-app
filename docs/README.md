@@ -1,43 +1,50 @@
 # Documentation
 
-## Get started
+Start here for the current FastAPI/React application.
+The following pages are the authoritative entry points for using and extending it.
+Menu names match the English interface.
 
-1. Follow the [project README](../README.md) to install and start the app.
-2. Use the [dashboard guide](dashboard.md) to explore navigation and the menu editor.
-3. Open [Web apps](webapps.md) to configure applications, themes and imports.
+## I want to use the application
 
-For setup problems, see [Development](development.md). For configuration values,
-use the [Settings reference](settings.md).
+1. [User guide](user-guide.md): apps, notes, permissions, and administration.
+2. [Jobs and schedules](jobs.md): webhooks, recurring cleanup, and error handling.
+3. [Plugins](plugins.md#using-plugins): install, configure, start, and stop plugins.
+4. [GitHub repository files](apps-repository-files.md): install individual app files.
 
-For multi-user access, follow [Users, roles and authentication](auth.md).
+## I install or operate the application
 
-## Develop and extend
+1. [Installation and operations](operations.md): minimum requirements, initial setup,
+   process startup, shutdown, updates, and troubleshooting.
+2. [Settings reference](settings.md): defaults, effects, and required restarts.
+3. [Events and lifecycle](events.md): the startup/shutdown signals actually available.
 
-Start with the runnable [first module tutorial](adding-a-module.md#your-first-module).
-Then choose the references relevant to your feature.
+## I develop plugins, modules, or background functions
 
-| Topic | Guide |
+| Task | Entry point |
 | --- | --- |
-| Setup, shell scripts, checks and dependency/Tailwind upgrades | [Development](development.md) |
-| Implementing a module and its adapters | [Adding a module](adding-a-module.md) |
-| Module lifecycle, frontend pages and static assets | [Modules](modules.md) |
-| Reusable namespace/key storage and CRUD helpers | [DataStore](datastore.md) |
-| Components, transports and resource ownership | [Architecture](architecture.md) |
-| Storage, transactions and schema history | [Database](database.md) |
-| Declaring/submitting tasks, tracking, progress and retries | [Celery tasks](celery.md) |
-| Worker discovery, leases, filters and stored metadata | [Workers](workers.md) |
-| Two workers with different task sets and queues | [Worker routing](worker-routing.md) |
-| JSON-RPC, discovery and internal handlers | [WebSockets](websockets.md) |
-| Event transport and delivery semantics | [Events](events.md) |
-| External agent process and reconnect behavior | [Agents](agents.md) |
-| Code organization and conventions | [Coding standards](coding-standards.md) |
+| Create a plugin; use the user plugin directory | [Plugin development](plugins.md#creating-a-plugin) |
+| Store data without new tables | [Plugin context and datastore](plugins.md#context-and-data) |
+| Register and receive local events | [Event bus](events.md) |
+| Add a job handler or Celery task | [Extending jobs](jobs.md#new-handlers-and-worker-tasks) |
+| Run recurring functions | [Schedules](jobs.md#schedules) |
+| Add a domain module with its own tables and API | [Adding a domain module](plugins.md#adding-a-domain-module) |
+| Develop React, generate the client, and run tests | [Frontend reference](../frontend/README.md) |
+| Backend scripts, migrations, and tests | [Backend reference](../backend/README.md) |
 
-## Operate and deploy
+## Scope and historical documentation
 
-| Topic | Guide |
-| --- | --- |
-| Environment variables, defaults and container overrides | [Settings](settings.md) |
-| Database, migrations, builds and startup | [Operations](operations.md) |
-| Docker/Podman targets, partial builds and deployment | [Containers](containers.md) |
-| External modules, Docker/Kubernetes mounts and Python import paths | [External modules](modules.md#external-modules-in-docker-and-kubernetes) |
-| Version numbers, tags, packages and release procedure | [Release management](releases.md) |
+The handbook pages linked above describe `backend/app/modules/`, the current
+React interface, and the processes under `backend/app/workers/`. The backend and
+frontend READMEs provide additional technical details; settings defaults are
+maintained centrally in [settings.md](settings.md).
+
+Historical architecture and user guides are in the
+[documentation archive](../.archive/docs/legacy-guides-2026-10-25/README.md).
+They describe previous implementations and are not current startup instructions.
+The pre-existing older archive under `.archive/docs/` is retained.
+Old routes such as `/tasks/history` or `/webapps` and imports from `app.tasks`
+do not apply to the current backend structure.
+
+Document changes to UI workflows, settings, or extension interfaces in the relevant
+handbook page. Link new entry points here; do not add independent startup or settings
+guides to module READMEs.

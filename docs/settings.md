@@ -1,190 +1,129 @@
 # Settings reference
 
-`src/app/config/settings.py` defines application configuration. Process environment
-variables override `.env`, which overrides code defaults. `.env` is read relative to the
-working directory; the shell scripts change into the repository root. Unknown keys are
-ignored, so a misspelled variable does not necessarily fail startup. JSON arrays/objects
-must use JSON syntax; do not source `.env` as a shell script.
+[Documentation](README.md) · [Installation and operations](operations.md)
 
-Bootstrap creates `.env` from `.env.example` only if absent. Changing the example does not
-update an existing `.env`. Restart affected local processes or recreate containers after
-configuration changes. Tables below list **code defaults**, not every sample override.
+## Where settings are stored
 
-## Container commands
-
-| Variable | Code default | Meaning |
+| Location | Contents | When changes take effect |
 | --- | --- | --- |
-| `CONTAINER_COMMAND` | `["docker"]` | Container engine executable and optional arguments |
-| `COMPOSE_COMMAND` | `["docker","compose"]` | Compose executable and optional arguments |
+| Root `.env` / process environment | Backend, database, plugins, mail, workers | Getters cache per process; restart affected API/worker/Beat/monitor processes |
+| `frontend/.env` | `VITE_*` | Rebuild the frontend; restart the development server |
+| Database / administration UI | Plugin configuration, event rules, schedules, app catalog | Without a global restart; configuration changes restart active plugins |
 
-The example configuration selects Podman: `CONTAINER_COMMAND=["podman"]` and
-`COMPOSE_COMMAND=["podman-compose"]`. This invokes the installed provider directly,
-avoiding the delegation notice from `podman compose`. Alternatively, set
-`COMPOSE_COMMAND=["podman","compose"]` to let Podman select its Compose provider.
-For Docker, use the code defaults above. These commands are configured independently.
+Process variables take precedence over `.env`. Empty environment values are ignored;
+unknown settings are ignored, not automatically implemented. Relative file paths
+refer to the working directory. Start backend processes from `backend/`. Do not
+commit secrets or embed them in client builds.
 
-`./scripts/container.sh` and `./scripts/compose.sh` forward arguments to the selected
-commands. The local start/stop/status/logs scripts also use `COMPOSE_COMMAND`. Both
-settings are nonempty JSON arrays, not shell command strings. Arguments retain their
-boundaries; shell operators, variable expansion and command substitution are not evaluated.
-Use trusted executable paths. Bootstrap must provide `.venv` before invoking wrappers.
+## API, database, and logs
 
-```bash
-./scripts/container.sh --version
-./scripts/compose.sh version
-./scripts/compose.sh -f compose.app.yml --profile routing up -d
-./scripts/container.sh build --target worker -t modular-app-worker:local .
-```
+Source: [core/config.py](../backend/app/core/config.py).
 
-## HTTP and frontends
-
-| Variable | Default | Meaning |
+| Setting | Default | Effect |
 | --- | --- | --- |
-| `APP_ENV` | `development` | Environment label |
-| `API_HOST` | `127.0.0.1` | FastAPI bind address |
-| `API_PORT` | `8000` | FastAPI port, 1–65535 |
-| `SERVE_FRONTEND` | `true` | Render Jinja pages and serve frontend assets from FastAPI |
-| `MOUNT_FLASK` | `true` | Mount Flask at `/legacy` in FastAPI |
-| `FLASK_HOST` | `127.0.0.1` | Standalone Flask bind address |
-| `FLASK_PORT` | `8001` | Standalone Flask port, 1–65535 |
-| `FLASK_PROXY_PREFIX` | `false` | Trust one forwarded prefix header; enable behind the supplied proxy |
+| `PROJECT_NAME` | Required | API title, default sender name, and email text |
+| `DATABASE_URL` | Required | SQLite or PostgreSQL; supported URLs are normalized to async drivers |
+| `SQLALCHEMY_ECHO` | `false` | SQL debug output; may expose SQL parameters |
+| `FASTAPI_ENV` | Unset | `development`/`test` enable API documentation; `development` also enables the private development route; other values: `staging`, `production` |
+| `DEBUG` | `false` | Boolean configuration value, currently without its own runtime use; does not replace `FASTAPI_ENV` or CLI reload |
+| `API_V1_STR` | `/api/v1` | API prefix; changes require a matching regenerated frontend client |
+| `CORS_ORIGINS` | Empty | Comma-separated allowed frontend origins |
+| `SERVE_FRONTEND` | `false` | FastAPI serves built frontend files |
+| `SERVE_FRONTEND_PATH` | Unset | Alternative build path; otherwise `backend/app/frontend` |
+| `SENTRY_DSN` | Unset | Enables Sentry, except in `development` |
+| `LOG_LEVEL` | `INFO` | General logging level |
+| `UVICORN_ACCESS_LOG_LEVEL` | `WARNING` | Uvicorn access logs |
+| `SQLALCHEMY_LOG_LEVEL` | `WARNING` | SQLAlchemy logs |
+| `ALEMBIC_LOG_LEVEL` | `WARNING` | Migration logs |
+| `LOG_FORMAT` | `json` | `json` includes structured extra fields; `text` is more compact |
+| `TIMEZONE` | `UTC` | Time zone for serialized audit timestamps; does not change the scheduler's time zone |
 
-Flask settings also apply when constructing Flask contexts inside a worker. Changing
-`API_PORT` requires a matching `AGENT_URL`. Container bind addresses are set by the images.
+## Authentication, users, and bootstrap
 
-For `BRAND_NAME`, `BRAND_LOGO_TYPE`, `BRAND_LOGO`, `MENU_SORT` and `MENU_ORDER`, see the
-[dashboard and branding guide](dashboard.md). Menu order saved in the editor takes
-precedence over configuration defaults.
+Sources: [Auth](../backend/app/modules/auth/config.py), [Users](../backend/app/modules/users/config.py).
 
-## Modules and SQL
-
-| Variable | Default | Meaning |
+| Setting | Default | Effect |
 | --- | --- | --- |
-| `APP_MODULES` | `["app.modules.tasks.module", "app.modules.webapps.module", "app.modules.notes.module"]` | Installed runtime factories, loaded per process role |
-| `SCHEMA_MODULES` | `["app.modules.tasks.module"]` | Persistent model inventory for migrations |
-| `DATABASE_URL` | `sqlite+aiosqlite:///./data/app.db` | Async SQLAlchemy URL for SQL-backed features |
-| `AUTO_MIGRATE` | `false` | Apply migrations from the local start script |
+| `SECRET_KEY` | Required | Signs authentication tokens; changing it invalidates existing signatures |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | `11520` (8 days) | Lifetime of newly issued access tokens |
+| `EMAIL_RESET_TOKEN_EXPIRE_HOURS` | `48` | Password reset token lifetime |
+| `SERVICE_ACCOUNT_DOMAIN` | `service-account.internal` | Domain for new service-account addresses; existing addresses remain unchanged |
+| `FIRST_SUPERUSER` | Required for bootstrap | Initial administrator's email |
+| `FIRST_SUPERUSER_PASSWORD` | Unset | Password for a new account; 8–128 characters, not a default password |
+| `FIRST_SUPERUSER_PASSWORD_FILE` | Unset | Password file; takes precedence over the password value |
+| `FIRST_SUPERUSER_DISPLAY_NAME` | `Administrator` | Display name for a new account |
 
-Runtime module removal does not remove schema ownership or queued messages. Core worker
-snapshot metadata stays registered. API/worker entry points do not automatically migrate;
-bootstrap and the Compose migration service explicitly run upgrades regardless of
-`AUTO_MIGRATE`. See [module boundaries](modules.md) and [database setup](database.md).
+Bootstrap settings are used only by `app.initial_data`; they neither modify an
+existing user nor force a password change at API startup.
 
-## Task tracking and transports
+## Plugins and installed apps
 
-| Variable | Default | Meaning |
+Sources: [Plugins](../backend/app/modules/plugins/config.py),
+[Apps](../backend/app/modules/apps/config.py), [GitHub resilience](../backend/app/modules/apps/resilience.py).
+
+| Setting | Default | Effect |
 | --- | --- | --- |
-| `TASK_TRACKING_BACKEND` | `redis` | `redis` or `database` |
-| `TASK_TRACKING_URL` | `redis://127.0.0.1:6379/4` | Redis/Valkey tracking connection |
-| `TASK_TRACKING_PREFIX` | `app.tasks.v1` | Tracking namespace |
-| `TASK_TRACKING_TTL_SECONDS` | `604800` | Redis retention from creation; at least 3600 seconds |
-| `CELERY_BROKER_URL` | `redis://127.0.0.1:6379/0` | Celery job transport |
-| `CELERY_RESULT_BACKEND` | `redis://127.0.0.1:6379/1` | Celery results, separate from application tracking |
-| `TASK_ROUTES` | `{}` | Task-name-to-route mapping used by producers |
-| `EVENTS_URL` | `redis://127.0.0.1:6379/2` | Worker/API event Pub/Sub |
-| `EVENTS_ENABLED` | `true` | Enable shared event transport |
+| `PLUGINS_DIR` | `./data/plugins` | User plugin packages; resolved relative to the backend working directory |
+| `WEBAPPS_ROOT` | `./data/webapps` | App files, incoming archives, and rollback versions; share between API and worker |
+| `APP_LAUNCH_TTL_SECONDS` | `900` | Protected app launch session lifetime; 60–3600 seconds |
+| `MAX_ARCHIVE_BYTES` | `104857600` (100 MiB) | Maximum app archive size |
+| `MAX_EXTRACTED_BYTES` | `524288000` (500 MiB) | Maximum extracted app data |
+| `MAX_ARCHIVE_FILES` | `10000` | File count per app archive |
+| `GITHUB_REQUESTS_PER_MINUTE` | `30` | GitHub request budget |
+| `GITHUB_FAILURE_THRESHOLD` | `5` | Failure threshold for GitHub cooldown |
+| `GITHUB_COOLDOWN_SECONDS` | `60` | Cooldown duration; at most 3600 seconds |
+| `APP_CHECK_MAX_RETRIES` | `3` | Retries for transient app-check failures; 0–10 |
 
-All producers and consumers must agree on tracking URL/prefix/backend. Backend changes
-require draining old work; they do not copy history. Redis task TTL is independent of
-Celery results and worker leases. `EVENTS_ENABLED=false` leaves polling available but
-disables cross-process live events. SQL settings can still be needed by other modules.
+Archive settings apply to apps. Plugin uploads have separate fixed limits:
+20 MiB ZIP, 100 MiB extracted, and 1000 entries. The five-second plugin scan and
+ten-second hook timeout are not currently environment settings.
 
-## Worker execution and routing
+## Celery and monitoring
 
-| Variable | Default | Meaning |
+Source: [workers/config.py](../backend/app/workers/config.py).
+
+| Setting | Default | Effect |
 | --- | --- | --- |
-| `WORKER_NAME` | `modular@%h` | Celery name; `%h` expands to the hostname |
-| `WORKER_CONCURRENCY` | `1` | Prefork execution processes per worker, 1–32 |
-| `WORKER_CONTEXT` | `worker` | `worker`, `flask` or `fastapi` application context |
-| `WORKER_QUEUES` | `["celery"]` | Queues consumed by this worker |
-| `WORKER_TASKS` | Unset (`None`) | Optional exact allowlist of registered application task names |
+| `CELERY_BROKER_URL` | `redis://localhost:6379/0` | Shared queue broker for API, worker, and Beat |
+| `WORKER_NAME` | `modular@%h` | Worker hostname; use unique names for concurrent workers |
+| `WORKER_CONCURRENCY` | `1` | Number of parallel worker processes; increases resource usage |
+| `WORKER_CONTEXT` | `worker` | Log label, not queue/task selection |
+| `WORKER_TRACKING_URL` | Broker URL | Redis/Valkey for monitoring and protected app sessions |
+| `WORKER_TRACKING_PREFIX` | `modular-app:workers` | Namespace; separate environments |
+| `WORKER_HEARTBEAT_SECONDS` | `5` | Worker presence reporting interval |
+| `WORKER_LEASE_SECONDS` | `20` | Worker becomes offline without renewal; at least three heartbeat intervals |
+| `WORKER_RETENTION_SECONDS` | `86400` | Worker metadata retention; longer than the lease |
+| `WORKER_TASK_RETENTION_SECONDS` | `86400` | Technical task metadata retention |
+| `WORKER_TRACKING_LIMIT` | `2000` | Limit on indexed monitoring entries; 100–10000 |
 
-The example file explicitly lists all four tasks for single-worker local development.
-If `WORKER_TASKS` is omitted, every task registered by loaded modules remains available.
-`[]` disables all application tasks. Names absent from registered modules fail startup.
-Filtering happens **after registration**: it restricts the effective Celery task registry,
-not Python imports. Built-in Celery handlers remain available.
+These retention settings do not delete SQL jobs. Use `maintenance.cleanup` with
+`config.succeeded_days=30`, `config.failed_days=90`, and `config.batch_size=1000`.
+These are **job configuration fields**, not `.env` variables. Schedules store their
+interval and next run in SQL. Beat ticks every 30 seconds; database times are UTC
+epoch values and the frontend displays local time. No Celery result backend is configured.
 
-`TASK_ROUTES` selects a queue when a producer publishes; `WORKER_QUEUES` selects consumers;
-`WORKER_TASKS` selects handlers. None substitutes for the others. Configure unique worker
-names and compatible queues/handlers. See the [two-worker example](worker-routing.md).
-Flask/FastAPI contexts run inside separate Celery workers, not inside HTTP servers.
+## Email
 
-## Worker presence and optional history
+Source: [notifications/config.py](../backend/app/modules/notifications/config.py).
 
-| Variable | Default | Meaning |
+| Setting | Default | Effect |
 | --- | --- | --- |
-| `WORKER_REGISTRY_ENABLED` | `true` | Publish/read live worker registrations |
-| `WORKER_REGISTRY_URL` | `redis://127.0.0.1:6379/3` | Presence connection |
-| `WORKER_REGISTRY_PREFIX` | `app.workers.v1` | Presence namespace |
-| `WORKER_METADATA` | `{}` | Public JSON object with string values |
-| `WORKER_METADATA_PERSIST` | `false` | Best-effort SQL snapshots alongside Valkey presence |
-| `WORKER_HEARTBEAT_SECONDS` | `5` | Refresh interval, at least 1 second |
-| `WORKER_TTL_SECONDS` | `20` | Lease TTL, at least three heartbeat intervals |
-| `WORKER_RETENTION_SECONDS` | `86400` | Metadata retention, at least 60 seconds and greater than lease TTL |
+| `FRONTEND_HOST` | `http://localhost:5173` | Base address for email links; adjust for same-origin hosting |
+| `SMTP_HOST` | Unset | SMTP server; required with a sender address to enable email |
+| `SMTP_PORT` | `587` | SMTP port |
+| `SMTP_TLS` | `true` | Use STARTTLS |
+| `SMTP_SSL` | `false` | Direct SSL connection; TLS takes precedence in the sending code |
+| `SMTP_USER`, `SMTP_PASSWORD` | Unset | Optional SMTP credentials |
+| `EMAILS_FROM_EMAIL` | Unset | Sender address |
+| `EMAILS_FROM_NAME` | `PROJECT_NAME` | Sender name |
 
-The example adds `environment=development` as a public metadata label. Do not put secrets
-in labels. Enable snapshot persistence on workers and API after applying migrations.
-It uses the presence bootstep, so workers also need `WORKER_REGISTRY_ENABLED=true`.
-Disabling registry access returns an empty live list; unavailable enabled storage returns
-an error instead. The API's `active_only` parameter is a request filter, not a setting.
+## Frontend and container helpers
 
-## WebSockets and agents
+`VITE_API_URL` is the API origin without `/api/v1`; empty means the same origin.
+`VITE_BRAND_NAME` sets the frontend brand name (fallback: `Apps`). Both belong in the
+frontend build environment, not in API runtime configuration.
 
-| Variable | Default | Meaning |
-| --- | --- | --- |
-| `WEBSOCKET_MAX_BYTES` | `16384` | Incoming frame limit, at least 1024 bytes |
-| `WEBSOCKET_SEND_TIMEOUT` | `5.0` | Positive per-send/lock timeout in seconds |
-| `AGENT_URL` | `ws://127.0.0.1:8000/ws` | Legacy-protocol endpoint for the example agent |
-| `AGENT_NAME` | `example-agent` | Agent identity label |
-| `AGENT_HEARTBEAT_SECONDS` | `15.0` | Positive application heartbeat interval |
-| `AGENT_BACKOFF_MAX` | `30.0` | Maximum reconnect delay, at least 1 second |
-
-Use `/websocket` for JSON-RPC clients; the example agent uses `/ws` hello/ping envelopes.
-See [WebSocket protocol](websockets.md) for message types and internal handlers.
-
-## Compose inputs and overrides
-
-Compose reads `.env` for interpolation, but only explicitly referenced variables reach
-containers. It does not pass every application setting through automatically.
-
-| Compose input | Default / requirement | Meaning |
-| --- | --- | --- |
-| `CONTAINER_DATABASE_URL` | `sqlite+aiosqlite:////app/data/app.db` | Container SQL URL; overrides container `DATABASE_URL` |
-| `FRONTEND_PORT` | `8080` | Host port bound to loopback |
-| `EXAMPLE_TASK_QUEUE` | `celery` | Queue route for `app.tasks.example` |
-| `POSTGRES_USER` | `app` | PostgreSQL image user |
-| `POSTGRES_PASSWORD` | Required | PostgreSQL password; sample value is development-only |
-| `POSTGRES_DB` | `app` | PostgreSQL database |
-
-The supplied application Compose file uses internal `valkey` URLs for broker, results,
-events, presence and tracking. It interpolates tracking backend/prefix/TTL, presence
-flags/prefix, module lists and the primary worker's concurrency/context/queues.
-Names, task allowlists and labels are explicitly set per worker service. The primary
-worker registers three tasks; the optional routing worker registers only reverse.
-The shared `TASK_ROUTES` value always routes reverse to `routing-demo`; the local `.env`
-`TASK_ROUTES={}` does not override that service definition. To customize these values,
-edit the service environment or use a Compose override and recreate affected services.
-The reverse task stays queued if no routing worker is running.
-
-Frontend upstreams, agent endpoint, Flask proxy-prefix trust and image HTTP defaults
-are also set for the container topology. Local `SERVE_FRONTEND`/`MOUNT_FLASK` entries do
-not replace the API image defaults (`SERVE_FRONTEND=true`, `MOUNT_FLASK=false`). See [container operations](containers.md).
-
-
-## Static web apps
-
-`APP_MODULES` includes `app.modules.webapps.module` by default alongside the tasks and notes modules.
-`WEBAPPS_ROOT` defaults to `./data/webapps` and contains immutable installed releases
-and the previous release retained for rollback. Catalog configuration, install methods and
-release metadata use `DATABASE_URL`, even when task tracking uses Redis. Compose sets it to
-`/app/data/webapps` in the shared persistent data volume. Use a local filesystem with POSIX
-file-lock support; Linux and macOS are supported. No extra Python dependency is required.
-See [Web apps](webapps.md) for the operator import command and release installation API.
-
-## Authentication and access control
-
-See [Users, roles and authentication](auth.md) for `AUTH_ENABLED`, cookie/session settings,
-`AUTH_ORIGIN`, `AGENT_API_KEY`, initial administrator setup and deployment behavior.
-Authentication defaults to disabled; enabling it requires migration `0013_auth` and
-an explicitly created administrator.
+`CONTAINER_COMMAND`, `COMPOSE_COMMAND`, and `CONTAINER_SERVICES` are JSON arrays for
+container helper scripts; `COMPOSE_PROFILES` is a comma-separated profile list.
+They do not start API or worker processes automatically. Actual script defaults and
+examples are in the [container helper reference](../backend/README.md#configurable-container-commands).

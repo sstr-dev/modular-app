@@ -13,6 +13,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
 from app.core.datetime import get_datetime_utc
+from app.core.event_bus import EventBus, EventScope
 from app.core.exceptions import DomainError
 from app.modules.datastore.service import DataStore
 from app.modules.plugins import loader
@@ -26,6 +27,7 @@ logger = logging.getLogger(__name__)
 @dataclass
 class Runtime:
     instance: Plugin | None = None
+    events: EventScope | None = None
     attempted: str | None = None
     error: str | None = None
 
@@ -43,6 +45,7 @@ class PluginManager:
         plugins_dir: Path | None = None,
         routes_changed: Callable[[tuple[type[Plugin], ...]], None] | None = None,
     ):
+        self.events = EventBus()
         self.definitions = {plugin.manifest.id: plugin for plugin in plugins}
         if len(self.definitions) != len(plugins):
             raise ValueError("Duplicate plugin IDs")
@@ -91,7 +94,7 @@ class PluginManager:
             insert = sqlite_insert if dialect == "sqlite" else pg_insert
             now = get_datetime_utc()
             # Insert first to serialize concurrent first-time writes on both databases.
-            await session.execute(
+            await session.exec(
                 insert(PluginSettings)
                 .values(
                     id=plugin_id,
@@ -144,6 +147,9 @@ class PluginManager:
 
     async def _stop(self, plugin_id: str) -> bool:
         runtime = self.runtime[plugin_id]
+        if runtime.events is not None:
+            runtime.events.close()
+            runtime.events = None
         if runtime.instance is None:
             return True
         try:
@@ -176,7 +182,10 @@ class PluginManager:
         try:
             validated = self.validate_config(plugin_id, config)
             runtime.instance = self.definition(plugin_id)()
-            context = PluginContext(plugin_id, self.store, self.session_factory)
+            runtime.events = self.events.scope()
+            context = PluginContext(
+                plugin_id, self.store, self.session_factory, runtime.events
+            )
             await self.store.register_namespace(context.namespace)
             await asyncio.wait_for(
                 runtime.instance.start(context, validated), self.hook_timeout

@@ -1,12 +1,14 @@
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import ClassVar
+from typing import Any, ClassVar
 
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy.ext.asyncio import async_sessionmaker
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.core.event_bus import EventScope
 from app.modules.datastore.service import DataStore
 from app.modules.plugins.schemas import PluginManifest
 
@@ -20,6 +22,7 @@ class PluginContext:
     id: str
     datastore: DataStore
     session_factory: async_sessionmaker[AsyncSession]
+    events: EventScope
 
     @property
     def namespace(self) -> str:
@@ -36,9 +39,36 @@ class Plugin(ABC):
     manifest: ClassVar[PluginManifest]
     config_model: ClassVar[type[BaseModel]] = PluginConfig
     router: ClassVar[APIRouter | None] = None
+    tasks: ClassVar[tuple[Callable[..., Any], ...]] = ()
 
     @abstractmethod
     async def start(self, context: PluginContext, config: BaseModel) -> None: ...
 
     @abstractmethod
     async def stop(self) -> None: ...
+
+
+def public_endpoint[F: Callable[..., Any]](endpoint: F) -> F:
+    """Explicitly allow anonymous access; apply below the router decorator."""
+    endpoint.__plugin_public__ = True
+    return endpoint
+
+
+def route_prefix(prefix: str):
+    """Override the plugin prefix for one endpoint, relative to the API root."""
+    if prefix and (
+        not prefix.startswith("/")
+        or prefix.endswith("/")
+        or any(part in {"", ".", ".."} for part in prefix[1:].split("/"))
+        or any(character in prefix for character in "?#{}\\")
+        or any(character.isspace() for character in prefix)
+    ):
+        raise ValueError(
+            "Route prefix must be empty or an absolute path without trailing slash"
+        )
+
+    def decorate[F: Callable[..., Any]](endpoint: F) -> F:
+        endpoint.__plugin_prefix__ = prefix
+        return endpoint
+
+    return decorate

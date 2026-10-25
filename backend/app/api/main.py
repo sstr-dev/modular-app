@@ -8,6 +8,7 @@ from app.modules.audit import router as audit
 from app.modules.auth import router as auth
 from app.modules.datastore import router as datastore
 from app.modules.items import router as items
+from app.modules.jobs import router as jobs
 from app.modules.notes import router as notes
 from app.modules.notifications import router as notifications
 from app.modules.plugins import router as plugins
@@ -27,6 +28,7 @@ api_router.include_router(health.router)
 api_router.include_router(notifications.router)
 api_router.include_router(items.router)
 api_router.include_router(notes.router)
+api_router.include_router(jobs.router)
 api_router.include_router(audit.router)
 api_router.include_router(api_keys.router)
 api_router.include_router(api_keys.own_router)

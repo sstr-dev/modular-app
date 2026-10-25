@@ -1,80 +1,54 @@
 #!/usr/bin/env bash
 set -euo pipefail
 source "$(dirname -- "${BASH_SOURCE[0]}")/common.sh"
-
 usage() {
   cat <<'HELP'
-Usage: ./scripts/build.sh [TARGET ...] [OPTIONS]
+Usage:
+  scripts/build.sh [frontend] [--dry-run]
+  scripts/build.sh --compose-file FILE [SERVICE ... | all] [--no-cache] [--pull] [--dry-run]
 
-Targets:
-  all             All application containers (default)
-  api             API container
-  frontend        Nginx container with compiled CSS and static assets
-  worker          Background worker container
-  worker-routing  Optional routing worker container
-  flask           Flask container
-  migrate         Database migration container
-  agent           Example agent container
-  css             Local frontend CSS only (no containers)
-
-Options:
-  --no-cache      Rebuild container layers without cache
-  --pull          Check for newer container base images
-  --watch         Watch local frontend sources (css only)
-  --dry-run       Show the build command without running it
-  -h, --help      Show this help
-
-Examples:
-  ./scripts/build.sh
-  ./scripts/build.sh api worker
-  ./scripts/build.sh frontend --no-cache
-  ./scripts/build.sh css --watch
-
-Uses COMPOSE_COMMAND from your environment or .env (Docker or Podman).
-Builds do not start services, run migrations or replace running containers.
+Without --compose-file, build the current frontend using Bun/Vite.
+With --compose-file, build services declared by that Compose file. Omitting services
+or selecting all lets Compose build all configured buildable services.
+The application Compose file/images will be added separately; none are assumed here.
+Builds never start/replace containers or run migrations.
 HELP
 }
-
-fail() { printf '%s\n' "$1" 'Use --help for available targets and options.' >&2; exit 2; }
-
-targets=()
-build_options=()
-watch=false
+fail() { printf '%s\n' "$1" 'Use --help for usage.' >&2; exit 2; }
+compose_file=""
+services=()
+options=()
 dry_run=false
-for argument in "$@"; do
-  case "$argument" in
-    all|api|frontend|worker|worker-routing|flask|migrate|agent|css) targets+=("$argument") ;;
-    --no-cache|--pull) build_options+=("$argument") ;;
-    --watch) watch=true ;;
-    --dry-run) dry_run=true ;;
-    -h|--help) usage; exit 0 ;;
-    *) fail "Unknown target or option: $argument" ;;
+while [[ "$#" -gt 0 ]]; do
+  case "$1" in
+    --compose-file)
+      [[ "$#" -ge 2 && -n "$2" ]] || fail '--compose-file requires a path.'
+      compose_file="$2"; shift 2 ;;
+    --no-cache|--pull) options+=("$1"); shift ;;
+    --dry-run) dry_run=true; shift ;;
+    --help|-h) usage; exit 0 ;;
+    -*) fail "Unknown option: $1" ;;
+    *) [[ "$1" =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ ]] || fail 'Invalid service name.'
+       services+=("$1"); shift ;;
   esac
 done
-
-if [[ ${#targets[@]} -eq 0 ]]; then targets=(all); fi
-for target in "${targets[@]}"; do
-  if [[ "$target" == all || "$target" == css ]]; then
-    [[ ${#targets[@]} -eq 1 ]] || fail "Use '$target' on its own, without other targets."
-  fi
-done
-
-if [[ "${targets[0]}" == css ]]; then
-  [[ ${#build_options[@]} -eq 0 ]] || fail '--no-cache and --pull apply only to container builds.'
-  command=(uv run --locked python scripts/frontend.py)
-  if "$watch"; then command+=(--watch); fi
+if [[ -z "$compose_file" ]]; then
+  [[ ${#options[@]} -eq 0 ]] || fail 'Container options require --compose-file.'
+  [[ ${#services[@]} -eq 0 || ( ${#services[@]} -eq 1 && "${services[0]}" == frontend ) ]] || fail 'Only frontend is available locally; container targets require --compose-file.'
+  build_command=(bun run --filter frontend build)
 else
-  if "$watch"; then fail '--watch requires the css target.'; fi
-  if [[ "${targets[0]}" == all ]]; then
-    targets=(api frontend worker worker-routing flask migrate agent)
-  fi
-  command=(./scripts/compose.sh -f compose.app.yml build "${build_options[@]}" "${targets[@]}")
+  [[ -f "$compose_file" ]] || fail "Compose file not found: $compose_file"
+  for service in "${services[@]}"; do
+    if [[ "$service" == all ]]; then
+      [[ ${#services[@]} -eq 1 ]] || fail 'Use all by itself.'
+      services=(); break
+    fi
+  done
+  build_command=(bash "$ROOT/scripts/compose.sh" -f "$compose_file" build "${options[@]}" "${services[@]}")
 fi
-
 if "$dry_run"; then
-  printf '%q ' "${command[@]}"
+  printf '%q ' "${build_command[@]}"
   printf '\n'
   exit 0
 fi
-command -v uv >/dev/null 2>&1 || fail 'uv is required. See README.md for setup.'
-exec "${command[@]}"
+exec "${build_command[@]}"

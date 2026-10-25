@@ -1,12 +1,17 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, UploadFile
+from fastapi.routing import APIRoute
 
 from app.core.dependencies import SessionDep
 from app.core.exceptions import DomainError
 from app.core.schemas import ErrorResponse
 from app.modules.apps import launch
-from app.modules.auth.dependencies import CurrentUser, get_current_active_superuser
+from app.modules.auth.dependencies import (
+    CurrentUser,
+    get_current_active_superuser,
+    get_current_user,
+)
 from app.modules.plugins.base import Plugin
 from app.modules.plugins.schemas import (
     PluginConfiguration,
@@ -18,7 +23,6 @@ from app.modules.plugins.schemas import (
 )
 from app.modules.plugins.service import PluginManager
 from app.modules.rbac import service as rbac_service
-from app.modules.rbac.dependencies import require_permission
 
 
 async def get_manager(request: Request) -> PluginManager:
@@ -167,10 +171,8 @@ async def stop_plugin(plugin_id: str, manager: ManagerDep) -> dict:
 def register_plugin_routes(
     parent: APIRouter, plugins: tuple[type[Plugin], ...]
 ) -> None:
-    """Expose static plugin routers under a protected, collision-free prefix."""
+    """Mount plugin endpoints with per-route access and optional prefixes."""
     for plugin in plugins:
-        if plugin.router is None:
-            continue
 
         def running_guard(plugin_id: str):
             async def guard(manager: ManagerDep) -> None:
@@ -180,16 +182,34 @@ def register_plugin_routes(
 
             return guard
 
-        access = (
-            require_permission(plugin.manifest.permission)
-            if plugin.manifest.permission
-            else get_current_active_superuser
-        )
-        parent.include_router(
-            plugin.router,
-            prefix=f"/plugin-api/{plugin.manifest.id}",
-            dependencies=[Depends(access), Depends(running_guard(plugin.manifest.id))],
-        )
+        if plugin.router is None:
+            continue
+        for route in plugin.router.routes:
+            if not isinstance(route, APIRoute):
+                raise ValueError("Plugin routers support HTTP endpoints only")
+            dependencies = []
+            pending = [route.dependant]
+            authenticated = False
+            while pending:
+                dependency = pending.pop()
+                if dependency.call is get_current_user:
+                    authenticated = True
+                pending.extend(dependency.dependencies)
+            public = getattr(route.endpoint, "__plugin_public__", False)
+            if not public and not authenticated:
+                dependencies.append(Depends(get_current_active_superuser))
+            parent.include_router(
+                APIRouter(routes=[route]),
+                prefix=getattr(
+                    route.endpoint,
+                    "__plugin_prefix__",
+                    f"/plugin-api/{plugin.manifest.id}",
+                ),
+                dependencies=[
+                    *dependencies,
+                    Depends(running_guard(plugin.manifest.id)),
+                ],
+            )
 
 
 def dynamic_routes(app: FastAPI, prefix: str):

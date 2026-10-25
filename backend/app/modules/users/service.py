@@ -7,6 +7,7 @@ from sqlalchemy.orm import selectinload
 from sqlmodel import col, delete, func, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.core import domain_events
 from app.core.database import commit
 from app.core.security import (
     get_password_hash_async,
@@ -72,10 +73,25 @@ async def update_user(
         password = user_data["password"]
         hashed_password = await get_password_hash_async(password)
         extra_data["hashed_password"] = hashed_password
+    changed_fields = tuple(
+        sorted(
+            key
+            for key, value in user_data.items()
+            if key == "password" or getattr(db_user, key, None) != value
+        )
+    )
     db_user.sqlmodel_update(user_data, update=extra_data)
     session.add(db_user)
     await commit(session)
     await session.refresh(db_user)
+    if changed_fields:
+        await domain_events.publish(
+            session,
+            "users.updated",
+            domain_events.UserUpdated(
+                user_id=db_user.id, changed_fields=changed_fields
+            ),
+        )
     return db_user
 
 
@@ -141,6 +157,11 @@ async def handle_update_user_roles(
     user.roles = roles
     session.add(user)
     await commit(session)
+    await domain_events.publish(
+        session,
+        "users.updated",
+        domain_events.UserUpdated(user_id=user.id, changed_fields=("roles",)),
+    )
     await audit_service.write_audit_log(
         session,
         username=current_user.email,
@@ -209,6 +230,13 @@ async def handle_update_user_permissions(
     user.direct_permissions = permissions
     session.add(user)
     await commit(session)
+    await domain_events.publish(
+        session,
+        "users.updated",
+        domain_events.UserUpdated(
+            user_id=user.id, changed_fields=("direct_permissions",)
+        ),
+    )
     await audit_service.write_audit_log(
         session,
         username=current_user.email,
@@ -268,10 +296,25 @@ async def handle_update_user_me(
                 status_code=409, detail="User with this email already exists"
             )
     user_data = user_in.model_dump(exclude_unset=True)
+    changed_fields = tuple(
+        sorted(
+            key
+            for key, value in user_data.items()
+            if getattr(current_user, key, None) != value
+        )
+    )
     current_user.sqlmodel_update(user_data)
     session.add(current_user)
     await commit(session)
     await session.refresh(current_user)
+    if changed_fields:
+        await domain_events.publish(
+            session,
+            "users.updated",
+            domain_events.UserUpdated(
+                user_id=current_user.id, changed_fields=changed_fields
+            ),
+        )
     await audit_service.write_audit_log(
         session,
         username=current_user.email,
@@ -301,6 +344,13 @@ async def handle_update_password_me(
     current_user.hashed_password = hashed_password
     session.add(current_user)
     await commit(session)
+    await domain_events.publish(
+        session,
+        "users.updated",
+        domain_events.UserUpdated(
+            user_id=current_user.id, changed_fields=("password",)
+        ),
+    )
     await audit_service.write_audit_log(
         session,
         username=current_user.email,

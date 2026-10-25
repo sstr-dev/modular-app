@@ -17,6 +17,7 @@ from typing import Any
 
 from alembic.config import Config
 from alembic.script import ScriptDirectory
+from pydantic import ValidationError
 from sqlalchemy import (
     JSON,
     Column,
@@ -24,6 +25,7 @@ from sqlalchemy import (
     MetaData,
     String,
     Table,
+    event,
     func,
     inspect,
     null,
@@ -31,28 +33,56 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.engine import Connection, make_url
-from sqlalchemy.ext.asyncio import AsyncConnection
-
-from app.config.settings import Settings
-from app.core.database.session import Database, prepare_database_directory
-from app.modules.registry import registered_metadata
+from sqlalchemy.ext.asyncio import AsyncConnection, create_async_engine
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "backend"))
+
+from app.core.config import DatabaseSettings, get_database_settings
+from app.core.database import configure_sqlite
+from app.core.models import mapper_registry
+from app.modules.registry import load_models
+
+
+def registered_metadata() -> MetaData:
+    """Copy current model metadata; never add Alembic tables to application metadata."""
+    load_models()
+    metadata = MetaData()
+    for table in mapper_registry.metadata.tables.values():
+        table.to_metadata(metadata)
+    return metadata
+
+
+def database_engine(url: str):
+    engine = create_async_engine(url)
+    if engine.dialect.name == "sqlite":
+        event.listen(engine.sync_engine, "connect", configure_sqlite)
+    return engine
+
+
+def prepare_database_directory(url: str) -> None:
+    parsed = make_url(url)
+    if parsed.get_backend_name() == "sqlite":
+        Path(parsed.database).parent.mkdir(parents=True, exist_ok=True)
 
 
 def normalize_url(value: str) -> str:
     """Accept ordinary URLs as well as the application's async driver URLs."""
-    url = make_url(value)
-    backend = url.get_backend_name()
-    if backend in ("postgres", "postgresql"):
-        url = url.set(drivername="postgresql+asyncpg")
-    elif backend == "sqlite":
-        if not url.database or url.database == ":memory:" or url.query:
-            raise ValueError("SQLite requires a file path without URL query parameters")
-        url = url.set(drivername="sqlite+aiosqlite", database=str(Path(url.database).resolve()))
-    else:
-        raise ValueError("Only PostgreSQL and SQLite are supported")
-    return url.render_as_string(hide_password=False)
+    try:
+        normalized = DatabaseSettings(_env_file=None, DATABASE_URL=value).DATABASE_URL
+        url = make_url(normalized)
+        if url.get_backend_name() == "sqlite":
+            if not url.database or url.database == ":memory:" or url.query:
+                raise ValueError()
+            path = Path(url.database)
+            if not path.is_absolute():
+                path = ROOT / "backend" / path
+            url = url.set(database=str(path.resolve()))
+        return url.render_as_string(hide_password=False)
+    except (ValueError, TypeError) as exc:
+        raise ValueError(
+            "Use a valid PostgreSQL URL or file-backed SQLite URL"
+        ) from exc
 
 
 def inventory(connection: Connection) -> dict[str, set[str]]:
@@ -84,18 +114,26 @@ async def reset_sequences(connection: AsyncConnection, metadata: MetaData) -> No
             maximum = await connection.scalar(select(func.max(column)))
             # Unlike setval(), ALTER SEQUENCE rolls back if the transfer fails.
             next_value = max(maximum or 0, 0) + 1
-            await connection.exec_driver_sql(f"ALTER SEQUENCE {sequence} RESTART WITH {next_value}")
+            await connection.exec_driver_sql(
+                f"ALTER SEQUENCE {sequence} RESTART WITH {next_value}"
+            )
 
 
 async def copy_tables(
-    source: AsyncConnection, target: AsyncConnection, metadata: MetaData, batch_size: int
+    source: AsyncConnection,
+    target: AsyncConnection,
+    metadata: MetaData,
+    batch_size: int,
 ) -> dict[str, int]:
     """Use model types to translate UUID, JSON, booleans and UTC timestamps."""
     counts: dict[str, int] = {}
     for table in metadata.sorted_tables:
-        json_columns = [column for column in table.columns if isinstance(column.type, JSON)]
+        json_columns = [
+            column for column in table.columns if isinstance(column.type, JSON)
+        ]
         markers = [
-            column.is_(None).label(f"__sql_null_{i}") for i, column in enumerate(json_columns)
+            column.is_(None).label(f"__sql_null_{i}")
+            for i, column in enumerate(json_columns)
         ]
         count = 0
         async with source.stream(select(table, *markers)) as result:
@@ -126,7 +164,9 @@ async def copy_tables(
                             )
                     groups[sql_nulls].append(values)
                 for sql_nulls, rows in groups.items():
-                    statement = table.insert().values({name: null() for name in sql_nulls})
+                    statement = table.insert().values(
+                        {name: null() for name in sql_nulls}
+                    )
                     await target.execute(statement, rows)
                 count += len(batch)
         actual = await target.scalar(select(func.count()).select_from(table))
@@ -166,40 +206,60 @@ async def transfer(
     version = Table(
         "alembic_version", metadata, Column("version_num", String(32), primary_key=True)
     )
-    heads = set(ScriptDirectory.from_config(Config(str(ROOT / "alembic.ini"))).get_heads())
-    source = Database(source_url)
-    target = Database(target_url)
+    heads = set(
+        ScriptDirectory.from_config(
+            Config(str(ROOT / "backend" / "alembic.ini"))
+        ).get_heads()
+    )
+    source = database_engine(source_url)
+    target = database_engine(target_url)
     try:
-        async with source.engine.connect() as reader:
+        async with source.connect() as reader:
             if source_backend == "postgresql":
-                reader = await reader.execution_options(isolation_level="REPEATABLE READ")
+                reader = await reader.execution_options(
+                    isolation_level="REPEATABLE READ"
+                )
                 await reader.execute(text("SET TRANSACTION READ ONLY"))
             else:
                 await reader.exec_driver_sql("PRAGMA query_only=ON")
                 await reader.exec_driver_sql("BEGIN")
-            expected = {table.name: set(table.columns.keys()) for table in metadata.tables.values()}
+            expected = {
+                table.name: set(table.columns.keys())
+                for table in metadata.tables.values()
+            }
             if await reader.run_sync(inventory) != expected:
                 raise ValueError(
-                    "Source schema differs from registered models; check SCHEMA_MODULES"
+                    "Source schema differs from registered models; check app.modules.registry"
                 )
             if set(await reader.scalars(select(version.c.version_num))) != heads:
-                raise ValueError("Upgrade the source to Alembic head before transferring")
+                raise ValueError(
+                    "Upgrade the source to Alembic head before transferring"
+                )
             prepare_database_directory(target_url)
-            async with target.engine.begin() as writer:
+            async with target.begin() as writer:
                 if target_backend == "sqlite":
                     await writer.exec_driver_sql("BEGIN IMMEDIATE")
                 target_inventory = await writer.run_sync(inventory)
                 if data_only:
                     if target_inventory != expected:
-                        raise ValueError("Target schema differs; run Alembic upgrade head first")
+                        raise ValueError(
+                            "Target schema differs; run Alembic upgrade head first"
+                        )
                     if target_backend == "postgresql":
                         names = ", ".join(
                             writer.dialect.identifier_preparer.format_table(table)
                             for table in metadata.sorted_tables
                         )
-                        await writer.exec_driver_sql(f"LOCK TABLE {names} IN ACCESS EXCLUSIVE MODE")
-                    if set(await writer.scalars(select(version.c.version_num))) != heads:
-                        raise ValueError("Upgrade the target to Alembic head before transferring")
+                        await writer.exec_driver_sql(
+                            f"LOCK TABLE {names} IN ACCESS EXCLUSIVE MODE"
+                        )
+                    if (
+                        set(await writer.scalars(select(version.c.version_num)))
+                        != heads
+                    ):
+                        raise ValueError(
+                            "Upgrade the target to Alembic head before transferring"
+                        )
                     # The prepared schema and its Alembic revision remain untouched.
                     metadata.remove(version)
                     if replace_data:
@@ -207,7 +267,9 @@ async def transfer(
                             await writer.execute(table.delete())
                     else:
                         for table in metadata.sorted_tables:
-                            if await writer.scalar(select(func.count()).select_from(table)):
+                            if await writer.scalar(
+                                select(func.count()).select_from(table)
+                            ):
                                 raise ValueError(
                                     "Target contains data (possibly Alembic seed rows); "
                                     "use --data-only --replace-data to replace all target data"
@@ -222,8 +284,8 @@ async def transfer(
                 await reset_sequences(writer, metadata)
             return counts
     finally:
-        await source.close()
-        await target.close()
+        await source.dispose()
+        await target.dispose()
 
 
 def main() -> int:
@@ -238,7 +300,9 @@ def main() -> int:
         default=os.environ.get("TARGET_DATABASE_URL"),
         help="Target URL (TARGET_DATABASE_URL, otherwise DATABASE_URL from settings)",
     )
-    parser.add_argument("--batch-size", type=int, default=500, help="Rows per batch, 1-1000")
+    parser.add_argument(
+        "--batch-size", type=int, default=500, help="Rows per batch, 1-1000"
+    )
     parser.add_argument(
         "--data-only",
         action="store_true",
@@ -255,7 +319,7 @@ def main() -> int:
     if args.replace_data and not args.data_only:
         parser.error("--replace-data requires --data-only")
     try:
-        target_url = args.target or Settings().database_url
+        target_url = args.target or get_database_settings().DATABASE_URL
         counts = asyncio.run(
             transfer(
                 args.source,
@@ -265,10 +329,13 @@ def main() -> int:
                 replace_data=args.replace_data,
             )
         )
+    except ValidationError:
+        print("Transfer refused: invalid database settings", file=sys.stderr)
+        return 1
     except ValueError as error:
         print(f"Transfer refused: {error}", file=sys.stderr)
         return 1
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 -- CLI boundary must not expose credentials
         # Driver exception text may expose credentials or database contents.
         print(
             f"Transfer failed ({type(error).__name__}); target changes rolled back.",

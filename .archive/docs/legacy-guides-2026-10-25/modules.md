@@ -125,7 +125,7 @@ schema tooling when changing module configuration.
 remain core services. Schema registration is deliberately unaffected. There is no dynamic
 unloading of ORM classes or schema modification during application startup.
 
-See [operations](operations.md) for Flask/Jinja, queue routing and execution contexts.
+See [operations](../operations.md) for Flask/Jinja, queue routing and execution contexts.
 
 ## Constraints to account for
 

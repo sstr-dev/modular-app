@@ -10,6 +10,8 @@ from pydantic.networks import EmailStr
 from app.modules.notifications.config import get_settings
 from app.modules.notifications.schemas import EmailData
 
+# email, webhook?
+
 
 def render_email_template(*, template_name: str, context: dict[str, Any]) -> str:
     template_str = (
