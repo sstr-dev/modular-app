@@ -79,6 +79,7 @@ export function AppSidebar() {
   if (currentUser?.is_superuser) {
     adminItems.push(
       { icon: Server, title: "Workers", path: "/workers" },
+      { icon: Plug, title: "Agents", path: "/agents" },
       { icon: Briefcase, title: "Jobs", path: "/jobs" },
       { icon: Database, title: "Datastore", path: "/datastore" },
       { icon: Plug, title: "Plugins", path: "/plugins" },

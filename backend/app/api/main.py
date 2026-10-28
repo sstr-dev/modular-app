@@ -2,6 +2,7 @@ from fastapi import APIRouter
 
 from app.api.routes import health
 from app.core.config import get_app_settings
+from app.modules.agents import router as agents
 from app.modules.api_keys import router as api_keys
 from app.modules.apps import router as apps
 from app.modules.audit import router as audit
@@ -18,6 +19,7 @@ from app.modules.users import router as users
 from app.modules.workers import router as workers
 
 api_router = APIRouter()
+api_router.include_router(agents.router)
 api_router.include_router(plugins.router)
 api_router.include_router(plugins.menu_router)
 plugins.register_plugin_routes(api_router, INSTALLED_PLUGINS)

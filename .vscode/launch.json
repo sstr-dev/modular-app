@@ -2,6 +2,17 @@
 	"version": "0.2.0",
 	"configurations": [
 		{
+			"name": "Agent (.env)",
+			"type": "debugpy",
+			"request": "launch",
+			"module": "agent.main",
+			"cwd": "${workspaceFolder}/backend",
+			"envFile": "${workspaceFolder}/backend/agent/.env",
+			"python": "${workspaceFolder}/.venv/bin/python",
+			"console": "integratedTerminal",
+			"justMyCode": true
+		},
+		{
 			"name": "Backend: FastAPI",
 			"type": "debugpy",
 			"request": "launch",

@@ -9,7 +9,7 @@ import logging
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, JsonValue
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.datetime import get_datetime_utc
@@ -42,7 +42,35 @@ class UserUpdated(DomainEvent):
     changed_fields: tuple[str, ...]
 
 
+class AgentEvent(DomainEvent):
+    agent_id: UUID
+    agent_type: str
+
+
+class AgentConfigUpdated(AgentEvent):
+    revision: int
+
+
+class AgentCommandSent(AgentEvent):
+    command_id: UUID
+    topic: str
+    instance_id: UUID | None = None
+
+
+class AgentDataReceived(AgentEvent):
+    message_id: UUID
+    message_type: str
+    topic: str | None = None
+    instance_id: UUID | None = None
+    command_id: UUID | None = None
+    status: str | None = None
+    payload: dict[str, JsonValue]
+
+
 EVENTS = {
+    "agents.config_updated": AgentConfigUpdated,
+    "agents.command_sent": AgentCommandSent,
+    "agents.data_received": AgentDataReceived,
     "auth.login_succeeded": UserLoggedIn,
     "apps.created": ApplicationCreated,
     "api_keys.created": ApiKeyCreated,

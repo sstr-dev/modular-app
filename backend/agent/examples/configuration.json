@@ -1,0 +1,14 @@
+{
+  "instances": [
+    {
+      "id": "e39e9dc4-0397-4ea6-b923-66cbf3129168",
+      "name": "Example instance",
+      "plugin": "example",
+      "enabled": true,
+      "config": {"label": "Workshop", "report_interval": 60},
+      "allowed_actions": ["example.echo"]
+    }
+  ],
+  "allowed_actions": ["system.ping", "system.info"],
+  "heartbeat_seconds": 20
+}

@@ -33,5 +33,8 @@ def receive_event(event: str, data: EventData, caller: str | None = None) -> Non
 def register_event_handlers(bus: EventBus) -> EventScope:
     scope = bus.scope()
     for event in EVENTS:
+        # Agent traffic can be frequent and contain device payloads. Opt in explicitly.
+        if event.startswith("agents."):
+            continue
         scope.subscribe(event, receive_event)
     return scope
