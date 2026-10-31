@@ -1,0 +1,60 @@
+import { createFileRoute, Link } from "@tanstack/react-router"
+import { ArrowLeft } from "lucide-react"
+import { LiveFeedback } from "@/components/Common/DetailPanel"
+import { PageHeader } from "@/components/Common/PageHeader"
+import { QueryState } from "@/components/Common/QueryState"
+import { PrinterDetails, Status } from "@/components/Printers/PrinterDetails"
+import useAuth from "@/hooks/useAuth"
+import { usePrinterOverview } from "@/hooks/usePrinterOverview"
+
+export const Route = createFileRoute("/_layout/printer-dashboard_/$printerId")({
+  staticData: { breadcrumb: "Printer details" },
+  component: PrinterDetailPage,
+  head: () => ({ meta: [{ title: "Printer details" }] }),
+})
+function PrinterDetailPage() {
+  const { printerId } = Route.useParams()
+  const { user, can } = useAuth()
+  const { overview, connected } = usePrinterOverview(0, "", printerId)
+  if (!can("printers:read") || !can("printers:details"))
+    return <p>You do not have permission to view printer details.</p>
+  const printer = overview.data?.data[0]
+  const unavailable =
+    overview.isError || overview.data?.live_available === false
+  return (
+    <div className="space-y-6">
+      <Link
+        to="/printer-dashboard"
+        className="inline-flex items-center gap-2 text-sm hover:underline"
+      >
+        <ArrowLeft className="size-4" />
+        Back to printers
+      </Link>
+      <PageHeader
+        title={printer?.name ?? "Printer details"}
+        description="Printer information and latest reported state."
+      />
+      <LiveFeedback
+        updatedAt={overview.dataUpdatedAt}
+        fetching={overview.isFetching}
+        error={unavailable}
+        interval={connected ? 15 : 5}
+        live={connected ? "live" : "reconnecting"}
+      />
+      <QueryState
+        pending={overview.isPending}
+        error={overview.isError}
+        loadingMessage="Loading printer…"
+        errorMessage="Unable to load printer."
+        onRetry={() => void overview.refetch()}
+      />
+      {overview.data && !printer && <p>This printer no longer exists.</p>}
+      {printer && user && (
+        <>
+          <Status printer={printer} unavailable={unavailable} />
+          <PrinterDetails key={printer.id} printer={printer} userId={user.id} />
+        </>
+      )}
+    </div>
+  )
+}

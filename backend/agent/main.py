@@ -41,6 +41,13 @@ def cli() -> None:
     parser.add_argument("--backend-url")
     parser.add_argument("--cache-file", type=Path)
     parser.add_argument("--log-level", choices=["DEBUG", "INFO", "WARNING", "ERROR"])
+    parser.add_argument("--log-file", type=Path)
+    parser.add_argument("--log-events-file", type=Path)
+    parser.add_argument(
+        "--log-console", action=argparse.BooleanOptionalAction, default=None
+    )
+    parser.add_argument("--log-max-bytes", type=int)
+    parser.add_argument("--log-backup-count", type=int)
     args = parser.parse_args()
     configure_logging()
     try:
@@ -52,13 +59,29 @@ def cli() -> None:
                 "backend_url",
                 "cache_file",
                 "log_level",
+                "log_file",
+                "log_events_file",
+                "log_console",
+                "log_max_bytes",
+                "log_backup_count",
             )
             if (value := getattr(args, name)) is not None
         }
         settings = load_settings(
             force_enrollment=args.enrollment_file is not None, **options
         )
-        configure_logging(settings.log_level)
+        configure_logging(
+            settings.log_level,
+            **settings.model_dump(
+                include={
+                    "log_file",
+                    "log_events_file",
+                    "log_console",
+                    "log_max_bytes",
+                    "log_backup_count",
+                }
+            ),
+        )
         asyncio.run(main(settings))
     except KeyboardInterrupt, asyncio.CancelledError:
         pass

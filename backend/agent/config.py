@@ -41,6 +41,12 @@ class AgentSettings(BaseSettings):
     cache_file: Path = Path(".agent/cache.sqlite3")
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
 
+    log_file: Path | None = None
+    log_events_file: Path | None = None
+    log_console: bool = True
+    log_max_bytes: int = Field(default=10 * 1024 * 1024, ge=1024)
+    log_backup_count: int = Field(default=5, ge=1, le=100)
+
     @model_validator(mode="after")
     def validate_endpoint(self):
         parts = urlsplit(self.backend_url)
@@ -57,6 +63,22 @@ class AgentSettings(BaseSettings):
             )
         if self.cache_file.absolute() == self.credential_file.absolute():
             raise ConfigurationError("Cache and credential files must be separate")
+        logs = [
+            path.resolve() for path in (self.log_file, self.log_events_file) if path
+        ]
+        protected = {
+            path.resolve()
+            for path in (self.cache_file, self.credential_file, self.enrollment_file)
+            if path
+        }
+        if len(set(logs)) != len(logs) or protected.intersection(logs):
+            raise ConfigurationError(
+                "Log files must be separate from each other and agent data"
+            )
+        if not self.log_console and self.log_file is None:
+            raise ConfigurationError(
+                "Disabling console logging requires a general log file"
+            )
         self.backend_url = self.backend_url.rstrip("/")
         return self
 

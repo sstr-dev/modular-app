@@ -6,8 +6,8 @@ import uuid
 from pathlib import Path
 
 from agent.database import Cache, CacheNamespace
-from agent.models import AgentConfiguration
 from agent.modules import AgentModule, ModuleContext, ModuleDefinition, builtin_modules
+from agent.schemas import AgentConfiguration
 from agent.transfers import TransferManager
 
 logger = logging.getLogger("agent.modules")
@@ -22,6 +22,7 @@ class ModuleManager:
         transfer_directory: Path = Path(".agent/transfers"),
         transfer_chunk_bytes: int = 1024 * 1024,
     ):
+        """Initialize the module manager with a cache and optional"""
         self.cache = cache
         self.transfer_directory = transfer_directory
         self.transfer_chunk_bytes = transfer_chunk_bytes
@@ -40,6 +41,7 @@ class ModuleManager:
     def build_modules(
         self, configuration: AgentConfiguration
     ) -> dict[uuid.UUID | None, AgentModule]:
+        """Build a dictionary of modules based on the configuration."""
         requested = configuration.module_instances()
         if not set(configuration.plugins) <= self.registry.keys():
             raise ValueError("Module not installed")
@@ -84,6 +86,7 @@ class ModuleManager:
         revision: int,
         config_cache: CacheNamespace,
     ) -> None:
+        """Apply a new configuration to the agent."""
         self.configured = False
         for task in self.tasks:
             task.cancel()
@@ -117,6 +120,8 @@ class ModuleManager:
             logger.warning("Module task failed (%s)", type(task.exception()).__name__)
 
     def emitter(self, identity, plugin):
+        """Emits events from a module to the application event bus."""
+
         async def emit(kind, topic, payload):
             if kind not in {"telemetry", "event"} or not topic.startswith(plugin + "."):
                 raise ValueError("Module emitted an invalid event")

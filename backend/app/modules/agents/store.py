@@ -16,24 +16,38 @@ from app.core.exceptions import DomainError
 from app.modules.agents.config import AgentCommsSettings, get_settings
 from app.modules.agents.schemas import AgentMessage, CommandInput
 
-_PRUNE = """
+_SNAPSHOT_KEY = """
+local function snapshot_key(record)
+    if record.type == 'telemetry' then return 'telemetry' end
+    if record.type == 'event' and
+       (record.topic == 'moonraker.status' or record.topic == 'moonraker.info') then
+        return record.topic .. ':' .. tostring(record.device_id)
+    end
+    return nil
+end
+"""
+_PRUNE = (
+    _SNAPSHOT_KEY
+    + """
 local expired = redis.call('ZRANGEBYSCORE', KEYS[3], '-inf', ARGV[1])
 for _, id in ipairs(expired) do redis.call('HDEL', KEYS[2], id) end
 redis.call('ZREMRANGEBYSCORE', KEYS[3], '-inf', ARGV[1])
--- Also collapse telemetry retained by older backend versions.
-local latest = false
+-- Collapse existing snapshots too, keeping independent printer/topic state.
+local latest = {}
 for _, id in ipairs(redis.call('ZREVRANGE', KEYS[3], 0, -1)) do
     local row = redis.call('HGET', KEYS[2], id)
-    if row and cjson.decode(row).record.type == 'telemetry' then
-        if latest then
+    local key = row and snapshot_key(cjson.decode(row).record)
+    if key then
+        if latest[key] then
             redis.call('HDEL', KEYS[2], id)
             redis.call('ZREM', KEYS[3], id)
         else
-            latest = true
+            latest[key] = true
         end
     end
 end
 """
+)
 _RECEIVE = (
     """
 if redis.call('GET', KEYS[1]) ~= ARGV[2] then return -1 end
@@ -44,11 +58,12 @@ local previous = redis.call('HGET', KEYS[2], ARGV[3])
 if previous then
     if cjson.decode(previous).fingerprint == ARGV[4] then return 1 else return 0 end
 end
--- Replacement and insertion are atomic; events retain their own history.
-if cjson.decode(ARGV[5]).record.type == 'telemetry' then
+-- Replace snapshots atomically; other events retain their history.
+local incoming_key = snapshot_key(cjson.decode(ARGV[5]).record)
+if incoming_key then
     for _, id in ipairs(redis.call('ZRANGE', KEYS[3], 0, -1)) do
         local row = redis.call('HGET', KEYS[2], id)
-        if row and cjson.decode(row).record.type == 'telemetry' then
+        if row and snapshot_key(cjson.decode(row).record) == incoming_key then
             redis.call('HDEL', KEYS[2], id)
             redis.call('ZREM', KEYS[3], id)
         end
@@ -94,6 +109,14 @@ return 1
 class AgentStore:
     def __init__(self, redis: Redis, settings: AgentCommsSettings):
         self.redis, self.settings = redis, settings
+
+    @property
+    def dashboard_channel(self) -> str:
+        return f"{self.settings.AGENT_COMMS_PREFIX}:printer-dashboard:updates"
+
+    async def notify_dashboard(self) -> None:
+        # Invalidation only: never publish raw payloads or credentials.
+        await self.redis.publish(self.dashboard_channel, "changed")
 
     def key(self, agent_id: uuid.UUID, suffix: str) -> str:
         return f"{self.settings.AGENT_COMMS_PREFIX}:{{{agent_id}}}:{suffix}"

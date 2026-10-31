@@ -27,6 +27,7 @@ from app.modules.agents import service
 from app.modules.agents.config import get_settings
 from app.modules.agents.models import Agent
 from app.modules.agents.schemas import (
+    AgentConfiguration,
     AgentCreate,
     AgentMessage,
     AgentPublic,
@@ -42,6 +43,7 @@ from app.modules.agents.schemas import (
 )
 from app.modules.agents.store import AgentStore, communication_store
 from app.modules.auth.dependencies import get_current_active_superuser
+from app.modules.printers import agent_config
 from app.modules.users.models import User
 
 router = APIRouter(
@@ -236,6 +238,13 @@ async def connection(socket: WebSocket, store: AgentStore) -> None:
                     await socket.close(code=1001)
                     return
                 outgoing = await service.next_command(agent, store, session_id)
+                configuration = None
+                if agent.config_revision != sent_revision:
+                    configuration = await agent_config.configuration(
+                        session,
+                        AgentConfiguration.model_validate(agent.configuration),
+                        resolved=True,
+                    )
             if agent.config_revision != sent_revision:
                 await send(
                     {
@@ -243,7 +252,7 @@ async def connection(socket: WebSocket, store: AgentStore) -> None:
                         "id": str(uuid.uuid4()),
                         "type": "config",
                         "revision": agent.config_revision,
-                        "configuration": agent.configuration,
+                        "configuration": configuration.model_dump(mode="json"),
                     }
                 )
                 sent_revision = agent.config_revision
@@ -324,6 +333,13 @@ async def connection(socket: WebSocket, store: AgentStore) -> None:
                         session, agent, message, store, session_id
                     )
                 await session.commit()
+            if accepted and message.topic in {
+                "moonraker.status",
+                "moonraker.info",
+                "moonraker.connection",
+            }:
+                with suppress(RedisError):
+                    await store.notify_dashboard()
             await send(
                 {
                     "version": 1,

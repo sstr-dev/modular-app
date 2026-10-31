@@ -242,3 +242,59 @@ async def test_invalid_frames_close_cleanly(identity, frame, code):
         response = await receive(outgoing)
         assert response["type"] == "websocket.close"
         assert response["code"] == code
+
+
+async def test_real_websocket_heartbeats_survive_sixty_seconds(
+    client, identity, superuser_token_headers
+):
+    import socket
+
+    import uvicorn
+    from websockets.asyncio.client import connect
+
+    agent_id, _, _, token = identity
+    response = await client.put(
+        f"{BASE}/{agent_id}/config",
+        headers=superuser_token_headers,
+        json={
+            "revision": 1,
+            "configuration": {
+                "instances": [
+                    {
+                        "id": str(uuid.uuid4()),
+                        "plugin": "moonraker",
+                        "enabled": False,
+                    }
+                ]
+            },
+        },
+    )
+    assert response.status_code == 200
+    listener = socket.socket()
+    listener.bind(("127.0.0.1", 0))
+    server = uvicorn.Server(uvicorn.Config(app, lifespan="off", log_level="error"))
+    task = asyncio.create_task(server.serve(sockets=[listener]))
+    try:
+        async with asyncio.timeout(10):
+            while not server.started:
+                if task.done():
+                    await task
+                await asyncio.sleep(0.01)
+        async with connect(
+            f"ws://127.0.0.1:{listener.getsockname()[1]}{BASE}/ws",
+            additional_headers={"Authorization": f"Bearer {token}"},
+            proxy=None,
+        ) as ws:
+            config = json.loads(await asyncio.wait_for(ws.recv(), 5))
+            assert config["configuration"]["instances"][0]["enabled"] is False
+            for step in range(4):
+                if step:
+                    await asyncio.sleep(22)
+                message = {"version": 1, "id": str(uuid.uuid4()), "type": "heartbeat"}
+                await ws.send(json.dumps(message))
+                ack = json.loads(await asyncio.wait_for(ws.recv(), 5))
+                assert ack["type"] == "ack" and ack["accepted"] is True
+    finally:
+        server.should_exit = True
+        await asyncio.wait_for(task, 10)
+        listener.close()

@@ -1,5 +1,6 @@
 from fastapi import APIRouter
 
+from app.api import rpc
 from app.api.routes import health
 from app.core.config import get_app_settings
 from app.modules.agents import router as agents
@@ -14,6 +15,11 @@ from app.modules.notes import router as notes
 from app.modules.notifications import router as notifications
 from app.modules.plugins import router as plugins
 from app.modules.plugins.registry import INSTALLED_PLUGINS
+from app.modules.printers import dashboard as printer_dashboard
+from app.modules.printers import (
+    live as printer_live,  # noqa: F401 -- registers RPC methods
+)
+from app.modules.printers import router as printers
 from app.modules.rbac import router as rbac
 from app.modules.users import router as users
 from app.modules.workers import router as workers
@@ -30,6 +36,9 @@ api_router.include_router(health.router)
 api_router.include_router(notifications.router)
 api_router.include_router(items.router)
 api_router.include_router(notes.router)
+api_router.include_router(printers.router)
+api_router.include_router(printer_dashboard.router)
+api_router.include_router(rpc.router)
 api_router.include_router(jobs.router)
 api_router.include_router(audit.router)
 api_router.include_router(api_keys.router)

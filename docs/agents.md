@@ -51,6 +51,11 @@ Stored credentials supply an unset backend URL and agent ID; explicit values mus
 | `AGENT_COMMAND_CONCURRENCY` | — | Concurrent command executions; 4 |
 | `AGENT_TRANSFER_DIRECTORY` | — | Module-scoped partial/completed files; `.agent/transfers` |
 | `AGENT_TRANSFER_CHUNK_BYTES` | — | HTTP streaming block size; 1048576 bytes (1 MiB) |
+| `AGENT_LOG_FILE` | `--log-file` | Optional general JSONL log file |
+| `AGENT_LOG_EVENTS_FILE` | `--log-events-file` | Optional separate JSONL file for event-tagged logs, including WebSocket send/receive; excludes these from general log and console. Use `{event}` in the filename (e.g. `.agent/logs/moonraker-{event}.jsonl`) for independently rotating files per event; unsafe filename characters are percent-encoded. |
+| `AGENT_LOG_CONSOLE` | `--log-console` / `--no-log-console` | Default true; disabling requires a general log file |
+| `AGENT_LOG_MAX_BYTES` | `--log-max-bytes` | Rotation size per file, default 10485760 bytes |
+| `AGENT_LOG_BACKUP_COUNT` | `--log-backup-count` | Rotated backups per file, default 5 |
 | `AGENT_LOG_LEVEL` | `--log-level` | `DEBUG`, `INFO`, `WARNING`, `ERROR`; default `INFO` |
 
 ### Backend environment
@@ -132,12 +137,139 @@ The wire field `device_id` identifies an instance; incoming data and HTTP comman
 also accept `instance_id`. Omit it for agent-level commands.
 
 The system module provides `system.ping`, `system.info`, `report_interval`
-(5–3600 seconds) and `label`. Printer drivers, camera streaming and credential-reference
-resolution are not implemented.
+(5–3600 seconds) and `label`. The `moonraker` module reports printer identity;
+camera streaming and credential-reference resolution are not implemented.
 
-Internal components are [runtime.py](../backend/agent/runtime.py),
-[transport.py](../backend/agent/transport.py), [commands.py](../backend/agent/commands.py)
-and [module_manager.py](../backend/agent/module_manager.py).
+### Moonraker printer instances
+
+One agent can run multiple independent Moonraker instances. Create each printer
+under **Admin → Printers**, with provider `moonraker`, variant `default`, `creality` or `creality_nexusp`,
+and `provider_parms` containing `url` and an optional `api_key`.
+
+In **Admin → Agents → Details → Assigned printers**, select one or more printers
+and save the assignments. Search matches names, groups, providers and variants;
+select/deselect-all applies only to the filtered results. Existing instance IDs,
+settings and disabled flags are retained, as are unrelated modules. New instances
+are enabled with no command permissions. The JSON editor can grant individual
+commands when required. Revision conflicts preserve the selection until an
+explicit reload.
+
+Alternatively, in the agent JSON configuration, add one `instances` entry per printer:
+give it a unique instance UUID, set `plugin` to `moonraker`, and set
+`config.printer_id` to the printer UUID. Optional `config.report_interval` is
+5–3600 seconds (default 60). To permit an on-demand identity query, include
+`moonraker.info` in `allowed_actions`. Printing commands are not implemented.
+All variants use the Moonraker JSON-RPC WebSocket. Creality variants additionally
+subscribe to `box` when the printer exposes it. The `3dp-api` reference documents
+CFS over this shared connection, not a separate CFS socket. Proprietary legacy
+Creality or NexusP protocols are not implemented without a verified contract.
+
+The backend fills the instance name from inventory and resolves `printer_version`,
+`provider_variant` and `provider_parms` immediately before socket delivery.
+These managed settings must not be copied into the agent editor: supplied values
+are replaced by inventory values and omitted from saved administrative config.
+The resolved configuration, including credentials, is cached locally by the agent;
+protect its SQLite cache as well as its credential file.
+
+Inventory edits atomically advance every referring agent's configuration revision.
+Deleting a printer removes its referring instances. Provider changes switch the
+instance plugin and clear allowed actions; a missing driver rejects configuration.
+Existing lifecycle behavior applies: a changed configuration restarts modules
+after commands and transfers finish. Each printer has its own connection and retry
+loop, so an unreachable printer does not prevent others from reporting.
+
+Moonraker uses JSON-RPC `printer.info` while connected and `GET /printer/info`
+when disconnected, with optional `X-Api-Key` authentication and no redirects or
+environment proxies. It reports hostname as `detected_name` and
+Klipper software version as `detected_version`; this endpoint does not identify
+the physical printer model. Reports repeat at the configured interval and failed
+requests retry with exponential backoff up to 30 seconds. Agent clocks must use
+correct UTC time. The backend checks the current enabled instance, printer version,
+applied configuration and observation time before accepting detected fields.
+Old reports cannot overwrite newer observations; identity reports do not increment
+configuration revisions. Printer management commands remain separate follow-up work.
+
+### WebSocket subscriptions and logging
+
+The printer connection form exposes WebSocket enable/disable, optional endpoint,
+object subscriptions, capture filters and logging controls. These settings are
+stored under `provider_parms.websocket`, and flow to each assigned module with
+its other printer settings. Existing credentials and settings are preserved unless
+explicitly replaced in the form. The advanced JSON editor supports all options.
+
+| Field | Default | Meaning |
+| --- | --- | --- |
+| `enabled` | `true` | Persistent socket; false retains HTTP identity polling only |
+| `url` | derived | `ws`/`wss` base URL plus `/websocket`, preserving the base path; optional explicit full endpoint |
+| `objects` | defaults | Object name → null (all fields) or field-name list; `{}` subscribes to none |
+| `capture_events` | status + Klippy lifecycle | Exact notification names, or `*`; `[]` forwards no notifications |
+| `request_timeout` | 30 | Seconds before an unanswered RPC fails |
+| `ping_interval` | 30 | WebSocket ping interval and pong timeout, seconds |
+| `status_interval` | 2 | Minimum interval between merged status snapshots, seconds |
+| `logging.send` | `false` | Log outgoing RPC requests |
+| `logging.receive` | `false` | Log incoming responses and notifications |
+| `logging.events` | `["*"]` | Independent exact method/event filter; * excludes notify_status_update (select it explicitly); empty list disables wire logs |
+| `logging.payload` | `false` | Opt into redacted payload text, bounded to 4096 characters |
+| `logging.level` | `INFO` | DEBUG, INFO or WARNING; still subject to the agent's global log level |
+
+Default objects are `print_stats`, `virtual_sdcard`, `extruder`, `heater_bed` and
+`webhooks`, plus `box` for Creality variants. Object discovery excludes unavailable
+objects before subscribing. Initial snapshots and incremental changes are merged
+per printer. Reconnect and Klippy-ready events rebuild subscriptions; disconnects
+clear cached state. RPC responses are correlated by ID independently of notification
+filters. Pending calls fail on disconnect; reader/consumer tasks close on cancellation.
+Socket frames are capped at 1 MiB and the notification queue at 128 entries;
+queue overflow reconnects and obtains a fresh snapshot instead of silently losing deltas.
+
+Default captured events are `notify_status_update`, `notify_klippy_ready`,
+`notify_klippy_shutdown` and `notify_klippy_disconnected`. Captured status updates
+produce `moonraker.status` events containing `status`, `eventtime`, `printer_id`,
+`printer_version` and `observed_at`. Other selected notifications produce
+`moonraker.notification` with their original `method` and `params`. Lifecycle
+health always produces `moonraker.connection` (online, offline or Klippy state),
+even if notification capture excludes lifecycle events. These are instance-scoped
+agent events, not the single per-agent telemetry slot; a persistent dashboard
+state API remains separate from this transport.
+
+Wire logging is independent of capture. A notification may be logged without
+being forwarded, or forwarded without being logged. Response logs use the original
+request method, so `printer.objects.subscribe` selects subscription replies as well
+as requests. Logs include printer and instance IDs, direction and method/event.
+Credentials are never included in default metadata logs. Opt-in payload logging
+masks the configured API key and credential-like fields; payloads are depth/size
+bounded. Raw transport debug logs remain disabled, including at global DEBUG.
+
+Learnings were taken from local `3dp-api/src/threedp_api/moonraker.py` and
+`3dp-api/docs/creality-k1c-protocol.md`: response correlation, initial snapshot,
+component-style event filtering, reconnect and CFS `box` subscriptions. This client
+also preserves URL prefixes and guarantees cleanup when initialization fails.
+
+Protocol reference: [Moonraker printer information](https://moonraker.readthedocs.io/en/latest/external_api/printer/).
+
+## Internal structure
+
+The standalone agent follows the same separation of adapters, processing, wire
+schemas and ORM models as the backend, without importing backend application code.
+
+| Component | Responsibility |
+| --- | --- |
+| [runtime.py](../backend/agent/runtime.py) | Composition, enrollment and reconnect lifecycle |
+| [transport.py](../backend/agent/transport.py) | WebSocket I/O, boundary decoding, task lifetime and emitter attachment |
+| [processor.py](../backend/agent/processor.py) | Typed message dispatch, configuration application/acknowledgements, heartbeats, bounded outgoing queue and result acknowledgements |
+| [commands.py](../backend/agent/commands.py) | Typed command execution, permissions, deadlines, concurrency and deduplication |
+| [schemas.py](../backend/agent/schemas.py) | Pydantic configuration and incoming/outgoing wire contracts; no ORM dependency |
+| [models.py](../backend/agent/models.py) | Independent SQLite cache ORM models; existing schema imports remain compatibility aliases |
+| [module_manager.py](../backend/agent/module_manager.py) | Plugin instances, configuration and module/transfer lifecycle |
+| [printers.py](../backend/agent/printers.py) | Provider-independent printer report schemas |
+
+New code imports wire types from `agent.schemas`. Incoming messages are validated
+before dispatch, including size, protocol version, discriminated message type,
+UUIDs and timezone-aware command deadlines. Invalid configuration content produces
+`config.rejected`; invalid protocol envelopes terminate the connection. Commands
+and module instances outlive socket sessions; acknowledgement tracking and queued
+telemetry are session-scoped. Cancelling a configuration waiter does not cancel
+running commands. Configuration application waits for commands and transfers.
+The wire format, cache tables and agent configuration remain unchanged.
 
 ## File transfers
 
@@ -225,4 +357,20 @@ grant service access. The notification logger skips agent traffic.
 ## Logs
 
 JSON logs go to stderr. Core logs omit credentials, configuration, message payloads
-and exception text. Transport debug logging stays disabled at `DEBUG`.
+and exception text. Printer WebSocket payloads have a separate explicit, redacted
+opt-in described above. Transport debug logging stays disabled at `DEBUG`.
+
+Log destinations are local agent settings in `backend/agent/.env`, not printer
+provider parameters. Changes require an agent restart. Relative paths use the
+process working directory. Without file settings, logs still go to stderr only.
+Both files use the global log level and retain printer/instance/event identifiers.
+The separate events file routes existing log records; it does not enable event
+capture or wire logging. Printer send/receive, payload and event filters still
+apply, including explicit selection of `notify_status_update` for status logging.
+
+The API receive buffer retains only the newest `moonraker.status` and
+`moonraker.info` snapshot per module instance and topic, including compaction of
+older buffered records. Other events retain their bounded history. The agent
+message view hides these snapshots by default; enable “Show latest telemetry and
+printer snapshots” to inspect them. Agent file logging settings do not configure
+this API buffer. Domain-event subscribers continue receiving incoming updates.

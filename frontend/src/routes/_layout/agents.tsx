@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, redirect } from "@tanstack/react-router"
-import { Download, Plus, RefreshCw } from "lucide-react"
+import { Download, Pause, Play, Plus, RefreshCw } from "lucide-react"
 import { useId, useState } from "react"
 
 import { UsersService } from "@/client"
 import { client } from "@/client/client.gen"
+import { PrinterAssignments } from "@/components/Agents/PrinterAssignments"
 import { ConfirmDialog } from "@/components/Common/ConfirmDialog"
 import { DataTable, type DataTableColumn } from "@/components/Common/DataTable"
 import { DetailPanel, LiveFeedback } from "@/components/Common/DetailPanel"
@@ -40,7 +41,12 @@ type Agent = {
   last_seen_at: string | null
   capabilities: Record<string, string[]>
   configuration: Record<string, unknown> & {
-    instances?: { id: string }[]
+    instances?: {
+      id: string
+      plugin: string
+      config?: Record<string, unknown>
+      enabled?: boolean
+    }[]
     devices?: { id: string }[]
   }
 }
@@ -63,6 +69,7 @@ async function agentApi<T>(
   path: string,
   method: "GET" | "POST" | "PATCH" | "PUT" = "GET",
   body?: unknown,
+  signal?: AbortSignal,
 ) {
   const response = await client.request<{ 200: T }, unknown, true>({
     url: `/api/v1/agents${path}`,
@@ -70,6 +77,7 @@ async function agentApi<T>(
     body,
     throwOnError: true,
     responseType: "json",
+    signal,
     security: [{ scheme: "bearer", type: "http" }],
     headers: body ? { "Content-Type": "application/json" } : undefined,
   })
@@ -95,6 +103,7 @@ function Agents() {
   const formId = useId()
   const [page, setPage] = useState(0)
   const [showTelemetry, setShowTelemetry] = useState(false)
+  const [paused, setPaused] = useState(false)
   const [createOpen, setCreateOpen] = useState(false)
   const [name, setName] = useState("")
   const [agentType, setAgentType] = useState("generic")
@@ -106,29 +115,43 @@ function Agents() {
     cache.invalidateQueries({ queryKey: ["agents", user?.id] })
   const listing = useQuery({
     queryKey: ["agents", user?.id, "list", page],
-    queryFn: () => agentApi<Agent[]>(`/?skip=${page * 20}&limit=20`),
-    enabled: allowed,
-    refetchInterval: 5000,
+    queryFn: ({ signal }) =>
+      agentApi<Agent[]>(
+        `/?skip=${page * 20}&limit=20`,
+        "GET",
+        undefined,
+        signal,
+      ),
+    enabled: allowed && !paused,
+    refetchInterval: paused ? false : 5000,
   })
   const detail = useQuery({
     queryKey: ["agents", user?.id, "detail", selected],
-    queryFn: () => agentApi<Agent>(`/${selected}`),
-    enabled: allowed && !!selected,
-    refetchInterval: 5000,
+    queryFn: ({ signal }) =>
+      agentApi<Agent>(`/${selected}`, "GET", undefined, signal),
+    enabled: allowed && !!selected && !paused,
+    refetchInterval: paused ? false : 5000,
   })
   const messages = useQuery({
     queryKey: ["agents", user?.id, "messages", selected],
-    queryFn: () => agentApi<Transmission[]>(`/${selected}/messages?limit=20`),
-    enabled: allowed && !!selected,
-    refetchInterval: 5000,
+    queryFn: ({ signal }) =>
+      agentApi<Transmission[]>(
+        `/${selected}/messages?limit=20`,
+        "GET",
+        undefined,
+        signal,
+      ),
+    enabled: allowed && !!selected && !paused,
+    refetchInterval: paused ? false : 5000,
   })
-  const latestTelemetry = messages.data?.find(
-    (message) => message.type === "telemetry",
-  )
   const visibleMessages = messages.data?.filter(
     (message) =>
-      message.type !== "telemetry" ||
-      (showTelemetry && message.id === latestTelemetry?.id),
+      showTelemetry ||
+      !(
+        message.type === "telemetry" ||
+        (message.type === "event" &&
+          ["moonraker.status", "moonraker.info"].includes(message.topic ?? ""))
+      ),
   )
   const enrollment = useMutation({
     mutationFn: (id: string) =>
@@ -347,7 +370,7 @@ function Agents() {
                 value={agentType}
                 onChange={(event) => setAgentType(event.target.value)}
                 required
-                pattern="[a-z][a-z0-9_-]*"
+                pattern={"[a-z][a-z0-9_\\-]*"}
                 maxLength={64}
                 list={`${formId}-types`}
               />
@@ -386,17 +409,41 @@ function Agents() {
         <DetailPanel
           open={!!selected}
           onOpenChange={(open) => {
-            if (!open) setSelected(null)
+            if (!open) {
+              setSelected(null)
+              setPaused(false)
+            }
           }}
           title={detail.data?.name || "Agent details"}
           description="Manage configuration, connection and recent messages."
         >
-          <LiveFeedback
-            updatedAt={detail.dataUpdatedAt}
-            fetching={detail.isFetching}
-            error={detail.isError}
-            interval={5}
-          />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {paused ? (
+              <Badge variant="outline" role="status">
+                Live updates paused
+              </Badge>
+            ) : (
+              <LiveFeedback
+                updatedAt={detail.dataUpdatedAt}
+                fetching={detail.isFetching}
+                error={detail.isError}
+                interval={5}
+              />
+            )}
+            <Button
+              variant="outline"
+              size="sm"
+              aria-pressed={paused}
+              onClick={() => {
+                setPaused(!paused)
+                if (!paused)
+                  void cache.cancelQueries({ queryKey: ["agents", user?.id] })
+              }}
+            >
+              {paused ? <Play /> : <Pause />}
+              {paused ? "Resume live updates" : "Pause live updates"}
+            </Button>
+          </div>
           <QueryState
             pending={detail.isPending}
             error={detail.isError}
@@ -465,6 +512,11 @@ function Agents() {
                 agent={detail.data}
                 refresh={refresh}
               />
+              <PrinterAssignments
+                key={`printers-${detail.data.id}`}
+                agent={detail.data}
+                refresh={refresh}
+              />
               <h3 className="font-medium">Recent messages</h3>
               <label className="flex items-center gap-2 text-sm">
                 <input
@@ -472,7 +524,7 @@ function Agents() {
                   checked={showTelemetry}
                   onChange={(event) => setShowTelemetry(event.target.checked)}
                 />
-                Show latest telemetry
+                Show latest telemetry and printer snapshots
               </label>
               <QueryState
                 pending={messages.isPending}
@@ -722,7 +774,7 @@ function AgentIdentityEditor({
         value={agentType}
         onChange={(event) => setAgentType(event.target.value)}
         required
-        pattern="[a-z][a-z0-9_-]*"
+        pattern={"[a-z][a-z0-9_\\-]*"}
         maxLength={64}
         disabled={save.isPending}
       />

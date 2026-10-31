@@ -8,6 +8,7 @@ import {
   KeyRound,
   PanelsTopLeft,
   Plug,
+  Printer,
   ScrollText,
   Server,
   Shield,
@@ -80,6 +81,7 @@ export function AppSidebar() {
     adminItems.push(
       { icon: Server, title: "Workers", path: "/workers" },
       { icon: Plug, title: "Agents", path: "/agents" },
+      { icon: Printer, title: "Printer management", path: "/printers" },
       { icon: Briefcase, title: "Jobs", path: "/jobs" },
       { icon: Database, title: "Datastore", path: "/datastore" },
       { icon: Plug, title: "Plugins", path: "/plugins" },
@@ -88,6 +90,8 @@ export function AppSidebar() {
     )
   }
   const items: Item[] = [...baseItems]
+  if (can("printers:read"))
+    items.push({ icon: Printer, title: "Printers", path: "/printer-dashboard" })
   if (can("notes:read"))
     items.push({ icon: BookOpen, title: "Notes", path: "/notes" })
   if (can("apps:read"))

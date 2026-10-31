@@ -7,9 +7,9 @@ import logging
 import uuid
 from datetime import UTC, datetime
 
-from agent.models import AgentMessage, CommandStatus
 from agent.module_manager import ModuleManager
 from agent.modules import Payload
+from agent.schemas import AgentMessage, CommandMessage, CommandStatus
 
 logger = logging.getLogger("agent.commands")
 
@@ -28,11 +28,13 @@ class CommandProcessor:
         self.running: dict[str, asyncio.Task] = {}
         self.slots = asyncio.Semaphore(concurrency)
 
-    def submit(self, message: dict) -> None:
-        command_id = str(uuid.UUID(message["id"]))
+    def submit(self, message: CommandMessage) -> None:
+        command_id = str(message.id)
         signature = hashlib.sha256(
             json.dumps(
-                {key: message.get(key) for key in ("topic", "device_id", "payload")},
+                message.model_dump(
+                    mode="json", include={"topic", "device_id", "payload"}
+                ),
                 sort_keys=True,
             ).encode()
         ).hexdigest()
@@ -70,11 +72,11 @@ class CommandProcessor:
             self._run(command_id, message), name=f"agent-command-{command_id}"
         )
 
-    async def _run(self, command_id: str, message: dict) -> None:
+    async def _run(self, command_id: str, message: CommandMessage) -> None:
         state: CommandStatus = "unknown"
         payload: Payload = {"error": "Execution interrupted; verify state"}
         try:
-            deadline = datetime.fromisoformat(message["expires_at"]).replace(tzinfo=UTC)
+            deadline = message.expires_at.astimezone(UTC)
             remaining = (deadline - datetime.now(UTC)).total_seconds()
             if remaining <= 0:
                 state = "failed"
@@ -127,10 +129,10 @@ class CommandProcessor:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
 
-    async def execute(self, message: dict) -> tuple[CommandStatus, Payload]:
+    async def execute(self, message: CommandMessage) -> tuple[CommandStatus, Payload]:
         if not self.modules.configured:
             return "failed", {"error": "Configuration not applied"}
-        identity = uuid.UUID(message["device_id"]) if message.get("device_id") else None
+        identity = message.device_id
         instance = next(
             (
                 item
@@ -147,8 +149,6 @@ class CommandProcessor:
             else self.modules.configuration.allowed_actions
         )
         module = self.modules.instances.get(identity)
-        if message["topic"] not in allowed or module is None:
+        if message.topic not in allowed or module is None:
             return "failed", {"error": "Action not allowed"}
-        return "succeeded", await module.execute(
-            message["topic"], message.get("payload", {})
-        )
+        return "succeeded", await module.execute(message.topic, message.payload)

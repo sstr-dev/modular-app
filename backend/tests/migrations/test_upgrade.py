@@ -47,7 +47,13 @@ def test_full_migration_chain_and_downgrade(migrated_database):
         permissions = set(
             connection.execute(text("SELECT key FROM permissions")).scalars()
         )
-        assert {"notes:read", "notes:write", "notes:delete"} <= permissions
+        assert {
+            "notes:read",
+            "notes:write",
+            "notes:delete",
+            "printers:read",
+            "printers:details",
+        } <= permissions
     migrate("downgrade", "base")
     assert set(inspect(engine).get_table_names()) <= {"alembic_version"}
     migrate("upgrade", "head")

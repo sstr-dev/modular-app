@@ -1,0 +1,342 @@
+"""Read-only Moonraker identity reporting, isolated per printer instance."""
+
+import asyncio
+import math
+import re
+import uuid
+from datetime import UTC, datetime
+from typing import Literal
+
+import httpx2 as httpx
+from pydantic import BaseModel, Field, HttpUrl, SecretStr, field_validator
+
+from agent.models import StrictModel
+from agent.modules.base import Emitter, ModuleContext, Payload
+from agent.modules.moonraker_socket import MoonrakerSocket, RpcError, WebSocketConfig
+from agent.printers import (
+    PrinterConnection,
+    PrinterHistory,
+    PrinterHistoryRequest,
+    PrinterIdentity,
+    PrinterJob,
+    PrinterState,
+)
+
+
+class MoonrakerParameters(StrictModel):
+    url: HttpUrl
+    api_key: SecretStr | None = None
+    websocket: WebSocketConfig = Field(default_factory=WebSocketConfig)
+
+    @field_validator("url")
+    @classmethod
+    def connection_url(cls, value: HttpUrl) -> HttpUrl:
+        if value.username or value.password or value.query or value.fragment:
+            raise ValueError("Use a base URL without credentials, query or fragment")
+        return value
+
+    @field_validator("api_key")
+    @classmethod
+    def header_value(cls, value: SecretStr | None) -> SecretStr | None:
+        if value and any(char in value.get_secret_value() for char in "\r\n"):
+            raise ValueError("Invalid API key")
+        return value
+
+
+class MoonrakerConfig(StrictModel):
+    printer_id: uuid.UUID
+    printer_version: int = Field(ge=1)
+    provider_variant: (
+        Literal["default", "creality", "creality_nexusp"] | None
+    ) = "default"
+    provider_parms: MoonrakerParameters
+    report_interval: int = Field(default=60, ge=5, le=3600)
+
+
+class PrinterInfo(BaseModel):
+    hostname: str = Field(max_length=256, strict=True)
+    software_version: str = Field(max_length=256, strict=True)
+
+
+class MoonrakerModule:
+    def __init__(self, context: ModuleContext, options: dict):
+        self.context = context
+        self.config = MoonrakerConfig.model_validate(options)
+        parameters = self.config.provider_parms
+        self.websocket = MoonrakerSocket(
+            parameters.websocket,
+            base_url=str(parameters.url),
+            api_key=parameters.api_key.get_secret_value() if parameters.api_key else "",
+            printer_id=str(self.config.printer_id),
+            printer_version=self.config.printer_version,
+            variant=self.config.provider_variant,
+            logger=context.logger,
+        )
+
+    async def info(self) -> Payload:
+        parameters = self.config.provider_parms
+        headers = (
+            {"X-Api-Key": parameters.api_key.get_secret_value()}
+            if parameters.api_key
+            else {}
+        )
+        if self.websocket.connected:
+            source_body = await self.websocket.request("printer.info")
+        else:
+            async with httpx.AsyncClient(
+                timeout=10, follow_redirects=False, trust_env=False
+            ) as client:
+                response = await client.get(
+                    str(parameters.url).rstrip("/") + "/printer/info", headers=headers
+                )
+                response.raise_for_status()
+                source_body = response.json()["result"]
+        info = PrinterInfo.model_validate(source_body)
+        return PrinterIdentity(
+            printer_id=str(self.config.printer_id),
+            printer_version=self.config.printer_version,
+            observed_at=datetime.now(UTC).isoformat(),
+            name=info.hostname,
+            firmware_version=info.software_version,
+            source_body=self.websocket._redact(source_body),
+        ).model_dump(mode="json", exclude_none=True)
+
+    async def publish(
+        self, emit: Emitter, kind: str, topic: str, payload: Payload
+    ) -> None:
+        envelope = {
+            name: payload[name]
+            for name in ("printer_id", "printer_version", "observed_at")
+        }
+        if topic == "moonraker.connection":
+            payload = PrinterConnection(
+                **envelope,
+                connection="online" if payload.get("state") == "online" else "offline",
+            ).model_dump(mode="json")
+        elif topic == "moonraker.status":
+            status = payload.get("status", {})
+
+            def obj(name):
+                value = status.get(name) if isinstance(status, dict) else None
+                return value if isinstance(value, dict) else {}
+
+            def number(value):
+                try:
+                    return (
+                        float(value)
+                        if type(value) in (int, float) and math.isfinite(value)
+                        else None
+                    )
+                except OverflowError:
+                    return None
+
+            stats, sd = obj("print_stats"), obj("virtual_sdcard")
+            raw_state = stats.get("state")
+            state = {
+                "standby": "idle",
+                "complete": "completed",
+                "printing": "printing",
+                "paused": "paused",
+                "cancelled": "cancelled",
+                "error": "error",
+            }.get(raw_state if isinstance(raw_state, str) else "", "unknown")
+            if obj("webhooks").get("state") in ("shutdown", "error"):
+                state = "error"
+            progress, duration = (
+                number(sd.get("progress")),
+                number(stats.get("print_duration")),
+            )
+            filename = stats.get("filename")
+            active_tool = obj("toolhead").get("extruder")
+            if not isinstance(active_tool, str) or not 1 <= len(active_tool) <= 128:
+                active_tool = None
+            filament_used = number(stats.get("filament_used"))
+            box = (
+                obj("box")
+                if self.config.provider_variant in {"creality", "creality_nexusp"}
+                else {}
+            )
+            slots = []
+            active_slot = None
+            last_slot = box.get("last_tnn")
+            if not isinstance(last_slot, str) or not re.fullmatch(
+                r"T[1-4][A-D]", last_slot
+            ):
+                last_slot = None
+            for unit in range(1, 5):
+                unit_id = f"T{unit}"
+                data = box.get(unit_id)
+                if not isinstance(data, dict) or data.get("state") != "connect":
+                    continue
+                for index, letter in enumerate("ABCD"):
+                    slot = {"id": f"{unit_id}{letter}"}
+                    for source, target, limit in (
+                        ("material_id", "source_material_id", 128),
+                        ("color_value", "source_color", 128),
+                        ("uuid", "source_spool_id", 256),
+                    ):
+                        values = data.get(source)
+                        value = (
+                            values[index]
+                            if isinstance(values, list) and index < len(values)
+                            else None
+                        )
+                        if type(value) in (str, int):
+                            value = str(value)
+                            if (
+                                value.lower() not in {"", "-1", "none", "unknown"}
+                                and len(value) <= limit
+                            ):
+                                slot[target] = value
+                    slots.append(slot)
+                selected = data.get("filament")
+                if (
+                    box.get("state") == "connect"
+                    and type(box.get("enable")) in (int, str)
+                    and str(box["enable"]) == "1"
+                    and type(box.get("filament")) in (int, str)
+                    and str(box["filament"]) == str(unit)
+                    and isinstance(selected, str)
+                    and selected in ("A", "B", "C", "D")
+                ):
+                    active_slot = f"{unit_id}{selected}"
+            payload = PrinterState(
+                **envelope,
+                state=state,
+                active_tool=active_tool,
+                active_material_slot=active_slot,
+                last_material_slot=last_slot,
+                material_slots=slots,
+                filament_used_mm=(
+                    filament_used
+                    if filament_used is not None and filament_used >= 0
+                    else None
+                ),
+                filename=filename[:1024] if isinstance(filename, str) else None,
+                progress=max(0, min(1, progress)) if progress is not None else None,
+                print_duration=max(0, duration) if duration is not None else None,
+                temperatures=[
+                    {
+                        "name": label,
+                        "current": number(obj(key).get("temperature")),
+                        "target": number(obj(key).get("target")),
+                    }
+                    for key, label in (("extruder", "nozzle"), ("heater_bed", "bed"))
+                    if obj(key)
+                ],
+            ).model_dump(mode="json")
+        await emit(kind, topic, payload)
+
+    async def run(self, emit: Emitter) -> None:
+        if not self.config.provider_parms.websocket.enabled:
+            await self._report_identity(emit)
+            return
+        async with asyncio.TaskGroup() as tasks:
+
+            async def normalized(kind, topic, payload):
+                await self.publish(emit, kind, topic, payload)
+
+            tasks.create_task(self.websocket.run(normalized))
+            tasks.create_task(self._report_identity(emit))
+
+    async def _report_identity(self, emit: Emitter) -> None:
+        backoff = 1
+        while True:
+            try:
+                report = await self.info()
+            except (
+                httpx.HTTPError,
+                ValueError,
+                KeyError,
+                TypeError,
+                OSError,
+                TimeoutError,
+                RpcError,
+            ):
+                self.context.logger.warning("Moonraker identity query failed")
+                await asyncio.sleep(backoff)
+                backoff = min(backoff * 2, 30)
+                continue
+            backoff = 1
+            await emit("event", "moonraker.info", report)
+            await asyncio.sleep(self.config.report_interval)
+
+    async def history(self, request: PrinterHistoryRequest) -> Payload:
+        if not self.websocket.connected:
+            raise ConnectionError("Printer WebSocket is offline")
+        async with asyncio.timeout(5):
+            source = await self.websocket.request(
+                "server.history.list",
+                {
+                    "start": request.skip,
+                    "limit": request.limit + 1,
+                    "order": "desc",
+                },
+            )
+        if not isinstance(source, dict) or not isinstance(source.get("jobs"), list):
+            raise ValueError("Invalid history response")
+
+        def number(value):
+            if type(value) not in (int, float):
+                return None
+            try:
+                value = float(value)
+                return value if math.isfinite(value) and value >= 0 else None
+            except OverflowError:
+                return None
+
+        def timestamp(value):
+            value = number(value)
+            try:
+                return (
+                    datetime.fromtimestamp(value, UTC).isoformat()
+                    if value is not None
+                    else None
+                )
+            except OverflowError, OSError, ValueError:
+                return None
+
+        states = {
+            "in_progress": "printing",
+            "completed": "completed",
+            "cancelled": "cancelled",
+            "error": "failed",
+            "klippy_shutdown": "failed",
+            "klippy_disconnect": "interrupted",
+            "interrupted": "interrupted",
+        }
+        jobs = []
+        for row in source["jobs"][: request.limit]:
+            if not isinstance(row, dict):
+                raise ValueError("Invalid history job")
+            state = row.get("status")
+            jobs.append(
+                PrinterJob(
+                    id=row.get("job_id"),
+                    filename=row.get("filename"),
+                    state=states.get(state, "unknown")
+                    if isinstance(state, str)
+                    else "unknown",
+                    started_at=timestamp(row.get("start_time")),
+                    finished_at=timestamp(row.get("end_time")),
+                    print_duration=number(row.get("print_duration")),
+                    total_duration=number(row.get("total_duration")),
+                    filament_used_mm=number(row.get("filament_used")),
+                )
+            )
+        return PrinterHistory(
+            printer_id=str(self.config.printer_id),
+            printer_version=self.config.printer_version,
+            observed_at=datetime.now(UTC).isoformat(),
+            skip=request.skip,
+            limit=request.limit,
+            has_more=len(source["jobs"]) > request.limit,
+            data=jobs,
+        ).model_dump(mode="json")
+
+    async def execute(self, topic: str, payload: Payload) -> Payload:
+        if topic == "moonraker.history":
+            return await self.history(PrinterHistoryRequest.model_validate(payload))
+        if topic != "moonraker.info" or payload:
+            raise ValueError("Unsupported Moonraker command or parameters")
+        return await self.info()

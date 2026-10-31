@@ -20,6 +20,7 @@ from app.modules.agents.schemas import (
 )
 from app.modules.agents.store import AgentStore, communication_store
 from app.modules.audit import service as audit_service
+from app.modules.printers import agent_config
 
 
 def digest(value: str) -> str:
@@ -122,6 +123,10 @@ async def update_config(
     session: AsyncSession, agent_id: uuid.UUID, body: ConfigUpdate, actor: str
 ) -> Agent:
     await get_agent(session, agent_id)
+    await agent_config.configuration(
+        session, body.configuration, resolved=True, lock=True
+    )
+    configuration = await agent_config.configuration(session, body.configuration)
     result = await session.exec(
         update(Agent)
         .where(
@@ -129,7 +134,7 @@ async def update_config(
             col(Agent.config_revision) == body.revision,
         )
         .values(
-            configuration=body.configuration.model_dump(mode="json"),
+            configuration=configuration.model_dump(mode="json"),
             config_revision=body.revision + 1,
             config_error=None,
         )
@@ -251,7 +256,22 @@ async def accept_data(
             for device in assigned
         ):
             return False
+    standard = message.type == "event" and "schema_version" in message.payload
+    identity = message.type == "event" and (
+        message.payload.get("kind") == "identity"
+        if standard
+        else message.topic == "moonraker.info"
+    )
+    if identity:
+        if not await agent_config.accept_report(session, agent.id, message):
+            return False
+    elif standard and not await agent_config.validate_standard_report(
+        session, agent.id, message
+    ):
+        return False
     accepted = await store.receive(agent.id, session_id, message)
+    if not accepted and identity:
+        await session.rollback()
     if accepted:
         await received_event(session, agent, message)
     return accepted

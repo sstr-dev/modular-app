@@ -9,6 +9,7 @@ def load_models() -> None:
     # import_module("app.core.datastore")
     for domain in (
         "agents",
+        "printers",
         "datastore",
         "plugins",
         "rbac",

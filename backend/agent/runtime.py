@@ -10,19 +10,38 @@ import uuid
 import httpx2 as httpx
 from pydantic import ValidationError
 from websockets.asyncio.client import connect
-from websockets.exceptions import WebSocketException
+from websockets.exceptions import ConnectionClosed, WebSocketException
 
 from agent.commands import CommandProcessor
 from agent.config import AgentSettings, read_document, save_credential
 from agent.database import Cache
-from agent.models import AgentConfiguration
 from agent.module_manager import ModuleManager
 from agent.modules import (
     ModuleDefinition,
 )
+from agent.schemas import AgentConfiguration
 from agent.transport import AgentTransport
 
 logger = logging.getLogger("agent.runtime")
+
+
+def connection_failure(exc: BaseException) -> str:
+    """Report nested failure types and protocol codes, never exception text."""
+    pending = [exc]
+    summaries = []
+    while pending and len(summaries) < 8:
+        error = pending.pop()
+        if isinstance(error, BaseExceptionGroup):
+            pending.extend(reversed(error.exceptions[:8]))
+            continue
+        summary = type(error).__name__
+        if isinstance(error, ConnectionClosed):
+            received = error.rcvd.code if error.rcvd else None
+            sent = error.sent.code if error.sent else None
+            summary += f" received_close={received} sent_close={sent}"
+        if summary not in summaries:
+            summaries.append(summary)
+    return "; ".join(summaries)
 
 
 class AgentRuntime:
@@ -148,7 +167,7 @@ class AgentRuntime:
                 ) as exc:
                     # Never log exception text: connection errors may contain authentication headers.
                     logger.warning(
-                        "Connection ended (%s); reconnecting", type(exc).__name__
+                        "Connection ended (%s); reconnecting", connection_failure(exc)
                     )
                 delay = 1.0 if time.monotonic() - started > 60 else min(delay * 2, 60)
                 await asyncio.sleep(delay + random.uniform(0, 1))
