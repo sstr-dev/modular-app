@@ -40,7 +40,13 @@ export const columns: DataTableColumn<UserTableData>[] = [
   {
     id: "roles",
     header: "Roles",
-    accessorFn: (user) => user.roles.map((role) => role.name).join(", "),
+    accessorFn: (user) =>
+      [
+        ...user.roles.map((role) => role.name),
+        ...(user.oidc_roles ?? []).map(
+          (role) => `${role.name} OIDC ${role.provider_slug}`,
+        ),
+      ].join(", "),
     cell: ({ row }) => (
       <div className="flex flex-wrap gap-1">
         {row.original.roles.length ? (
@@ -53,9 +59,15 @@ export const columns: DataTableColumn<UserTableData>[] = [
               {role.name}
             </Badge>
           ))
-        ) : (
+        ) : !row.original.oidc_roles?.length ? (
           <span className="text-muted-foreground">No roles assigned</span>
-        )}
+        ) : null}
+        {(row.original.oidc_roles ?? []).map((role) => (
+          <Badge key={`oidc-${role.provider_id}-${role.id}`} variant="outline">
+            {role.name} · OIDC: {role.provider_slug} · Automatic
+            {!role.provider_enabled && " · Inactive"}
+          </Badge>
+        ))}
       </div>
     ),
   },

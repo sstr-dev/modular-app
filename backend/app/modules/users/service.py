@@ -16,7 +16,7 @@ from app.core.security import (
     verify_password_async,
 )
 from app.modules.audit import service as audit_service
-from app.modules.auth.models import UserSession
+from app.modules.auth.models import OIDCRoleGrant, OIDCSettings, UserSession
 from app.modules.items import models as items_models
 from app.modules.notifications import config as notifications_config
 from app.modules.notifications import service as notifications_service
@@ -26,11 +26,13 @@ from app.modules.users.config import get_settings
 from app.modules.users.exceptions import DomainError
 from app.modules.users.models import User
 from app.modules.users.schemas import (
+    OIDCRolePublic,
     UpdatePassword,
     UserCreate,
     UserRegister,
     UserUpdate,
     UserUpdateMe,
+    UserWithRolesPublic,
 )
 
 
@@ -122,7 +124,25 @@ async def handle_read_users(*, session: AsyncSession, skip: int, limit: int) -> 
         .limit(limit)
     )
     users = (await session.exec(statement)).all()
-    users_public = list(users)
+    users_public = [UserWithRolesPublic.model_validate(user) for user in users]
+    by_id = {user.id: user for user in users_public}
+    if by_id:
+        grants = await session.exec(
+            select(OIDCRoleGrant.user_id, rbac_models.Role, OIDCSettings)
+            .join(rbac_models.Role, rbac_models.Role.id == OIDCRoleGrant.role_id)
+            .join(OIDCSettings, OIDCSettings.id == OIDCRoleGrant.provider_id)
+            .where(col(OIDCRoleGrant.user_id).in_(by_id))
+            .order_by(OIDCSettings.slug, rbac_models.Role.name)
+        )
+        for user_id, role, provider in grants:
+            by_id[user_id].oidc_roles.append(
+                OIDCRolePublic(
+                    **role.model_dump(),
+                    provider_id=provider.id,
+                    provider_slug=provider.slug,
+                    provider_enabled=provider.enabled,
+                )
+            )
     return {"data": users_public, "count": count}
 
 

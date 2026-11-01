@@ -102,10 +102,17 @@ class UserMePublic(UserPublic):
     )
 
 
+class OIDCRolePublic(RolePublic):
+    provider_id: int
+    provider_slug: str
+    provider_enabled: bool
+
+
 class UserWithRolesPublic(UserPublic):
     """Administrative user-list entry with explicitly loaded role assignments."""
 
     roles: list[RolePublic]
+    oidc_roles: list[OIDCRolePublic] = Field(default_factory=list)
 
 
 class UsersPublic(Schema):

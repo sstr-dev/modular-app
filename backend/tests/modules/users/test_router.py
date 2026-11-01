@@ -587,3 +587,48 @@ async def test_delete_user_without_privileges(
     )
     assert r.status_code == 403
     assert r.json()["detail"] == "The user doesn't have enough privileges"
+
+
+async def test_user_list_includes_automatic_oidc_roles(
+    client: AsyncClient, superuser_token_headers: dict[str, str], db: AsyncSession
+) -> None:
+    from app.modules.auth.models import OIDCRoleGrant, OIDCSettings
+    from app.modules.rbac.models import Role, UserRole
+
+    user = await create_random_user(db)
+    other = await create_random_user(db)
+    role = Role(key=random_lower_string(), name="Mapped role")
+    provider = OIDCSettings(slug=random_lower_string(), enabled=True)
+    db.add_all([role, provider])
+    await db.flush()
+    db.add_all(
+        [
+            UserRole(user_id=user.id, role_id=role.id),
+            OIDCRoleGrant(user_id=user.id, role_id=role.id, provider_id=provider.id),
+        ]
+    )
+    await db.commit()
+
+    async def entry():
+        response = await client.get(
+            f"{get_app_settings().API_V1_STR}/users/",
+            headers=superuser_token_headers,
+        )
+        assert response.status_code == 200
+        entries = {item["id"]: item for item in response.json()["data"]}
+        assert entries[str(other.id)]["oidc_roles"] == []
+        return entries[str(user.id)]
+
+    result = await entry()
+    assert [item["id"] for item in result["roles"]] == [role.id]
+    assert len(result["oidc_roles"]) == 1
+    mapped = result["oidc_roles"][0]
+    assert mapped["id"] == role.id
+    assert mapped["provider_id"] == provider.id
+    assert mapped["provider_slug"] == provider.slug
+    assert mapped["provider_enabled"] is True
+
+    provider.enabled = False
+    db.add(provider)
+    await db.commit()
+    assert (await entry())["oidc_roles"][0]["provider_enabled"] is False

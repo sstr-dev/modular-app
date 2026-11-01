@@ -229,9 +229,25 @@ export const UserActionsMenu = ({ user }: UserActionsMenuProps) => {
             <DialogTitle>Assign roles</DialogTitle>
             <DialogDescription>
               Select roles for {user.email}. Clear all selections to remove all
-              role assignments.
+              manual role assignments. Automatic OIDC roles remain unchanged.
             </DialogDescription>
           </DialogHeader>
+          {!!user.oidc_roles?.length && (
+            <section aria-label="Automatic OIDC roles" className="space-y-2">
+              <p className="text-sm font-medium">
+                Automatic OIDC roles (read-only)
+              </p>
+              {user.oidc_roles.map((role) => (
+                <p
+                  key={`${role.provider_id}-${role.id}`}
+                  className="text-sm text-muted-foreground"
+                >
+                  {role.name} · OIDC: {role.provider_slug}
+                  {!role.provider_enabled && " · Inactive"}
+                </p>
+              ))}
+            </section>
+          )}
           {roles.isPending ? (
             <p role="status">Loading roles…</p>
           ) : roles.isError ? (

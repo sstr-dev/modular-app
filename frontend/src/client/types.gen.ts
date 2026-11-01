@@ -2062,6 +2062,7 @@ export type UserWithRolesPublic = {
    * Roles
    */
   roles: Array<RolePublic>;
+  oidc_roles?: Array<RolePublic & { provider_id: number; provider_slug: string; provider_enabled: boolean }>;
 };
 
 /**
