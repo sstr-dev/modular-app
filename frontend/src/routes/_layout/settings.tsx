@@ -9,6 +9,7 @@ import { ownColumns } from "@/components/ApiKeys/columns"
 import { DataTable } from "@/components/Common/DataTable"
 import ChangePassword from "@/components/UserSettings/ChangePassword"
 import DeleteAccount from "@/components/UserSettings/DeleteAccount"
+import OIDCIdentities from "@/components/UserSettings/OIDCIdentities"
 import UserInformation from "@/components/UserSettings/UserInformation"
 import UserSessions from "@/components/UserSettings/UserSessions"
 import { Button } from "@/components/ui/button"
@@ -19,6 +20,7 @@ const tabsConfig = [
   { value: "my-profile", title: "My profile", component: UserInformation },
   { value: "password", title: "Password", component: ChangePassword },
   { value: "sessions", title: "Sessions", component: UserSessions },
+  { value: "oidc", title: "OIDC accounts", component: OIDCIdentities },
 
   { value: "api-keys", title: "API keys", component: null },
   { value: "danger-zone", title: "Danger zone", component: DeleteAccount },
@@ -67,11 +69,13 @@ function UserSettings() {
     },
   })
   const finalTabs = tabsConfig.filter((entry) =>
-    entry.value === "api-keys"
-      ? canManageKeys
-      : entry.value === "danger-zone"
-        ? !currentUser?.is_superuser
-        : true,
+    entry.value === "oidc"
+      ? !currentUser?.is_service_account
+      : entry.value === "api-keys"
+        ? canManageKeys
+        : entry.value === "danger-zone"
+          ? !currentUser?.is_superuser
+          : true,
   )
   const activeTab = finalTabs.some((entry) => entry.value === tab)
     ? tab

@@ -363,8 +363,7 @@ function OIDCForm({
 							}
 						/>
 						<p className="text-sm text-muted-foreground">
-							Prepared redirect URI for this provider. OIDC login is not
-							available yet.
+							Register this redirect URI in your identity provider.
 						</p>
 					</div>
 					<div className="space-y-2">

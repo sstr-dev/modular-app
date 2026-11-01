@@ -7,6 +7,7 @@ from sqlmodel import col, func, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.database import commit
+from app.modules.auth.models import OIDCRoleGrant, OIDCSettings
 from app.modules.rbac.exceptions import DomainError
 from app.modules.rbac.models import (
     Permission,
@@ -38,7 +39,14 @@ async def get_user_permission_keys(
         .join(UserRole, UserRole.role_id == RolePermission.role_id)
         .where(UserRole.user_id == user_id)
     )
-    result = await session.exec(direct.union(inherited))
+    oidc = (
+        select(Permission.key)
+        .join(RolePermission, RolePermission.permission_id == Permission.id)
+        .join(OIDCRoleGrant, OIDCRoleGrant.role_id == RolePermission.role_id)
+        .join(OIDCSettings, OIDCSettings.id == OIDCRoleGrant.provider_id)
+        .where(OIDCRoleGrant.user_id == user_id, OIDCSettings.enabled == True)  # noqa: E712
+    )
+    result = await session.exec(direct.union(inherited, oidc))
     return frozenset(result.scalars().all())
 
 

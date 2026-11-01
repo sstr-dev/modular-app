@@ -64,6 +64,15 @@ class OIDCAuthState(ORMModel, table=True):
     provider_id: int | None = Field(
         default=None, foreign_key="oidc_settings.id", ondelete="CASCADE", index=True
     )
+    link_session_id: uuid.UUID | None = Field(
+        default=None, foreign_key="user_session.id", ondelete="CASCADE"
+    )
+    link_claims: dict | None = Field(
+        default=None,
+        sa_column=Column(JSON(none_as_null=True), nullable=True),
+        exclude=True,
+        repr=False,
+    )
     state: str = Field(max_length=128, unique=True, index=True)
     code_verifier: str = Field(max_length=128, exclude=True, repr=False)
     nonce: str = Field(max_length=128)
@@ -139,3 +148,32 @@ class UserSession(ORMModel, table=True):
     ip_address: str | None = Field(default=None, max_length=50)
     name: str | None = Field(default=None, max_length=100)
     user: User = Relationship(back_populates="sessions")
+
+
+class OIDCLoginTicket(ORMModel, table=True):
+    """Short-lived, browser-bound handoff; contains no application bearer token."""
+
+    __tablename__ = "oidc_login_ticket"
+    code_hash: str = Field(primary_key=True, max_length=64)
+    browser_hash: str = Field(max_length=64, exclude=True, repr=False)
+    provider_id: int = Field(foreign_key="oidc_settings.id", ondelete="CASCADE")
+    identity_id: uuid.UUID = Field(foreign_key="oauth_identity.id", ondelete="CASCADE")
+    expires_at: datetime = Field(
+        sa_column=Column(DateTime(timezone=True), nullable=False, index=True)
+    )
+    used_at: datetime | None = Field(
+        default=None, sa_column=Column(DateTime(timezone=True))
+    )
+
+
+class OIDCRoleGrant(ORMModel, table=True):
+    """Provider-owned role assignments; independent of administrator assignments."""
+
+    __tablename__ = "oidc_role_grant"
+    provider_id: int = Field(
+        foreign_key="oidc_settings.id", ondelete="CASCADE", primary_key=True
+    )
+    user_id: uuid.UUID = Field(
+        foreign_key="user.id", ondelete="CASCADE", primary_key=True
+    )
+    role_id: int = Field(foreign_key="roles.id", ondelete="CASCADE", primary_key=True)

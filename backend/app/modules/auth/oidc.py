@@ -13,6 +13,8 @@ from app.core.exceptions import DomainError
 from app.modules.app_settings.service import read_settings as read_app_settings
 from app.modules.audit.models import AuditLog
 from app.modules.auth.models import OIDCSettings
+from app.modules.auth.oidc_links import router as links_router
+from app.modules.auth.oidc_login import router as login_router
 from app.modules.auth.oidc_schemas import (
     OIDCConfiguration,
     OIDCLoginProvider,
@@ -62,7 +64,7 @@ async def public_settings(
 
 @router.get("/public-info", response_model=OIDCLoginSettings)
 async def read_public_info(
-    session: SessionDep, response: Response
+    session: SessionDep, response: Response, request: Request
 ) -> OIDCLoginSettings:
     """Expose enabled providers in stable order for unauthenticated login buttons."""
     response.headers["Cache-Control"] = "no-store"
@@ -70,13 +72,26 @@ async def read_public_info(
         return OIDCLoginSettings()
     rows = (
         await session.exec(
-            select(OIDCSettings.id, OIDCSettings.button_text, OIDCSettings.icon_url)
+            select(
+                OIDCSettings.id,
+                OIDCSettings.slug,
+                OIDCSettings.button_text,
+                OIDCSettings.icon_url,
+            )
             .where(OIDCSettings.enabled == True)  # noqa: E712
             .order_by(OIDCSettings.id)
         )
     ).all()
+    start_template = (await callback_template(session, request)).removesuffix(
+        "/callback"
+    ) + "/start"
     providers = [
-        OIDCLoginProvider(id=row.id, button_text=row.button_text, icon_url=row.icon_url)
+        OIDCLoginProvider(
+            id=row.id,
+            button_text=row.button_text,
+            icon_url=row.icon_url,
+            login_url=start_template.replace("{slug}", row.slug),
+        )
         for row in rows
     ]
     return OIDCLoginSettings(enabled=bool(providers), providers=providers)
@@ -209,3 +224,7 @@ async def replace_provider(
     if settings is None:
         raise HTTPException(404, "OIDC configuration not found")
     return await save_provider(body, session, user, request, settings)
+
+
+router.include_router(login_router)
+router.include_router(links_router)

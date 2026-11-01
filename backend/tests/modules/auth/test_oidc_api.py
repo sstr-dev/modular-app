@@ -131,6 +131,7 @@ async def test_public_login_settings_exclude_admin_configuration(client, db, ena
     db.add(
         OIDCSettings(
             enabled=enabled,
+            slug="private",
             issuer_url="https://private-provider.example",
             client_id="private-client",
             client_secret_enc="encrypted-secret",
@@ -150,7 +151,7 @@ async def test_public_login_settings_exclude_admin_configuration(client, db, ena
                     "id": 1,
                     "button_text": "Continue with Company SSO",
                     "icon_url": None,
-                    "login_url": None,
+                    "login_url": "http://test/api/v1/oidc/private/start",
                 }
             ]
             if enabled
@@ -201,6 +202,7 @@ async def test_public_info_lists_only_enabled_providers(
                 "enabled": enabled,
                 "issuer_url": "https://private.example",
                 "client_id": "private-client",
+                "slug": f"provider-{provider_id}",
                 "button_text": f"Provider {provider_id}",
                 "icon_url": "https://assets.example/icon.png",
             },
@@ -214,7 +216,7 @@ async def test_public_info_lists_only_enabled_providers(
                 "id": provider_id,
                 "button_text": f"Provider {provider_id}",
                 "icon_url": "https://assets.example/icon.png",
-                "login_url": None,
+                "login_url": f"http://test/api/v1/oidc/provider-{provider_id}/start",
             }
             for provider_id in (2, 3)
         ],

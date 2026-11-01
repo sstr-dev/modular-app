@@ -1,11 +1,13 @@
 import { zodResolver } from "@hookform/resolvers/zod"
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   createFileRoute,
   Link as RouterLink,
   redirect,
+  useNavigate,
 } from "@tanstack/react-router"
 import { KeyRound } from "lucide-react"
+import { useEffect, useRef, useState } from "react"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
 import type { Body_login_login_access_token as AccessToken } from "@/client"
@@ -39,11 +41,17 @@ type FormData = z.infer<typeof formSchema>
 
 export const Route = createFileRoute("/login")({
   component: Login,
-  validateSearch: (search: Record<string, unknown>): { admin?: boolean } => ({
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { admin?: boolean; error?: string } => ({
+    error: search.error === "oidc_failed" ? "oidc_failed" : undefined,
     admin: search.admin === true || search.admin === "true" ? true : undefined,
   }),
   beforeLoad: async () => {
-    if (isLoggedIn()) {
+    if (
+      isLoggedIn() &&
+      !new URLSearchParams(window.location.hash.slice(1)).has("oidc_code")
+    ) {
       throw redirect({
         to: "/",
       })
@@ -135,7 +143,10 @@ function OIDCLoginButtons() {
 function Login() {
   const { loginMutation } = useAuth()
   const settings = useAppSettings()
-  const { admin = false } = Route.useSearch()
+  const { admin = false, error: oidcError } = Route.useSearch()
+  const [oidcCode] = useState(() =>
+    new URLSearchParams(window.location.hash.slice(1)).get("oidc_code"),
+  )
   const form = useForm<FormData>({
     resolver: zodResolver(formSchema),
     mode: "onBlur",
@@ -151,6 +162,12 @@ function Login() {
     loginMutation.mutate(data)
   }
 
+  if (oidcCode)
+    return (
+      <AuthLayout>
+        <OIDCCompletion code={oidcCode} />
+      </AuthLayout>
+    )
   if (!settings.data)
     return (
       <AuthLayout>
@@ -168,6 +185,11 @@ function Login() {
     admin || (config.auth_mode !== "disabled" && config.password_login_enabled)
   return (
     <AuthLayout>
+      {oidcError && (
+        <p role="alert" className="mb-4 text-destructive">
+          SSO login failed. Please try again or contact your administrator.
+        </p>
+      )}
       {admin && <p className="mb-4 text-center">Administrator login</p>}
       {passwordAllowed && (
         <Form {...form}>
@@ -261,5 +283,48 @@ function Login() {
         </RouterLink>
       )}
     </AuthLayout>
+  )
+}
+
+function OIDCCompletion({ code }: { code: string }) {
+  const started = useRef(false)
+  const [failed, setFailed] = useState(false)
+  const cache = useQueryClient()
+  const navigate = useNavigate()
+  useEffect(() => {
+    if (started.current) return
+    started.current = true
+    window.history.replaceState(
+      window.history.state,
+      "",
+      window.location.pathname + window.location.search,
+    )
+    void client
+      .request<{ 200: { access_token: string } }, unknown, true>({
+        url: "/api/v1/oidc/complete",
+        baseURL: "",
+        method: "POST",
+        body: { code },
+        headers: { "Content-Type": "application/json" },
+        withCredentials: true,
+        timeout: 15000,
+        throwOnError: true,
+      })
+      .then(({ data }) => {
+        localStorage.setItem("access_token", data.access_token)
+        cache.clear()
+        void navigate({ to: "/", replace: true })
+      })
+      .catch(() => setFailed(true))
+  }, [code, cache, navigate])
+  return failed ? (
+    <div className="space-y-4">
+      <p role="alert">SSO login could not be completed. Please start again.</p>
+      <a href="/login" className="underline">
+        Back to login
+      </a>
+    </div>
+  ) : (
+    <p role="status">Completing SSO login…</p>
   )
 }

@@ -66,8 +66,7 @@ class OIDCLoginProvider(BaseModel):
     id: int
     button_text: str
     icon_url: HttpUrl | None = None
-    # Populated once the provider-specific login entry point is implemented.
-    login_url: str | None = None
+    login_url: str
 
 
 class OIDCLoginSettings(BaseModel):
