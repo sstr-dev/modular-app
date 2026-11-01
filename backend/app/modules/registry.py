@@ -8,6 +8,7 @@ from app.core.models import mapper_registry
 def load_models() -> None:
     # import_module("app.core.datastore")
     for domain in (
+        "auth",
         "agents",
         "printers",
         "datastore",

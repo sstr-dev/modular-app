@@ -2,8 +2,7 @@ from asyncio import to_thread as run_in_threadpool
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-import jwt
-from jwt.exceptions import InvalidTokenError
+from jose import JWTError, jwt
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core import domain_events, security
@@ -63,7 +62,7 @@ def verify_password_reset_token(token: str) -> str | None:
             algorithms=[security.ALGORITHM],
         )
         return str(decoded_token["sub"])
-    except InvalidTokenError:
+    except JWTError:
         return None
 
 

@@ -26,6 +26,7 @@ import { Route as LayoutJobsRouteImport } from './routes/_layout/jobs'
 import { Route as LayoutKeysRouteImport } from './routes/_layout/keys'
 import { Route as LayoutLogsRouteImport } from './routes/_layout/logs'
 import { Route as LayoutNotesRouteImport } from './routes/_layout/notes'
+import { Route as LayoutOidcRouteImport } from './routes/_layout/oidc'
 import { Route as LayoutPluginsRouteImport } from './routes/_layout/plugins'
 import { Route as LayoutPrinterDashboardRouteImport } from './routes/_layout/printer-dashboard'
 import { Route as LayoutPrintersRouteImport } from './routes/_layout/printers'
@@ -118,6 +119,11 @@ const LayoutNotesRoute = LayoutNotesRouteImport.update({
   path: '/notes',
   getParentRoute: () => LayoutRoute,
 } as any)
+const LayoutOidcRoute = LayoutOidcRouteImport.update({
+  id: '/oidc',
+  path: '/oidc',
+  getParentRoute: () => LayoutRoute,
+} as any)
 const LayoutPluginsRoute = LayoutPluginsRouteImport.update({
   id: '/plugins',
   path: '/plugins',
@@ -172,6 +178,7 @@ export interface FileRoutesByFullPath {
   '/keys': typeof LayoutKeysRoute
   '/logs': typeof LayoutLogsRoute
   '/notes': typeof LayoutNotesRoute
+  '/oidc': typeof LayoutOidcRoute
   '/plugins': typeof LayoutPluginsRoute
   '/printer-dashboard': typeof LayoutPrinterDashboardRoute
   '/printers': typeof LayoutPrintersRoute
@@ -196,6 +203,7 @@ export interface FileRoutesByTo {
   '/keys': typeof LayoutKeysRoute
   '/logs': typeof LayoutLogsRoute
   '/notes': typeof LayoutNotesRoute
+  '/oidc': typeof LayoutOidcRoute
   '/plugins': typeof LayoutPluginsRoute
   '/printer-dashboard': typeof LayoutPrinterDashboardRoute
   '/printers': typeof LayoutPrintersRoute
@@ -223,6 +231,7 @@ export interface FileRoutesById {
   '/_layout/keys': typeof LayoutKeysRoute
   '/_layout/logs': typeof LayoutLogsRoute
   '/_layout/notes': typeof LayoutNotesRoute
+  '/_layout/oidc': typeof LayoutOidcRoute
   '/_layout/plugins': typeof LayoutPluginsRoute
   '/_layout/printer-dashboard': typeof LayoutPrinterDashboardRoute
   '/_layout/printers': typeof LayoutPrintersRoute
@@ -251,6 +260,7 @@ export interface FileRouteTypes {
     | '/keys'
     | '/logs'
     | '/notes'
+    | '/oidc'
     | '/plugins'
     | '/printer-dashboard'
     | '/printers'
@@ -275,6 +285,7 @@ export interface FileRouteTypes {
     | '/keys'
     | '/logs'
     | '/notes'
+    | '/oidc'
     | '/plugins'
     | '/printer-dashboard'
     | '/printers'
@@ -301,6 +312,7 @@ export interface FileRouteTypes {
     | '/_layout/keys'
     | '/_layout/logs'
     | '/_layout/notes'
+    | '/_layout/oidc'
     | '/_layout/plugins'
     | '/_layout/printer-dashboard'
     | '/_layout/printers'
@@ -440,6 +452,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutNotesRouteImport
       parentRoute: typeof LayoutRoute
     }
+    '/_layout/oidc': {
+      id: '/_layout/oidc'
+      path: '/oidc'
+      fullPath: '/oidc'
+      preLoaderRoute: typeof LayoutOidcRouteImport
+      parentRoute: typeof LayoutRoute
+    }
     '/_layout/plugins': {
       id: '/_layout/plugins'
       path: '/plugins'
@@ -504,6 +523,7 @@ interface LayoutRouteChildren {
   LayoutKeysRoute: typeof LayoutKeysRoute
   LayoutLogsRoute: typeof LayoutLogsRoute
   LayoutNotesRoute: typeof LayoutNotesRoute
+  LayoutOidcRoute: typeof LayoutOidcRoute
   LayoutPluginsRoute: typeof LayoutPluginsRoute
   LayoutPrinterDashboardRoute: typeof LayoutPrinterDashboardRoute
   LayoutPrintersRoute: typeof LayoutPrintersRoute
@@ -526,6 +546,7 @@ const LayoutRouteChildren: LayoutRouteChildren = {
   LayoutKeysRoute: LayoutKeysRoute,
   LayoutLogsRoute: LayoutLogsRoute,
   LayoutNotesRoute: LayoutNotesRoute,
+  LayoutOidcRoute: LayoutOidcRoute,
   LayoutPluginsRoute: LayoutPluginsRoute,
   LayoutPrinterDashboardRoute: LayoutPrinterDashboardRoute,
   LayoutPrintersRoute: LayoutPrintersRoute,

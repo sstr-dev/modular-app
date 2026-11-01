@@ -70,3 +70,41 @@ async def test_authenticate_user_with_bcrypt_upgrades_to_argon2(
     assert verified
     # Should not need another update since it's already argon2
     assert updated_hash is None
+
+
+async def test_password_reset_token_round_trip():
+    email = random_email()
+    assert (
+        auth_service.verify_password_reset_token(
+            auth_service.generate_password_reset_token(email)
+        )
+        == email
+    )
+
+
+@pytest.mark.parametrize(
+    "kind", ["expired", "wrong_key", "wrong_algorithm", "malformed"]
+)
+async def test_password_reset_rejects_invalid_tokens(kind):
+    from datetime import UTC, datetime, timedelta
+
+    from jose import jwt
+
+    from app.modules.auth.config import get_settings
+
+    key = get_settings().SECRET_KEY.get_secret_value()
+    claims = {
+        "sub": "user@example.com",
+        "exp": datetime.now(UTC) + timedelta(minutes=-1 if kind == "expired" else 1),
+    }
+    token = jwt.encode(
+        claims,
+        "wrong-key" if kind == "wrong_key" else key,
+        algorithm="HS384" if kind == "wrong_algorithm" else "HS256",
+    )
+    assert (
+        auth_service.verify_password_reset_token(
+            "not-a-token" if kind == "malformed" else token
+        )
+        is None
+    )

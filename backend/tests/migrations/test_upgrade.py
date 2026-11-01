@@ -119,3 +119,46 @@ def test_plugin_table_upgrade_and_downgrade(migrated_database):
         )
     migrate("upgrade", "head")
     assert "plugin" in inspect(engine).get_table_names()
+
+
+def test_oidc_schema_and_admin_permissions(migrated_database):
+    engine, migrate = migrated_database
+    migrate("upgrade", "b72e4c901a36")
+    assert "oidc_settings" not in inspect(engine).get_table_names()
+    migrate("upgrade", "head")
+    columns = {
+        column["name"] for column in inspect(engine).get_columns("oidc_settings")
+    }
+    assert {"auto_create_users", "groups_claim", "group_role_mapping"} <= columns
+    with engine.connect() as connection:
+        keys = set(
+            connection.execute(
+                text(
+                    "SELECT key FROM permissions WHERE category = 'oidc' AND is_system = true"
+                )
+            ).scalars()
+        )
+        assert keys == {"oidc:read", "oidc:write"}
+        grants = set(
+            connection.execute(
+                text(
+                    "SELECT r.key, p.key FROM role_permissions rp "
+                    "JOIN roles r ON r.id = rp.role_id "
+                    "JOIN permissions p ON p.id = rp.permission_id WHERE p.category = 'oidc'"
+                )
+            ).all()
+        )
+        assert grants == {("admin", "oidc:read"), ("admin", "oidc:write")}
+    migrate("downgrade", "b72e4c901a36")
+    assert "oidc_settings" not in inspect(engine).get_table_names()
+    assert "oidc_auth_states" not in inspect(engine).get_table_names()
+    with engine.connect() as connection:
+        assert (
+            connection.execute(
+                text(
+                    "SELECT COUNT(*) FROM permissions WHERE key IN ('oidc:read', 'oidc:write')"
+                )
+            ).scalar_one()
+            == 0
+        )
+    migrate("upgrade", "head")

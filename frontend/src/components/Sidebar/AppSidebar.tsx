@@ -73,6 +73,8 @@ export function AppSidebar() {
   }
   if (can("apps:read") && can("apps:manage"))
     adminItems.push({ icon: AppWindow, title: "Apps", path: "/apps" })
+  if (can("oidc:read"))
+    adminItems.push({ icon: KeyRound, title: "OIDC / SSO", path: "/oidc" })
   if (can("audit:read"))
     adminItems.push({ icon: ScrollText, title: "Logs", path: "/logs" })
   if (can("api_keys:manage"))

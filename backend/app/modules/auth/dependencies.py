@@ -2,10 +2,9 @@ import logging
 import uuid
 from typing import Annotated
 
-import jwt
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import APIKeyHeader, OAuth2PasswordBearer
-from jwt.exceptions import InvalidTokenError
+from jose import JWTError, jwt
 from pydantic import ValidationError
 
 from app.core import security
@@ -72,7 +71,7 @@ async def get_current_user(
             )
             token_data = TokenPayload(**payload)
             user_id = uuid.UUID(token_data.sub or "")
-        except InvalidTokenError, ValidationError, ValueError, TypeError:
+        except JWTError, ValidationError, ValueError, TypeError:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Could not validate credentials",

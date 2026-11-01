@@ -27,6 +27,11 @@ class Socket {
     this.message({ jsonrpc: "2.0", id, result })
   }
   close(code = 1000) {
+    if (code !== 1000 && (code < 3000 || code > 4999))
+      throw new DOMException("Invalid close code", "InvalidAccessError")
+    this.disconnect(code)
+  }
+  disconnect(code: number) {
     if (this.readyState === 3) return
     this.readyState = 3
     this.onclose?.({ code })
@@ -100,7 +105,7 @@ test("reconnect restores subscriptions but never replays commands", async () => 
   expect(values.length).toBe(1)
   const command = rpc.call("printers.start").catch((error) => error)
   await flush()
-  socket.close(1006)
+  socket.disconnect(1006)
   expect((await command).message).toContain("outcome is unknown")
   const deadline = Date.now() + 3000
   while (Socket.instances.length < 2 && Date.now() < deadline)
@@ -125,4 +130,25 @@ test("reconnect restores subscriptions but never replays commands", async () => 
   expect(replacement.sent.at(-1)!.method).toBe("subscriptions.unsubscribe")
   replacement.answer(replacement.sent.at(-1)!.id, { removed: true })
   await flush()
+})
+
+
+test.each([-32001, -32003])("subscription failure closes with a browser-valid code (%s)", async (code) => {
+  const rpc = client()
+  const states: boolean[] = []
+  rpc.subscribe("printers.subscribe", {}, () => {}, (ready) => states.push(ready))
+  const socket = Socket.instances[0]
+  await login(socket)
+  socket.message({
+    jsonrpc: "2.0",
+    id: socket.sent.at(-1)!.id,
+    error: { code, message: "Subscription rejected" },
+  })
+  await flush()
+  expect(socket.readyState).toBe(3)
+  expect(states.at(-1)).toBe(false)
+  if (code === -32001) {
+    await new Promise((resolve) => setTimeout(resolve, 1600))
+    expect(Socket.instances.length).toBe(1)
+  }
 })
