@@ -40,6 +40,7 @@ class AgentTransport:
             async with asyncio.TaskGroup() as group:
                 group.create_task(self.sender())
                 group.create_task(self.processor.heartbeat())
+                group.create_task(self.processor.refresh_session())
                 group.create_task(self.processor.results())
                 await self.processor.enqueue(
                     "hello",

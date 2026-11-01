@@ -281,3 +281,66 @@ async def test_decode_rejects_overflowing_json_numbers():
     raw = raw.replace('"payload": {}', '"payload": {"value": 1e999}')
     with pytest.raises(ValueError, match="Non-finite"):
         decode_backend_message(raw, 65536)
+
+
+async def test_session_refresh_requires_matching_confirmation():
+    processor, commands, _ = setup()
+    task = asyncio.create_task(processor.refresh_session(interval=0, timeout=1))
+    try:
+        request = await asyncio.wait_for(processor.outgoing.get(), 1)
+        assert request["type"] == "session.refresh"
+        async with asyncio.TaskGroup() as tasks:
+            await processor.process(
+                decode_backend_message(
+                    json.dumps(
+                        message("ack", reply_to=str(uuid.uuid4()), accepted=True)
+                    ),
+                    65536,
+                ),
+                tasks,
+            )
+            assert not processor.refresh_confirmed.is_set()
+            await processor.process(
+                decode_backend_message(
+                    json.dumps(message("ack", reply_to=request["id"], accepted=True)),
+                    65536,
+                ),
+                tasks,
+            )
+            assert processor.refresh_confirmed.is_set()
+        next_request = await asyncio.wait_for(processor.outgoing.get(), 1)
+        assert next_request["id"] != request["id"]
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+        await commands.close()
+
+
+async def test_session_refresh_missing_confirmation_times_out():
+    processor, commands, _ = setup()
+    try:
+        with pytest.raises(TimeoutError):
+            await processor.refresh_session(interval=0, timeout=0.01)
+        assert processor.refresh_id is None
+    finally:
+        await commands.close()
+
+
+async def test_session_refresh_rejection_fails_connection():
+    processor, commands, _ = setup()
+    processor.refresh_id = uuid.uuid4()
+    try:
+        with pytest.raises(ValueError, match="Session refresh rejected"):
+            await processor.process(
+                decode_backend_message(
+                    json.dumps(
+                        message(
+                            "ack", reply_to=str(processor.refresh_id), accepted=False
+                        )
+                    ),
+                    65536,
+                ),
+                None,
+            )
+    finally:
+        await commands.close()

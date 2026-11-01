@@ -2,7 +2,7 @@ import asyncio
 import json
 import uuid
 from contextlib import asynccontextmanager
-from datetime import timedelta
+from datetime import UTC, timedelta
 
 import pytest
 from sqlalchemy import update
@@ -298,3 +298,53 @@ async def test_real_websocket_heartbeats_survive_sixty_seconds(
         server.should_exit = True
         await asyncio.wait_for(task, 10)
         listener.close()
+
+
+async def test_session_refresh_preserves_token_and_connection(identity, db):
+    agent_id, _, _, token = identity
+    async with connection(token) as (incoming, outgoing):
+        assert (await receive(outgoing))["type"] == "websocket.accept"
+        await receive(outgoing)
+        agent = await db.get(Agent, uuid.UUID(agent_id))
+        session_id, access_hash = agent.session_id, agent.access_hash
+        await db.exec(
+            update(Agent)
+            .where(Agent.id == uuid.UUID(agent_id))
+            .values(access_expires_at=get_datetime_utc() + timedelta(seconds=60))
+        )
+        await db.commit()
+        before = get_datetime_utc()
+        await send(incoming, "session.refresh")
+        assert json.loads((await receive(outgoing))["text"])["accepted"]
+        await db.refresh(agent)
+        assert agent.access_expires_at.replace(tzinfo=UTC) >= before + timedelta(
+            minutes=14
+        )
+        assert agent.session_id == session_id
+        assert agent.access_hash == access_hash
+        await send(incoming, "heartbeat")
+        assert json.loads((await receive(outgoing))["text"])["accepted"]
+
+
+@pytest.mark.parametrize("invalid", ["expired", "disabled", "superseded"])
+async def test_session_refresh_cannot_revive_invalid_session(identity, db, invalid):
+    agent_id, _, _, token = identity
+    async with connection(token) as (incoming, outgoing):
+        assert (await receive(outgoing))["type"] == "websocket.accept"
+        await receive(outgoing)
+        changes = {
+            "expired": {"access_expires_at": get_datetime_utc() - timedelta(seconds=1)},
+            "disabled": {"enabled": False},
+            "superseded": {"session_id": uuid.uuid4()},
+        }[invalid]
+        await db.exec(
+            update(Agent).where(Agent.id == uuid.UUID(agent_id)).values(**changes)
+        )
+        await db.commit()
+        await send(incoming, "session.refresh")
+        response = await receive(outgoing)
+        if response["type"] == "websocket.send":
+            assert not json.loads(response["text"])["accepted"]
+            response = await receive(outgoing)
+        assert response["type"] == "websocket.close"
+        assert response["code"] == 1008

@@ -98,6 +98,7 @@ class AgentConfiguration(StrictModel):
 MessageType = Literal[
     "hello",
     "heartbeat",
+    "session.refresh",
     "config.applied",
     "config.rejected",
     "telemetry",

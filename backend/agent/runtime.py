@@ -149,14 +149,13 @@ class AgentRuntime:
                         proxy=None,
                     ) as socket:
                         logger.info("Agent connected")
-                        async with asyncio.timeout(840):
-                            await AgentTransport(
-                                socket,
-                                self.modules,
-                                self.commands,
-                                self.config_cache,
-                                self.settings,
-                            ).run()
+                        await AgentTransport(
+                            socket,
+                            self.modules,
+                            self.commands,
+                            self.config_cache,
+                            self.settings,
+                        ).run()
                 except (
                     httpx.HTTPError,
                     WebSocketException,

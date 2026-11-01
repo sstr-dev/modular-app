@@ -1,5 +1,16 @@
 import { useQuery } from "@tanstack/react-query"
-import { LoaderCircle, RefreshCw } from "lucide-react"
+import {
+  Activity,
+  FileText,
+  History,
+  Info,
+  LoaderCircle,
+  RefreshCw,
+  Spool,
+  Thermometer,
+  Wifi,
+  WifiOff,
+} from "lucide-react"
 import { useState } from "react"
 import { QueryState } from "@/components/Common/QueryState"
 import { Badge } from "@/components/ui/badge"
@@ -81,9 +92,11 @@ export function Status({
   unavailable: boolean
 }) {
   const live = !unavailable && printer.connection === "online"
+  const ConnectionIcon = live ? Wifi : WifiOff
   return (
     <div className="flex flex-wrap gap-2">
       <Badge variant={live ? "secondary" : "outline"}>
+        <ConnectionIcon aria-hidden="true" className="size-3" />
         {unavailable
           ? "Live data unavailable"
           : connections[printer.connection]}
@@ -117,9 +130,16 @@ export function Readings({ printer }: { printer: Printer }) {
   return (
     <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted-foreground">
       {printer.temperatures.map((t) => (
-        <span key={t.name} title={t.name}>
-          {temperatureName(t.name)}: {t.current?.toFixed(1) ?? "—"} /{" "}
-          {t.target?.toFixed(0) ?? "—"} °C
+        <span
+          key={t.name}
+          title={t.name}
+          className="inline-flex items-center gap-1"
+        >
+          <Thermometer aria-hidden="true" className="size-3.5 shrink-0" />
+          <span>
+            {temperatureName(t.name)}: {t.current?.toFixed(1) ?? "—"}
+            {t.target != null && ` / ${t.target.toFixed(0)}`} °C
+          </span>
         </span>
       ))}
       {!printer.temperatures.length && <span>No temperature data</span>}
@@ -173,10 +193,18 @@ export function PrinterDetails({
         className="h-auto w-full justify-start gap-2 overflow-x-auto rounded-none border-b bg-transparent p-0 pb-2 [&>button]:flex-none"
         aria-label="Printer details"
       >
-        <TabsTrigger value="status">Status</TabsTrigger>
-        <TabsTrigger value="material">Material</TabsTrigger>
-        <TabsTrigger value="history">Job history</TabsTrigger>
-        <TabsTrigger value="info">Printer info</TabsTrigger>
+        <TabsTrigger value="status">
+          <Activity aria-hidden="true" className="size-4" /> Status
+        </TabsTrigger>
+        <TabsTrigger value="material">
+          <Spool aria-hidden="true" className="size-4" /> Material
+        </TabsTrigger>
+        <TabsTrigger value="history">
+          <History aria-hidden="true" className="size-4" /> Job history
+        </TabsTrigger>
+        <TabsTrigger value="info">
+          <Info aria-hidden="true" className="size-4" /> Printer info
+        </TabsTrigger>
       </TabsList>
       <TabsContent value="status">
         <div className="grid items-start gap-4 lg:grid-cols-3">
@@ -184,7 +212,13 @@ export function PrinterDetails({
             className="min-w-0 rounded-lg border bg-card lg:col-span-2"
             aria-label="Current print"
           >
-            <h3 className="border-b px-5 py-4 font-semibold">Current print</h3>
+            <h3 className="flex items-center gap-2 border-b px-5 py-4 font-semibold">
+              <FileText
+                aria-hidden="true"
+                className="size-4 text-muted-foreground"
+              />
+              Current print
+            </h3>
             <div className="space-y-6 p-5">
               {printer.message && (
                 <p
@@ -257,7 +291,13 @@ export function PrinterDetails({
             className="min-w-0 rounded-lg border bg-card"
             aria-label="Temperatures"
           >
-            <h3 className="border-b px-5 py-4 font-semibold">Temperatures</h3>
+            <h3 className="flex items-center gap-2 border-b px-5 py-4 font-semibold">
+              <Thermometer
+                aria-hidden="true"
+                className="size-4 text-muted-foreground"
+              />
+              Temperatures
+            </h3>
             <div className="grid gap-3 p-5 sm:grid-cols-2">
               {printer.temperatures.map((temperature) => (
                 <div
@@ -276,9 +316,11 @@ export function PrinterDetails({
                       °C
                     </span>
                   </p>
-                  <p className="text-xs text-muted-foreground">
-                    Target: {temperature.target?.toFixed(0) ?? "—"} °C
-                  </p>
+                  {temperature.target != null && (
+                    <p className="text-xs text-muted-foreground">
+                      Target: {temperature.target?.toFixed(0) ?? "—"} °C
+                    </p>
+                  )}
                   {temperature.current != null &&
                     temperature.target != null &&
                     temperature.target > 0 && (

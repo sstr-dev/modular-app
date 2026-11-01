@@ -35,6 +35,8 @@ class MessageProcessor:
         self.config_cache, self.settings = config_cache, settings
         self.outgoing: asyncio.Queue[dict] = asyncio.Queue(maxsize=128)
         self.pending_results: dict[uuid.UUID, str] = {}
+        self.refresh_id: uuid.UUID | None = None
+        self.refresh_confirmed = asyncio.Event()
         self.ready = False
         self.config_task: asyncio.Task | None = None
 
@@ -61,6 +63,19 @@ class MessageProcessor:
                 raise ValueError("Module lifecycle failed")
             await self.enqueue("heartbeat")
             await asyncio.sleep(self.modules.configuration.heartbeat_seconds)
+
+    async def refresh_session(self, interval: float = 720, timeout: float = 30) -> None:
+        while True:
+            await asyncio.sleep(interval)
+            message = self.message("session.refresh")
+            self.refresh_id = uuid.UUID(message["id"])
+            self.refresh_confirmed.clear()
+            try:
+                async with asyncio.timeout(timeout):
+                    await self.outgoing.put(message)
+                    await self.refresh_confirmed.wait()
+            finally:
+                self.refresh_id = None
 
     async def results(self) -> None:
         while True:
@@ -100,6 +115,10 @@ class MessageProcessor:
 
     async def process(self, message: BackendMessage, tasks: asyncio.TaskGroup) -> None:
         if isinstance(message, Acknowledgement):
+            if message.reply_to == self.refresh_id:
+                if not message.accepted:
+                    raise ValueError("Session refresh rejected")
+                self.refresh_confirmed.set()
             command_id = self.pending_results.pop(message.reply_to, None)
             if command_id and (cached := self.commands.results.get(command_id)):
                 cached["pending"] = False

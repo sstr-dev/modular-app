@@ -2,6 +2,7 @@ import asyncio
 import time
 import uuid
 from contextlib import suppress
+from datetime import timedelta
 from typing import Annotated, Any
 
 from fastapi import (
@@ -306,6 +307,8 @@ async def connection(socket: WebSocket, store: AgentStore) -> None:
                 *service.access_filter(agent_id, secret),
                 col(Agent.session_id) == session_id,
             ]
+            if message.type == "session.refresh":
+                values["access_expires_at"] = get_datetime_utc() + timedelta(minutes=15)
             if message.type == "hello":
                 values["capabilities"] = message.capabilities
             if message.type.startswith("config."):
