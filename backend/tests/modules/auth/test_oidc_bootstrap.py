@@ -12,7 +12,7 @@ from app.modules.auth.models import OIDCSettings
 @pytest.mark.anyio
 async def test_oidc_env_seed_preserves_saved_settings(db, monkeypatch):
     keys = EncryptionSettings(
-        _env_file=None, OIDC_ENC_KEY=Fernet.generate_key().decode()
+        _env_file=None, DB_ENC_KEY=None, OIDC_ENC_KEY=Fernet.generate_key().decode()
     )
     monkeypatch.setattr(encryption, "get_encryption_settings", lambda: keys)
     for key, value in {

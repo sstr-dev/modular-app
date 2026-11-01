@@ -20,7 +20,9 @@ def session():
 
 def test_settings_encrypt_and_persist_secret(session, monkeypatch):
     keys = EncryptionSettings(
-        _env_file=None, OIDC_ENC_KEY=Fernet.generate_key().decode("ascii")
+        _env_file=None,
+        DB_ENC_KEY=None,
+        OIDC_ENC_KEY=Fernet.generate_key().decode("ascii"),
     )
     monkeypatch.setattr(encryption, "get_encryption_settings", lambda: keys)
     settings = OIDCSettings()

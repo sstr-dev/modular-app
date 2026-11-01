@@ -226,7 +226,7 @@ async def test_dashboard_permissions(
     details = (
         await db.exec(select(Permission).where(Permission.key == "printers:details"))
     ).one()
-    await db.execute(
+    await db.exec(
         delete(UserPermission).where(UserPermission.permission_id == details.id)
     )
     await db.commit()
@@ -234,7 +234,7 @@ async def test_dashboard_permissions(
     assert response.status_code == 200
     assert response.json()["data"][0]["detected_version"] is None
     assert "device-name" not in response.text
-    await db.execute(delete(UserPermission))
+    await db.exec(delete(UserPermission))
     await db.commit()
     assert (await client.get(url, headers=normal_user_token_headers)).status_code == 403
     assert (await client.get(url, headers=superuser_token_headers)).status_code == 200

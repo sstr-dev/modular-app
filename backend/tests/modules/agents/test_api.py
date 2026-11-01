@@ -233,7 +233,10 @@ async def test_expiry_and_rotation(client, identity, superuser_token_headers, db
         ({"type": "websocket.receive", "text": "x" * 65537}, 1009),
     ],
 )
-async def test_invalid_frames_close_cleanly(identity, frame, code):
+async def test_invalid_frames_close_cleanly(identity, frame, code, monkeypatch):
+    from app.modules.agents.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "AGENT_MAX_MESSAGE_BYTES", 65536)
     *_, token = identity
     async with connection(token) as (incoming, outgoing):
         await receive(outgoing)

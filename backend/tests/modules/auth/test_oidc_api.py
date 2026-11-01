@@ -17,7 +17,7 @@ async def test_secret_lifecycle_and_group_mapping(
     client, db, superuser_token_headers, monkeypatch
 ):
     keys = EncryptionSettings(
-        _env_file=None, OIDC_ENC_KEY=Fernet.generate_key().decode()
+        _env_file=None, DB_ENC_KEY=None, OIDC_ENC_KEY=Fernet.generate_key().decode()
     )
     monkeypatch.setattr(encryption, "get_encryption_settings", lambda: keys)
     db.add(Role(key="oidc-reader", name="Reader"))
@@ -99,7 +99,7 @@ async def test_missing_encryption_key_does_not_persist(
     monkeypatch.setattr(
         encryption,
         "get_encryption_settings",
-        lambda: EncryptionSettings(_env_file=None, OIDC_ENC_KEY=None),
+        lambda: EncryptionSettings(_env_file=None, DB_ENC_KEY=None, OIDC_ENC_KEY=None),
     )
     response = await client.put(
         URL, headers=superuser_token_headers, json={"client_secret": "secret"}

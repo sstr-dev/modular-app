@@ -369,7 +369,7 @@ async def test_rpc_printer_permission_revocation(normal_user_token_headers, db):
                 select(Permission).where(Permission.key == "printers:details")
             )
         ).one()
-        await db.execute(
+        await db.exec(
             delete(UserPermission).where(UserPermission.permission_id == details.id)
         )
         await db.commit()
@@ -377,7 +377,7 @@ async def test_rpc_printer_permission_revocation(normal_user_token_headers, db):
             await store.notify_dashboard()
         update = json.loads((await receive(outgoing))["text"])
         assert update["params"]["data"][0]["detected_version"] is None
-        await db.execute(delete(UserPermission))
+        await db.exec(delete(UserPermission))
         await db.commit()
         async with stores.communication_store() as store:
             await store.notify_dashboard()
@@ -387,3 +387,52 @@ async def test_rpc_printer_permission_revocation(normal_user_token_headers, db):
             await send(incoming, method, identity=index)
             response = json.loads((await receive(outgoing))["text"])
             assert response["error"]["code"] == -32003
+
+
+async def test_detail_filter_accepts_json_uuid():
+    from app.modules.printers.live import Filters
+
+    printer_id = uuid.uuid4()
+    assert (
+        Filters.model_validate({"printer_id": str(printer_id)}).printer_id == printer_id
+    )
+
+
+@pytest.mark.parametrize(
+    "params",
+    [{"printer_id": "invalid"}, {"printer_id": 1}, {"skip": "0"}, {"limit": True}],
+)
+async def test_detail_filter_retains_strict_validation(params):
+    from pydantic import ValidationError
+
+    from app.modules.printers.live import Filters
+
+    with pytest.raises(ValidationError):
+        Filters.model_validate(params)
+
+
+@pytest.mark.usefixtures("client", "isolated_store")
+async def test_detail_subscription_accepts_browser_printer_id(
+    normal_user_token_headers, db
+):
+    printer = Printer(
+        name="Detail", provider="moonraker", provider_parms={"url": "http://private"}
+    )
+    db.add(printer)
+    await db.commit()
+    async with connection() as (incoming, outgoing):
+        assert (await receive(outgoing))["type"] == "websocket.accept"
+        await send(
+            incoming,
+            "auth.login",
+            {"token": normal_user_token_headers["Authorization"].split(" ", 1)[1]},
+        )
+        assert "result" in json.loads((await receive(outgoing))["text"])
+        await send(
+            incoming, "printers.subscribe", {"printer_id": str(printer.id)}, identity=2
+        )
+        assert json.loads((await receive(outgoing))["text"])["result"]["subscription"]
+        snapshot = json.loads((await receive(outgoing))["text"])["params"]
+        assert [row["id"] for row in snapshot["data"]] == [str(printer.id)]
+        await send(incoming, "system.ping", identity=3)
+        assert json.loads((await receive(outgoing))["text"])["result"] == {"pong": True}

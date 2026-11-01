@@ -15,7 +15,7 @@ from app.modules.rbac.service import get_user_permission_keys
 
 
 class Filters(Params):
-    printer_id: uuid.UUID | None = None
+    printer_id: uuid.UUID | None = Field(default=None, strict=False)
     skip: int = Field(default=0, ge=0)
     limit: int = Field(default=24, ge=1, le=100)
     group: str | None = Field(default=None, max_length=128)

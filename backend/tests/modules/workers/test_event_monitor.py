@@ -11,6 +11,12 @@ from app.workers.event_monitor import STATES, EventAdapter, EventMonitor
 
 @pytest.fixture
 def adapter(monkeypatch):
+    for name in (
+        "CELERY_BROKER_URL",
+        "CELERY_BROKER_READ_URL",
+        "CELERY_BROKER_WRITE_URL",
+    ):
+        monkeypatch.delenv(name, raising=False)
     application = Celery("event-test", broker="memory://", set_as_current=False)
 
     @application.task(name="example.task")
@@ -25,7 +31,10 @@ def adapter(monkeypatch):
     monkeypatch.setattr(store, "read_workers", Mock(return_value=[]))
     monkeypatch.setattr(store, "task_change", Mock())
     monkeypatch.setattr(store, "publish_worker", Mock())
-    return EventAdapter(application)
+    try:
+        yield EventAdapter(application)
+    finally:
+        application.close()
 
 
 def event(kind="task-started", **overrides):
