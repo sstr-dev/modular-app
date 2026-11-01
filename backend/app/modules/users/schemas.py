@@ -73,6 +73,7 @@ class UpdatePassword(Schema):
 
 class UserPublic(UserBase):
     id: uuid.UUID
+    last_login_at: datetime | None = None
     created_at: datetime | None = None
 
     @field_validator("email", mode="wrap")

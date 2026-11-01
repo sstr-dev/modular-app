@@ -280,7 +280,15 @@ async def test_update_password_me(
     verified, _ = await verify_password_async(new_password, user_db.hashed_password)
     assert verified
 
-    # Revert to the old password to keep consistency in test
+    # Password changes revoke sessions; authenticate before reverting it.
+    login = await client.post(
+        f"{get_app_settings().API_V1_STR}/login/access-token",
+        data={"username": TEST_SUPERUSER_EMAIL, "password": new_password},
+    )
+    assert login.status_code == 200
+    superuser_token_headers = {
+        "Authorization": f"Bearer {login.json()['access_token']}"
+    }
     old_data = {
         "current_password": new_password,
         "new_password": TEST_PASSWORD,

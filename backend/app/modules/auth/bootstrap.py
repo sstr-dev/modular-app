@@ -13,6 +13,11 @@ async def initialize_oidc(
     if not settings.model_fields_set or await session.get(OIDCSettings, 1) is not None:
         return
     provider = OIDCSettings(
+        id=1,
+        slug=settings.OIDC_SLUG,
+        discovery_url=str(settings.OIDC_DISCOVERY_URL)
+        if settings.OIDC_DISCOVERY_URL
+        else None,
         enabled=settings.OIDC_ENABLED,
         issuer_url=str(settings.OIDC_ISSUER_URL) if settings.OIDC_ISSUER_URL else None,
         client_id=settings.OIDC_CLIENT_ID,

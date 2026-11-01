@@ -24,7 +24,14 @@ def get_settings() -> AuthSettings:
 
 
 class OIDCBootstrapSettings(ModuleSettings):
+    OIDC_SLUG: str = Field(
+        default="default",
+        min_length=1,
+        max_length=100,
+        pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$",
+    )
     OIDC_ENABLED: bool = False
+    OIDC_DISCOVERY_URL: HttpUrl | None = Field(default=None, max_length=500)
     OIDC_ISSUER_URL: HttpUrl | None = None
     OIDC_CLIENT_ID: str | None = Field(default=None, min_length=1, max_length=255)
     OIDC_CLIENT_SECRET: SecretStr | None = None

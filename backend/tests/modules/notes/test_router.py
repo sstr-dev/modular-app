@@ -1,8 +1,6 @@
-from datetime import timedelta
-
 import pytest
 
-from app.modules.auth.service import create_access_token
+from app.modules.auth.service import create_user_session
 from app.modules.rbac.models import Permission, UserPermission
 from app.modules.users.models import User
 
@@ -21,9 +19,7 @@ async def writer_headers(db):
         await db.flush()
         db.add(UserPermission(user_id=user.id, permission_id=permission.id))
     await db.commit()
-    return {
-        "Authorization": f"Bearer {create_access_token(user.id, timedelta(minutes=5))}"
-    }
+    return {"Authorization": f"Bearer {await create_user_session(db, user)}"}
 
 
 async def test_private_notes_hidden_even_from_superuser(

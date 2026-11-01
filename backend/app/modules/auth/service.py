@@ -1,8 +1,11 @@
+import hashlib
+import uuid
 from asyncio import to_thread as run_in_threadpool
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from jose import JWTError, jwt
+from sqlmodel import col, select, update
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core import domain_events, security
@@ -11,7 +14,8 @@ from app.core.security import verify_password_async
 from app.modules.audit import service as audit_service
 from app.modules.auth.config import get_settings
 from app.modules.auth.exceptions import DomainError
-from app.modules.auth.schemas import NewPassword
+from app.modules.auth.models import OAuthIdentity, UserSession
+from app.modules.auth.schemas import NewPassword, UserSessionPublic
 from app.modules.notifications import schemas as notifications_schemas
 from app.modules.notifications import service as notifications_service
 from app.modules.users import models as users_models
@@ -25,7 +29,7 @@ async def authenticate(
     *, session: AsyncSession, email: str, password: str
 ) -> users_models.User | None:
     db_user = await users_service.get_user_by_email(session=session, email=email)
-    if not db_user or not db_user.password_login_enabled:
+    if not db_user or not db_user.password_login_enabled or not db_user.hashed_password:
         await verify_password_async(password, DUMMY_HASH)
         return None
     verified, updated_password_hash = await verify_password_async(
@@ -67,7 +71,12 @@ def verify_password_reset_token(token: str) -> str | None:
 
 
 async def handle_login_access_token(
-    *, client_ip: str, session: AsyncSession, email: str, password: str
+    *,
+    client_ip: str,
+    session: AsyncSession,
+    email: str,
+    password: str,
+    user_agent: str = "",
 ) -> dict[str, Any]:
     """
     OAuth2 compatible token login, get an access token for future requests
@@ -96,8 +105,9 @@ async def handle_login_access_token(
     await audit_service.write_audit_log(
         session, username=email, action="login_success", client_ip=client_ip
     )
-    access_token_expires = timedelta(minutes=get_settings().ACCESS_TOKEN_EXPIRE_MINUTES)
-    token = create_access_token(user.id, expires_delta=access_token_expires)
+    token = await create_user_session(
+        session, user, client_ip=client_ip, user_agent=user_agent
+    )
     await domain_events.publish(
         session, "auth.login_succeeded", domain_events.UserLoggedIn(user_id=user.id)
     )
@@ -118,7 +128,7 @@ async def handle_recover_password(
     Password Recovery
     """
     user = await users_service.get_user_by_email(session=session, email=email)
-    if user:
+    if user and user.password_login_enabled and user.hashed_password:
         password_reset_token = generate_password_reset_token(email=email)
         email_data = await run_in_threadpool(
             notifications_service.generate_reset_password_email,
@@ -146,7 +156,7 @@ async def handle_reset_password(
     if not email:
         raise DomainError(status_code=400, detail="Invalid token")
     user = await users_service.get_user_by_email(session=session, email=email)
-    if not user:
+    if not user or not user.password_login_enabled or not user.hashed_password:
         raise DomainError(status_code=400, detail="Invalid token")
     elif not user.is_active:
         raise DomainError(status_code=400, detail="Inactive user")
@@ -180,10 +190,107 @@ async def handle_recover_password_html_content(
     return email_data
 
 
-def create_access_token(subject: object, expires_delta: timedelta) -> str:
+def create_access_token(
+    subject: object, expires_delta: timedelta, *, session_id: uuid.UUID
+) -> str:
     expires = datetime.now(UTC) + expires_delta
     return jwt.encode(
-        {"exp": expires, "sub": str(subject)},
+        {
+            "exp": expires,
+            "sub": str(subject),
+            "sid": str(session_id),
+            "purpose": "access",
+        },
         get_settings().SECRET_KEY.get_secret_value(),
         algorithm=security.ALGORITHM,
     )
+
+
+async def create_user_session(
+    session: AsyncSession,
+    user: users_models.User,
+    *,
+    client_ip: str = "",
+    user_agent: str = "",
+    identity: OAuthIdentity | None = None,
+) -> str:
+    """Issue a session only after the caller has verified the login credentials."""
+    if not user.is_active or (identity is not None and identity.user_id != user.id):
+        raise DomainError(status_code=400, detail="Invalid login identity")
+    now = datetime.now(UTC)
+    lifetime = timedelta(minutes=get_settings().ACCESS_TOKEN_EXPIRE_MINUTES)
+    session_id = uuid.uuid4()
+    token = create_access_token(user.id, lifetime, session_id=session_id)
+    session.add(
+        UserSession(
+            id=session_id,
+            user_id=user.id,
+            oauth_identity_id=identity.id if identity is not None else None,
+            token_hash=hashlib.sha256(token.encode()).hexdigest(),
+            created_at=now,
+            last_used_at=now,
+            expires_at=now + lifetime,
+            ip_address=client_ip[:50] or None,
+            user_agent=user_agent[:500] or None,
+        )
+    )
+    user.last_login_at = now
+    session.add(user)
+    if identity is not None:
+        identity.last_used_at = now
+        session.add(identity)
+    await commit(session)
+    return token
+
+
+async def list_user_sessions(
+    session: AsyncSession, user: users_models.User, token: str | None
+):
+    rows = (
+        await session.exec(
+            select(UserSession)
+            .where(
+                UserSession.user_id == user.id,
+                col(UserSession.revoked_at).is_(None),
+                UserSession.expires_at > datetime.now(UTC),
+            )
+            .order_by(col(UserSession.created_at).desc())
+        )
+    ).all()
+    current_hash = hashlib.sha256(token.encode()).hexdigest() if token else None
+    return [
+        UserSessionPublic.model_validate(row).model_copy(
+            update={"current": row.token_hash == current_hash}
+        )
+        for row in rows
+    ]
+
+
+async def revoke_user_session(
+    session: AsyncSession, user: users_models.User, session_id: uuid.UUID
+):
+    result = await session.exec(
+        update(UserSession)
+        .where(
+            UserSession.id == session_id,
+            UserSession.user_id == user.id,
+        )
+        .values(revoked_at=datetime.now(UTC))
+    )
+    if result.rowcount != 1:
+        raise DomainError(status_code=404, detail="Session not found")
+    await commit(session)
+
+
+async def logout(session: AsyncSession, user: users_models.User, token: str):
+    row = (
+        await session.exec(
+            select(UserSession).where(
+                UserSession.user_id == user.id,
+                UserSession.token_hash == hashlib.sha256(token.encode()).hexdigest(),
+            )
+        )
+    ).first()
+    if row is None:
+        raise DomainError(status_code=404, detail="Session not found")
+    await revoke_user_session(session, user, row.id)

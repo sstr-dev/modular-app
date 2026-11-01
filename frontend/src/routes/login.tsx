@@ -1,14 +1,18 @@
 import { zodResolver } from "@hookform/resolvers/zod"
+import { useQuery } from "@tanstack/react-query"
 import {
   createFileRoute,
   Link as RouterLink,
   redirect,
 } from "@tanstack/react-router"
+import { KeyRound } from "lucide-react"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
-
 import type { Body_login_login_access_token as AccessToken } from "@/client"
+import { client } from "@/client/client.gen"
 import { AuthLayout } from "@/components/Common/AuthLayout"
+import { QueryState } from "@/components/Common/QueryState"
+import { Button } from "@/components/ui/button"
 import {
   Form,
   FormControl,
@@ -49,6 +53,80 @@ export const Route = createFileRoute("/login")({
     ],
   }),
 })
+
+type PublicOIDCInfo = {
+  enabled: boolean
+  providers: {
+    id: number
+    button_text: string
+    icon_url: string | null
+    login_url: string | null
+  }[]
+}
+
+function OIDCLoginButtons() {
+  const query = useQuery({
+    queryKey: ["oidc-public-info"],
+    retry: false,
+    queryFn: async ({ signal }) =>
+      (
+        await client.request<{ 200: PublicOIDCInfo }, unknown, true>({
+          url: "/api/v1/oidc/public-info",
+          method: "GET",
+          signal,
+          timeout: 10000,
+          throwOnError: true,
+        })
+      ).data,
+  })
+  return (
+    <div className="mt-6 grid gap-3">
+      <QueryState
+        pending={query.isPending}
+        error={query.isError}
+        loadingMessage="Loading SSO providers…"
+        errorMessage="Unable to load SSO providers."
+        onRetry={() => void query.refetch()}
+      />
+      {query.data?.enabled &&
+        query.data.providers.map((provider) => (
+          <Button
+            key={provider.id}
+            type="button"
+            variant="outline"
+            disabled={!provider.login_url}
+            onClick={() => {
+              if (!provider.login_url) return
+              const url = new URL(
+                provider.login_url,
+                client.getConfig().baseURL || window.location.origin,
+              )
+              if (url.protocol === "https:" || url.protocol === "http:")
+                window.location.assign(url.href)
+            }}
+          >
+            {provider.icon_url ? (
+              <img
+                src={provider.icon_url}
+                alt=""
+                className="size-4 object-contain"
+                referrerPolicy="no-referrer"
+              />
+            ) : (
+              <KeyRound className="size-4" aria-hidden="true" />
+            )}
+            {provider.button_text}
+          </Button>
+        ))}
+      {query.data?.enabled &&
+        query.data.providers.some((provider) => !provider.login_url) && (
+          <p className="text-center text-sm text-muted-foreground">
+            SSO login is not available yet.
+          </p>
+        )}
+    </div>
+  )
+}
 
 function Login() {
   const { loginMutation } = useAuth()
@@ -137,6 +215,7 @@ function Login() {
           </div>
         </form>
       </Form>
+      <OIDCLoginButtons />
     </AuthLayout>
   )
 }

@@ -10,6 +10,7 @@ import { DataTable } from "@/components/Common/DataTable"
 import ChangePassword from "@/components/UserSettings/ChangePassword"
 import DeleteAccount from "@/components/UserSettings/DeleteAccount"
 import UserInformation from "@/components/UserSettings/UserInformation"
+import UserSessions from "@/components/UserSettings/UserSessions"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import useAuth from "@/hooks/useAuth"
@@ -17,6 +18,7 @@ import useAuth from "@/hooks/useAuth"
 const tabsConfig = [
   { value: "my-profile", title: "My profile", component: UserInformation },
   { value: "password", title: "Password", component: ChangePassword },
+  { value: "sessions", title: "Sessions", component: UserSessions },
 
   { value: "api-keys", title: "API keys", component: null },
   { value: "danger-zone", title: "Danger zone", component: DeleteAccount },

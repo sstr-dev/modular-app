@@ -44,10 +44,11 @@ def test_settings_encrypt_and_persist_secret(session, monkeypatch):
     assert stored.updated_at >= previous_update
 
 
-def test_settings_reject_second_row(session):
-    session.add(OIDCSettings(id=2))
-    with pytest.raises(IntegrityError):
-        session.commit()
+def test_settings_allow_multiple_providers(session):
+    first, second = OIDCSettings(), OIDCSettings()
+    session.add_all([first, second])
+    session.commit()
+    assert first.id != second.id
 
 
 def test_auth_state_is_unique_and_can_be_consumed(session):

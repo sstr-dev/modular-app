@@ -1,17 +1,21 @@
+import hashlib
 import logging
 import uuid
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import APIKeyHeader, OAuth2PasswordBearer
 from jose import JWTError, jwt
 from pydantic import ValidationError
+from sqlmodel import col, or_, select, update
 
 from app.core import security
 from app.core.config import get_app_settings
 from app.core.dependencies import SessionDep as SessionDep
 from app.modules.api_keys import service as api_keys_service
 from app.modules.auth.config import get_settings
+from app.modules.auth.models import UserSession
 from app.modules.auth.schemas import TokenPayload
 from app.modules.users import models as users_models
 
@@ -68,6 +72,7 @@ async def get_current_user(
                 token,
                 get_settings().SECRET_KEY.get_secret_value(),
                 algorithms=[security.ALGORITHM],
+                options={"require_exp": True, "require_sub": True},
             )
             token_data = TokenPayload(**payload)
             user_id = uuid.UUID(token_data.sub or "")
@@ -81,6 +86,33 @@ async def get_current_user(
             raise HTTPException(status_code=404, detail="User not found")
         if not user.is_active:
             raise HTTPException(status_code=400, detail="Inactive user")
+        now = datetime.now(UTC)
+        valid_session = (
+            await session.exec(
+                select(UserSession.id).where(
+                    UserSession.id == token_data.sid,
+                    UserSession.user_id == user.id,
+                    UserSession.token_hash
+                    == hashlib.sha256(token.encode()).hexdigest(),
+                    col(UserSession.revoked_at).is_(None),
+                    UserSession.expires_at > now,
+                )
+            )
+        ).first()
+        if valid_session is None:
+            raise HTTPException(status_code=403, detail="Session expired or revoked")
+        await session.exec(
+            update(UserSession)
+            .where(
+                UserSession.id == valid_session,
+                or_(
+                    col(UserSession.last_used_at).is_(None),
+                    UserSession.last_used_at < now - timedelta(seconds=60),
+                ),
+            )
+            .values(last_used_at=now)
+        )
+        await session.commit()
         return user
     raise HTTPException(status_code=401, detail="Not authenticated")
 

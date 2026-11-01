@@ -5,15 +5,20 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from app.core.exceptions import DomainError
 from app.core.schemas import ErrorResponse, Message
+from app.modules.audit import service as audit_service
+from app.modules.auth import service as auth_service
 from app.modules.auth.dependencies import (
     CurrentUser,
     SessionDep,
+    TokenDep,
     get_client_ip,
     get_current_active_superuser,
 )
+from app.modules.auth.schemas import UserSessionPublic
 from app.modules.rbac.dependencies import require_permission
 from app.modules.rbac.schemas import PermissionsPublic
 from app.modules.users import service
+from app.modules.users.models import User
 from app.modules.users.schemas import (
     UpdatePassword,
     UserCreate,
@@ -430,3 +435,43 @@ async def delete_user(
         )
     except DomainError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+
+
+@router.get("/{user_id}/sessions", response_model=list[UserSessionPublic])
+async def read_user_sessions(
+    user_id: uuid.UUID,
+    session: SessionDep,
+    token: TokenDep,
+    _admin: Annotated[User, Depends(get_current_active_superuser)],
+):
+    """List a user's active sessions. Requires an active superuser."""
+    user = await session.get(User, user_id)
+    if user is None:
+        raise HTTPException(404, "User not found")
+    return await auth_service.list_user_sessions(session, user, token)
+
+
+@router.delete("/{user_id}/sessions/{session_id}", response_model=Message)
+async def revoke_user_session(
+    user_id: uuid.UUID,
+    session_id: uuid.UUID,
+    request: Request,
+    session: SessionDep,
+    admin: Annotated[User, Depends(get_current_active_superuser)],
+):
+    """Revoke one session belonging to the selected user. Requires a superuser."""
+    user = await session.get(User, user_id)
+    if user is None:
+        raise HTTPException(404, "User not found")
+    try:
+        await auth_service.revoke_user_session(session, user, session_id)
+    except DomainError as exc:
+        raise HTTPException(exc.status_code, exc.detail) from exc
+    await audit_service.write_audit_log(
+        session,
+        username=admin.email,
+        action="user.session_revoked",
+        client_ip=get_client_ip(request),
+        message=f"User {user_id}, session {session_id}",
+    )
+    return {"message": "Session revoked"}

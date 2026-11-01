@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { EllipsisVertical, Shield } from "lucide-react"
+import { EllipsisVertical, Monitor, Shield } from "lucide-react"
 import { useId, useState } from "react"
 
 import {
@@ -11,6 +11,7 @@ import {
   type UserWithRolesPublic,
 } from "@/client"
 import { client } from "@/client/client.gen"
+import UserSessions from "@/components/UserSettings/UserSessions"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -42,6 +43,7 @@ export const UserActionsMenu = ({ user }: UserActionsMenuProps) => {
   const [open, setOpen] = useState(false)
   const { user: currentUser } = useAuth()
   const [rolesOpen, setRolesOpen] = useState(false)
+  const [sessionsOpen, setSessionsOpen] = useState(false)
   const [selectedIds, setSelectedIds] = useState<number[]>([])
   const [permissionsOpen, setPermissionsOpen] = useState(false)
   const [permissionDraft, setPermissionDraft] = useState<number[] | null>(null)
@@ -166,6 +168,17 @@ export const UserActionsMenu = ({ user }: UserActionsMenuProps) => {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          {currentUser?.is_superuser && (
+            <DropdownMenuItem
+              onSelect={() => {
+                setOpen(false)
+                setSessionsOpen(true)
+              }}
+            >
+              <Monitor />
+              Sessions
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem
             onSelect={() => {
               setSelectedIds(user.roles.map((role) => role.id))
@@ -194,6 +207,17 @@ export const UserActionsMenu = ({ user }: UserActionsMenuProps) => {
           )}
         </DropdownMenuContent>
       </DropdownMenu>
+      {currentUser?.is_superuser && (
+        <Dialog open={sessionsOpen} onOpenChange={setSessionsOpen}>
+          <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-4xl">
+            <DialogHeader>
+              <DialogTitle>User sessions</DialogTitle>
+              <DialogDescription>{user.email}</DialogDescription>
+            </DialogHeader>
+            {sessionsOpen && <UserSessions key={user.id} userId={user.id} />}
+          </DialogContent>
+        </Dialog>
+      )}
       <Dialog
         open={rolesOpen}
         onOpenChange={(value) => {

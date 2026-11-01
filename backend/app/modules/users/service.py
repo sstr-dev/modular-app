@@ -1,10 +1,11 @@
 import secrets
 import uuid
 from asyncio import to_thread as run_in_threadpool
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy.orm import selectinload
-from sqlmodel import col, delete, func, select
+from sqlmodel import col, delete, func, select, update
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core import domain_events
@@ -15,6 +16,7 @@ from app.core.security import (
     verify_password_async,
 )
 from app.modules.audit import service as audit_service
+from app.modules.auth.models import UserSession
 from app.modules.items import models as items_models
 from app.modules.notifications import config as notifications_config
 from app.modules.notifications import service as notifications_service
@@ -73,6 +75,11 @@ async def update_user(
         password = user_data["password"]
         hashed_password = await get_password_hash_async(password)
         extra_data["hashed_password"] = hashed_password
+        await session.exec(
+            update(UserSession)
+            .where(UserSession.user_id == db_user.id)
+            .values(revoked_at=datetime.now(UTC))
+        )
     changed_fields = tuple(
         sorted(
             key
@@ -331,6 +338,8 @@ async def handle_update_password_me(
     """
     Update own password.
     """
+    if not current_user.password_login_enabled or not current_user.hashed_password:
+        raise DomainError(status_code=400, detail="Password login is not enabled")
     verified, _ = await verify_password_async(
         body.current_password, current_user.hashed_password
     )
@@ -342,6 +351,11 @@ async def handle_update_password_me(
         )
     hashed_password = await get_password_hash_async(body.new_password)
     current_user.hashed_password = hashed_password
+    await session.exec(
+        update(UserSession)
+        .where(UserSession.user_id == current_user.id)
+        .values(revoked_at=datetime.now(UTC))
+    )
     session.add(current_user)
     await commit(session)
     await domain_events.publish(

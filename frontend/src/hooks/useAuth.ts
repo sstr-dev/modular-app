@@ -8,6 +8,7 @@ import {
   type UserRegister,
   UsersService,
 } from "@/client"
+import { client } from "@/client/client.gen"
 import { handleError } from "@/utils"
 import useCustomToast from "./useCustomToast"
 
@@ -65,10 +66,19 @@ const useAuth = () => {
     onError: handleError.bind(showErrorToast),
   })
 
-  const logout = () => {
-    localStorage.removeItem("access_token")
-    queryClient.clear()
-    navigate({ to: "/login" })
+  const logout = async () => {
+    try {
+      await client.request({
+        url: "/api/v1/login/logout", method: "POST",
+        security: [{ scheme: "bearer", type: "http" }], throwOnError: true,
+      })
+    } catch {
+      showErrorToast("Server logout could not be confirmed. The local session was cleared.")
+    } finally {
+      localStorage.removeItem("access_token")
+      queryClient.clear()
+      navigate({ to: "/login" })
+    }
   }
 
   return {

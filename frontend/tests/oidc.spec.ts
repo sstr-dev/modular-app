@@ -5,6 +5,11 @@ test.use({ storageState: { cookies: [], origins: [] } })
 async function mockOIDC(page: Page, writable = true, failSave = false) {
   const writes: Record<string, unknown>[] = []
   let settings = {
+    id: 1,
+    slug: "authentik",
+    callback_url: "http://localhost/api/v1/oidc/authentik/callback",
+    discovery_url: null,
+    icon_url: null,
     enabled: false,
     issuer_url: "https://identity.example",
     client_id: "app",
@@ -32,7 +37,15 @@ async function mockOIDC(page: Page, writable = true, failSave = false) {
           permissions: writable ? ["oidc:read", "oidc:write"] : ["oidc:read"],
         },
       })
-    if (path.endsWith("/oidc/settings")) {
+    if (path.endsWith("/oidc/providers") && request.method() === "GET")
+      return route.fulfill({
+        json: {
+          callback_url_template: "http://localhost/api/v1/oidc/{slug}/callback",
+          providers: [settings],
+          available_roles: settings.available_roles,
+        },
+      })
+    if (path.endsWith("/oidc/providers/1")) {
       if (request.method() === "PUT") {
         const body = request.postDataJSON()
         writes.push(body)
@@ -55,6 +68,9 @@ async function mockOIDC(page: Page, writable = true, failSave = false) {
     return route.fulfill({ json: { data: [], count: 0 } })
   })
   await page.goto("/oidc")
+  await page
+    .getByRole("button", { name: writable ? "Edit" : "View", exact: true })
+    .click()
   await expect(page.getByLabel("Client ID", { exact: true })).toHaveValue("app")
   return writes
 }
@@ -102,5 +118,13 @@ test("save errors preserve the draft", async ({ page }) => {
   )
   await expect(page.getByLabel("Client ID", { exact: true })).toHaveValue(
     "changed-app",
+  )
+})
+
+test("previews callback from slug before saving", async ({ page }) => {
+  await mockOIDC(page)
+  await page.getByLabel("Slug", { exact: true }).fill("company-sso")
+  await expect(page.getByLabel("Callback URL", { exact: true })).toHaveValue(
+    "http://localhost/api/v1/oidc/company-sso/callback",
   )
 })

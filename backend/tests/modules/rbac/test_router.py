@@ -1,12 +1,10 @@
-from datetime import timedelta
-
 import pytest
 from httpx2 import AsyncClient
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.config import get_app_settings
-from app.modules.auth.service import create_access_token
+from app.modules.auth.service import create_user_session
 from app.modules.rbac.models import (
     Permission,
     Role,
@@ -23,7 +21,7 @@ pytestmark = pytest.mark.anyio
 @pytest.fixture
 async def superuser_token_headers(db: AsyncSession) -> dict[str, str]:
     user = (await db.exec(select(User).where(User.email == TEST_SUPERUSER_EMAIL))).one()
-    token = create_access_token(user.id, timedelta(minutes=5))
+    token = await create_user_session(db, user)
     return {"Authorization": f"Bearer {token}"}
 
 
@@ -34,7 +32,7 @@ async def normal_user_token_headers(db: AsyncSession) -> dict[str, str]:
     )
     db.add(user)
     await db.commit()
-    token = create_access_token(user.id, timedelta(minutes=5))
+    token = await create_user_session(db, user)
     return {"Authorization": f"Bearer {token}"}
 
 
