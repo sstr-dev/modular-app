@@ -65,7 +65,18 @@ def test_encryption_key_length(field: str, size: int) -> None:
 
 @pytest.mark.parametrize("field", ["DB_ENC_KEY", "OIDC_ENC_KEY"])
 @pytest.mark.parametrize(
-    "key", ["", "invalid-secret", "ü" * 44, "/" * 43 + "=", "A" * 43]
+    "key",
+    [
+        "",
+        "invalid-secret",
+        "ü" * 44,
+        "/" * 43 + "=",
+        "A" * 43,
+        "g" * 64,
+        "a" * 62,
+        "a" * 66,
+        "a " * 32,
+    ],
 )
 def test_invalid_encryption_key(field: str, key: str) -> None:
     with pytest.raises(ValidationError) as error:
@@ -80,3 +91,20 @@ def test_invalid_encryption_key(field: str, key: str) -> None:
 def test_encryption_keys_are_optional() -> None:
     settings = EncryptionSettings(_env_file=None, DB_ENC_KEY=None, OIDC_ENC_KEY=None)
     assert settings.DB_ENC_KEY is None and settings.OIDC_ENC_KEY is None
+
+
+@pytest.mark.parametrize("field", ["DB_ENC_KEY", "OIDC_ENC_KEY"])
+@pytest.mark.parametrize("uppercase", [False, True])
+def test_hex_encryption_key_is_normalized(field: str, uppercase: bool) -> None:
+    from cryptography.fernet import Fernet
+
+    raw = bytes(range(32))
+    key = raw.hex().upper() if uppercase else raw.hex()
+    settings = EncryptionSettings(
+        _env_file=None, **{"DB_ENC_KEY": None, "OIDC_ENC_KEY": None, field: key}
+    )
+    normalized = getattr(settings, field).get_secret_value()
+    expected = base64.urlsafe_b64encode(raw)
+    assert normalized == expected.decode("ascii")
+    token = Fernet(expected).encrypt(b"secret")
+    assert Fernet(normalized).decrypt(token) == b"secret"

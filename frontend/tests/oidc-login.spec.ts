@@ -21,7 +21,10 @@ async function mockLogin(
           auth_mode: options.disabled ? "disabled" : "required",
         },
       })
-    if (path.endsWith("/oidc/public-info"))
+    if (path.endsWith("/oidc/public-info")) {
+      expect(new URL(route.request().url()).origin).toBe(
+        new URL(page.url()).origin,
+      )
       return route.fulfill({
         json: {
           enabled: true,
@@ -35,7 +38,11 @@ async function mockLogin(
           ],
         },
       })
+    }
     if (path.endsWith("/oidc/complete")) {
+      expect(new URL(route.request().url()).origin).toBe(
+        new URL(page.url()).origin,
+      )
       exchanges++
       expect(route.request().method()).toBe("POST")
       expect(route.request().postDataJSON()).toEqual({ code: "test-handoff" })

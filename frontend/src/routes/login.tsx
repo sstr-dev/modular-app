@@ -84,6 +84,7 @@ function OIDCLoginButtons() {
       (
         await client.request<{ 200: PublicOIDCInfo }, unknown, true>({
           url: "/api/v1/oidc/public-info",
+          baseURL: window.location.origin,
           method: "GET",
           signal,
           timeout: 10000,
@@ -109,10 +110,7 @@ function OIDCLoginButtons() {
             disabled={!provider.login_url}
             onClick={() => {
               if (!provider.login_url) return
-              const url = new URL(
-                provider.login_url,
-                client.getConfig().baseURL || window.location.origin,
-              )
+              const url = new URL(provider.login_url, window.location.origin)
               if (url.protocol === "https:" || url.protocol === "http:")
                 window.location.assign(url.href)
             }}
@@ -302,7 +300,7 @@ function OIDCCompletion({ code }: { code: string }) {
     void client
       .request<{ 200: { access_token: string } }, unknown, true>({
         url: "/api/v1/oidc/complete",
-        baseURL: "",
+        baseURL: window.location.origin,
         method: "POST",
         body: { code },
         headers: { "Content-Type": "application/json" },

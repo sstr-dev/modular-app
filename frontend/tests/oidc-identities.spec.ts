@@ -37,6 +37,9 @@ async function mockIdentities(page: Page, canUnlink = true) {
         },
       })
     if (path.endsWith("/oidc/identities/link/complete")) {
+      expect(new URL(route.request().url()).origin).toBe(
+        new URL(page.url()).origin,
+      )
       completed++
       expect(route.request().headers().authorization).toBe(
         "Bearer local-session",
@@ -63,6 +66,9 @@ async function mockIdentities(page: Page, canUnlink = true) {
         },
       })
     if (path.endsWith("/oidc/authentik/link")) {
+      expect(new URL(route.request().url()).origin).toBe(
+        new URL(page.url()).origin,
+      )
       expect(route.request().method()).toBe("POST")
       expect(route.request().headers().authorization).toBe(
         "Bearer local-session",

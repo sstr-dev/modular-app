@@ -74,7 +74,7 @@ export default function OIDCIdentities() {
     void client
       .request({
         url: "/api/v1/oidc/identities/link/complete",
-        baseURL: "",
+        baseURL: window.location.origin,
         method: "POST",
         body: { code },
         headers: { "Content-Type": "application/json" },
@@ -100,7 +100,7 @@ export default function OIDCIdentities() {
           true
         >({
           url: `/api/v1/oidc/${encodeURIComponent(slug)}/link`,
-          baseURL: "",
+          baseURL: window.location.origin,
           method: "POST",
           security: [...security],
           withCredentials: true,

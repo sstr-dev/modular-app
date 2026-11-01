@@ -87,9 +87,9 @@ class EncryptionSettings(ModuleSettings):
 
     model_config = SettingsConfigDict(hide_input_in_errors=True)
 
-    # Encryption key for database encryption (Fernet, base64-encoded 32 bytes)
+    # Encryption key for database encryption (Fernet, 32 bytes encoded as URL-safe Base64 or hex)
     DB_ENC_KEY: SecretStr | None = None
-    # Encryption key for OIDC client_secret storage (Fernet, base64-encoded 32 bytes)
+    # Encryption key for OIDC client_secret storage (Fernet, 32 bytes encoded as URL-safe Base64 or hex)
     OIDC_ENC_KEY: SecretStr | None = None
 
     @field_validator("DB_ENC_KEY", "OIDC_ENC_KEY")
@@ -98,18 +98,22 @@ class EncryptionSettings(ModuleSettings):
         if value is None:
             return None
         raw = value.get_secret_value()
+        if len(raw) == 64 and all(char in "0123456789abcdefABCDEF" for char in raw):
+            return SecretStr(
+                base64.urlsafe_b64encode(bytes.fromhex(raw)).decode("ascii")
+            )
         try:
             decoded = base64.b64decode(raw, altchars=b"-_", validate=True)
         except ValueError, binascii.Error:
             raise ValueError(
-                "Encryption key must be URL-safe Base64 encoding of 32 bytes"
+                "Encryption key must be URL-safe Base64 encoding of 32 bytes or 64 hex characters"
             ) from None
         if (
             len(decoded) != 32
             or base64.urlsafe_b64encode(decoded).decode("ascii") != raw
         ):
             raise ValueError(
-                "Encryption key must be URL-safe Base64 encoding of 32 bytes"
+                "Encryption key must be URL-safe Base64 encoding of 32 bytes or 64 hex characters"
             )
         return value
 
