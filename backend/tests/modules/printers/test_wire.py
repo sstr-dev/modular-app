@@ -41,6 +41,12 @@ async def test_standalone_agent_and_api_contracts_match():
         {"schema_version": 2},
         {"schema_version": True},
         {"progress": 2.0},
+        {"current_layer": -1},
+        {"current_layer": True},
+        {"total_layers": 0},
+        {"current_object": ""},
+        {"estimated_duration": -1.0},
+        {"estimated_duration": float("nan")},
         {"active_tool": ""},
         {"active_tool": 1},
         {"filament_used_mm": -1.0},
@@ -72,14 +78,17 @@ async def test_moonraker_emits_standard_state_and_connection():
         {
             **identifiers,
             "eventtime": 123,
+            "estimated_duration": 3600,
             "status": {
                 "print_stats": {
                     "state": "complete",
                     "filename": "part.gcode",
                     "print_duration": 42,
+                    "info": {"current_layer": 12, "total_layer": 100},
                     "filament_used": 1234.5,
                 },
                 "virtual_sdcard": {"progress": 1.5},
+                "exclude_object": {"current_object": "part_1"},
                 "toolhead": {"extruder": "extruder1"},
                 "extruder": {"temperature": 201.5, "target": 210},
                 "heater_bed": {"temperature": 60, "target": 60},
@@ -90,6 +99,12 @@ async def test_moonraker_emits_standard_state_and_connection():
     state = wire.PrinterMessage.validate_python(emit.call_args.args[2])
     assert state.state == "completed" and state.progress == 1
     assert [temperature.name for temperature in state.temperatures] == ["nozzle", "bed"]
+    assert state.estimated_duration == 3600
+    assert (state.current_layer, state.total_layers, state.current_object) == (
+        12,
+        100,
+        "part_1",
+    )
     assert state.print_duration == 42
     assert state.active_tool == "extruder1"
     assert state.filament_used_mm == 1234.5
@@ -108,11 +123,23 @@ async def test_moonraker_emits_standard_state_and_connection():
         True,
         get_datetime_utc(),
     )
+    assert (view.current_layer, view.total_layers, view.current_object) == (
+        12,
+        100,
+        "part_1",
+    )
+    assert view.estimated_duration == 3600
     assert view.active_tool == "extruder1"
     assert view.filament_used_mm == 1234.5
     from app.modules.printers.dashboard import Dashboard, visible_dashboard
 
     visible_dashboard(Dashboard(data=[view], count=1), False)
+    assert (
+        view.current_layer is None
+        and view.total_layers is None
+        and view.current_object is None
+    )
+    assert view.estimated_duration is None
     assert view.active_tool is None and view.filament_used_mm is None
     for tool, used in (("extruder", 0), (None, -1), (42, float("nan"))):
         await module.publish(
@@ -311,3 +338,62 @@ async def test_nexus_material_slots_and_selection_are_separate_from_tool():
     assert (await report()).last_material_slot is None
     module.config.provider_variant = "default"
     assert not (await report()).material_slots
+
+
+async def test_dynamic_temperatures_and_error_message():
+    identifiers = envelope()
+    module = MoonrakerModule(
+        SimpleNamespace(logger=logging.getLogger("test")),
+        {
+            "printer_id": identifiers["printer_id"],
+            "printer_version": 1,
+            "provider_parms": {"url": "http://printer", "api_key": "private-key"},
+        },
+    )
+    emit = AsyncMock()
+    status = {
+        "print_stats": {"state": "error", "message": "Print failed"},
+        "webhooks": {"state": "shutdown", "state_message": "Heater failed private-key"},
+        "toolhead": {"extruder": "extruder1"},
+        "extruder": {"temperature": 200, "target": 210},
+        "extruder1": {"temperature": 220, "target": 230},
+        "temperature_sensor mcu": {"temperature": 45},
+        "heater_generic chamber": {"temperature": 40, "target": 50},
+        "temperature_fan host": {"temperature": 35, "target": 40},
+    }
+    await module.publish(
+        emit, "event", "moonraker.status", {**identifiers, "status": status}
+    )
+    state = wire.PrinterMessage.validate_python(emit.call_args.args[2])
+    assert state.state == "error"
+    assert state.message == "Heater failed [redacted]"
+    assert state.active_tool == "extruder1"
+    assert len(state.temperatures) == 5
+    assert (
+        next(t for t in state.temperatures if t.name == "temperature_sensor mcu").target
+        is None
+    )
+    view = PrinterOverview(
+        id=identifiers["printer_id"],
+        name="Printer",
+        group=None,
+        model=None,
+        detected_model=None,
+        detected_name=None,
+        detected_version=None,
+    )
+    apply_snapshot(
+        view, {"payload": state.model_dump(mode="json")}, True, get_datetime_utc()
+    )
+    assert view.message == state.message
+    assert len(view.temperatures) == 5
+    status["webhooks"] = {"state": "ready"}
+    await module.publish(
+        emit, "event", "moonraker.status", {**identifiers, "status": status}
+    )
+    assert emit.call_args.args[2]["message"] == "Print failed"
+    status["print_stats"] = {"state": "printing", "message": ""}
+    await module.publish(
+        emit, "event", "moonraker.status", {**identifiers, "status": status}
+    )
+    assert emit.call_args.args[2]["message"] is None

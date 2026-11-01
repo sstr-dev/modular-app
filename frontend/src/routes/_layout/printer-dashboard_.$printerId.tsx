@@ -1,17 +1,43 @@
+import { useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import { ArrowLeft } from "lucide-react"
 import { LiveFeedback } from "@/components/Common/DetailPanel"
 import { PageHeader } from "@/components/Common/PageHeader"
 import { QueryState } from "@/components/Common/QueryState"
-import { PrinterDetails, Status } from "@/components/Printers/PrinterDetails"
+import {
+  type Overview,
+  PrinterDetails,
+  Status,
+} from "@/components/Printers/PrinterDetails"
 import useAuth from "@/hooks/useAuth"
 import { usePrinterOverview } from "@/hooks/usePrinterOverview"
 
 export const Route = createFileRoute("/_layout/printer-dashboard_/$printerId")({
-  staticData: { breadcrumb: "Printer details" },
+  staticData: { breadcrumb: <PrinterBreadcrumb /> },
   component: PrinterDetailPage,
   head: () => ({ meta: [{ title: "Printer details" }] }),
 })
+function PrinterBreadcrumb() {
+  const { printerId } = Route.useParams()
+  const { user, can } = useAuth()
+  const { data } = useQuery<Overview>({
+    queryKey: [
+      "printer-dashboard",
+      user?.id,
+      0,
+      "",
+      can("printers:details"),
+      printerId,
+    ],
+    enabled: false,
+  })
+  const name =
+    can("printers:read") && can("printers:details")
+      ? data?.data.find((printer) => printer.id === printerId)?.name
+      : undefined
+  return <>{name ? `Printer details · ${name}` : "Printer details"}</>
+}
+
 function PrinterDetailPage() {
   const { printerId } = Route.useParams()
   const { user, can } = useAuth()
@@ -52,6 +78,34 @@ function PrinterDetailPage() {
       {printer && user && (
         <>
           <Status printer={printer} unavailable={unavailable} />
+          <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {[
+              [
+                "Connection",
+                unavailable ? "Live data unavailable" : printer.connection,
+              ],
+              ["File", printer.filename || "No current file"],
+              [
+                "Progress",
+                printer.progress == null
+                  ? "—"
+                  : `${(printer.progress * 100).toFixed(1)}%`,
+              ],
+              ["Active tool", printer.active_tool || "—"],
+            ].map(([label, value]) => (
+              <div
+                key={label}
+                className="min-w-0 space-y-2 rounded-lg border bg-card p-4"
+              >
+                <dt className="text-xs uppercase tracking-wider text-muted-foreground">
+                  {label}
+                </dt>
+                <dd className="truncate font-mono text-sm" title={value}>
+                  {value}
+                </dd>
+              </div>
+            ))}
+          </dl>
           <PrinterDetails key={printer.id} printer={printer} userId={user.id} />
         </>
       )}

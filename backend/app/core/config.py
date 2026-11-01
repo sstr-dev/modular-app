@@ -1,10 +1,12 @@
 """Shared configuration foundations and lazily loaded infrastructure settings."""
 
+import base64
+import binascii
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, HttpUrl, computed_field, field_validator
+from pydantic import Field, HttpUrl, SecretStr, computed_field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
@@ -80,6 +82,38 @@ class DatabaseSettings(ModuleSettings):
         return url.render_as_string(hide_password=False)
 
 
+class EncryptionSettings(ModuleSettings):
+    """Settings for encryption."""
+
+    model_config = SettingsConfigDict(hide_input_in_errors=True)
+
+    # Encryption key for database encryption (Fernet, base64-encoded 32 bytes)
+    DB_ENC_KEY: SecretStr | None = None
+    # Encryption key for OIDC client_secret storage (Fernet, base64-encoded 32 bytes)
+    OIDC_ENC_KEY: SecretStr | None = None
+
+    @field_validator("DB_ENC_KEY", "OIDC_ENC_KEY")
+    @classmethod
+    def validate_encryption_key(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is None:
+            return None
+        raw = value.get_secret_value()
+        try:
+            decoded = base64.b64decode(raw, altchars=b"-_", validate=True)
+        except ValueError, binascii.Error:
+            raise ValueError(
+                "Encryption key must be URL-safe Base64 encoding of 32 bytes"
+            ) from None
+        if (
+            len(decoded) != 32
+            or base64.urlsafe_b64encode(decoded).decode("ascii") != raw
+        ):
+            raise ValueError(
+                "Encryption key must be URL-safe Base64 encoding of 32 bytes"
+            )
+        return value
+
+
 @lru_cache
 def get_app_settings() -> AppSettings:
     return AppSettings()
@@ -88,3 +122,8 @@ def get_app_settings() -> AppSettings:
 @lru_cache
 def get_database_settings() -> DatabaseSettings:
     return DatabaseSettings()
+
+
+@lru_cache
+def get_encryption_settings() -> EncryptionSettings:
+    return EncryptionSettings()

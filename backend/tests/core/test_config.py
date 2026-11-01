@@ -1,8 +1,10 @@
+import base64
+
 import pytest
 from pydantic import ValidationError
 from sqlalchemy.engine import make_url
 
-from app.core.config import DatabaseSettings
+from app.core.config import DatabaseSettings, EncryptionSettings
 from app.core.database import database_scope
 
 
@@ -46,3 +48,35 @@ def test_invalid_database_url(url: str) -> None:
 def test_database_password_is_preserved() -> None:
     settings = make_settings("postgresql://user:p%40ss%25word@localhost/test")
     assert make_url(settings.DATABASE_URL).password == "p@ss%word"
+
+
+@pytest.mark.parametrize("field", ["DB_ENC_KEY", "OIDC_ENC_KEY"])
+@pytest.mark.parametrize("size", [31, 32, 33])
+def test_encryption_key_length(field: str, size: int) -> None:
+    key = base64.urlsafe_b64encode(b"\xff" * size).decode("ascii")
+    values = {"DB_ENC_KEY": None, "OIDC_ENC_KEY": None, field: key}
+    if size == 32:
+        settings = EncryptionSettings(_env_file=None, **values)
+        assert getattr(settings, field).get_secret_value() == key
+    else:
+        with pytest.raises(ValidationError):
+            EncryptionSettings(_env_file=None, **values)
+
+
+@pytest.mark.parametrize("field", ["DB_ENC_KEY", "OIDC_ENC_KEY"])
+@pytest.mark.parametrize(
+    "key", ["", "invalid-secret", "ü" * 44, "/" * 43 + "=", "A" * 43]
+)
+def test_invalid_encryption_key(field: str, key: str) -> None:
+    with pytest.raises(ValidationError) as error:
+        EncryptionSettings(
+            _env_file=None, **{"DB_ENC_KEY": None, "OIDC_ENC_KEY": None, field: key}
+        )
+    assert "URL-safe Base64 encoding of 32 bytes" in str(error.value)
+    if key:
+        assert key not in str(error.value)
+
+
+def test_encryption_keys_are_optional() -> None:
+    settings = EncryptionSettings(_env_file=None, DB_ENC_KEY=None, OIDC_ENC_KEY=None)
+    assert settings.DB_ENC_KEY is None and settings.OIDC_ENC_KEY is None

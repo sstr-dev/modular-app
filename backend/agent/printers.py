@@ -70,9 +70,16 @@ class PrinterState(PrinterEnvelope):
     state: Literal[
         "unknown", "idle", "printing", "paused", "completed", "cancelled", "error"
     ] = "unknown"
+    message: str | None = Field(default=None, max_length=4096)
     filename: str | None = Field(default=None, max_length=1024)
     progress: float | None = Field(default=None, ge=0, le=1)
     print_duration: float | None = Field(default=None, ge=0)
+    estimated_duration: float | None = Field(
+        default=None, ge=0, description="Estimated total print duration in seconds"
+    )
+    current_layer: int | None = Field(default=None, ge=0)
+    total_layers: int | None = Field(default=None, ge=1)
+    current_object: str | None = Field(default=None, min_length=1, max_length=1024)
     active_tool: str | None = Field(default=None, min_length=1, max_length=128)
     filament_used_mm: float | None = Field(default=None, ge=0)
     active_material_slot: str | None = Field(default=None, min_length=1, max_length=128)

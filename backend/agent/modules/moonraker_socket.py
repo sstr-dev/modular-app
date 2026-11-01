@@ -26,12 +26,23 @@ DEFAULT_EVENTS = [
 ]
 DEFAULT_OBJECTS = {
     "print_stats": None,
+    "exclude_object": ["current_object"],
     "toolhead": ["extruder"],
     "virtual_sdcard": None,
     "extruder": None,
     "heater_bed": None,
     "webhooks": None,
 }
+
+
+def is_temperature_object(name: str) -> bool:
+    return len(name) <= 128 and (
+        name == "heater_bed"
+        or re.fullmatch(r"extruder[0-9]*", name) is not None
+        or name.startswith(
+            ("temperature_sensor ", "temperature_fan ", "heater_generic ")
+        )
+    )
 
 
 class WireLogging(StrictModel):
@@ -175,6 +186,7 @@ class MoonrakerSocket:
         self.sequence = 0
         self.snapshot: dict = {}
         self.eventtime: float | None = None
+        self.estimated_duration: float | None = None
         self.dirty = False
         self.last_status = 0.0
 
@@ -342,6 +354,15 @@ class MoonrakerSocket:
                 available.get("objects"), list
             ):
                 raise RpcError("Invalid object list")
+            if self.config.objects is None:
+                self.objects = {
+                    name: fields
+                    for name, fields in self.objects.items()
+                    if not is_temperature_object(name) or name in DEFAULT_OBJECTS
+                }
+                for name in available["objects"]:
+                    if isinstance(name, str) and is_temperature_object(name):
+                        self.objects.setdefault(name, ["temperature", "target"])
             objects = {
                 name: fields
                 for name, fields in self.objects.items()
@@ -351,6 +372,7 @@ class MoonrakerSocket:
         if not isinstance(initial, dict) or not isinstance(initial.get("status"), dict):
             raise RpcError("Invalid subscription result")
         self.snapshot = {}
+        self.estimated_duration = None
         self.eventtime = None
         self.last_status = 0
         await self._handle(
@@ -384,6 +406,7 @@ class MoonrakerSocket:
                     **self._envelope(),
                     "status": json.loads(json.dumps(self.snapshot)),
                     "eventtime": self.eventtime,
+                    "estimated_duration": self.estimated_duration,
                 },
             )
             self.last_status = time.monotonic()
@@ -392,6 +415,7 @@ class MoonrakerSocket:
     async def _handle(self, data: dict, emit: Emitter) -> None:
         method = data["method"]
         if method in {"notify_klippy_shutdown", "notify_klippy_disconnected"}:
+            await self._flush(emit, force=True)
             self.snapshot = {}
             self.dirty = False
             await emit(
@@ -420,6 +444,8 @@ class MoonrakerSocket:
                 return
             if eventtime is not None:
                 self.eventtime = eventtime
+            previous_stats = self.snapshot.get("print_stats", {}).copy()
+            previous_webhooks = self.snapshot.get("webhooks", {}).copy()
             previous_tool = self.snapshot.get("toolhead", {}).get("extruder")
             previous_material = self._material_selection()
 
@@ -441,11 +467,36 @@ class MoonrakerSocket:
                             if allowed is None or key in allowed
                         },
                     )
+            stats = self.snapshot.get("print_stats", {})
+            filename = stats.get("filename")
+            new_print = stats.get("state") == "printing" and previous_stats.get(
+                "state"
+            ) not in {"printing", "paused"}
+            if filename != previous_stats.get("filename") or new_print:
+                self.estimated_duration = None
+                if isinstance(filename, str) and filename:
+                    try:
+                        metadata = await self.request(
+                            "server.files.metadata", {"filename": filename}
+                        )
+                    except RpcError, TimeoutError:
+                        metadata = {}
+                    estimate = (
+                        metadata.get("estimated_time")
+                        if isinstance(metadata, dict)
+                        else None
+                    )
+                    if type(estimate) in (int, float) and 0 <= estimate <= 1e308:
+                        self.estimated_duration = float(estimate)
             self.dirty = True
             await self._flush(
                 emit,
                 force=(
-                    previous_tool != self.snapshot.get("toolhead", {}).get("extruder")
+                    previous_stats.get("state") != stats.get("state")
+                    or previous_stats.get("message") != stats.get("message")
+                    or previous_webhooks != self.snapshot.get("webhooks", {})
+                    or previous_tool
+                    != self.snapshot.get("toolhead", {}).get("extruder")
                     or previous_material != self._material_selection()
                 ),
             )

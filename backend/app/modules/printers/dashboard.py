@@ -49,10 +49,17 @@ class PrinterOverview(BaseModel):
     detected_version: str | None
     connection: Literal["unknown", "online", "offline", "stale"] = "unknown"
     state: str = "unknown"
+    message: str | None = None
     observed_at: datetime | None = None
     filename: str | None = None
     progress: float | None = None
     print_duration: float | None = None
+    estimated_duration: float | None = Field(
+        default=None, ge=0, description="Estimated total print duration in seconds"
+    )
+    current_layer: int | None = None
+    total_layers: int | None = None
+    current_object: str | None = None
     active_tool: str | None = None
     filament_used_mm: float | None = None
     active_material_slot: str | None = None
@@ -112,9 +119,14 @@ def apply_snapshot(
         return
     if isinstance(standard, PrinterState):
         view.state = standard.state
+        view.message = standard.message
         view.filename = standard.filename
         view.progress = standard.progress
         view.print_duration = standard.print_duration
+        view.estimated_duration = standard.estimated_duration
+        view.current_layer = standard.current_layer
+        view.total_layers = standard.total_layers
+        view.current_object = standard.current_object
         view.active_tool = standard.active_tool
         view.filament_used_mm = standard.filament_used_mm
         view.active_material_slot = standard.active_material_slot
@@ -151,6 +163,10 @@ def apply_snapshot(
     view.progress = max(0, min(1, progress)) if progress is not None else None
     duration = number(stats.get("print_duration"))
     view.print_duration = max(0, duration) if duration is not None else None
+    estimate = number(payload.get("estimated_duration"))
+    view.estimated_duration = (
+        estimate if estimate is not None and estimate >= 0 else None
+    )
     view.temperatures = [
         Temperature(
             name=name,
@@ -268,6 +284,10 @@ def visible_dashboard(result: Dashboard, details: bool) -> Dashboard:
             printer.detected_name = None
             printer.detected_version = None
             printer.print_duration = None
+            printer.estimated_duration = None
+            printer.current_layer = None
+            printer.total_layers = None
+            printer.current_object = None
             printer.active_tool = None
             printer.filament_used_mm = None
             printer.active_material_slot = None

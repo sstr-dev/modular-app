@@ -9,7 +9,7 @@ import {
   useRouterState,
 } from "@tanstack/react-router"
 import { EllipsisVertical, ExternalLink, RefreshCw } from "lucide-react"
-import { Fragment, useRef, useState } from "react"
+import { Fragment, type ReactNode, useRef, useState } from "react"
 
 import { Footer } from "@/components/Common/Footer"
 import AppSidebar from "@/components/Sidebar/AppSidebar"
@@ -40,7 +40,7 @@ import useAuth, { isLoggedIn } from "@/hooks/useAuth"
 
 declare module "@tanstack/react-router" {
   interface StaticDataRouteOption {
-    breadcrumb?: string
+    breadcrumb?: ReactNode
   }
 }
 

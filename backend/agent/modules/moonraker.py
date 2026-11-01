@@ -12,7 +12,12 @@ from pydantic import BaseModel, Field, HttpUrl, SecretStr, field_validator
 
 from agent.models import StrictModel
 from agent.modules.base import Emitter, ModuleContext, Payload
-from agent.modules.moonraker_socket import MoonrakerSocket, RpcError, WebSocketConfig
+from agent.modules.moonraker_socket import (
+    MoonrakerSocket,
+    RpcError,
+    WebSocketConfig,
+    is_temperature_object,
+)
 from agent.printers import (
     PrinterConnection,
     PrinterHistory,
@@ -46,9 +51,9 @@ class MoonrakerParameters(StrictModel):
 class MoonrakerConfig(StrictModel):
     printer_id: uuid.UUID
     printer_version: int = Field(ge=1)
-    provider_variant: (
-        Literal["default", "creality", "creality_nexusp"] | None
-    ) = "default"
+    provider_variant: Literal["default", "creality", "creality_nexusp"] | None = (
+        "default"
+    )
     provider_parms: MoonrakerParameters
     report_interval: int = Field(default=60, ge=5, le=3600)
 
@@ -131,6 +136,11 @@ class MoonrakerModule:
                     return None
 
             stats, sd = obj("print_stats"), obj("virtual_sdcard")
+            info = stats.get("info")
+            info = info if isinstance(info, dict) else {}
+            current_layer = info.get("current_layer")
+            total_layers = info.get("total_layer")
+            current_object = obj("exclude_object").get("current_object")
             raw_state = stats.get("state")
             state = {
                 "standby": "idle",
@@ -140,12 +150,20 @@ class MoonrakerModule:
                 "cancelled": "cancelled",
                 "error": "error",
             }.get(raw_state if isinstance(raw_state, str) else "", "unknown")
+            message = stats.get("message")
             if obj("webhooks").get("state") in ("shutdown", "error"):
                 state = "error"
+                message = obj("webhooks").get("state_message") or message
+            message = (
+                self.websocket._redact(message)[:4096]
+                if isinstance(message, str) and message.strip()
+                else None
+            )
             progress, duration = (
                 number(sd.get("progress")),
                 number(stats.get("print_duration")),
             )
+            estimated_duration = number(payload.get("estimated_duration"))
             filename = stats.get("filename")
             active_tool = obj("toolhead").get("extruder")
             if not isinstance(active_tool, str) or not 1 <= len(active_tool) <= 128:
@@ -203,6 +221,22 @@ class MoonrakerModule:
             payload = PrinterState(
                 **envelope,
                 state=state,
+                message=message,
+                current_layer=(
+                    current_layer
+                    if type(current_layer) is int and current_layer >= 0
+                    else None
+                ),
+                total_layers=(
+                    total_layers
+                    if type(total_layers) is int and total_layers > 0
+                    else None
+                ),
+                current_object=(
+                    current_object[:1024]
+                    if isinstance(current_object, str) and current_object
+                    else None
+                ),
                 active_tool=active_tool,
                 active_material_slot=active_slot,
                 last_material_slot=last_slot,
@@ -215,15 +249,22 @@ class MoonrakerModule:
                 filename=filename[:1024] if isinstance(filename, str) else None,
                 progress=max(0, min(1, progress)) if progress is not None else None,
                 print_duration=max(0, duration) if duration is not None else None,
+                estimated_duration=(
+                    estimated_duration
+                    if estimated_duration is not None and estimated_duration >= 0
+                    else None
+                ),
                 temperatures=[
                     {
-                        "name": label,
+                        "name": {"extruder": "nozzle", "heater_bed": "bed"}.get(
+                            key, key
+                        ),
                         "current": number(obj(key).get("temperature")),
                         "target": number(obj(key).get("target")),
                     }
-                    for key, label in (("extruder", "nozzle"), ("heater_bed", "bed"))
-                    if obj(key)
-                ],
+                    for key in list(status)
+                    if is_temperature_object(key) and obj(key)
+                ][:100],
             ).model_dump(mode="json")
         await emit(kind, topic, payload)
 

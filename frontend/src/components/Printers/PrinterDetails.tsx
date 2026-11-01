@@ -24,6 +24,7 @@ export type Printer = {
   detected_name: string | null
   detected_version: string | null
   connection: "unknown" | "online" | "offline" | "stale"
+  message: string | null
   state: string
   observed_at: string | null
   filename: string | null
@@ -36,8 +37,12 @@ export type Printer = {
     source_color: string | null
     source_spool_id: string | null
   }[]
+  current_layer: number | null
+  total_layers: number | null
+  current_object: string | null
   active_tool: string | null
   filament_used_mm: number | null
+  estimated_duration: number | null
   print_duration: number | null
   temperatures: {
     name: string
@@ -92,17 +97,29 @@ export function Status({
     </div>
   )
 }
+function temperatureName(name: string): string {
+  if (["heater_bed", "bed"].includes(name)) return "Bed"
+  if (["extruder", "nozzle"].includes(name)) return "Hotend"
+  const extruder = /^extruder(\d+)$/.exec(name)
+  if (extruder) return `Hotend ${extruder[1]}`
+  return name
+    .replace(/^(temperature_sensor|temperature_fan|heater_generic)\s+/, "")
+    .replace(/[_-]+/g, " ")
+    .trim()
+    .replace(/\b\w+\b/g, (word) =>
+      ["mcu", "cpu", "rpi", "soc"].includes(word.toLowerCase())
+        ? word.toUpperCase()
+        : word.charAt(0).toUpperCase() + word.slice(1),
+    )
+}
+
 export function Readings({ printer }: { printer: Printer }) {
   return (
     <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted-foreground">
       {printer.temperatures.map((t) => (
-        <span key={t.name}>
-          {["heater_bed", "bed"].includes(t.name)
-            ? "Bed"
-            : ["extruder", "nozzle"].includes(t.name)
-              ? "Nozzle"
-              : t.name}
-          : {t.current?.toFixed(1) ?? "—"} / {t.target?.toFixed(0) ?? "—"} °C
+        <span key={t.name} title={t.name}>
+          {temperatureName(t.name)}: {t.current?.toFixed(1) ?? "—"} /{" "}
+          {t.target?.toFixed(0) ?? "—"} °C
         </span>
       ))}
       {!printer.temperatures.length && <span>No temperature data</span>}
@@ -135,29 +152,156 @@ export function PrinterDetails({
   printer: Printer
   userId: string
 }) {
+  const remainingSeconds =
+    ["printing", "paused"].includes(printer.state) &&
+    printer.estimated_duration != null &&
+    printer.print_duration != null
+      ? Math.max(0, printer.estimated_duration - printer.print_duration)
+      : null
+  const observedAt = printer.observed_at ? Date.parse(printer.observed_at) : NaN
+  const completionTime =
+    remainingSeconds != null &&
+    printer.state === "printing" &&
+    printer.connection === "online" &&
+    Number.isFinite(observedAt)
+      ? new Date(observedAt + remainingSeconds * 1000).toISOString()
+      : null
+
   return (
     <Tabs key={printer.id} defaultValue="status" className="gap-4">
-      <TabsList className="w-full" aria-label="Printer details">
+      <TabsList
+        className="h-auto w-full justify-start gap-2 overflow-x-auto rounded-none border-b bg-transparent p-0 pb-2 [&>button]:flex-none"
+        aria-label="Printer details"
+      >
         <TabsTrigger value="status">Status</TabsTrigger>
         <TabsTrigger value="material">Material</TabsTrigger>
         <TabsTrigger value="history">Job history</TabsTrigger>
         <TabsTrigger value="info">Printer info</TabsTrigger>
       </TabsList>
-      <TabsContent value="status" className="space-y-5">
-        <PrinterFields
-          values={{
-            File: printer.filename,
-            "Print time":
-              printer.print_duration == null
-                ? null
-                : `${Math.floor(printer.print_duration / 3600)}h ${Math.floor(printer.print_duration / 60) % 60}m`,
-            "Last update": printer.observed_at
-              ? formatTimestamp(printer.observed_at)
-              : null,
-          }}
-        />
-        <Progress printer={printer} />
-        <Readings printer={printer} />
+      <TabsContent value="status">
+        <div className="grid items-start gap-4 lg:grid-cols-3">
+          <section
+            className="min-w-0 rounded-lg border bg-card lg:col-span-2"
+            aria-label="Current print"
+          >
+            <h3 className="border-b px-5 py-4 font-semibold">Current print</h3>
+            <div className="space-y-6 p-5">
+              {printer.message && (
+                <p
+                  role={printer.state === "error" ? "alert" : "status"}
+                  className={`whitespace-pre-wrap break-words rounded-md border p-3 text-sm ${printer.state === "error" ? "border-destructive text-destructive" : "text-muted-foreground"}`}
+                >
+                  {printer.message}
+                </p>
+              )}
+              <PrinterFields
+                values={{
+                  File: printer.filename,
+                  State: states[printer.state] ?? "Unknown",
+                  ...(printer.active_tool
+                    ? { "Active tool": printer.active_tool }
+                    : {}),
+                  ...(printer.current_object
+                    ? { "Current object": printer.current_object }
+                    : {}),
+                  ...(printer.current_layer != null ||
+                  printer.total_layers != null
+                    ? {
+                        Layer: `${printer.current_layer ?? "—"} / ${printer.total_layers ?? "—"}`,
+                      }
+                    : {}),
+                }}
+              />
+              <Progress printer={printer} />
+              <dl className="grid gap-5 sm:grid-cols-2">
+                {[
+                  [
+                    "Print time",
+                    printer.print_duration == null
+                      ? "—"
+                      : `${Math.floor(printer.print_duration / 3600)}h ${Math.floor(printer.print_duration / 60) % 60}m`,
+                  ],
+                  [
+                    "Estimated total duration",
+                    printer.estimated_duration == null
+                      ? "—"
+                      : `${Math.floor(printer.estimated_duration / 3600)}h ${Math.floor(printer.estimated_duration / 60) % 60}m`,
+                  ],
+                  [
+                    "Estimated remaining time",
+                    remainingSeconds == null
+                      ? "—"
+                      : `${Math.floor(remainingSeconds / 3600)}h ${Math.floor(remainingSeconds / 60) % 60}m`,
+                  ],
+                  [
+                    "Estimated completion",
+                    completionTime ? formatTimestamp(completionTime) : "—",
+                  ],
+                ].map(([label, value]) => (
+                  <div key={label} className="min-w-0 space-y-2">
+                    <dt className="text-xs uppercase tracking-wider text-muted-foreground">
+                      {label}
+                    </dt>
+                    <dd className="break-words font-mono text-sm tabular-nums">
+                      {value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="border-t pt-4 text-xs text-muted-foreground">
+                Last update: {formatTimestamp(printer.observed_at)}
+              </p>
+            </div>
+          </section>
+          <section
+            className="min-w-0 rounded-lg border bg-card"
+            aria-label="Temperatures"
+          >
+            <h3 className="border-b px-5 py-4 font-semibold">Temperatures</h3>
+            <div className="grid gap-3 p-5 sm:grid-cols-2">
+              {printer.temperatures.map((temperature) => (
+                <div
+                  key={temperature.name}
+                  className="min-w-0 space-y-3 rounded-md border p-3"
+                >
+                  <p
+                    title={temperature.name}
+                    className="break-words text-xs uppercase tracking-wider text-muted-foreground"
+                  >
+                    {temperatureName(temperature.name)}
+                  </p>
+                  <p className="font-mono text-2xl tabular-nums">
+                    {temperature.current?.toFixed(1) ?? "—"}
+                    <span className="ml-1 text-xs text-muted-foreground">
+                      °C
+                    </span>
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Target: {temperature.target?.toFixed(0) ?? "—"} °C
+                  </p>
+                  {temperature.current != null &&
+                    temperature.target != null &&
+                    temperature.target > 0 && (
+                      <progress
+                        className="block h-1 w-full accent-primary"
+                        aria-label={`${temperatureName(temperature.name)} target temperature`}
+                        max={temperature.target}
+                        value={Math.max(
+                          0,
+                          Math.min(temperature.current, temperature.target),
+                        )}
+                      />
+                    )}
+                </div>
+              ))}
+              {!printer.temperatures.length && (
+                <p className="text-sm text-muted-foreground sm:col-span-2">
+                  No temperature data
+                </p>
+              )}
+            </div>
+          </section>
+        </div>
       </TabsContent>
       <TabsContent value="material">
         <PrinterFields

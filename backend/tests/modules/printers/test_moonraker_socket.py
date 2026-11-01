@@ -588,3 +588,92 @@ async def test_discovery_fallback_only_for_missing_method(code):
                     assert len(captured) == 1
             finally:
                 await stop(receiver)
+
+
+@pytest.mark.parametrize("estimate", [3600, None, -1, True, float("inf"), "3600"])
+async def test_print_metadata_duration(estimate):
+    from unittest.mock import AsyncMock
+
+    client = socket_client("http://printer")
+    client.request = AsyncMock(return_value={"estimated_time": estimate})
+    emit = AsyncMock()
+
+    async def update(stats):
+        await client._handle(
+            {"method": "notify_status_update", "params": [{"print_stats": stats}]},
+            emit,
+        )
+        await client._flush(emit, force=True)
+
+    await update({"filename": "first.gcode", "state": "printing"})
+    expected = 3600 if type(estimate) is int and estimate == 3600 else None
+    assert emit.call_args.args[2]["estimated_duration"] == expected
+    client.request.assert_awaited_once_with(
+        "server.files.metadata", {"filename": "first.gcode"}
+    )
+    await update({"print_duration": 60})
+    assert client.request.await_count == 1
+    assert emit.call_args.args[2]["estimated_duration"] == expected
+    client.request.side_effect = RpcError("No metadata")
+    await update({"filename": "second.gcode"})
+    assert emit.call_args.args[2]["estimated_duration"] is None
+    client.request.side_effect = None
+    client.request.return_value = {"estimated_time": 7200}
+    await update({"state": "complete"})
+    await update({"state": "printing"})
+    assert emit.call_args.args[2]["estimated_duration"] == 7200
+    await update({"filename": "", "state": "standby"})
+    assert emit.call_args.args[2]["estimated_duration"] is None
+
+
+async def test_layer_and_object_updates_preserve_total_layers():
+    from unittest.mock import AsyncMock
+
+    client = socket_client("http://printer")
+    emit = AsyncMock()
+    for status in (
+        {
+            "print_stats": {"info": {"current_layer": 1, "total_layer": 100}},
+            "exclude_object": {"current_object": "part_1"},
+        },
+        {
+            "print_stats": {"info": {"current_layer": 2}},
+            "exclude_object": {"current_object": "part_2"},
+        },
+    ):
+        await client._handle(
+            {"method": "notify_status_update", "params": [status]}, emit
+        )
+    await client._flush(emit, force=True)
+    status = emit.call_args.args[2]["status"]
+    assert status["print_stats"]["info"] == {"current_layer": 2, "total_layer": 100}
+    assert status["exclude_object"]["current_object"] == "part_2"
+
+
+@pytest.mark.parametrize("custom", [False, True])
+async def test_discover_temperature_objects(custom):
+    from unittest.mock import AsyncMock
+
+    client = socket_client(
+        "http://printer", **({"objects": {"extruder": None}} if custom else {})
+    )
+    names = [
+        "extruder",
+        "extruder1",
+        "temperature_sensor mcu",
+        "heater_generic chamber",
+        "temperature_fan host",
+        "gcode_macro TEST",
+    ]
+    client.request = AsyncMock(
+        side_effect=[
+            {"objects": names},
+            {"status": {name: {"temperature": 40} for name in names}, "eventtime": 1},
+        ]
+    )
+    emit = AsyncMock()
+    await client._subscribe(emit)
+    subscribed = client.request.call_args.args[1]["objects"]
+    expected = {"extruder"} if custom else set(names[:-1])
+    assert set(subscribed) == expected
+    assert set(emit.call_args.args[2]["status"]) == expected
