@@ -94,7 +94,7 @@ Page actions include opening windows and reloading the current app. Protected ap
 sessions renew without frame reload; public apps use a stable direct URL without
 session renewal. Worker live updates use an authenticated API event stream.
 
-Set `VITE_BRAND_NAME` for page-title branding. Logo assets are selected by
+Set the app name under **App settings** for page titles and the footer. The frontend loads it from `/api/v1/app-settings/public-info`; changes do not require a rebuild. Logo assets are selected by
 `src/components/Common/Logo.tsx`; the favicon is declared in `index.html`.
 
 ## Validation

@@ -22,7 +22,7 @@ export const Route = createFileRoute("/_layout/datastore")({
   },
   head: () => ({
     meta: [
-      { title: `Datastore - ${import.meta.env.VITE_BRAND_NAME || "Apps"}` },
+      { title: "Datastore" },
     ],
   }),
 })

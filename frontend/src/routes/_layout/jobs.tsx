@@ -33,7 +33,7 @@ export const Route = createFileRoute("/_layout/jobs")({
     if (!data.is_superuser) throw redirect({ to: "/" })
   },
   head: () => ({
-    meta: [{ title: `Jobs - ${import.meta.env.VITE_BRAND_NAME || "Apps"}` }],
+    meta: [{ title: "Jobs" }],
   }),
 })
 const date = (at: number | null) =>

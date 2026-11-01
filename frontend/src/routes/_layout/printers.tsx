@@ -89,7 +89,7 @@ export const Route = createFileRoute("/_layout/printers")({
   },
   head: () => ({
     meta: [
-      { title: `Printers - ${import.meta.env.VITE_BRAND_NAME || "Apps"}` },
+      { title: "Printers" },
     ],
   }),
 })

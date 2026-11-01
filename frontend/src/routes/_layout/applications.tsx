@@ -20,7 +20,7 @@ export const Route = createFileRoute("/_layout/applications")({
     if (!hasPermission(user, "apps:read")) throw redirect({ to: "/" })
   },
   head: () => ({
-    meta: [{ title: `Apps - ${import.meta.env.VITE_BRAND_NAME || "Apps"}` }],
+    meta: [{ title: "Apps" }],
   }),
 })
 

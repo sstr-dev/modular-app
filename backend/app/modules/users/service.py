@@ -403,6 +403,10 @@ async def handle_register_user(*, session: AsyncSession, user_in: UserRegister) 
     """
     Create new user without the need to be logged in.
     """
+    from app.modules.app_settings.service import read_settings, registration_allowed
+
+    if not registration_allowed(await read_settings(session)):
+        raise DomainError(status_code=403, detail="Registration is disabled")
     user = await get_user_by_email(session=session, email=user_in.email)
     if user:
         raise DomainError(

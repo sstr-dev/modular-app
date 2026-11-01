@@ -114,7 +114,7 @@ export const Route = createFileRoute("/_layout/ui-components")({
   },
   head: () => ({
     meta: [
-      { title: `UI Components - ${import.meta.env.VITE_BRAND_NAME || "Apps"}` },
+      { title: "UI Components" },
     ],
   }),
 })

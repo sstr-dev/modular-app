@@ -92,7 +92,7 @@ export const Route = createFileRoute("/_layout/agents")({
     if (!user.is_superuser) throw redirect({ to: "/" })
   },
   head: () => ({
-    meta: [{ title: `Agents - ${import.meta.env.VITE_BRAND_NAME || "Apps"}` }],
+    meta: [{ title: "Agents" }],
   }),
 })
 

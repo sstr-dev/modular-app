@@ -44,7 +44,7 @@ export const Route = createFileRoute("/_layout/admin")({
   head: () => ({
     meta: [
       {
-        title: `Admin - ${import.meta.env.VITE_BRAND_NAME || "Apps"}`,
+        title: "Admin",
       },
     ],
   }),

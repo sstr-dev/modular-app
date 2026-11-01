@@ -1,13 +1,20 @@
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools"
-import { createRootRoute, HeadContent, Outlet } from "@tanstack/react-router"
+import {
+  Asset,
+  createRootRoute,
+  Outlet,
+  useRouter,
+  useTags,
+} from "@tanstack/react-router"
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools"
 import ErrorComponent from "@/components/Common/ErrorComponent"
 import NotFound from "@/components/Common/NotFound"
+import useAppSettings from "@/hooks/useAppSettings"
 
 export const Route = createRootRoute({
   component: () => (
     <>
-      <HeadContent />
+      <AppHead />
       <Outlet />
       <TanStackRouterDevtools position="bottom-right" />
       <ReactQueryDevtools initialIsOpen={false} />
@@ -16,3 +23,24 @@ export const Route = createRootRoute({
   notFoundComponent: () => <NotFound />,
   errorComponent: () => <ErrorComponent />,
 })
+
+function AppHead() {
+  const { data } = useAppSettings()
+  const appName = data?.app_name || "Apps"
+  const tags = useTags()
+  const nonce = useRouter().options.ssr?.nonce
+  return (
+    <>
+      {tags.map((tag) => (
+        <Asset
+          {...(tag.tag === "title"
+            ? { ...tag, children: `${tag.children} - ${appName}` }
+            : tag)}
+          key={`app-meta-${JSON.stringify(tag)}`}
+          nonce={nonce}
+        />
+      ))}
+      {!tags.some((tag) => tag.tag === "title") && <title>{appName}</title>}
+    </>
+  )
+}

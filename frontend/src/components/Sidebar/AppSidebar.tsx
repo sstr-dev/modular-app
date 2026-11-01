@@ -11,6 +11,7 @@ import {
   Printer,
   ScrollText,
   Server,
+  Settings,
   Shield,
   ShieldCheck,
   Users,
@@ -48,6 +49,11 @@ export function AppSidebar() {
 
   const adminItems: NonNullable<Item["items"]> = []
   if (currentUser?.is_superuser) {
+    adminItems.push({
+      icon: Settings,
+      title: "App settings",
+      path: "/app-settings",
+    })
     adminItems.push({
       icon: Users,
       title: "Users",

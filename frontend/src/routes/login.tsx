@@ -24,6 +24,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { LoadingButton } from "@/components/ui/loading-button"
 import { PasswordInput } from "@/components/ui/password-input"
+import useAppSettings, { registrationAllowed } from "@/hooks/useAppSettings"
 import useAuth, { isLoggedIn } from "@/hooks/useAuth"
 
 const formSchema = z.object({
@@ -38,6 +39,9 @@ type FormData = z.infer<typeof formSchema>
 
 export const Route = createFileRoute("/login")({
   component: Login,
+  validateSearch: (search: Record<string, unknown>): { admin?: boolean } => ({
+    admin: search.admin === true || search.admin === "true" ? true : undefined,
+  }),
   beforeLoad: async () => {
     if (isLoggedIn()) {
       throw redirect({
@@ -48,7 +52,7 @@ export const Route = createFileRoute("/login")({
   head: () => ({
     meta: [
       {
-        title: `Log In - ${import.meta.env.VITE_BRAND_NAME || "Apps"}`,
+        title: "Log In",
       },
     ],
   }),
@@ -130,6 +134,8 @@ function OIDCLoginButtons() {
 
 function Login() {
   const { loginMutation } = useAuth()
+  const settings = useAppSettings()
+  const { admin = false } = Route.useSearch()
   const form = useForm<FormData>({
     resolver: zodResolver(formSchema),
     mode: "onBlur",
@@ -145,77 +151,115 @@ function Login() {
     loginMutation.mutate(data)
   }
 
+  if (!settings.data)
+    return (
+      <AuthLayout>
+        <QueryState
+          pending={settings.isPending}
+          error={settings.isError}
+          loadingMessage="Loading login settings…"
+          errorMessage="Unable to load login settings."
+          onRetry={() => void settings.refetch()}
+        />
+      </AuthLayout>
+    )
+  const config = settings.data
+  const passwordAllowed =
+    admin || (config.auth_mode !== "disabled" && config.password_login_enabled)
   return (
     <AuthLayout>
-      <Form {...form}>
-        <form
-          onSubmit={form.handleSubmit(onSubmit)}
-          className="flex flex-col gap-6"
+      {admin && <p className="mb-4 text-center">Administrator login</p>}
+      {passwordAllowed && (
+        <Form {...form}>
+          <form
+            onSubmit={form.handleSubmit(onSubmit)}
+            className="flex flex-col gap-6"
+          >
+            <div className="flex flex-col items-center gap-2 text-center">
+              <h1 className="text-2xl font-bold">Login to your account</h1>
+            </div>
+
+            <div className="grid gap-4">
+              <FormField
+                control={form.control}
+                name="username"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Email</FormLabel>
+                    <FormControl>
+                      <Input
+                        data-testid="email-input"
+                        placeholder="user@example.com"
+                        type="email"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage className="text-xs" />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="password"
+                render={({ field }) => (
+                  <FormItem>
+                    <div className="flex items-center">
+                      <FormLabel>Password</FormLabel>
+                      <RouterLink
+                        to="/recover-password"
+                        className="ml-auto text-sm underline-offset-4 hover:underline"
+                      >
+                        Forgot your password?
+                      </RouterLink>
+                    </div>
+                    <FormControl>
+                      <PasswordInput
+                        data-testid="password-input"
+                        placeholder="Password"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage className="text-xs" />
+                  </FormItem>
+                )}
+              />
+
+              <LoadingButton type="submit" loading={loginMutation.isPending}>
+                Log In
+              </LoadingButton>
+            </div>
+
+            {registrationAllowed(config) && !admin && (
+              <div className="text-center text-sm">
+                Don't have an account yet?{" "}
+                <RouterLink
+                  to="/signup"
+                  className="underline underline-offset-4"
+                >
+                  Sign up
+                </RouterLink>
+              </div>
+            )}
+          </form>
+        </Form>
+      )}
+      {!admin && config.auth_mode !== "disabled" && <OIDCLoginButtons />}
+      {!admin && config.auth_mode === "disabled" && <p>Login is disabled.</p>}
+      {config.auth_mode !== "required" && (
+        <RouterLink to="/" className="mt-4 block text-center underline">
+          Continue as guest
+        </RouterLink>
+      )}
+      {!admin && (
+        <RouterLink
+          to="/login"
+          search={{ admin: true }}
+          className="mt-4 block text-center text-sm underline"
         >
-          <div className="flex flex-col items-center gap-2 text-center">
-            <h1 className="text-2xl font-bold">Login to your account</h1>
-          </div>
-
-          <div className="grid gap-4">
-            <FormField
-              control={form.control}
-              name="username"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Email</FormLabel>
-                  <FormControl>
-                    <Input
-                      data-testid="email-input"
-                      placeholder="user@example.com"
-                      type="email"
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage className="text-xs" />
-                </FormItem>
-              )}
-            />
-
-            <FormField
-              control={form.control}
-              name="password"
-              render={({ field }) => (
-                <FormItem>
-                  <div className="flex items-center">
-                    <FormLabel>Password</FormLabel>
-                    <RouterLink
-                      to="/recover-password"
-                      className="ml-auto text-sm underline-offset-4 hover:underline"
-                    >
-                      Forgot your password?
-                    </RouterLink>
-                  </div>
-                  <FormControl>
-                    <PasswordInput
-                      data-testid="password-input"
-                      placeholder="Password"
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage className="text-xs" />
-                </FormItem>
-              )}
-            />
-
-            <LoadingButton type="submit" loading={loginMutation.isPending}>
-              Log In
-            </LoadingButton>
-          </div>
-
-          <div className="text-center text-sm">
-            Don't have an account yet?{" "}
-            <RouterLink to="/signup" className="underline underline-offset-4">
-              Sign up
-            </RouterLink>
-          </div>
-        </form>
-      </Form>
-      <OIDCLoginButtons />
+          Administrator login
+        </RouterLink>
+      )}
     </AuthLayout>
   )
 }

@@ -4,6 +4,7 @@ import { AppWindow } from "lucide-react"
 import { NotesService } from "@/client"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import useAppSettings from "@/hooks/useAppSettings"
 import useAppsMenu from "@/hooks/useAppsMenu"
 import useAuth from "@/hooks/useAuth"
 
@@ -13,7 +14,7 @@ export const Route = createFileRoute("/_layout/")({
   head: () => ({
     meta: [
       {
-        title: `Dashboard - ${import.meta.env.VITE_BRAND_NAME || "Apps"}`,
+        title: "Dashboard",
       },
     ],
   }),
@@ -27,9 +28,31 @@ function Dashboard() {
       (await NotesService.readNotes({ query: { limit: 5 }, signal })).data,
     enabled: can("notes:read"),
   })
+  const settings = useAppSettings()
   const apps = useAppsMenu()
   const readyApps = apps.data?.filter((app) => app.ready) ?? []
 
+  if (!currentUser)
+    return (
+      <div className="space-y-4">
+        <h1 className="text-2xl font-bold">
+          {settings.data?.app_name || "Apps"}
+        </h1>
+        <p>Welcome. Guest access does not include private data.</p>
+        {settings.data?.auth_mode !== "disabled" && (
+          <Button asChild>
+            <Link to="/login">Log in</Link>
+          </Button>
+        )}
+        <Link
+          to="/login"
+          search={{ admin: true }}
+          className="block text-sm underline"
+        >
+          Administrator login
+        </Link>
+      </div>
+    )
   return (
     <div className="space-y-6">
       <div>

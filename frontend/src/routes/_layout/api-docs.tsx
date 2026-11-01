@@ -12,7 +12,7 @@ export const Route = createFileRoute("/_layout/api-docs")({
   },
   head: () => ({
     meta: [
-      { title: `API Docs - ${import.meta.env.VITE_BRAND_NAME || "Apps"}` },
+      { title: "API Docs" },
     ],
   }),
 })

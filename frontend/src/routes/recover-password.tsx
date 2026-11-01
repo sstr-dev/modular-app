@@ -42,7 +42,7 @@ export const Route = createFileRoute("/recover-password")({
   head: () => ({
     meta: [
       {
-        title: `Recover Password - ${import.meta.env.VITE_BRAND_NAME || "Apps"}`,
+        title: "Recover Password",
       },
     ],
   }),

@@ -29,7 +29,7 @@ export const Route = createFileRoute("/_layout/notes")({
     if (!hasPermission(data, "notes:read")) throw redirect({ to: "/" })
   },
   head: () => ({
-    meta: [{ title: `Notes - ${import.meta.env.VITE_BRAND_NAME || "Apps"}` }],
+    meta: [{ title: "Notes" }],
   }),
 })
 

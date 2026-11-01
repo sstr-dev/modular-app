@@ -30,7 +30,7 @@ export const Route = createFileRoute("/_layout/plugins")({
     if (!data.is_superuser) throw redirect({ to: "/" })
   },
   head: () => ({
-    meta: [{ title: `Plugins - ${import.meta.env.VITE_BRAND_NAME || "Apps"}` }],
+    meta: [{ title: "Plugins" }],
   }),
 })
 

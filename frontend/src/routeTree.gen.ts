@@ -18,6 +18,7 @@ import { Route as LayoutIndexRouteImport } from './routes/_layout/index'
 import { Route as LayoutAdminRouteImport } from './routes/_layout/admin'
 import { Route as LayoutAgentsRouteImport } from './routes/_layout/agents'
 import { Route as LayoutApiDocsRouteImport } from './routes/_layout/api-docs'
+import { Route as LayoutAppSettingsRouteImport } from './routes/_layout/app-settings'
 import { Route as LayoutApplicationsRouteImport } from './routes/_layout/applications'
 import { Route as LayoutAppsRouteImport } from './routes/_layout/apps'
 import { Route as LayoutDatastoreRouteImport } from './routes/_layout/datastore'
@@ -77,6 +78,11 @@ const LayoutAgentsRoute = LayoutAgentsRouteImport.update({
 const LayoutApiDocsRoute = LayoutApiDocsRouteImport.update({
   id: '/api-docs',
   path: '/api-docs',
+  getParentRoute: () => LayoutRoute,
+} as any)
+const LayoutAppSettingsRoute = LayoutAppSettingsRouteImport.update({
+  id: '/app-settings',
+  path: '/app-settings',
   getParentRoute: () => LayoutRoute,
 } as any)
 const LayoutApplicationsRoute = LayoutApplicationsRouteImport.update({
@@ -170,6 +176,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof LayoutAdminRoute
   '/agents': typeof LayoutAgentsRoute
   '/api-docs': typeof LayoutApiDocsRoute
+  '/app-settings': typeof LayoutAppSettingsRoute
   '/applications': typeof LayoutApplicationsRoute
   '/apps': typeof LayoutAppsRoute
   '/datastore': typeof LayoutDatastoreRoute
@@ -195,6 +202,7 @@ export interface FileRoutesByTo {
   '/admin': typeof LayoutAdminRoute
   '/agents': typeof LayoutAgentsRoute
   '/api-docs': typeof LayoutApiDocsRoute
+  '/app-settings': typeof LayoutAppSettingsRoute
   '/applications': typeof LayoutApplicationsRoute
   '/apps': typeof LayoutAppsRoute
   '/datastore': typeof LayoutDatastoreRoute
@@ -223,6 +231,7 @@ export interface FileRoutesById {
   '/_layout/admin': typeof LayoutAdminRoute
   '/_layout/agents': typeof LayoutAgentsRoute
   '/_layout/api-docs': typeof LayoutApiDocsRoute
+  '/_layout/app-settings': typeof LayoutAppSettingsRoute
   '/_layout/applications': typeof LayoutApplicationsRoute
   '/_layout/apps': typeof LayoutAppsRoute
   '/_layout/datastore': typeof LayoutDatastoreRoute
@@ -252,6 +261,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/agents'
     | '/api-docs'
+    | '/app-settings'
     | '/applications'
     | '/apps'
     | '/datastore'
@@ -277,6 +287,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/agents'
     | '/api-docs'
+    | '/app-settings'
     | '/applications'
     | '/apps'
     | '/datastore'
@@ -304,6 +315,7 @@ export interface FileRouteTypes {
     | '/_layout/admin'
     | '/_layout/agents'
     | '/_layout/api-docs'
+    | '/_layout/app-settings'
     | '/_layout/applications'
     | '/_layout/apps'
     | '/_layout/datastore'
@@ -394,6 +406,13 @@ declare module '@tanstack/react-router' {
       path: '/api-docs'
       fullPath: '/api-docs'
       preLoaderRoute: typeof LayoutApiDocsRouteImport
+      parentRoute: typeof LayoutRoute
+    }
+    '/_layout/app-settings': {
+      id: '/_layout/app-settings'
+      path: '/app-settings'
+      fullPath: '/app-settings'
+      preLoaderRoute: typeof LayoutAppSettingsRouteImport
       parentRoute: typeof LayoutRoute
     }
     '/_layout/applications': {
@@ -515,6 +534,7 @@ interface LayoutRouteChildren {
   LayoutAdminRoute: typeof LayoutAdminRoute
   LayoutAgentsRoute: typeof LayoutAgentsRoute
   LayoutApiDocsRoute: typeof LayoutApiDocsRoute
+  LayoutAppSettingsRoute: typeof LayoutAppSettingsRoute
   LayoutApplicationsRoute: typeof LayoutApplicationsRoute
   LayoutAppsRoute: typeof LayoutAppsRoute
   LayoutDatastoreRoute: typeof LayoutDatastoreRoute
@@ -538,6 +558,7 @@ const LayoutRouteChildren: LayoutRouteChildren = {
   LayoutAdminRoute: LayoutAdminRoute,
   LayoutAgentsRoute: LayoutAgentsRoute,
   LayoutApiDocsRoute: LayoutApiDocsRoute,
+  LayoutAppSettingsRoute: LayoutAppSettingsRoute,
   LayoutApplicationsRoute: LayoutApplicationsRoute,
   LayoutAppsRoute: LayoutAppsRoute,
   LayoutDatastoreRoute: LayoutDatastoreRoute,

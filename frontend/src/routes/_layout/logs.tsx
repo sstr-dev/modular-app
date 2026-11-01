@@ -89,7 +89,7 @@ export const Route = createFileRoute("/_layout/logs")({
     }
   },
   head: () => ({
-    meta: [{ title: `Logs - ${import.meta.env.VITE_BRAND_NAME || "Apps"}` }],
+    meta: [{ title: "Logs" }],
   }),
 })
 

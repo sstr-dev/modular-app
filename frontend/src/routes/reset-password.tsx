@@ -60,7 +60,7 @@ export const Route = createFileRoute("/reset-password")({
   head: () => ({
     meta: [
       {
-        title: `Reset Password - ${import.meta.env.VITE_BRAND_NAME || "Apps"}`,
+        title: "Reset Password",
       },
     ],
   }),

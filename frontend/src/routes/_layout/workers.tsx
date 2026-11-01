@@ -35,7 +35,7 @@ export const Route = createFileRoute("/_layout/workers")({
     if (!user.is_superuser) throw redirect({ to: "/" })
   },
   head: () => ({
-    meta: [{ title: `Workers - ${import.meta.env.VITE_BRAND_NAME || "Apps"}` }],
+    meta: [{ title: "Workers" }],
   }),
 })
 const states: WorkerTask["state"][] = [

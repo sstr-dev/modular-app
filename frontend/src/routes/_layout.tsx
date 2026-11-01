@@ -10,7 +10,6 @@ import {
 } from "@tanstack/react-router"
 import { EllipsisVertical, ExternalLink, RefreshCw } from "lucide-react"
 import { Fragment, type ReactNode, useRef, useState } from "react"
-
 import { Footer } from "@/components/Common/Footer"
 import AppSidebar from "@/components/Sidebar/AppSidebar"
 import {
@@ -35,6 +34,7 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from "@/components/ui/sidebar"
+import { readPublicAppSettings } from "@/hooks/useAppSettings"
 import useAppsMenu from "@/hooks/useAppsMenu"
 import useAuth, { isLoggedIn } from "@/hooks/useAuth"
 
@@ -72,8 +72,13 @@ export const Route = createFileRoute("/_layout")({
       retainSearchParams(["sidebar", "header", "footer", "breadcrumb"]),
     ],
   },
-  beforeLoad: async () => {
+  beforeLoad: async ({ location }) => {
     if (!isLoggedIn()) {
+      const settings = await readPublicAppSettings()
+      if (settings.auth_mode !== "required") {
+        if (location.pathname !== "/") throw redirect({ to: "/" })
+        return
+      }
       throw redirect({
         to: "/login",
       })
@@ -151,6 +156,15 @@ function Layout() {
     footer = true,
     breadcrumb = true,
   } = Route.useSearch()
+  if (!isLoggedIn())
+    return (
+      <div className="flex min-h-svh flex-col">
+        <main className="flex-1 p-8">
+          <Outlet />
+        </main>
+        <Footer />
+      </div>
+    )
   return (
     <SidebarProvider>
       {sidebar && <AppSidebar />}

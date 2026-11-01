@@ -6,9 +6,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.core.config import get_app_settings
 from app.core.database import commit
 from app.core.dependencies import SessionDep
 from app.core.exceptions import DomainError
+from app.modules.app_settings.service import read_settings as read_app_settings
 from app.modules.audit.models import AuditLog
 from app.modules.auth.models import OIDCSettings
 from app.modules.auth.oidc_schemas import (
@@ -29,14 +31,29 @@ ReadOIDC = Annotated[User, Depends(require_permission("oidc:read"))]
 WriteOIDC = Annotated[User, Depends(require_permission("oidc:write"))]
 
 
+async def callback_template(session: AsyncSession, request: Request) -> str:
+    settings = await read_app_settings(session)
+    if settings.public_url:
+        return (
+            settings.public_url.rstrip("/")
+            + get_app_settings().API_V1_STR
+            + "/oidc/{slug}/callback"
+        )
+    return (
+        str(request.url_for("read_settings")).removesuffix("/settings")
+        + "/{slug}/callback"
+    )
+
+
 async def public_settings(
     session: AsyncSession, settings: OIDCSettings, request: Request
 ) -> OIDCPublic:
     roles = (await session.exec(select(Role).order_by(Role.name))).all()
     return OIDCPublic(
         id=settings.id,
-        callback_url=str(request.url_for("read_settings")).removesuffix("/settings")
-        + f"/{settings.slug}/callback",
+        callback_url=(await callback_template(session, request)).replace(
+            "{slug}", settings.slug
+        ),
         **{name: getattr(settings, name) for name in OIDCConfiguration.model_fields},
         client_secret_set=settings.client_secret_enc is not None,
         available_roles=[OIDCRole(key=role.key, name=role.name) for role in roles],
@@ -49,6 +66,8 @@ async def read_public_info(
 ) -> OIDCLoginSettings:
     """Expose enabled providers in stable order for unauthenticated login buttons."""
     response.headers["Cache-Control"] = "no-store"
+    if (await read_app_settings(session)).auth_mode == "disabled":
+        return OIDCLoginSettings()
     rows = (
         await session.exec(
             select(OIDCSettings.id, OIDCSettings.button_text, OIDCSettings.icon_url)
@@ -144,10 +163,7 @@ async def list_providers(session: SessionDep, _user: ReadOIDC, request: Request)
     ).all()
     roles = (await session.exec(select(Role).order_by(Role.name))).all()
     return OIDCProviderList(
-        callback_url_template=str(request.url_for("read_settings")).removesuffix(
-            "/settings"
-        )
-        + "/{slug}/callback",
+        callback_url_template=await callback_template(session, request),
         providers=[
             await public_settings(session, provider, request) for provider in settings
         ],

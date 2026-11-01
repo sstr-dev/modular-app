@@ -30,7 +30,7 @@ export const Route = createFileRoute("/_layout/keys")({
   },
   head: () => ({
     meta: [
-      { title: `API Keys - ${import.meta.env.VITE_BRAND_NAME || "Apps"}` },
+      { title: "API Keys" },
     ],
   }),
 })

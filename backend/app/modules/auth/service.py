@@ -81,7 +81,16 @@ async def handle_login_access_token(
     """
     OAuth2 compatible token login, get an access token for future requests
     """
+    from app.modules.app_settings.service import read_settings
+
+    settings = await read_settings(session)
     user = await authenticate(session=session, email=email, password=password)
+    if (
+        user
+        and not user.is_superuser
+        and (settings.auth_mode == "disabled" or not settings.password_login_enabled)
+    ):
+        raise DomainError(status_code=403, detail="Password login is disabled")
     if not user:
         await audit_service.write_audit_log(
             session,

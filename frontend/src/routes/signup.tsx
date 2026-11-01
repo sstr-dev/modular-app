@@ -18,6 +18,10 @@ import {
 import { Input } from "@/components/ui/input"
 import { LoadingButton } from "@/components/ui/loading-button"
 import { PasswordInput } from "@/components/ui/password-input"
+import {
+  readPublicAppSettings,
+  registrationAllowed,
+} from "@/hooks/useAppSettings"
 import useAuth, { isLoggedIn } from "@/hooks/useAuth"
 
 const formSchema = z
@@ -42,6 +46,8 @@ type FormData = z.infer<typeof formSchema>
 export const Route = createFileRoute("/signup")({
   component: SignUp,
   beforeLoad: async () => {
+    if (!registrationAllowed(await readPublicAppSettings()))
+      throw redirect({ to: "/login" })
     if (isLoggedIn()) {
       throw redirect({
         to: "/",
@@ -51,7 +57,7 @@ export const Route = createFileRoute("/signup")({
   head: () => ({
     meta: [
       {
-        title: `Sign Up - ${import.meta.env.VITE_BRAND_NAME || "Apps"}`,
+        title: "Sign Up",
       },
     ],
   }),

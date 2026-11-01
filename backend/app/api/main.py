@@ -5,6 +5,7 @@ from app.api.routes import health
 from app.core.config import get_app_settings
 from app.modules.agents import router as agents
 from app.modules.api_keys import router as api_keys
+from app.modules.app_settings import router as app_settings
 from app.modules.apps import router as apps
 from app.modules.audit import router as audit
 from app.modules.auth import oidc
@@ -32,6 +33,7 @@ api_router.include_router(plugins.menu_router)
 plugins.register_plugin_routes(api_router, INSTALLED_PLUGINS)
 api_router.include_router(auth.router)
 api_router.include_router(oidc.router)
+api_router.include_router(app_settings.router)
 api_router.include_router(datastore.router)
 api_router.include_router(users.router)
 api_router.include_router(health.router)
