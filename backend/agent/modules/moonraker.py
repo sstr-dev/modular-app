@@ -10,7 +10,6 @@ from typing import Literal
 import httpx2 as httpx
 from pydantic import BaseModel, Field, HttpUrl, SecretStr, field_validator
 
-from agent.models import StrictModel
 from agent.modules.base import Emitter, ModuleContext, Payload
 from agent.modules.moonraker_socket import (
     MoonrakerSocket,
@@ -26,6 +25,7 @@ from agent.printers import (
     PrinterJob,
     PrinterState,
 )
+from agent.schemas import StrictModel
 
 
 class MoonrakerParameters(StrictModel):

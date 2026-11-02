@@ -8,7 +8,7 @@ from typing import Protocol
 from pydantic import BaseModel, JsonValue
 
 from agent.database import CacheNamespace
-from agent.models import PluginInstance
+from agent.schemas import PluginInstance
 from agent.transfers import TransferManager
 
 Payload = dict[str, JsonValue]

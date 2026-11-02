@@ -15,8 +15,8 @@ from pydantic import Field, WebsocketUrl, field_validator
 from websockets.asyncio.client import connect
 from websockets.exceptions import WebSocketException
 
-from agent.models import StrictModel
 from agent.modules.base import Emitter
+from agent.schemas import StrictModel
 
 DEFAULT_EVENTS = [
     "notify_status_update",

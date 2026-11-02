@@ -4,8 +4,8 @@ import asyncio
 
 from pydantic import Field
 
-from agent.models import StrictModel
 from agent.modules.base import Emitter, ModuleContext, Payload
+from agent.schemas import StrictModel
 
 
 class ExampleConfig(StrictModel):

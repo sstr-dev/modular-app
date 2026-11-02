@@ -7,8 +7,8 @@ from datetime import UTC, datetime
 
 from pydantic import Field
 
-from agent.models import StrictModel
 from agent.modules.base import Emitter, ModuleContext, Payload
+from agent.schemas import StrictModel
 
 
 class SystemConfig(StrictModel):
