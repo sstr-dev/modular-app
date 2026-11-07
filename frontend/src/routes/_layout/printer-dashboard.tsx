@@ -1,7 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router"
-import { Printer as PrinterIcon, RefreshCw } from "lucide-react"
+import { Printer, Printer as PrinterIcon, RefreshCw } from "lucide-react"
 import { useState } from "react"
 import { LiveFeedback } from "@/components/Common/DetailPanel"
+import { EmptyState } from "@/components/Common/EmptyState"
 import { WarningNotice } from "@/components/Common/Notice"
 import { PageHeader } from "@/components/Common/PageHeader"
 import { Pager } from "@/components/Common/Pager"
@@ -77,9 +78,15 @@ function PrinterDashboard() {
         </WarningNotice>
       )}
       {overview.data?.data.length === 0 && (
-        <p className="text-muted-foreground">
-          No printers found{group ? " in this group" : ""}.
-        </p>
+        <EmptyState
+          icon={Printer}
+          title={group ? "No printers in this group" : "No printers found"}
+          description={
+            group
+              ? "Try another group or clear the filter."
+              : "Printers appear here once an administrator adds them."
+          }
+        />
       )}
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {overview.data?.data.map((item) => (

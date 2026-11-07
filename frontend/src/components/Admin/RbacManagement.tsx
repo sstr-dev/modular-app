@@ -15,6 +15,7 @@ import {
   usersReadUserMeQueryKey,
 } from "@/client/@tanstack/react-query.gen"
 import { DataTable } from "@/components/Common/DataTable"
+import { EmptyState } from "@/components/Common/EmptyState"
 import { ErrorNotice } from "@/components/Common/Notice"
 import { Pager } from "@/components/Common/Pager"
 import { LoadingState } from "@/components/Common/QueryState"
@@ -346,9 +347,10 @@ export default function RbacManagement({ resource }: { resource: Resource }) {
               {resource === "roles" ? (
                 <div className="space-y-3 p-4">
                   {query.data.data.length === 0 && (
-                    <p className="text-sm text-muted-foreground">
-                      No roles found.
-                    </p>
+                    <EmptyState
+                      compact
+                      title="No roles found. Create a role to get started."
+                    />
                   )}
                   {query.data.data.map((role) => (
                     <div

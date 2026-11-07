@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, Link, redirect } from "@tanstack/react-router"
+import { NotebookPen, SearchX } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 
 import { type NotePublic, NotesService, UsersService } from "@/client"
@@ -10,6 +11,7 @@ import {
   notesReadNotesQueryKey,
 } from "@/client/@tanstack/react-query.gen"
 import { useConfirm } from "@/components/Common/ConfirmProvider"
+import { EmptyState } from "@/components/Common/EmptyState"
 import { AccessNotice, ErrorNotice } from "@/components/Common/Notice"
 import { PageHeader } from "@/components/Common/PageHeader"
 import { Pager } from "@/components/Common/Pager"
@@ -356,11 +358,20 @@ function Notes() {
           ) : (
             <>
               {list.data.data.length === 0 && (
-                <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
-                  {search || scope !== "all"
-                    ? "No matching notes. Try another search or reset your filters."
-                    : "No notes yet. Create your first note to get started."}
-                </div>
+                <EmptyState
+                  compact
+                  icon={search || scope !== "all" ? SearchX : NotebookPen}
+                  title={
+                    search || scope !== "all"
+                      ? "No matching notes"
+                      : "No notes yet"
+                  }
+                  description={
+                    search || scope !== "all"
+                      ? "Try another search or reset your filters."
+                      : "Create your first note to get started."
+                  }
+                />
               )}
               <div className="grid gap-3">
                 {list.data.data.map((note) => (

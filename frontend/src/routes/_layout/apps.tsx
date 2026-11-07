@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, redirect } from "@tanstack/react-router"
-import { Plus, RefreshCw } from "lucide-react"
+import { AppWindow, Plus, RefreshCw } from "lucide-react"
 import { useId, useState } from "react"
 
 import {
@@ -21,6 +21,7 @@ import { ConfirmDialog } from "@/components/Common/ConfirmDialog"
 import { useConfirm } from "@/components/Common/ConfirmProvider"
 import { DataTable } from "@/components/Common/DataTable"
 import { DetailPanel, LiveFeedback } from "@/components/Common/DetailPanel"
+import { EmptyState } from "@/components/Common/EmptyState"
 import { IconButton } from "@/components/Common/IconButton"
 import { AccessNotice, ErrorNotice } from "@/components/Common/Notice"
 import { PageHeader } from "@/components/Common/PageHeader"
@@ -330,9 +331,17 @@ function Apps() {
           ) : (
             <>
               {catalog.data.data.length === 0 && (
-                <p className="text-muted-foreground">
-                  No applications yet. Create an app to get started.
-                </p>
+                <EmptyState
+                  icon={AppWindow}
+                  title="No applications yet"
+                  description="Create an app to get started."
+                  action={
+                    <Button onClick={() => edit()}>
+                      <Plus />
+                      New app
+                    </Button>
+                  }
+                />
               )}
               {catalog.data.data.map((app) => (
                 <button

@@ -23,6 +23,7 @@ import { PrinterAssignments } from "@/components/Agents/PrinterAssignments"
 import { ConfirmDialog } from "@/components/Common/ConfirmDialog"
 import { DataTable, type DataTableColumn } from "@/components/Common/DataTable"
 import { DetailPanel, LiveFeedback } from "@/components/Common/DetailPanel"
+import { Disclosure } from "@/components/Common/Disclosure"
 import { JsonEditor, parseJson } from "@/components/Common/JsonEditor"
 import { ErrorNotice, WarningNotice } from "@/components/Common/Notice"
 import { PageHeader } from "@/components/Common/PageHeader"
@@ -493,13 +494,18 @@ function Agents() {
               )}
               <div className="space-y-2">
                 {visibleMessages?.map((message) => (
-                  <details key={message.id} className="rounded-md border p-3">
-                    <summary className="cursor-pointer text-sm">
-                      <span className="font-medium">{message.topic}</span> ·{" "}
-                      {message.type} · {message.state} ·{" "}
-                      {formatTimestamp(message.created_at)}
-                    </summary>
-                    <pre className="mt-3 max-h-64 overflow-auto whitespace-pre-wrap break-all text-xs">
+                  <Disclosure
+                    key={message.id}
+                    bordered
+                    summary={
+                      <>
+                        <span className="font-medium">{message.topic}</span> ·{" "}
+                        {message.type} · {message.state} ·{" "}
+                        {formatTimestamp(message.created_at)}
+                      </>
+                    }
+                  >
+                    <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-all font-mono text-xs">
                       {JSON.stringify(
                         {
                           payload: message.payload,
@@ -509,7 +515,7 @@ function Agents() {
                         2,
                       )}
                     </pre>
-                  </details>
+                  </Disclosure>
                 ))}
               </div>
             </>

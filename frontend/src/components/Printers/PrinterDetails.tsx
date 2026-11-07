@@ -13,6 +13,7 @@ import {
 } from "lucide-react"
 import { useState } from "react"
 import type { Dashboard, PrinterOverview } from "@/client"
+import { EmptyState } from "@/components/Common/EmptyState"
 import { Pager } from "@/components/Common/Pager"
 import { QueryState } from "@/components/Common/QueryState"
 import { statusVariant } from "@/components/Common/StatusBadge"
@@ -442,7 +443,7 @@ function PrinterHistoryTab({
         onRetry={() => void history.refetch()}
       />
       {history.data?.data.length === 0 && (
-        <p className="text-sm text-muted-foreground">No jobs found.</p>
+        <EmptyState compact icon={History} title="No jobs found." />
       )}
       {!!history.data?.data.length && (
         <Table>

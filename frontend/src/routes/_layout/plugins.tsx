@@ -13,6 +13,8 @@ import {
 } from "@/client/@tanstack/react-query.gen"
 import { useConfirm } from "@/components/Common/ConfirmProvider"
 import { DetailPanel, LiveFeedback } from "@/components/Common/DetailPanel"
+import { Disclosure } from "@/components/Common/Disclosure"
+import { EmptyState } from "@/components/Common/EmptyState"
 import { JsonEditor, parseJson } from "@/components/Common/JsonEditor"
 import { AccessNotice, ErrorNotice } from "@/components/Common/Notice"
 import { PageHeader } from "@/components/Common/PageHeader"
@@ -276,12 +278,11 @@ function PluginEditor({
               Reset changes
             </Button>
           </div>
-          <details className="rounded-md border p-3 text-sm">
-            <summary className="cursor-pointer">Configuration schema</summary>
-            <pre className="mt-3 overflow-auto whitespace-pre-wrap break-all">
+          <Disclosure bordered summary="Configuration schema">
+            <pre className="overflow-auto whitespace-pre-wrap break-all font-mono text-xs">
               {JSON.stringify(plugin.config_schema, null, 2)}
             </pre>
-          </details>
+          </Disclosure>
         </form>
       </section>
     </DetailPanel>
@@ -456,13 +457,11 @@ function Plugins() {
         onRetry={() => void plugins.refetch()}
       />
       {plugins.data?.count === 0 && (
-        <div className="rounded-lg border border-dashed p-8 text-center">
-          <h2 className="font-semibold">No plugins installed</h2>
-          <p className="mt-2 text-muted-foreground">
-            Upload a plugin ZIP or place a package in the configured plugin
-            folder.
-          </p>
-        </div>
+        <EmptyState
+          icon={Plug}
+          title="No plugins installed"
+          description="Upload a plugin ZIP or place a package in the configured plugin folder."
+        />
       )}
       {!!plugins.data?.count && visible.length === 0 && (
         <p>No plugins match these filters.</p>

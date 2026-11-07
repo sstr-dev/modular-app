@@ -11,6 +11,7 @@ import {
   datastoreListNamespacesQueryKey,
 } from "@/client/@tanstack/react-query.gen"
 import { useConfirm } from "@/components/Common/ConfirmProvider"
+import { EmptyState } from "@/components/Common/EmptyState"
 import { JsonEditor, parseJson } from "@/components/Common/JsonEditor"
 import { AccessNotice, ErrorNotice } from "@/components/Common/Notice"
 import { PageHeader } from "@/components/Common/PageHeader"
@@ -215,9 +216,11 @@ function Datastore() {
             onRetry={() => void namespaces.refetch()}
           />
           {namespaces.data?.length === 0 && (
-            <p className="text-sm text-muted-foreground">
-              No namespaces yet. Create one to get started.
-            </p>
+            <EmptyState
+              compact
+              title="No namespaces yet"
+              description="Create one to get started."
+            />
           )}
           <nav
             aria-label="Namespaces"
@@ -240,9 +243,12 @@ function Datastore() {
           </nav>
         </aside>
         {namespace === null ? (
-          <div className="flex min-h-64 items-center justify-center rounded-lg border border-dashed text-muted-foreground">
-            Select or create a namespace.
-          </div>
+          <EmptyState
+            className="min-h-64"
+            icon={Database}
+            title="Select or create a namespace."
+            description="Its keys and JSON values appear here."
+          />
         ) : (
           <section
             className={cardVariants({ className: "min-w-0 space-y-4 p-4" })}
@@ -356,9 +362,11 @@ function Datastore() {
                       ))}
                   </fieldset>
                   {Object.keys(entries.data).length === 0 && (
-                    <p className="text-sm text-muted-foreground">
-                      This namespace is empty.
-                    </p>
+                    <EmptyState
+                      compact
+                      title="This namespace is empty."
+                      description="Add a key and value with the form."
+                    />
                   )}
                 </div>
                 <form

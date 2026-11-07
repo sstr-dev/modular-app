@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
-import { AppWindow } from "lucide-react"
+import { AppWindow, NotebookPen } from "lucide-react"
 import { notesReadNotesOptions } from "@/client/@tanstack/react-query.gen"
+import { EmptyState } from "@/components/Common/EmptyState"
 import { ErrorNotice } from "@/components/Common/Notice"
 import { LoadingState } from "@/components/Common/QueryState"
 import { Badge } from "@/components/ui/badge"
@@ -87,9 +88,11 @@ function Dashboard() {
               Unable to load apps.
             </ErrorNotice>
           ) : readyApps.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              No apps are ready to launch yet.
-            </p>
+            <EmptyState
+              compact
+              icon={AppWindow}
+              title="No apps are ready to launch yet"
+            />
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {readyApps.map((app) => (
@@ -141,7 +144,7 @@ function Dashboard() {
               Unable to load notes.
             </ErrorNotice>
           ) : notes.data.data.length === 0 ? (
-            <p className="text-muted-foreground">No notes yet.</p>
+            <EmptyState compact icon={NotebookPen} title="No notes yet" />
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {notes.data.data.map((note) => (

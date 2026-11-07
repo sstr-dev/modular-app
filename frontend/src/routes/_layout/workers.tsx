@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, redirect } from "@tanstack/react-router"
-import { RefreshCw } from "lucide-react"
+import { RefreshCw, ServerOff } from "lucide-react"
 import { useId, useState } from "react"
 
 import {
@@ -26,6 +26,8 @@ import {
   LiveFeedback,
   RetryCountdown,
 } from "@/components/Common/DetailPanel"
+import { Disclosure } from "@/components/Common/Disclosure"
+import { EmptyState } from "@/components/Common/EmptyState"
 import { AccessNotice, ErrorNotice } from "@/components/Common/Notice"
 import { PageHeader } from "@/components/Common/PageHeader"
 import { Pager } from "@/components/Common/Pager"
@@ -306,10 +308,11 @@ function Workers() {
             after the last update.
           </p>
           {snapshot.data.workers.length === 0 && (
-            <p className="rounded-lg border p-6 text-muted-foreground">
-              No worker registrations. Start or restart workers with the current
-              configuration.
-            </p>
+            <EmptyState
+              icon={ServerOff}
+              title="No worker registrations"
+              description="Start or restart workers with the current configuration."
+            />
           )}
           <div className="grid gap-4 xl:grid-cols-2">
             {snapshot.data.workers.map((worker) => (
@@ -358,18 +361,17 @@ function Workers() {
                 <p className="text-sm">
                   Queues: {worker.queues.join(", ") || "—"}
                 </p>
-                <details className="text-sm">
-                  <summary className="cursor-pointer">
-                    Registered task types ({worker.task_types.length})
-                  </summary>
-                  <ul className="mt-2 space-y-1">
+                <Disclosure
+                  summary={`Registered task types (${worker.task_types.length})`}
+                >
+                  <ul className="space-y-1">
                     {worker.task_types.map((name) => (
                       <li key={name} className="break-all font-mono text-xs">
                         {name}
                       </li>
                     ))}
                   </ul>
-                </details>
+                </Disclosure>
               </section>
             ))}
           </div>
