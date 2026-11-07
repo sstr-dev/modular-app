@@ -6,7 +6,6 @@ import {
   Database,
   Home,
   KeyRound,
-  PanelsTopLeft,
   Plug,
   Printer,
   ScrollText,
@@ -33,7 +32,6 @@ import { User } from "./User"
 
 const baseItems: Item[] = [
   { icon: Home, title: "Dashboard", path: "/" },
-  { icon: Briefcase, title: "Items", path: "/items" },
   //{ icon: Settings, title: "User Settings", path: "/settings" },
 ]
 
@@ -95,7 +93,6 @@ export function AppSidebar() {
       { icon: Database, title: "Datastore", path: "/datastore" },
       { icon: Plug, title: "Plugins", path: "/plugins" },
       { icon: BookOpen, title: "API Docs", path: "/api-docs" },
-      { icon: PanelsTopLeft, title: "UI Components", path: "/ui-components" },
     )
   }
   const items: Item[] = [...baseItems]

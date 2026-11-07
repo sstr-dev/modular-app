@@ -22,7 +22,6 @@ import { Route as LayoutAppSettingsRouteImport } from './routes/_layout/app-sett
 import { Route as LayoutApplicationsRouteImport } from './routes/_layout/applications'
 import { Route as LayoutAppsRouteImport } from './routes/_layout/apps'
 import { Route as LayoutDatastoreRouteImport } from './routes/_layout/datastore'
-import { Route as LayoutItemsRouteImport } from './routes/_layout/items'
 import { Route as LayoutJobsRouteImport } from './routes/_layout/jobs'
 import { Route as LayoutKeysRouteImport } from './routes/_layout/keys'
 import { Route as LayoutLogsRouteImport } from './routes/_layout/logs'
@@ -32,7 +31,6 @@ import { Route as LayoutPluginsRouteImport } from './routes/_layout/plugins'
 import { Route as LayoutPrinterDashboardRouteImport } from './routes/_layout/printer-dashboard'
 import { Route as LayoutPrintersRouteImport } from './routes/_layout/printers'
 import { Route as LayoutSettingsRouteImport } from './routes/_layout/settings'
-import { Route as LayoutUiComponentsRouteImport } from './routes/_layout/ui-components'
 import { Route as LayoutWorkersRouteImport } from './routes/_layout/workers'
 import { Route as LayoutPrinterDashboardPrinterIdRouteImport } from './routes/_layout/printer-dashboard_.$printerId'
 
@@ -100,11 +98,6 @@ const LayoutDatastoreRoute = LayoutDatastoreRouteImport.update({
   path: '/datastore',
   getParentRoute: () => LayoutRoute,
 } as any)
-const LayoutItemsRoute = LayoutItemsRouteImport.update({
-  id: '/items',
-  path: '/items',
-  getParentRoute: () => LayoutRoute,
-} as any)
 const LayoutJobsRoute = LayoutJobsRouteImport.update({
   id: '/jobs',
   path: '/jobs',
@@ -150,11 +143,6 @@ const LayoutSettingsRoute = LayoutSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => LayoutRoute,
 } as any)
-const LayoutUiComponentsRoute = LayoutUiComponentsRouteImport.update({
-  id: '/ui-components',
-  path: '/ui-components',
-  getParentRoute: () => LayoutRoute,
-} as any)
 const LayoutWorkersRoute = LayoutWorkersRouteImport.update({
   id: '/workers',
   path: '/workers',
@@ -180,7 +168,6 @@ export interface FileRoutesByFullPath {
   '/applications': typeof LayoutApplicationsRoute
   '/apps': typeof LayoutAppsRoute
   '/datastore': typeof LayoutDatastoreRoute
-  '/items': typeof LayoutItemsRoute
   '/jobs': typeof LayoutJobsRoute
   '/keys': typeof LayoutKeysRoute
   '/logs': typeof LayoutLogsRoute
@@ -190,7 +177,6 @@ export interface FileRoutesByFullPath {
   '/printer-dashboard': typeof LayoutPrinterDashboardRoute
   '/printers': typeof LayoutPrintersRoute
   '/settings': typeof LayoutSettingsRoute
-  '/ui-components': typeof LayoutUiComponentsRoute
   '/workers': typeof LayoutWorkersRoute
   '/printer-dashboard/$printerId': typeof LayoutPrinterDashboardPrinterIdRoute
 }
@@ -206,7 +192,6 @@ export interface FileRoutesByTo {
   '/applications': typeof LayoutApplicationsRoute
   '/apps': typeof LayoutAppsRoute
   '/datastore': typeof LayoutDatastoreRoute
-  '/items': typeof LayoutItemsRoute
   '/jobs': typeof LayoutJobsRoute
   '/keys': typeof LayoutKeysRoute
   '/logs': typeof LayoutLogsRoute
@@ -216,7 +201,6 @@ export interface FileRoutesByTo {
   '/printer-dashboard': typeof LayoutPrinterDashboardRoute
   '/printers': typeof LayoutPrintersRoute
   '/settings': typeof LayoutSettingsRoute
-  '/ui-components': typeof LayoutUiComponentsRoute
   '/workers': typeof LayoutWorkersRoute
   '/': typeof LayoutIndexRoute
   '/printer-dashboard/$printerId': typeof LayoutPrinterDashboardPrinterIdRoute
@@ -235,7 +219,6 @@ export interface FileRoutesById {
   '/_layout/applications': typeof LayoutApplicationsRoute
   '/_layout/apps': typeof LayoutAppsRoute
   '/_layout/datastore': typeof LayoutDatastoreRoute
-  '/_layout/items': typeof LayoutItemsRoute
   '/_layout/jobs': typeof LayoutJobsRoute
   '/_layout/keys': typeof LayoutKeysRoute
   '/_layout/logs': typeof LayoutLogsRoute
@@ -245,7 +228,6 @@ export interface FileRoutesById {
   '/_layout/printer-dashboard': typeof LayoutPrinterDashboardRoute
   '/_layout/printers': typeof LayoutPrintersRoute
   '/_layout/settings': typeof LayoutSettingsRoute
-  '/_layout/ui-components': typeof LayoutUiComponentsRoute
   '/_layout/workers': typeof LayoutWorkersRoute
   '/_layout/': typeof LayoutIndexRoute
   '/_layout/printer-dashboard_/$printerId': typeof LayoutPrinterDashboardPrinterIdRoute
@@ -265,7 +247,6 @@ export interface FileRouteTypes {
     | '/applications'
     | '/apps'
     | '/datastore'
-    | '/items'
     | '/jobs'
     | '/keys'
     | '/logs'
@@ -275,7 +256,6 @@ export interface FileRouteTypes {
     | '/printer-dashboard'
     | '/printers'
     | '/settings'
-    | '/ui-components'
     | '/workers'
     | '/printer-dashboard/$printerId'
   fileRoutesByTo: FileRoutesByTo
@@ -291,7 +271,6 @@ export interface FileRouteTypes {
     | '/applications'
     | '/apps'
     | '/datastore'
-    | '/items'
     | '/jobs'
     | '/keys'
     | '/logs'
@@ -301,7 +280,6 @@ export interface FileRouteTypes {
     | '/printer-dashboard'
     | '/printers'
     | '/settings'
-    | '/ui-components'
     | '/workers'
     | '/'
     | '/printer-dashboard/$printerId'
@@ -319,7 +297,6 @@ export interface FileRouteTypes {
     | '/_layout/applications'
     | '/_layout/apps'
     | '/_layout/datastore'
-    | '/_layout/items'
     | '/_layout/jobs'
     | '/_layout/keys'
     | '/_layout/logs'
@@ -329,7 +306,6 @@ export interface FileRouteTypes {
     | '/_layout/printer-dashboard'
     | '/_layout/printers'
     | '/_layout/settings'
-    | '/_layout/ui-components'
     | '/_layout/workers'
     | '/_layout/'
     | '/_layout/printer-dashboard_/$printerId'
@@ -436,13 +412,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutDatastoreRouteImport
       parentRoute: typeof LayoutRoute
     }
-    '/_layout/items': {
-      id: '/_layout/items'
-      path: '/items'
-      fullPath: '/items'
-      preLoaderRoute: typeof LayoutItemsRouteImport
-      parentRoute: typeof LayoutRoute
-    }
     '/_layout/jobs': {
       id: '/_layout/jobs'
       path: '/jobs'
@@ -506,13 +475,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutSettingsRouteImport
       parentRoute: typeof LayoutRoute
     }
-    '/_layout/ui-components': {
-      id: '/_layout/ui-components'
-      path: '/ui-components'
-      fullPath: '/ui-components'
-      preLoaderRoute: typeof LayoutUiComponentsRouteImport
-      parentRoute: typeof LayoutRoute
-    }
     '/_layout/workers': {
       id: '/_layout/workers'
       path: '/workers'
@@ -538,7 +500,6 @@ interface LayoutRouteChildren {
   LayoutApplicationsRoute: typeof LayoutApplicationsRoute
   LayoutAppsRoute: typeof LayoutAppsRoute
   LayoutDatastoreRoute: typeof LayoutDatastoreRoute
-  LayoutItemsRoute: typeof LayoutItemsRoute
   LayoutJobsRoute: typeof LayoutJobsRoute
   LayoutKeysRoute: typeof LayoutKeysRoute
   LayoutLogsRoute: typeof LayoutLogsRoute
@@ -548,7 +509,6 @@ interface LayoutRouteChildren {
   LayoutPrinterDashboardRoute: typeof LayoutPrinterDashboardRoute
   LayoutPrintersRoute: typeof LayoutPrintersRoute
   LayoutSettingsRoute: typeof LayoutSettingsRoute
-  LayoutUiComponentsRoute: typeof LayoutUiComponentsRoute
   LayoutWorkersRoute: typeof LayoutWorkersRoute
   LayoutIndexRoute: typeof LayoutIndexRoute
   LayoutPrinterDashboardPrinterIdRoute: typeof LayoutPrinterDashboardPrinterIdRoute
@@ -562,7 +522,6 @@ const LayoutRouteChildren: LayoutRouteChildren = {
   LayoutApplicationsRoute: LayoutApplicationsRoute,
   LayoutAppsRoute: LayoutAppsRoute,
   LayoutDatastoreRoute: LayoutDatastoreRoute,
-  LayoutItemsRoute: LayoutItemsRoute,
   LayoutJobsRoute: LayoutJobsRoute,
   LayoutKeysRoute: LayoutKeysRoute,
   LayoutLogsRoute: LayoutLogsRoute,
@@ -572,7 +531,6 @@ const LayoutRouteChildren: LayoutRouteChildren = {
   LayoutPrinterDashboardRoute: LayoutPrinterDashboardRoute,
   LayoutPrintersRoute: LayoutPrintersRoute,
   LayoutSettingsRoute: LayoutSettingsRoute,
-  LayoutUiComponentsRoute: LayoutUiComponentsRoute,
   LayoutWorkersRoute: LayoutWorkersRoute,
   LayoutIndexRoute: LayoutIndexRoute,
   LayoutPrinterDashboardPrinterIdRoute: LayoutPrinterDashboardPrinterIdRoute,
