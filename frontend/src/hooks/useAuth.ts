@@ -8,7 +8,9 @@ import {
   type UserRegister,
   UsersService,
 } from "@/client"
-import { client } from "@/client/client.gen"
+import { usersReadUserMeOptions } from "@/client/@tanstack/react-query.gen"
+import { userKeys } from "@/hooks/useRbacCatalog"
+import { invalidate } from "@/lib/queryKeys"
 import { handleError } from "@/utils"
 import useCustomToast from "./useCustomToast"
 
@@ -32,9 +34,8 @@ const useAuth = () => {
   const queryClient = useQueryClient()
   const { showErrorToast } = useCustomToast()
 
-  const { data: user } = useQuery<UserMePublic | null, Error>({
-    queryKey: ["currentUser"],
-    queryFn: async () => (await UsersService.readUserMe()).data,
+  const { data: user } = useQuery({
+    ...usersReadUserMeOptions(),
     enabled: isLoggedIn(),
   })
 
@@ -46,7 +47,7 @@ const useAuth = () => {
     },
     onError: handleError.bind(showErrorToast),
     onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ["users"] })
+      void invalidate(queryClient, userKeys)
     },
   })
 
@@ -68,12 +69,7 @@ const useAuth = () => {
 
   const logout = async () => {
     try {
-      await client.request({
-        url: "/api/v1/login/logout",
-        method: "POST",
-        security: [{ scheme: "bearer", type: "http" }],
-        throwOnError: true,
-      })
+      await LoginService.logout()
     } catch {
       showErrorToast(
         "Server logout could not be confirmed. The local session was cleared.",

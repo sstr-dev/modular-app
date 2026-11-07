@@ -1,26 +1,23 @@
 import { useQuery } from "@tanstack/react-query"
 
-import { type ApplicationMenuItem, AppsService } from "@/client"
+import { AppsService } from "@/client"
+import { appsReadMenuQueryKey } from "@/client/@tanstack/react-query.gen"
 import useAuth from "@/hooks/useAuth"
+import { fetchAllPages } from "@/lib/pagination"
 
 export default function useAppsMenu() {
-  const { user, can } = useAuth()
+  const { can } = useAuth()
   return useQuery({
-    queryKey: ["apps_menu", user?.id],
+    // Own queryFn (it pages through the whole menu) but the generated key,
+    // so invalidating appsReadMenuQueryKey refreshes it.
+    queryKey: appsReadMenuQueryKey(),
     enabled: can("apps:read"),
-    queryFn: async () => {
-      const apps: ApplicationMenuItem[] = []
-      let count = 0
-      do {
-        const { data } = await AppsService.readMenu({
-          query: { skip: apps.length, limit: 200 },
-        })
-        if (!data.data.length) break
-        apps.push(...data.data)
-        count = data.count
-      } while (apps.length < count)
-      return apps
-    },
+    queryFn: ({ signal }) =>
+      fetchAllPages(
+        async (skip) =>
+          (await AppsService.readMenu({ query: { skip, limit: 200 }, signal }))
+            .data,
+      ),
     refetchInterval: 60000,
   })
 }

@@ -3,6 +3,7 @@ import { createFileRoute, redirect } from "@tanstack/react-router"
 import { Suspense } from "react"
 
 import { UsersService } from "@/client"
+import { usersReadUsersOptions } from "@/client/@tanstack/react-query.gen"
 import AddUser from "@/components/Admin/AddUser"
 import { columns, type UserTableData } from "@/components/Admin/columns"
 import RbacManagement from "@/components/Admin/RbacManagement"
@@ -12,11 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import useAuth, { hasPermission } from "@/hooks/useAuth"
 
 function getUsersQueryOptions() {
-  return {
-    queryFn: async () =>
-      (await UsersService.readUsers({ query: { skip: 0, limit: 100 } })).data,
-    queryKey: ["users"],
-  }
+  return usersReadUsersOptions({ query: { skip: 0, limit: 100 } })
 }
 
 export const Route = createFileRoute("/_layout/admin")({

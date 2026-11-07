@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type ServerSentEventsResult, type TDataShape, urlSearchParamsBodySerializer } from './client';
 import { client } from './client.gen';
-import type { apiKeysCreateApiKeyData, apiKeysCreateApiKeyErrors, apiKeysCreateApiKeyResponses, apiKeysCreateOwnApiKeyData, apiKeysCreateOwnApiKeyErrors, apiKeysCreateOwnApiKeyResponses, apiKeysDeleteApiKeyData, apiKeysDeleteApiKeyErrors, apiKeysDeleteApiKeyResponses, apiKeysDeleteOwnApiKeyData, apiKeysDeleteOwnApiKeyErrors, apiKeysDeleteOwnApiKeyResponses, apiKeysReadApiKeysData, apiKeysReadApiKeysErrors, apiKeysReadApiKeysResponses, apiKeysReadOwnApiKeysData, apiKeysReadOwnApiKeysErrors, apiKeysReadOwnApiKeysResponses, apiKeysUpdateApiKeyData, apiKeysUpdateApiKeyErrors, apiKeysUpdateApiKeyResponses, appsCreateApplicationData, appsCreateApplicationErrors, appsCreateApplicationResponses, appsCreateJobData, appsCreateJobErrors, appsCreateJobResponses, appsDeleteApplicationData, appsDeleteApplicationErrors, appsDeleteApplicationResponses, appsDispatchJobData, appsDispatchJobErrors, appsDispatchJobResponses, appsLaunchApplicationData, appsLaunchApplicationErrors, appsLaunchApplicationResponses, appsReadApplicationsData, appsReadApplicationsErrors, appsReadApplicationsResponses, appsReadJobData, appsReadJobErrors, appsReadJobResponses, appsReadJobsData, appsReadJobsErrors, appsReadJobsResponses, appsReadMenuData, appsReadMenuErrors, appsReadMenuResponses, appsRenewApplicationSessionData, appsRenewApplicationSessionErrors, appsRenewApplicationSessionResponses, appsUpdateApplicationData, appsUpdateApplicationErrors, appsUpdateApplicationResponses, appsUploadApplicationData, appsUploadApplicationErrors, appsUploadApplicationResponses, datastoreDeleteItemData, datastoreDeleteItemErrors, datastoreDeleteItemResponses, datastoreDeleteNamespaceData, datastoreDeleteNamespaceErrors, datastoreDeleteNamespaceResponses, datastoreGetItemData, datastoreGetItemErrors, datastoreGetItemResponses, datastoreListNamespacesData, datastoreListNamespacesErrors, datastoreListNamespacesResponses, datastoreRegisterNamespaceData, datastoreRegisterNamespaceErrors, datastoreRegisterNamespaceResponses, datastoreSetItemData, datastoreSetItemErrors, datastoreSetItemResponses, itemsCreateItemData, itemsCreateItemErrors, itemsCreateItemResponses, itemsDeleteItemData, itemsDeleteItemErrors, itemsDeleteItemResponses, itemsReadItemData, itemsReadItemErrors, itemsReadItemResponses, itemsReadItemsData, itemsReadItemsErrors, itemsReadItemsResponses, itemsUpdateItemData, itemsUpdateItemErrors, itemsUpdateItemResponses, jobsCreateJobData, jobsCreateJobErrors, jobsCreateJobResponses, jobsCreateRuleData, jobsCreateRuleErrors, jobsCreateRuleResponses, jobsCreateScheduleData, jobsCreateScheduleErrors, jobsCreateScheduleResponses, jobsDeleteRuleData, jobsDeleteRuleErrors, jobsDeleteRuleResponses, jobsDeleteScheduleData, jobsDeleteScheduleErrors, jobsDeleteScheduleResponses, jobsDispatchJobData, jobsDispatchJobErrors, jobsDispatchJobResponses, jobsListEventsData, jobsListEventsErrors, jobsListEventsResponses, jobsListHandlersData, jobsListHandlersErrors, jobsListHandlersResponses, jobsListJobsData, jobsListJobsErrors, jobsListJobsResponses, jobsListRulesData, jobsListRulesErrors, jobsListRulesResponses, jobsListSchedulesData, jobsListSchedulesErrors, jobsListSchedulesResponses, jobsReadJobData, jobsReadJobErrors, jobsReadJobResponses, jobsUpdateRuleData, jobsUpdateRuleErrors, jobsUpdateRuleResponses, jobsUpdateScheduleData, jobsUpdateScheduleErrors, jobsUpdateScheduleResponses, loginLoginAccessTokenData, loginLoginAccessTokenErrors, loginLoginAccessTokenResponses, loginRecoverPasswordData, loginRecoverPasswordErrors, loginRecoverPasswordHtmlContentData, loginRecoverPasswordHtmlContentErrors, loginRecoverPasswordHtmlContentResponses, loginRecoverPasswordResponses, loginResetPasswordData, loginResetPasswordErrors, loginResetPasswordResponses, loginTestTokenData, loginTestTokenErrors, loginTestTokenResponses, logsReadLogsData, logsReadLogsErrors, logsReadLogsResponses, notesCreateNoteData, notesCreateNoteErrors, notesCreateNoteResponses, notesDeleteNoteData, notesDeleteNoteErrors, notesDeleteNoteResponses, notesReadNoteData, notesReadNoteErrors, notesReadNoteResponses, notesReadNotesData, notesReadNotesErrors, notesReadNotesResponses, notesUpdateNoteData, notesUpdateNoteErrors, notesUpdateNoteResponses, permissionsCreatePermissionData, permissionsCreatePermissionErrors, permissionsCreatePermissionResponses, permissionsDeletePermissionData, permissionsDeletePermissionErrors, permissionsDeletePermissionResponses, permissionsReadPermissionData, permissionsReadPermissionErrors, permissionsReadPermissionResponses, permissionsReadPermissionsData, permissionsReadPermissionsErrors, permissionsReadPermissionsResponses, permissionsUpdatePermissionData, permissionsUpdatePermissionErrors, permissionsUpdatePermissionResponses, pluginsConfigurePluginData, pluginsConfigurePluginErrors, pluginsConfigurePluginResponses, pluginsInstallPluginData, pluginsInstallPluginErrors, pluginsInstallPluginResponses, pluginsListPluginsData, pluginsListPluginsErrors, pluginsListPluginsResponses, pluginsReadPluginData, pluginsReadPluginErrors, pluginsReadPluginMenuData, pluginsReadPluginMenuResponses, pluginsReadPluginResponses, pluginsReadPluginSettingsData, pluginsReadPluginSettingsErrors, pluginsReadPluginSettingsResponses, pluginsStartPluginData, pluginsStartPluginErrors, pluginsStartPluginResponses, pluginsStopPluginData, pluginsStopPluginErrors, pluginsStopPluginResponses, pluginsUpdatePluginNavigationData, pluginsUpdatePluginNavigationErrors, pluginsUpdatePluginNavigationResponses, privateCreateUserData, privateCreateUserErrors, privateCreateUserResponses, rolesCreateRoleData, rolesCreateRoleErrors, rolesCreateRoleResponses, rolesDeleteRoleData, rolesDeleteRoleErrors, rolesDeleteRoleResponses, rolesReadRoleData, rolesReadRoleErrors, rolesReadRolePermissionsData, rolesReadRolePermissionsErrors, rolesReadRolePermissionsResponses, rolesReadRoleResponses, rolesReadRolesData, rolesReadRolesErrors, rolesReadRolesResponses, rolesUpdateRoleData, rolesUpdateRoleErrors, rolesUpdateRolePermissionsData, rolesUpdateRolePermissionsErrors, rolesUpdateRolePermissionsResponses, rolesUpdateRoleResponses, usersCreateUserData, usersCreateUserErrors, usersCreateUserResponses, usersDeleteUserData, usersDeleteUserErrors, usersDeleteUserMeData, usersDeleteUserMeErrors, usersDeleteUserMeResponses, usersDeleteUserResponses, usersReadUserByIdData, usersReadUserByIdErrors, usersReadUserByIdResponses, usersReadUserMeData, usersReadUserMeErrors, usersReadUserMeResponses, usersReadUserPermissionsData, usersReadUserPermissionsErrors, usersReadUserPermissionsResponses, usersReadUsersData, usersReadUsersErrors, usersReadUsersResponses, usersRegisterUserData, usersRegisterUserErrors, usersRegisterUserResponses, usersUpdatePasswordMeData, usersUpdatePasswordMeErrors, usersUpdatePasswordMeResponses, usersUpdateUserData, usersUpdateUserErrors, usersUpdateUserMeData, usersUpdateUserMeErrors, usersUpdateUserMeResponses, usersUpdateUserPermissionsData, usersUpdateUserPermissionsErrors, usersUpdateUserPermissionsResponses, usersUpdateUserResponses, usersUpdateUserRolesData, usersUpdateUserRolesErrors, usersUpdateUserRolesResponses, utilsHealthCheckData, utilsHealthCheckResponses, utilsTestEmailData, utilsTestEmailErrors, utilsTestEmailResponses, workersReadTaskData, workersReadTaskErrors, workersReadTaskResponses, workersReadTasksData, workersReadTasksErrors, workersReadTasksResponses, workersReadWorkersData, workersReadWorkersErrors, workersReadWorkersResponses, workersRevokeTaskData, workersRevokeTaskErrors, workersRevokeTaskResponses, workersWorkerEventsData, workersWorkerEventsErrors, workersWorkerEventsResponse, workersWorkerEventsResponses } from './types.gen';
+import type { agentsCommandData, agentsCommandErrors, agentsCommandResponses, agentsConfigData, agentsConfigErrors, agentsConfigResponses, agentsCreateData, agentsCreateErrors, agentsCreateResponses, agentsEnrollData, agentsEnrollErrors, agentsEnrollmentData, agentsEnrollmentErrors, agentsEnrollmentResponses, agentsEnrollResponses, agentsListingData, agentsListingErrors, agentsListingResponses, agentsMessagesData, agentsMessagesErrors, agentsMessagesResponses, agentsPatchData, agentsPatchErrors, agentsPatchResponses, agentsReadData, agentsReadErrors, agentsReadResponses, agentsTokenData, agentsTokenErrors, agentsTokenResponses, apiKeysCreateApiKeyData, apiKeysCreateApiKeyErrors, apiKeysCreateApiKeyResponses, apiKeysCreateOwnApiKeyData, apiKeysCreateOwnApiKeyErrors, apiKeysCreateOwnApiKeyResponses, apiKeysDeleteApiKeyData, apiKeysDeleteApiKeyErrors, apiKeysDeleteApiKeyResponses, apiKeysDeleteOwnApiKeyData, apiKeysDeleteOwnApiKeyErrors, apiKeysDeleteOwnApiKeyResponses, apiKeysReadApiKeysData, apiKeysReadApiKeysErrors, apiKeysReadApiKeysResponses, apiKeysReadOwnApiKeysData, apiKeysReadOwnApiKeysErrors, apiKeysReadOwnApiKeysResponses, apiKeysUpdateApiKeyData, apiKeysUpdateApiKeyErrors, apiKeysUpdateApiKeyResponses, appsCreateApplicationData, appsCreateApplicationErrors, appsCreateApplicationResponses, appsCreateJobData, appsCreateJobErrors, appsCreateJobResponses, appsDeleteApplicationData, appsDeleteApplicationErrors, appsDeleteApplicationResponses, appsDispatchJobData, appsDispatchJobErrors, appsDispatchJobResponses, appSettingsGetSettingsData, appSettingsGetSettingsResponses, appSettingsPublicInfoData, appSettingsPublicInfoResponses, appSettingsUpdateSettingsData, appSettingsUpdateSettingsErrors, appSettingsUpdateSettingsResponses, appsLaunchApplicationData, appsLaunchApplicationErrors, appsLaunchApplicationResponses, appsReadApplicationsData, appsReadApplicationsErrors, appsReadApplicationsResponses, appsReadJobData, appsReadJobErrors, appsReadJobResponses, appsReadJobsData, appsReadJobsErrors, appsReadJobsResponses, appsReadMenuData, appsReadMenuErrors, appsReadMenuResponses, appsRenewApplicationSessionData, appsRenewApplicationSessionErrors, appsRenewApplicationSessionResponses, appsUpdateApplicationData, appsUpdateApplicationErrors, appsUpdateApplicationResponses, appsUploadApplicationData, appsUploadApplicationErrors, appsUploadApplicationResponses, datastoreDeleteItemData, datastoreDeleteItemErrors, datastoreDeleteItemResponses, datastoreDeleteNamespaceData, datastoreDeleteNamespaceErrors, datastoreDeleteNamespaceResponses, datastoreGetItemData, datastoreGetItemErrors, datastoreGetItemResponses, datastoreListNamespacesData, datastoreListNamespacesErrors, datastoreListNamespacesResponses, datastoreRegisterNamespaceData, datastoreRegisterNamespaceErrors, datastoreRegisterNamespaceResponses, datastoreSetItemData, datastoreSetItemErrors, datastoreSetItemResponses, itemsCreateItemData, itemsCreateItemErrors, itemsCreateItemResponses, itemsDeleteItemData, itemsDeleteItemErrors, itemsDeleteItemResponses, itemsReadItemData, itemsReadItemErrors, itemsReadItemResponses, itemsReadItemsData, itemsReadItemsErrors, itemsReadItemsResponses, itemsUpdateItemData, itemsUpdateItemErrors, itemsUpdateItemResponses, jobsCreateJobData, jobsCreateJobErrors, jobsCreateJobResponses, jobsCreateRuleData, jobsCreateRuleErrors, jobsCreateRuleResponses, jobsCreateScheduleData, jobsCreateScheduleErrors, jobsCreateScheduleResponses, jobsDeleteRuleData, jobsDeleteRuleErrors, jobsDeleteRuleResponses, jobsDeleteScheduleData, jobsDeleteScheduleErrors, jobsDeleteScheduleResponses, jobsDispatchJobData, jobsDispatchJobErrors, jobsDispatchJobResponses, jobsListEventsData, jobsListEventsErrors, jobsListEventsResponses, jobsListHandlersData, jobsListHandlersErrors, jobsListHandlersResponses, jobsListJobsData, jobsListJobsErrors, jobsListJobsResponses, jobsListRulesData, jobsListRulesErrors, jobsListRulesResponses, jobsListSchedulesData, jobsListSchedulesErrors, jobsListSchedulesResponses, jobsReadJobData, jobsReadJobErrors, jobsReadJobResponses, jobsUpdateRuleData, jobsUpdateRuleErrors, jobsUpdateRuleResponses, jobsUpdateScheduleData, jobsUpdateScheduleErrors, jobsUpdateScheduleResponses, loginLoginAccessTokenData, loginLoginAccessTokenErrors, loginLoginAccessTokenResponses, loginLogoutData, loginLogoutResponses, loginReadSessionsData, loginReadSessionsResponses, loginRecoverPasswordData, loginRecoverPasswordErrors, loginRecoverPasswordHtmlContentData, loginRecoverPasswordHtmlContentErrors, loginRecoverPasswordHtmlContentResponses, loginRecoverPasswordResponses, loginResetPasswordData, loginResetPasswordErrors, loginResetPasswordResponses, loginRevokeSessionData, loginRevokeSessionErrors, loginRevokeSessionResponses, loginTestTokenData, loginTestTokenErrors, loginTestTokenResponses, logsReadLogsData, logsReadLogsErrors, logsReadLogsResponses, notesCreateNoteData, notesCreateNoteErrors, notesCreateNoteResponses, notesDeleteNoteData, notesDeleteNoteErrors, notesDeleteNoteResponses, notesReadNoteData, notesReadNoteErrors, notesReadNoteResponses, notesReadNotesData, notesReadNotesErrors, notesReadNotesResponses, notesUpdateNoteData, notesUpdateNoteErrors, notesUpdateNoteResponses, oidcCompleteData, oidcCompleteErrors, oidcCompleteLinkData, oidcCompleteLinkErrors, oidcCompleteLinkResponses, oidcCompleteResponses, oidcCreateProviderData, oidcCreateProviderErrors, oidcCreateProviderResponses, oidcListIdentitiesData, oidcListIdentitiesResponses, oidcListProvidersData, oidcListProvidersResponses, oidcOidcCallbackData, oidcOidcCallbackErrors, oidcOidcCallbackResponses, oidcOidcStartData, oidcOidcStartErrors, oidcOidcStartResponses, oidcReadProviderData, oidcReadProviderErrors, oidcReadProviderResponses, oidcReadPublicInfoData, oidcReadPublicInfoResponses, oidcReadSettingsData, oidcReadSettingsErrors, oidcReadSettingsResponses, oidcReplaceProviderData, oidcReplaceProviderErrors, oidcReplaceProviderResponses, oidcStartLinkData, oidcStartLinkErrors, oidcStartLinkResponses, oidcUnlinkIdentityData, oidcUnlinkIdentityErrors, oidcUnlinkIdentityResponses, oidcUpdateSettingsData, oidcUpdateSettingsErrors, oidcUpdateSettingsResponses, permissionsCreatePermissionData, permissionsCreatePermissionErrors, permissionsCreatePermissionResponses, permissionsDeletePermissionData, permissionsDeletePermissionErrors, permissionsDeletePermissionResponses, permissionsReadPermissionData, permissionsReadPermissionErrors, permissionsReadPermissionResponses, permissionsReadPermissionsData, permissionsReadPermissionsErrors, permissionsReadPermissionsResponses, permissionsUpdatePermissionData, permissionsUpdatePermissionErrors, permissionsUpdatePermissionResponses, pluginActivityBridgeInfoData, pluginActivityBridgeInfoErrors, pluginActivityBridgeInfoResponses, pluginActivityBridgeSupportedEventsData, pluginActivityBridgeSupportedEventsErrors, pluginActivityBridgeSupportedEventsResponses, pluginsConfigurePluginData, pluginsConfigurePluginErrors, pluginsConfigurePluginResponses, pluginsInstallPluginData, pluginsInstallPluginErrors, pluginsInstallPluginResponses, pluginsListPluginsData, pluginsListPluginsErrors, pluginsListPluginsResponses, pluginsReadPluginData, pluginsReadPluginErrors, pluginsReadPluginMenuData, pluginsReadPluginMenuResponses, pluginsReadPluginResponses, pluginsReadPluginSettingsData, pluginsReadPluginSettingsErrors, pluginsReadPluginSettingsResponses, pluginsStartPluginData, pluginsStartPluginErrors, pluginsStartPluginResponses, pluginsStopPluginData, pluginsStopPluginErrors, pluginsStopPluginResponses, pluginsUpdatePluginNavigationData, pluginsUpdatePluginNavigationErrors, pluginsUpdatePluginNavigationResponses, printersCreatePrinterData, printersCreatePrinterErrors, printersCreatePrinterResponses, printersDeletePrinterData, printersDeletePrinterErrors, printersDeletePrinterResponses, printersGetPrinterData, printersGetPrinterErrors, printersGetPrinterResponses, printersListPrintersData, printersListPrintersErrors, printersListPrintersResponses, printersReadDashboardData, printersReadDashboardErrors, printersReadDashboardResponses, printersUpdatePrinterData, printersUpdatePrinterErrors, printersUpdatePrinterResponses, privateCreateUserData, privateCreateUserErrors, privateCreateUserResponses, rolesCreateRoleData, rolesCreateRoleErrors, rolesCreateRoleResponses, rolesDeleteRoleData, rolesDeleteRoleErrors, rolesDeleteRoleResponses, rolesReadRoleData, rolesReadRoleErrors, rolesReadRolePermissionsData, rolesReadRolePermissionsErrors, rolesReadRolePermissionsResponses, rolesReadRoleResponses, rolesReadRolesData, rolesReadRolesErrors, rolesReadRolesResponses, rolesUpdateRoleData, rolesUpdateRoleErrors, rolesUpdateRolePermissionsData, rolesUpdateRolePermissionsErrors, rolesUpdateRolePermissionsResponses, rolesUpdateRoleResponses, usersCreateUserData, usersCreateUserErrors, usersCreateUserResponses, usersDeleteUserData, usersDeleteUserErrors, usersDeleteUserMeData, usersDeleteUserMeErrors, usersDeleteUserMeResponses, usersDeleteUserResponses, usersReadUserByIdData, usersReadUserByIdErrors, usersReadUserByIdResponses, usersReadUserMeData, usersReadUserMeErrors, usersReadUserMeResponses, usersReadUserPermissionsData, usersReadUserPermissionsErrors, usersReadUserPermissionsResponses, usersReadUsersData, usersReadUsersErrors, usersReadUserSessionsData, usersReadUserSessionsErrors, usersReadUserSessionsResponses, usersReadUsersResponses, usersRegisterUserData, usersRegisterUserErrors, usersRegisterUserResponses, usersRevokeUserSessionData, usersRevokeUserSessionErrors, usersRevokeUserSessionResponses, usersUpdatePasswordMeData, usersUpdatePasswordMeErrors, usersUpdatePasswordMeResponses, usersUpdateUserData, usersUpdateUserErrors, usersUpdateUserMeData, usersUpdateUserMeErrors, usersUpdateUserMeResponses, usersUpdateUserPermissionsData, usersUpdateUserPermissionsErrors, usersUpdateUserPermissionsResponses, usersUpdateUserResponses, usersUpdateUserRolesData, usersUpdateUserRolesErrors, usersUpdateUserRolesResponses, utilsHealthCheckData, utilsHealthCheckResponses, utilsTestEmailData, utilsTestEmailErrors, utilsTestEmailResponses, workersReadTaskData, workersReadTaskErrors, workersReadTaskResponses, workersReadTasksData, workersReadTasksErrors, workersReadTasksResponses, workersReadWorkersData, workersReadWorkersErrors, workersReadWorkersResponses, workersRevokeTaskData, workersRevokeTaskErrors, workersRevokeTaskResponses, workersWorkerEventsData, workersWorkerEventsErrors, workersWorkerEventsResponse, workersWorkerEventsResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
   /**
@@ -17,6 +17,170 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
    */
   meta?: keyof ClientMeta extends never ? Record<string, unknown> : ClientMeta;
 };
+
+export class AgentsService {
+  /**
+   * Listing
+   *
+   * List agent identities and configurations (superuser only).
+   */
+  public static listing<ThrowOnError extends boolean = true>(options?: Options<agentsListingData, ThrowOnError>): RequestResult<agentsListingResponses, agentsListingErrors, ThrowOnError> {
+    return (options?.client ?? client).get<agentsListingResponses, agentsListingErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/agents/',
+      ...options
+    });
+  }
+
+  /**
+   * Create
+   *
+   * Create an agent identity (superuser only).
+   */
+  public static create<ThrowOnError extends boolean = true>(options: Options<agentsCreateData, ThrowOnError>): RequestResult<agentsCreateResponses, agentsCreateErrors, ThrowOnError> {
+    return (options.client ?? client).post<agentsCreateResponses, agentsCreateErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/agents/',
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+      }
+    });
+  }
+
+  /**
+   * Enroll
+   *
+   * Consume a one-time registration token; return the credential once.
+   */
+  public static enroll<ThrowOnError extends boolean = true>(options: Options<agentsEnrollData, ThrowOnError>): RequestResult<agentsEnrollResponses, agentsEnrollErrors, ThrowOnError> {
+    return (options.client ?? client).post<agentsEnrollResponses, agentsEnrollErrors, ThrowOnError>({
+      responseType: 'json',
+      url: '/api/v1/agents/enroll',
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+      }
+    });
+  }
+
+  /**
+   * Token
+   *
+   * Exchange agent credentials for a 15-minute agent-only token.
+   */
+  public static token<ThrowOnError extends boolean = true>(options: Options<agentsTokenData, ThrowOnError>): RequestResult<agentsTokenResponses, agentsTokenErrors, ThrowOnError> {
+    return (options.client ?? client).post<agentsTokenResponses, agentsTokenErrors, ThrowOnError>({
+      responseType: 'json',
+      url: '/api/v1/agents/token',
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+      }
+    });
+  }
+
+  /**
+   * Read
+   *
+   * Read an agent without credential hashes (superuser only).
+   */
+  public static read<ThrowOnError extends boolean = true>(options: Options<agentsReadData, ThrowOnError>): RequestResult<agentsReadResponses, agentsReadErrors, ThrowOnError> {
+    return (options.client ?? client).get<agentsReadResponses, agentsReadErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/agents/{agent_id}',
+      ...options
+    });
+  }
+
+  /**
+   * Patch
+   *
+   * Update name, type or enabled status; disabling revokes active access tokens.
+   */
+  public static patch<ThrowOnError extends boolean = true>(options: Options<agentsPatchData, ThrowOnError>): RequestResult<agentsPatchResponses, agentsPatchErrors, ThrowOnError> {
+    return (options.client ?? client).patch<agentsPatchResponses, agentsPatchErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/agents/{agent_id}',
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+      }
+    });
+  }
+
+  /**
+   * Enrollment
+   *
+   * Issue registration/rotation token and invalidate existing credentials.
+   */
+  public static enrollment<ThrowOnError extends boolean = true>(options: Options<agentsEnrollmentData, ThrowOnError>): RequestResult<agentsEnrollmentResponses, agentsEnrollmentErrors, ThrowOnError> {
+    return (options.client ?? client).post<agentsEnrollmentResponses, agentsEnrollmentErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/agents/{agent_id}/enrollment',
+      ...options
+    });
+  }
+
+  /**
+   * Config
+   *
+   * Replace desired configuration using optimistic revision checking.
+   */
+  public static config<ThrowOnError extends boolean = true>(options: Options<agentsConfigData, ThrowOnError>): RequestResult<agentsConfigResponses, agentsConfigErrors, ThrowOnError> {
+    return (options.client ?? client).put<agentsConfigResponses, agentsConfigErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/agents/{agent_id}/config',
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+      }
+    });
+  }
+
+  /**
+   * Messages
+   *
+   * Read recent telemetry, events and command outcomes (superuser only).
+   */
+  public static messages<ThrowOnError extends boolean = true>(options: Options<agentsMessagesData, ThrowOnError>): RequestResult<agentsMessagesResponses, agentsMessagesErrors, ThrowOnError> {
+    return (options.client ?? client).get<agentsMessagesResponses, agentsMessagesErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/agents/{agent_id}/messages',
+      ...options
+    });
+  }
+
+  /**
+   * Command
+   *
+   * Queue an explicitly allowed command; reuse its ID for safe request retries.
+   */
+  public static command<ThrowOnError extends boolean = true>(options: Options<agentsCommandData, ThrowOnError>): RequestResult<agentsCommandResponses, agentsCommandErrors, ThrowOnError> {
+    return (options.client ?? client).post<agentsCommandResponses, agentsCommandErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/agents/{agent_id}/commands',
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+      }
+    });
+  }
+}
 
 export class PluginsService {
   /**
@@ -157,6 +321,35 @@ export class PluginsService {
   }
 }
 
+export class PluginActivityBridgeService {
+  /**
+   * Get public Activity Bridge information
+   *
+   * Returns the plugin identifier and a short integration description. No authentication is required. The plugin must be enabled and running. No user activity or configuration is exposed.
+   */
+  public static info<ThrowOnError extends boolean = true>(options?: Options<pluginActivityBridgeInfoData, ThrowOnError>): RequestResult<pluginActivityBridgeInfoResponses, pluginActivityBridgeInfoErrors, ThrowOnError> {
+    return (options?.client ?? client).get<pluginActivityBridgeInfoResponses, pluginActivityBridgeInfoErrors, ThrowOnError>({
+      responseType: 'json',
+      url: '/api/v1/integrations/activity/info',
+      ...options
+    });
+  }
+
+  /**
+   * List supported Activity Bridge events
+   *
+   * Returns the event names supported by this integration, including user login, application creation, API key creation, user updates, and application startup/shutdown. This is the supported event catalog, not event history or the currently configured subscriptions. Requires an authenticated user with apps:read permission, or a superuser. The plugin must be running.
+   */
+  public static supportedEvents<ThrowOnError extends boolean = true>(options?: Options<pluginActivityBridgeSupportedEventsData, ThrowOnError>): RequestResult<pluginActivityBridgeSupportedEventsResponses, pluginActivityBridgeSupportedEventsErrors, ThrowOnError> {
+    return (options?.client ?? client).get<pluginActivityBridgeSupportedEventsResponses, pluginActivityBridgeSupportedEventsErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/activity/events',
+      ...options
+    });
+  }
+}
+
 export class LoginService {
   /**
    * Login access token
@@ -231,6 +424,273 @@ export class LoginService {
       security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
       url: '/api/v1/password-recovery-html-content/{email}',
       ...options
+    });
+  }
+
+  /**
+   * Read Sessions
+   */
+  public static readSessions<ThrowOnError extends boolean = true>(options?: Options<loginReadSessionsData, ThrowOnError>): RequestResult<loginReadSessionsResponses, unknown, ThrowOnError> {
+    return (options?.client ?? client).get<loginReadSessionsResponses, unknown, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/login/sessions',
+      ...options
+    });
+  }
+
+  /**
+   * Revoke Session
+   */
+  public static revokeSession<ThrowOnError extends boolean = true>(options: Options<loginRevokeSessionData, ThrowOnError>): RequestResult<loginRevokeSessionResponses, loginRevokeSessionErrors, ThrowOnError> {
+    return (options.client ?? client).delete<loginRevokeSessionResponses, loginRevokeSessionErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/login/sessions/{session_id}',
+      ...options
+    });
+  }
+
+  /**
+   * Logout
+   */
+  public static logout<ThrowOnError extends boolean = true>(options?: Options<loginLogoutData, ThrowOnError>): RequestResult<loginLogoutResponses, unknown, ThrowOnError> {
+    return (options?.client ?? client).post<loginLogoutResponses, unknown, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/login/logout',
+      ...options
+    });
+  }
+}
+
+export class OidcService {
+  /**
+   * Read Public Info
+   *
+   * Expose enabled providers in stable order for unauthenticated login buttons.
+   */
+  public static readPublicInfo<ThrowOnError extends boolean = true>(options?: Options<oidcReadPublicInfoData, ThrowOnError>): RequestResult<oidcReadPublicInfoResponses, unknown, ThrowOnError> {
+    return (options?.client ?? client).get<oidcReadPublicInfoResponses, unknown, ThrowOnError>({
+      responseType: 'json',
+      url: '/api/v1/oidc/public-info',
+      ...options
+    });
+  }
+
+  /**
+   * Read Settings
+   */
+  public static readSettings<ThrowOnError extends boolean = true>(options?: Options<oidcReadSettingsData, ThrowOnError>): RequestResult<oidcReadSettingsResponses, oidcReadSettingsErrors, ThrowOnError> {
+    return (options?.client ?? client).get<oidcReadSettingsResponses, oidcReadSettingsErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/oidc/settings',
+      ...options
+    });
+  }
+
+  /**
+   * Update Settings
+   *
+   * Replace settings; omitted secret is preserved, clearing requires an explicit flag.
+   */
+  public static updateSettings<ThrowOnError extends boolean = true>(options: Options<oidcUpdateSettingsData, ThrowOnError>): RequestResult<oidcUpdateSettingsResponses, oidcUpdateSettingsErrors, ThrowOnError> {
+    return (options.client ?? client).put<oidcUpdateSettingsResponses, oidcUpdateSettingsErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/oidc/settings',
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+      }
+    });
+  }
+
+  /**
+   * List Providers
+   */
+  public static listProviders<ThrowOnError extends boolean = true>(options?: Options<oidcListProvidersData, ThrowOnError>): RequestResult<oidcListProvidersResponses, unknown, ThrowOnError> {
+    return (options?.client ?? client).get<oidcListProvidersResponses, unknown, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/oidc/providers',
+      ...options
+    });
+  }
+
+  /**
+   * Create Provider
+   */
+  public static createProvider<ThrowOnError extends boolean = true>(options: Options<oidcCreateProviderData, ThrowOnError>): RequestResult<oidcCreateProviderResponses, oidcCreateProviderErrors, ThrowOnError> {
+    return (options.client ?? client).post<oidcCreateProviderResponses, oidcCreateProviderErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/oidc/providers',
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+      }
+    });
+  }
+
+  /**
+   * Read Provider
+   */
+  public static readProvider<ThrowOnError extends boolean = true>(options: Options<oidcReadProviderData, ThrowOnError>): RequestResult<oidcReadProviderResponses, oidcReadProviderErrors, ThrowOnError> {
+    return (options.client ?? client).get<oidcReadProviderResponses, oidcReadProviderErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/oidc/providers/{provider_id}',
+      ...options
+    });
+  }
+
+  /**
+   * Replace Provider
+   */
+  public static replaceProvider<ThrowOnError extends boolean = true>(options: Options<oidcReplaceProviderData, ThrowOnError>): RequestResult<oidcReplaceProviderResponses, oidcReplaceProviderErrors, ThrowOnError> {
+    return (options.client ?? client).put<oidcReplaceProviderResponses, oidcReplaceProviderErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/oidc/providers/{provider_id}',
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+      }
+    });
+  }
+
+  /**
+   * Oidc Start
+   */
+  public static oidcStart<ThrowOnError extends boolean = true>(options: Options<oidcOidcStartData, ThrowOnError>): RequestResult<oidcOidcStartResponses, oidcOidcStartErrors, ThrowOnError> {
+    return (options.client ?? client).get<oidcOidcStartResponses, oidcOidcStartErrors, ThrowOnError>({
+      responseType: 'json',
+      url: '/api/v1/oidc/{slug}/start',
+      ...options
+    });
+  }
+
+  /**
+   * Oidc Callback
+   */
+  public static oidcCallback<ThrowOnError extends boolean = true>(options: Options<oidcOidcCallbackData, ThrowOnError>): RequestResult<oidcOidcCallbackResponses, oidcOidcCallbackErrors, ThrowOnError> {
+    return (options.client ?? client).get<oidcOidcCallbackResponses, oidcOidcCallbackErrors, ThrowOnError>({
+      responseType: 'json',
+      url: '/api/v1/oidc/{slug}/callback',
+      ...options
+    });
+  }
+
+  /**
+   * Complete
+   */
+  public static complete<ThrowOnError extends boolean = true>(options: Options<oidcCompleteData, ThrowOnError>): RequestResult<oidcCompleteResponses, oidcCompleteErrors, ThrowOnError> {
+    return (options.client ?? client).post<oidcCompleteResponses, oidcCompleteErrors, ThrowOnError>({
+      responseType: 'json',
+      url: '/api/v1/oidc/complete',
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+      }
+    });
+  }
+
+  /**
+   * List Identities
+   */
+  public static listIdentities<ThrowOnError extends boolean = true>(options?: Options<oidcListIdentitiesData, ThrowOnError>): RequestResult<oidcListIdentitiesResponses, unknown, ThrowOnError> {
+    return (options?.client ?? client).get<oidcListIdentitiesResponses, unknown, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/oidc/identities',
+      ...options
+    });
+  }
+
+  /**
+   * Start Link
+   */
+  public static startLink<ThrowOnError extends boolean = true>(options: Options<oidcStartLinkData, ThrowOnError>): RequestResult<oidcStartLinkResponses, oidcStartLinkErrors, ThrowOnError> {
+    return (options.client ?? client).post<oidcStartLinkResponses, oidcStartLinkErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/oidc/{slug}/link',
+      ...options
+    });
+  }
+
+  /**
+   * Complete Link
+   */
+  public static completeLink<ThrowOnError extends boolean = true>(options: Options<oidcCompleteLinkData, ThrowOnError>): RequestResult<oidcCompleteLinkResponses, oidcCompleteLinkErrors, ThrowOnError> {
+    return (options.client ?? client).post<oidcCompleteLinkResponses, oidcCompleteLinkErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/oidc/identities/link/complete',
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+      }
+    });
+  }
+
+  /**
+   * Unlink Identity
+   */
+  public static unlinkIdentity<ThrowOnError extends boolean = true>(options: Options<oidcUnlinkIdentityData, ThrowOnError>): RequestResult<oidcUnlinkIdentityResponses, oidcUnlinkIdentityErrors, ThrowOnError> {
+    return (options.client ?? client).delete<oidcUnlinkIdentityResponses, oidcUnlinkIdentityErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/oidc/identities/{identity_id}',
+      ...options
+    });
+  }
+}
+
+export class AppSettingsService {
+  /**
+   * Public Info
+   */
+  public static settingsPublicInfo<ThrowOnError extends boolean = true>(options?: Options<appSettingsPublicInfoData, ThrowOnError>): RequestResult<appSettingsPublicInfoResponses, unknown, ThrowOnError> {
+    return (options?.client ?? client).get<appSettingsPublicInfoResponses, unknown, ThrowOnError>({
+      responseType: 'json',
+      url: '/api/v1/app-settings/public-info',
+      ...options
+    });
+  }
+
+  /**
+   * Get Settings
+   */
+  public static settingsGetSettings<ThrowOnError extends boolean = true>(options?: Options<appSettingsGetSettingsData, ThrowOnError>): RequestResult<appSettingsGetSettingsResponses, unknown, ThrowOnError> {
+    return (options?.client ?? client).get<appSettingsGetSettingsResponses, unknown, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/app-settings',
+      ...options
+    });
+  }
+
+  /**
+   * Update Settings
+   */
+  public static settingsUpdateSettings<ThrowOnError extends boolean = true>(options: Options<appSettingsUpdateSettingsData, ThrowOnError>): RequestResult<appSettingsUpdateSettingsResponses, appSettingsUpdateSettingsErrors, ThrowOnError> {
+    return (options.client ?? client).put<appSettingsUpdateSettingsResponses, appSettingsUpdateSettingsErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/app-settings',
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+      }
     });
   }
 }
@@ -534,6 +994,34 @@ export class UsersService {
       }
     });
   }
+
+  /**
+   * Read User Sessions
+   *
+   * List a user's active sessions. Requires an active superuser.
+   */
+  public static readUserSessions<ThrowOnError extends boolean = true>(options: Options<usersReadUserSessionsData, ThrowOnError>): RequestResult<usersReadUserSessionsResponses, usersReadUserSessionsErrors, ThrowOnError> {
+    return (options.client ?? client).get<usersReadUserSessionsResponses, usersReadUserSessionsErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/users/{user_id}/sessions',
+      ...options
+    });
+  }
+
+  /**
+   * Revoke User Session
+   *
+   * Revoke one session belonging to the selected user. Requires a superuser.
+   */
+  public static revokeUserSession<ThrowOnError extends boolean = true>(options: Options<usersRevokeUserSessionData, ThrowOnError>): RequestResult<usersRevokeUserSessionResponses, usersRevokeUserSessionErrors, ThrowOnError> {
+    return (options.client ?? client).delete<usersRevokeUserSessionResponses, usersRevokeUserSessionErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/users/{user_id}/sessions/{session_id}',
+      ...options
+    });
+  }
 }
 
 export class UtilsService {
@@ -744,6 +1232,96 @@ export class NotesService {
         'Content-Type': 'application/json',
         ...options.headers
       }
+    });
+  }
+}
+
+export class PrintersService {
+  /**
+   * List Printers
+   *
+   * List printer inventory with editable settings, excluding credentials.
+   */
+  public static listPrinters<ThrowOnError extends boolean = true>(options?: Options<printersListPrintersData, ThrowOnError>): RequestResult<printersListPrintersResponses, printersListPrintersErrors, ThrowOnError> {
+    return (options?.client ?? client).get<printersListPrintersResponses, printersListPrintersErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/printers/',
+      ...options
+    });
+  }
+
+  /**
+   * Create Printer
+   */
+  public static createPrinter<ThrowOnError extends boolean = true>(options: Options<printersCreatePrinterData, ThrowOnError>): RequestResult<printersCreatePrinterResponses, printersCreatePrinterErrors, ThrowOnError> {
+    return (options.client ?? client).post<printersCreatePrinterResponses, printersCreatePrinterErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/printers/',
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+      }
+    });
+  }
+
+  /**
+   * Delete Printer
+   */
+  public static deletePrinter<ThrowOnError extends boolean = true>(options: Options<printersDeletePrinterData, ThrowOnError>): RequestResult<printersDeletePrinterResponses, printersDeletePrinterErrors, ThrowOnError> {
+    return (options.client ?? client).delete<printersDeletePrinterResponses, printersDeletePrinterErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/printers/{printer_id}',
+      ...options
+    });
+  }
+
+  /**
+   * Get Printer
+   */
+  public static getPrinter<ThrowOnError extends boolean = true>(options: Options<printersGetPrinterData, ThrowOnError>): RequestResult<printersGetPrinterResponses, printersGetPrinterErrors, ThrowOnError> {
+    return (options.client ?? client).get<printersGetPrinterResponses, printersGetPrinterErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/printers/{printer_id}',
+      ...options
+    });
+  }
+
+  /**
+   * Update Printer
+   *
+   * Replace manual fields with a version check; preserve detected fields.
+   *
+   * Omitted/null provider_parms keeps existing connection configuration.
+   * merge_provider_parms merges provided settings for the same provider.
+   * Changing provider or variant requires explicit parameters.
+   */
+  public static updatePrinter<ThrowOnError extends boolean = true>(options: Options<printersUpdatePrinterData, ThrowOnError>): RequestResult<printersUpdatePrinterResponses, printersUpdatePrinterErrors, ThrowOnError> {
+    return (options.client ?? client).put<printersUpdatePrinterResponses, printersUpdatePrinterErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/printers/{printer_id}',
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+      }
+    });
+  }
+
+  /**
+   * Read Dashboard
+   */
+  public static readDashboard<ThrowOnError extends boolean = true>(options?: Options<printersReadDashboardData, ThrowOnError>): RequestResult<printersReadDashboardResponses, printersReadDashboardErrors, ThrowOnError> {
+    return (options?.client ?? client).get<printersReadDashboardResponses, printersReadDashboardErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/printer-dashboard/',
+      ...options
     });
   }
 }

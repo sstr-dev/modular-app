@@ -2,8 +2,7 @@ import { useQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import { useEffect, useState } from "react"
 
-import type { ApiKeysPublic } from "@/client"
-import { client } from "@/client/client.gen"
+import { apiKeysReadOwnApiKeysOptions } from "@/client/@tanstack/react-query.gen"
 import AddApiKey from "@/components/ApiKeys/AddApiKey"
 import { ownColumns } from "@/components/ApiKeys/columns"
 import { DataTable } from "@/components/Common/DataTable"
@@ -56,17 +55,10 @@ function UserSettings() {
   const [page, setPage] = useState(0)
   const pageSize = 20
   const keys = useQuery({
-    queryKey: ["own_api_keys", currentUser?.id, page],
+    ...apiKeysReadOwnApiKeysOptions({
+      query: { skip: page * pageSize, limit: pageSize },
+    }),
     enabled: canManageKeys && canReadKeys && tab === "api-keys",
-    queryFn: async () => {
-      const { data } = await client.get<{ 200: ApiKeysPublic }, unknown, true>({
-        url: "/api/v1/users/me/api-keys/",
-        query: { skip: page * pageSize, limit: pageSize },
-        security: [{ scheme: "bearer", type: "http" }],
-        throwOnError: true,
-      })
-      return data
-    },
   })
   const finalTabs = tabsConfig.filter((entry) =>
     entry.value === "oidc"

@@ -4,11 +4,16 @@ import { useId, useState } from "react"
 
 import {
   type PermissionPublic,
-  type PermissionsPublic,
   PermissionsService,
   RolesService,
 } from "@/client"
-import { client } from "@/client/client.gen"
+import {
+  permissionsReadPermissionsQueryKey,
+  rolesReadRolePermissionsOptions,
+  rolesReadRolePermissionsQueryKey,
+  rolesReadRolesQueryKey,
+  usersReadUserMeQueryKey,
+} from "@/client/@tanstack/react-query.gen"
 import { DataTable } from "@/components/Common/DataTable"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -25,6 +30,8 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { LoadingButton } from "@/components/ui/loading-button"
 import useCustomToast from "@/hooks/useCustomToast"
+import { rbacKeys, useAllPermissions } from "@/hooks/useRbacCatalog"
+import { invalidate } from "@/lib/queryKeys"
 import { handleError } from "@/utils"
 import { RbacActionsMenu } from "./RbacActionsMenu"
 
@@ -83,8 +90,10 @@ function RecordEditor({
       }
     },
     onSuccess: async () => {
-      void queryClient.invalidateQueries({ queryKey: ["currentUser"] })
-      await queryClient.invalidateQueries({ queryKey: ["admin", resource] })
+      void queryClient.invalidateQueries({
+        queryKey: usersReadUserMeQueryKey(),
+      })
+      await invalidate(queryClient, rbacKeys[resource])
       showSuccessToast(
         `${resource === "roles" ? "Role" : "Permission"} ${record ? "updated" : "created"} successfully`,
       )
@@ -210,48 +219,30 @@ export default function RbacManagement({ resource }: { resource: Resource }) {
   const { showSuccessToast, showErrorToast } = useCustomToast()
   const label = resource === "roles" ? "role" : "permission"
   const title = resource === "roles" ? "Roles" : "Permissions"
+  const listQuery = { skip: page * pageSize, limit: pageSize }
   const query = useQuery({
-    queryKey: ["admin", resource, page],
-    queryFn: async () => {
-      const query = { skip: page * pageSize, limit: pageSize }
-      return resource === "roles"
-        ? (await RolesService.readRoles({ query })).data
-        : (await PermissionsService.readPermissions({ query })).data
-    },
+    queryKey:
+      resource === "roles"
+        ? rolesReadRolesQueryKey({ query: listQuery })
+        : permissionsReadPermissionsQueryKey({ query: listQuery }),
+    queryFn: async ({ signal }) =>
+      resource === "roles"
+        ? (await RolesService.readRoles({ query: listQuery, signal })).data
+        : (
+            await PermissionsService.readPermissions({
+              query: listQuery,
+              signal,
+            })
+          ).data,
   })
-  const permissionCatalog = useQuery({
-    queryKey: ["admin", "permissions", "all"],
-    enabled: resource === "roles" && selectedRole !== null,
-    queryFn: async () => {
-      const permissions: PermissionPublic[] = []
-      let count = 0
-      do {
-        const { data } = await PermissionsService.readPermissions({
-          query: { skip: permissions.length, limit: 200 },
-        })
-        permissions.push(...data.data)
-        count = data.count
-        if (data.data.length === 0) break
-      } while (permissions.length < count)
-      return permissions
-    },
-  })
+  const permissionCatalog = useAllPermissions(
+    resource === "roles" && selectedRole !== null,
+  )
   const rolePermissions = useQuery({
-    queryKey: ["admin", "roles", selectedRole?.id, "permissions"],
+    ...rolesReadRolePermissionsOptions({
+      path: { role_id: selectedRole?.id ?? 0 },
+    }),
     enabled: resource === "roles" && selectedRole !== null,
-    queryFn: async () => {
-      const { data } = await client.get<
-        { 200: PermissionsPublic },
-        unknown,
-        true
-      >({
-        url: "/api/v1/roles/{role_id}/permissions",
-        path: { role_id: selectedRole!.id },
-        security: [{ scheme: "bearer", type: "http" }],
-        throwOnError: true,
-      })
-      return data
-    },
   })
   const savedIds =
     rolePermissions.data?.data.map((permission) => permission.id) ?? []
@@ -268,24 +259,21 @@ export default function RbacManagement({ resource }: { resource: Resource }) {
     permissionGroups.set(category, group)
   }
   const savePermissions = useMutation({
-    mutationFn: async ({ roleId, ids }: { roleId: number; ids: number[] }) => {
-      const { data } = await client.put<
-        { 200: PermissionsPublic },
-        unknown,
-        true
-      >({
-        url: "/api/v1/roles/{role_id}/permissions",
-        path: { role_id: roleId },
-        body: { permission_ids: ids },
-        headers: { "Content-Type": "application/json" },
-        security: [{ scheme: "bearer", type: "http" }],
-        throwOnError: true,
-      })
-      return data
-    },
+    mutationFn: async ({ roleId, ids }: { roleId: number; ids: number[] }) =>
+      (
+        await RolesService.updateRolePermissions({
+          path: { role_id: roleId },
+          body: { permission_ids: ids },
+        })
+      ).data,
     onSuccess: (data, { roleId }) => {
-      void queryClient.invalidateQueries({ queryKey: ["currentUser"] })
-      queryClient.setQueryData(["admin", "roles", roleId, "permissions"], data)
+      void queryClient.invalidateQueries({
+        queryKey: usersReadUserMeQueryKey(),
+      })
+      queryClient.setQueryData(
+        rolesReadRolePermissionsQueryKey({ path: { role_id: roleId } }),
+        data,
+      )
       setPermissionDraft(null)
       showSuccessToast("Role permissions updated successfully")
     },
@@ -302,9 +290,11 @@ export default function RbacManagement({ resource }: { resource: Resource }) {
       }
     },
     onSuccess: async () => {
-      void queryClient.invalidateQueries({ queryKey: ["currentUser"] })
+      void queryClient.invalidateQueries({
+        queryKey: usersReadUserMeQueryKey(),
+      })
       if (query.data?.data.length === 1 && page > 0) setPage(page - 1)
-      await queryClient.invalidateQueries({ queryKey: ["admin", resource] })
+      await invalidate(queryClient, rbacKeys[resource])
       showSuccessToast(
         `${resource === "roles" ? "Role" : "Permission"} deleted successfully`,
       )

@@ -4,6 +4,12 @@ import { Database, Plus, RefreshCw, Trash2 } from "lucide-react"
 import { useRef, useState } from "react"
 
 import { DatastoreService, UsersService } from "@/client"
+import {
+  datastoreGetItemOptions,
+  datastoreGetItemQueryKey,
+  datastoreListNamespacesOptions,
+  datastoreListNamespacesQueryKey,
+} from "@/client/@tanstack/react-query.gen"
 import { JsonEditor, parseJson } from "@/components/Common/JsonEditor"
 import { PageHeader } from "@/components/Common/PageHeader"
 import { QueryState } from "@/components/Common/QueryState"
@@ -12,6 +18,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import useAuth from "@/hooks/useAuth"
 import useCustomToast from "@/hooks/useCustomToast"
+import { allOf, invalidate } from "@/lib/queryKeys"
 
 export const Route = createFileRoute("/_layout/datastore")({
   staticData: { breadcrumb: "Datastore" },
@@ -60,16 +67,13 @@ function Datastore() {
     enableBeforeUnload: () => dirty.current,
   })
   const namespaces = useQuery({
-    queryKey: ["datastore", user?.id, "namespaces"],
-    queryFn: async () =>
-      (await DatastoreService.listNamespaces()).data.namespaces,
+    ...datastoreListNamespacesOptions(),
+    select: (data) => data.namespaces,
     enabled: allowed,
   })
   const entries = useQuery({
-    queryKey: ["datastore", user?.id, "items", namespace],
-    queryFn: async () =>
-      (await DatastoreService.getItem({ query: { namespace: namespace! } }))
-        .data.value as Record<string, unknown>,
+    ...datastoreGetItemOptions({ query: { namespace: namespace ?? "" } }),
+    select: (data) => data.value as Record<string, unknown>,
     enabled: allowed && namespace !== null,
   })
   const discard = () =>
@@ -82,7 +86,10 @@ function Datastore() {
     setValidation("")
   }
   const refresh = () =>
-    cache.invalidateQueries({ queryKey: ["datastore", user?.id] })
+    invalidate(cache, [
+      allOf(datastoreListNamespacesQueryKey),
+      allOf(datastoreGetItemQueryKey),
+    ])
   const save = useMutation({
     mutationFn: async (body: {
       namespace: string

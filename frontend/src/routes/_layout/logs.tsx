@@ -1,7 +1,8 @@
 import { useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute, redirect } from "@tanstack/react-router"
 import { Suspense } from "react"
-import { type LogPublic, LogsService, UsersService } from "@/client"
+import { type LogPublic, UsersService } from "@/client"
+import { logsReadLogsOptions } from "@/client/@tanstack/react-query.gen"
 import type { DataTableColumn } from "@/components/Common/DataTable"
 import { DataTable } from "@/components/Common/DataTable"
 import { Badge } from "@/components/ui/badge"
@@ -95,9 +96,7 @@ export const Route = createFileRoute("/_layout/logs")({
 
 function LogsTable() {
   const { data: logs } = useSuspenseQuery({
-    queryKey: ["logs"],
-    queryFn: async () =>
-      (await LogsService.readLogs({ query: { skip: 0, limit: 100 } })).data,
+    ...logsReadLogsOptions({ query: { skip: 0, limit: 100 } }),
   })
 
   return (

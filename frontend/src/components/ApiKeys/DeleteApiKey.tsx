@@ -3,7 +3,6 @@ import { Trash2 } from "lucide-react"
 import { useState } from "react"
 
 import { type ApiKeyPublic, ApiKeysService } from "@/client"
-import { client } from "@/client/client.gen"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -16,7 +15,9 @@ import {
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { LoadingButton } from "@/components/ui/loading-button"
 import useCustomToast from "@/hooks/useCustomToast"
+import { invalidate } from "@/lib/queryKeys"
 import { handleError } from "@/utils"
+import { apiKeyKeys } from "./queryKeys"
 
 export default function DeleteApiKey({
   apiKey,
@@ -33,25 +34,13 @@ export default function DeleteApiKey({
   const mutation = useMutation({
     mutationFn: () =>
       own
-        ? client.delete({
-            url: "/api/v1/users/me/api-keys/{id}",
-            path: { id: apiKey.id },
-            security: [{ scheme: "bearer", type: "http" }],
-            throwOnError: true,
-          })
+        ? ApiKeysService.deleteOwnApiKey({ path: { id: apiKey.id } })
         : ApiKeysService.deleteApiKey({ path: { id: apiKey.id } }),
     onSuccess: () => {
       showSuccessToast("API key revoked")
       setOpen(false)
       onSuccess()
-      for (const queryKey of [
-        ["api_keys"],
-        ["own_api_keys"],
-        ["users"],
-        ["logs"],
-      ]) {
-        void queryClient.invalidateQueries({ queryKey })
-      }
+      void invalidate(queryClient, apiKeyKeys)
     },
     onError: handleError.bind(showErrorToast),
   })

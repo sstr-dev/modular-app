@@ -12,6 +12,7 @@ from sqlmodel import select
 
 from app.core.datetime import get_datetime_utc
 from app.core.dependencies import SessionDep
+from app.core.schemas import STRICT_RESPONSE_SCHEMA
 from app.modules.agents.models import Agent
 from app.modules.agents.schemas import AgentConfiguration
 from app.modules.agents.store import communication_store
@@ -34,12 +35,14 @@ router = APIRouter(
 
 
 class Temperature(BaseModel):
+    model_config = STRICT_RESPONSE_SCHEMA
     name: str
     current: float | None = None
     target: float | None = None
 
 
 class PrinterOverview(BaseModel):
+    model_config = STRICT_RESPONSE_SCHEMA
     id: uuid.UUID
     name: str
     group: str | None
@@ -69,6 +72,7 @@ class PrinterOverview(BaseModel):
 
 
 class Dashboard(BaseModel):
+    model_config = STRICT_RESPONSE_SCHEMA
     data: list[PrinterOverview]
     count: int
     live_available: bool = True

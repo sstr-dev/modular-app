@@ -14,13 +14,16 @@ from pydantic import (
     model_validator,
 )
 
+from app.core.schemas import STRICT_RESPONSE_SCHEMA
 from app.modules.agents.config import get_settings
 
 
 # Wire protocol v1 is validated independently by the standalone agent.
 # Keep these schemas compatible with agent.models; the API deploys without the agent.
 class StrictModel(BaseModel):
-    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    model_config = ConfigDict(
+        extra="forbid", allow_inf_nan=False, **STRICT_RESPONSE_SCHEMA
+    )
 
 
 class DeviceConfig(StrictModel):

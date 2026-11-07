@@ -9,9 +9,10 @@ lerna-debug.log*
 
 node_modules
 dist
+# TanStack Router plugin temp files
+.tanstack/
 dist-ssr
 *.local
-openapi.json
 
 # Editor directories and files
 .vscode/*

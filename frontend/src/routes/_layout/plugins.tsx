@@ -9,6 +9,13 @@ import { Plug, RefreshCw } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 
 import { type PluginPublic, PluginsService, UsersService } from "@/client"
+import {
+  pluginsListPluginsOptions,
+  pluginsListPluginsQueryKey,
+  pluginsReadPluginMenuQueryKey,
+  pluginsReadPluginSettingsOptions,
+  pluginsReadPluginSettingsQueryKey,
+} from "@/client/@tanstack/react-query.gen"
 import { DetailPanel, LiveFeedback } from "@/components/Common/DetailPanel"
 import { JsonEditor, parseJson } from "@/components/Common/JsonEditor"
 import { PageHeader } from "@/components/Common/PageHeader"
@@ -53,7 +60,6 @@ function PluginEditor({
   onClose: () => void
 }) {
   const cache = useQueryClient()
-  const { user } = useAuth()
   const { showSuccessToast, showErrorToast } = useCustomToast()
   const [config, setConfig] = useState(JSON.stringify(plugin.config, null, 2))
   const [validation, setValidation] = useState("")
@@ -103,8 +109,8 @@ function PluginEditor({
                 : "Plugin stopped",
         )
       await Promise.all([
-        cache.invalidateQueries({ queryKey: ["plugins", user?.id] }),
-        cache.invalidateQueries({ queryKey: ["plugin_menu", user?.id] }),
+        cache.invalidateQueries({ queryKey: pluginsListPluginsQueryKey() }),
+        cache.invalidateQueries({ queryKey: pluginsReadPluginMenuQueryKey() }),
       ])
     },
   })
@@ -298,8 +304,7 @@ function PluginInstallation() {
   const [file, setFile] = useState<File | null>(null)
   const input = useRef<HTMLInputElement>(null)
   const settings = useQuery({
-    queryKey: ["plugin_settings", user?.id],
-    queryFn: async () => (await PluginsService.readPluginSettings()).data,
+    ...pluginsReadPluginSettingsOptions(),
     enabled: !!user?.is_superuser,
     refetchInterval: 5000,
   })
@@ -313,8 +318,10 @@ function PluginInstallation() {
       if (input.current) input.current.value = ""
       showSuccessToast("Plugin installed")
       await Promise.all([
-        cache.invalidateQueries({ queryKey: ["plugins", user?.id] }),
-        cache.invalidateQueries({ queryKey: ["plugin_settings", user?.id] }),
+        cache.invalidateQueries({ queryKey: pluginsListPluginsQueryKey() }),
+        cache.invalidateQueries({
+          queryKey: pluginsReadPluginSettingsQueryKey(),
+        }),
       ])
     },
   })
@@ -376,8 +383,7 @@ function Plugins() {
   })
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const plugins = useQuery({
-    queryKey: ["plugins", user?.id],
-    queryFn: async () => (await PluginsService.listPlugins()).data,
+    ...pluginsListPluginsOptions(),
     enabled: !!user?.is_superuser,
     refetchInterval: 5000,
   })

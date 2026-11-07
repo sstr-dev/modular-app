@@ -4,8 +4,17 @@ import { AxiosError } from "axios"
 import { Plus, RefreshCw } from "lucide-react"
 import { useId, useState } from "react"
 
-import { UsersService } from "@/client"
-import { client } from "@/client/client.gen"
+import {
+  type PrinterCreate,
+  type PrinterPublic,
+  PrintersService,
+  type PrinterUpdate,
+  UsersService,
+} from "@/client"
+import {
+  printersListPrintersOptions,
+  printersListPrintersQueryKey,
+} from "@/client/@tanstack/react-query.gen"
 import { ConfirmDialog } from "@/components/Common/ConfirmDialog"
 import { DataTable, type DataTableColumn } from "@/components/Common/DataTable"
 import { DetailPanel } from "@/components/Common/DetailPanel"
@@ -28,6 +37,7 @@ import useAuth from "@/hooks/useAuth"
 import useCustomToast from "@/hooks/useCustomToast"
 import { formatTimestamp, handleError } from "@/utils"
 
+/** Frontend view of provider_settings; the API schema only declares it as JSON. */
 type ProviderSettings = {
   url?: string
   websocket?: {
@@ -45,40 +55,7 @@ type ProviderSettings = {
   }
 }
 
-type Printer = {
-  provider_settings?: ProviderSettings
-  id: string
-  version: number
-  name: string
-  provider: string
-  provider_variant: string | null
-  model: string | null
-  group: string | null
-  notes: string
-  detected_name: string | null
-  detected_model: string | null
-  detected_version: string | null
-  detected_at: string | null
-  created_at: string
-  updated_at: string
-}
-
-async function printerApi<T>(
-  path: string,
-  method: "GET" | "POST" | "PUT" | "DELETE" = "GET",
-  body?: unknown,
-) {
-  const response = await client.request<{ 200: T }, unknown, true>({
-    url: `/api/v1/printers${path}`,
-    method,
-    body,
-    throwOnError: true,
-    responseType: "json",
-    security: [{ scheme: "bearer", type: "http" }],
-    headers: body ? { "Content-Type": "application/json" } : undefined,
-  })
-  return response.data
-}
+type Printer = PrinterPublic
 
 export const Route = createFileRoute("/_layout/printers")({
   staticData: { breadcrumb: "Printers" },
@@ -101,17 +78,16 @@ function Printers() {
   const [editor, setEditor] = useState<Printer | "new" | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Printer | null>(null)
   const refresh = () =>
-    cache.invalidateQueries({ queryKey: ["printers", user?.id] })
+    cache.invalidateQueries({ queryKey: printersListPrintersQueryKey() })
   const listing = useQuery({
-    queryKey: ["printers", user?.id, page, group],
-    queryFn: () =>
-      printerApi<{ data: Printer[]; count: number }>(
-        `/?skip=${page * 20}&limit=20${group ? `&group=${encodeURIComponent(group)}` : ""}`,
-      ),
+    ...printersListPrintersOptions({
+      query: { skip: page * 20, limit: 20, ...(group ? { group } : {}) },
+    }),
     enabled: !!user?.is_superuser,
   })
   const remove = useMutation({
-    mutationFn: (id: string) => printerApi(`/${id}`, "DELETE"),
+    mutationFn: (id: string) =>
+      PrintersService.deletePrinter({ path: { printer_id: id } }),
     onSuccess: () => {
       setDeleteTarget(null)
       if (listing.data?.data.length === 1 && page > 0) setPage(page - 1)
@@ -275,7 +251,7 @@ function PrinterEditor({
     group: printer?.group ?? "",
     notes: printer?.notes ?? "",
   })
-  const settings = printer?.provider_settings
+  const settings = printer?.provider_settings as ProviderSettings | undefined
   const ws = settings?.websocket
   const [clearApiKey, setClearApiKey] = useState(false)
   const [parameters, setParameters] = useState(
@@ -308,12 +284,13 @@ function PrinterEditor({
   const [conflict, setConflict] = useState(false)
   const [reloadOpen, setReloadOpen] = useState(false)
   const save = useMutation({
-    mutationFn: (body: unknown) =>
-      printerApi<Printer>(
-        printer ? `/${printer.id}` : "/",
-        printer ? "PUT" : "POST",
-        body,
-      ),
+    mutationFn: async (body: PrinterCreate) =>
+      printer
+        ? PrintersService.updatePrinter({
+            path: { printer_id: printer.id },
+            body: body as PrinterUpdate,
+          })
+        : PrintersService.createPrinter({ body }),
     gcTime: 0,
     onSuccess: () => {
       showSuccessToast(printer ? "Printer updated" : "Printer created")
@@ -329,7 +306,12 @@ function PrinterEditor({
     },
   })
   const reload = useMutation({
-    mutationFn: () => printerApi<Printer>(`/${printer?.id}`),
+    mutationFn: async () =>
+      (
+        await PrintersService.getPrinter({
+          path: { printer_id: printer!.id },
+        })
+      ).data,
     onSuccess: (latest) => {
       setReloadOpen(false)
       onReload(latest)

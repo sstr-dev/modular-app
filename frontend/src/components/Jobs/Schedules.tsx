@@ -1,6 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
 import { JobsService, type SchedulePublic } from "@/client"
+import {
+  jobsListSchedulesOptions,
+  jobsListSchedulesQueryKey,
+} from "@/client/@tanstack/react-query.gen"
 import { ConfirmDialog } from "@/components/Common/ConfirmDialog"
 import { DataTable, type DataTableColumn } from "@/components/Common/DataTable"
 import { LiveFeedback } from "@/components/Common/DetailPanel"
@@ -10,6 +14,7 @@ import { JobEditor } from "@/components/Jobs/JobEditor"
 import { Button } from "@/components/ui/button"
 import useAuth from "@/hooks/useAuth"
 import useCustomToast from "@/hooks/useCustomToast"
+import { allOf } from "@/lib/queryKeys"
 import { handleError } from "@/utils"
 
 export function Schedules({
@@ -25,16 +30,10 @@ export function Schedules({
   const [editing, setEditing] = useState<SchedulePublic | "new" | null>(null)
   const [deleting, setDeleting] = useState<SchedulePublic | null>(null)
   const { showSuccessToast, showErrorToast } = useCustomToast()
-  const key = ["jobs", user?.id, "schedules"]
-  const refresh = () => cache.invalidateQueries({ queryKey: key })
+  const refresh = () =>
+    cache.invalidateQueries({ queryKey: allOf(jobsListSchedulesQueryKey) })
   const query = useQuery({
-    queryKey: [...key, page],
-    queryFn: async () =>
-      (
-        await JobsService.listSchedules({
-          query: { skip: page * 50, limit: 50 },
-        })
-      ).data,
+    ...jobsListSchedulesOptions({ query: { skip: page * 50, limit: 50 } }),
     enabled: !!user?.is_superuser,
     refetchInterval: 30000,
   })

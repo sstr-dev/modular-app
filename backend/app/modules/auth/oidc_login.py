@@ -36,6 +36,7 @@ from app.modules.auth.models import (
     OIDCSettings,
     UserSession,
 )
+from app.modules.auth.schemas import Token
 from app.modules.auth.service import create_user_session
 from app.modules.rbac.models import Role
 from app.modules.users.models import User
@@ -596,7 +597,7 @@ class CompleteLogin(BaseModel):
     code: str = Field(min_length=40, max_length=128, pattern=r"^[A-Za-z0-9_-]+$")
 
 
-@router.post("/complete")
+@router.post("/complete", response_model=Token)
 async def complete(body: CompleteLogin, session: SessionDep, request: Request):
     frontend = await frontend_url(session, request)
     if request.headers.get("origin") != origin(frontend):

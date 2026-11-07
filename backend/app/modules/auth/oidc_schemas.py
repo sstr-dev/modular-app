@@ -1,5 +1,9 @@
+import uuid
+from datetime import datetime
+
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, SecretStr, model_validator
 
+from app.core.schemas import STRICT_RESPONSE_SCHEMA
 from app.modules.auth.config import OIDCBootstrapSettings
 
 
@@ -55,6 +59,7 @@ class OIDCRole(BaseModel):
 
 
 class OIDCPublic(OIDCConfiguration):
+    model_config = STRICT_RESPONSE_SCHEMA
     slug: str
     id: int
     callback_url: str
@@ -63,6 +68,7 @@ class OIDCPublic(OIDCConfiguration):
 
 
 class OIDCLoginProvider(BaseModel):
+    model_config = STRICT_RESPONSE_SCHEMA
     id: int
     button_text: str
     icon_url: HttpUrl | None = None
@@ -72,6 +78,8 @@ class OIDCLoginProvider(BaseModel):
 class OIDCLoginSettings(BaseModel):
     """Public presentation of enabled providers; no credentials or internal settings."""
 
+    model_config = STRICT_RESPONSE_SCHEMA
+
     enabled: bool = False
     providers: list[OIDCLoginProvider] = Field(default_factory=list)
 
@@ -80,3 +88,43 @@ class OIDCProviderList(BaseModel):
     callback_url_template: str
     providers: list[OIDCPublic]
     available_roles: list[OIDCRole]
+
+
+class OIDCIdentityPublic(BaseModel):
+    model_config = STRICT_RESPONSE_SCHEMA
+    id: uuid.UUID
+    issuer: str
+    email: str | None
+    email_verified: bool
+    created_at: datetime
+    last_used_at: datetime | None
+    can_unlink: bool
+
+
+class OIDCLinkProvider(BaseModel):
+    model_config = STRICT_RESPONSE_SCHEMA
+    slug: str
+    button_text: str
+
+
+class OIDCIdentities(BaseModel):
+    """Linked external identities of the current user and providers to link."""
+
+    model_config = STRICT_RESPONSE_SCHEMA
+    identities: list[OIDCIdentityPublic]
+    providers: list[OIDCLinkProvider]
+
+
+class OIDCLinkStart(BaseModel):
+    model_config = STRICT_RESPONSE_SCHEMA
+    authorization_url: str
+
+
+class OIDCLinkComplete(BaseModel):
+    model_config = STRICT_RESPONSE_SCHEMA
+    id: uuid.UUID
+
+
+class OIDCUnlinkResult(BaseModel):
+    model_config = STRICT_RESPONSE_SCHEMA
+    current_session_revoked: bool

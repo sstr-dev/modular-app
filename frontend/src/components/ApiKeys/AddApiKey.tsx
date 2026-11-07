@@ -2,8 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { Copy, Plus } from "lucide-react"
 import { useState } from "react"
 
-import { type ApiKeyCreateResponse, ApiKeysService } from "@/client"
-import { client } from "@/client/client.gen"
+import { ApiKeysService } from "@/client"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -15,8 +14,10 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import useCustomToast from "@/hooks/useCustomToast"
+import { invalidate } from "@/lib/queryKeys"
 import { handleError } from "@/utils"
 import { ApiKeyForm, type ApiKeyFormData } from "./ApiKeyForm"
+import { apiKeyKeys } from "./queryKeys"
 
 export default function AddApiKey({ own = false }: { own?: boolean }) {
   const [open, setOpen] = useState(false)
@@ -26,21 +27,12 @@ export default function AddApiKey({ own = false }: { own?: boolean }) {
   const mutation = useMutation({
     mutationFn: (body: ApiKeyFormData) =>
       own
-        ? client.post<{ 200: ApiKeyCreateResponse }, unknown, true>({
-            url: "/api/v1/users/me/api-keys/",
-            body,
-            headers: { "Content-Type": "application/json" },
-            security: [{ scheme: "bearer", type: "http" }],
-            throwOnError: true,
-          })
+        ? ApiKeysService.createOwnApiKey({ body })
         : ApiKeysService.createApiKey({ body }),
     gcTime: 0,
     onSuccess: ({ data }) => {
       setCreatedKey(data.key)
-      void queryClient.invalidateQueries({ queryKey: ["api_keys"] })
-      void queryClient.invalidateQueries({ queryKey: ["own_api_keys"] })
-      void queryClient.invalidateQueries({ queryKey: ["users"] })
-      void queryClient.invalidateQueries({ queryKey: ["logs"] })
+      void invalidate(queryClient, apiKeyKeys)
     },
     onError: handleError.bind(showErrorToast),
   })

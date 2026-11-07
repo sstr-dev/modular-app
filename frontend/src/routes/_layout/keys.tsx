@@ -1,12 +1,11 @@
 import { useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute, redirect } from "@tanstack/react-router"
 import { Suspense, useState } from "react"
+import { type ApiKeyPublic, ApiKeysService, UsersService } from "@/client"
 import {
-  type ApiKeyPublic,
-  ApiKeysService,
-  type UserPublic,
-  UsersService,
-} from "@/client"
+  apiKeysReadApiKeysQueryKey,
+  usersReadUsersQueryKey,
+} from "@/client/@tanstack/react-query.gen"
 import AddApiKey from "@/components/ApiKeys/AddApiKey"
 import { columns } from "@/components/ApiKeys/columns"
 import { IntegrationGuide } from "@/components/ApiKeys/IntegrationGuide"
@@ -20,6 +19,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { hasPermission } from "@/hooks/useAuth"
+import { fetchAllPages } from "@/lib/pagination"
 
 export const Route = createFileRoute("/_layout/keys")({
   staticData: { breadcrumb: "API Keys" },
@@ -36,36 +36,30 @@ export const Route = createFileRoute("/_layout/keys")({
 function ApiKeysTable() {
   const [filter, setFilter] = useState("all")
   const { data: keys } = useSuspenseQuery({
-    queryKey: ["api_keys", "all"],
-    queryFn: async () => {
-      const keys: ApiKeyPublic[] = []
-      let count = 0
-      do {
-        const { data } = await ApiKeysService.readApiKeys({
-          query: { skip: keys.length, limit: 200 },
-        })
-        keys.push(...data.data)
-        count = data.count
-        if (data.data.length === 0) break
-      } while (keys.length < count)
-      return keys
-    },
+    queryKey: [...apiKeysReadApiKeysQueryKey(), "all"],
+    queryFn: ({ signal }) =>
+      fetchAllPages(
+        async (skip) =>
+          (
+            await ApiKeysService.readApiKeys({
+              query: { skip, limit: 200 },
+              signal,
+            })
+          ).data,
+      ),
   })
   const { data: users } = useSuspenseQuery({
-    queryKey: ["users", "api_key_owners"],
-    queryFn: async () => {
-      const users: UserPublic[] = []
-      let count = 0
-      do {
-        const { data } = await UsersService.readUsers({
-          query: { skip: users.length, limit: 200 },
-        })
-        users.push(...data.data)
-        count = data.count
-        if (data.data.length === 0) break
-      } while (users.length < count)
-      return users
-    },
+    queryKey: [...usersReadUsersQueryKey(), "all"],
+    queryFn: ({ signal }) =>
+      fetchAllPages(
+        async (skip) =>
+          (
+            await UsersService.readUsers({
+              query: { skip, limit: 200 },
+              signal,
+            })
+          ).data,
+      ),
   })
   const owners = new Map(users.map((user) => [user.id, user]))
   const filteredKeys = keys.filter((key) => {

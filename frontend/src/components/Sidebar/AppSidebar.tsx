@@ -16,7 +16,7 @@ import {
   ShieldCheck,
   Users,
 } from "lucide-react"
-import { PluginsService } from "@/client"
+import { pluginsReadPluginMenuOptions } from "@/client/@tanstack/react-query.gen"
 
 import { SidebarAppearance } from "@/components/Common/Appearance"
 import { Logo } from "@/components/Common/Logo"
@@ -41,8 +41,8 @@ export function AppSidebar() {
   const { user: currentUser, can } = useAuth()
   const appMenu = useAppsMenu()
   const pluginMenu = useQuery({
-    queryKey: ["plugin_menu", currentUser?.id],
-    queryFn: async () => (await PluginsService.readPluginMenu()).data.data,
+    ...pluginsReadPluginMenuOptions(),
+    select: (menu) => menu.data,
     enabled: can("apps:read"),
     // The plugins page invalidates this on change; poll slowly for changes made elsewhere.
     refetchInterval: 60000,

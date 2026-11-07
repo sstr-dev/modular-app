@@ -9,6 +9,16 @@ import {
   WorkersService,
   type WorkerTask,
 } from "@/client"
+import {
+  appsReadApplicationsQueryKey,
+  appsReadJobsQueryKey,
+  workersReadTaskOptions,
+  workersReadTaskQueryKey,
+  workersReadTasksOptions,
+  workersReadTasksQueryKey,
+  workersReadWorkersOptions,
+  workersReadWorkersQueryKey,
+} from "@/client/@tanstack/react-query.gen"
 import { ConfirmDialog } from "@/components/Common/ConfirmDialog"
 import { DataTable, type DataTableColumn } from "@/components/Common/DataTable"
 import {
@@ -25,6 +35,7 @@ import { Button } from "@/components/ui/button"
 import useAuth from "@/hooks/useAuth"
 import useCustomToast from "@/hooks/useCustomToast"
 import useWorkerEvents from "@/hooks/useWorkerEvents"
+import { allOf } from "@/lib/queryKeys"
 import { handleError } from "@/utils"
 
 export const Route = createFileRoute("/_layout/workers")({
@@ -72,29 +83,21 @@ function Workers() {
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null)
   const allowed = !!user?.is_superuser
   const snapshot = useQuery({
-    queryKey: ["workers"],
-    queryFn: async () => (await WorkersService.readWorkers()).data,
+    ...workersReadWorkersOptions(),
     enabled: allowed,
     refetchInterval: 15000,
     retry: false,
   })
   const tasks = useQuery({
-    queryKey: ["worker_tasks", page, state],
-    queryFn: async () =>
-      (
-        await WorkersService.readTasks({
-          query: { skip: page * 50, limit: 50, ...(state ? { state } : {}) },
-        })
-      ).data,
+    ...workersReadTasksOptions({
+      query: { skip: page * 50, limit: 50, ...(state ? { state } : {}) },
+    }),
     enabled: allowed,
     refetchInterval: 15000,
     retry: false,
   })
   const detail = useQuery({
-    queryKey: ["worker_tasks", "detail", user?.id, selectedTaskId],
-    queryFn: async () =>
-      (await WorkersService.readTask({ path: { task_id: selectedTaskId! } }))
-        .data,
+    ...workersReadTaskOptions({ path: { task_id: selectedTaskId ?? "" } }),
     enabled: allowed && !!selectedTaskId,
     refetchInterval: (query) => {
       const state = query.state.data?.state
@@ -109,8 +112,9 @@ function Workers() {
   const live = useWorkerEvents(snapshot.data?.events_url, allowed)
   const refresh = async () => {
     await Promise.all([
-      client.invalidateQueries({ queryKey: ["workers"] }),
-      client.invalidateQueries({ queryKey: ["worker_tasks"] }),
+      client.invalidateQueries({ queryKey: workersReadWorkersQueryKey() }),
+      client.invalidateQueries({ queryKey: allOf(workersReadTasksQueryKey) }),
+      client.invalidateQueries({ queryKey: allOf(workersReadTaskQueryKey) }),
     ])
   }
   const revoke = useMutation({
@@ -123,8 +127,10 @@ function Workers() {
     onSettled: async () => {
       await Promise.all([
         refresh(),
-        client.invalidateQueries({ queryKey: ["app_jobs"] }),
-        client.invalidateQueries({ queryKey: ["apps"] }),
+        client.invalidateQueries({ queryKey: allOf(appsReadJobsQueryKey) }),
+        client.invalidateQueries({
+          queryKey: allOf(appsReadApplicationsQueryKey),
+        }),
       ])
     },
   })

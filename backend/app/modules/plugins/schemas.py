@@ -2,6 +2,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, JsonValue
 
+from app.core.schemas import STRICT_RESPONSE_SCHEMA
+
 
 class PluginManifest(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -38,6 +40,7 @@ class PluginMenu(BaseModel):
 
 
 class PluginPublic(PluginManifest):
+    model_config = STRICT_RESPONSE_SCHEMA
     show_in_nav: bool = False
     enabled: bool
     status: Literal["disabled", "running", "error"]

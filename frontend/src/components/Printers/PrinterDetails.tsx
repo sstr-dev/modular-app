@@ -12,6 +12,7 @@ import {
   WifiOff,
 } from "lucide-react"
 import { useState } from "react"
+import type { Dashboard, PrinterOverview } from "@/client"
 import { QueryState } from "@/components/Common/QueryState"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -26,46 +27,8 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { getRpcClient } from "@/lib/rpc"
 import { formatTimestamp } from "@/utils"
-export type Printer = {
-  id: string
-  name: string
-  group: string | null
-  model: string | null
-  detected_model: string | null
-  detected_name: string | null
-  detected_version: string | null
-  connection: "unknown" | "online" | "offline" | "stale"
-  message: string | null
-  state: string
-  observed_at: string | null
-  filename: string | null
-  progress: number | null
-  active_material_slot: string | null
-  last_material_slot: string | null
-  material_slots: {
-    id: string
-    source_material_id: string | null
-    source_color: string | null
-    source_spool_id: string | null
-  }[]
-  current_layer: number | null
-  total_layers: number | null
-  current_object: string | null
-  active_tool: string | null
-  filament_used_mm: number | null
-  estimated_duration: number | null
-  print_duration: number | null
-  temperatures: {
-    name: string
-    current: number | null
-    target: number | null
-  }[]
-}
-export type Overview = {
-  data: Printer[]
-  count: number
-  live_available: boolean
-}
+export type Printer = PrinterOverview
+export type Overview = Dashboard
 
 const states: Record<string, string> = {
   unknown: "Unknown",

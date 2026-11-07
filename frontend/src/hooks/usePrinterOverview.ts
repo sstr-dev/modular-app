@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useEffect, useState } from "react"
-import { client } from "@/client/client.gen"
+import { PrintersService } from "@/client"
 import type { Overview } from "@/components/Printers/PrinterDetails"
 import useAuth from "@/hooks/useAuth"
 import { getRpcClient } from "@/lib/rpc"
@@ -75,22 +75,18 @@ export function usePrinterOverview(page = 0, group = "", printerId?: string) {
       canDetails,
       printerId,
     ],
-    queryFn: async ({ signal }) => {
-      const response = await client.request<{ 200: Overview }, unknown, true>({
-        url: "/api/v1/printer-dashboard/",
-        method: "GET",
-        signal,
-        query: {
-          skip: page * 24,
-          limit: 24,
-          ...(group ? { group } : {}),
-          ...(printerId ? { printer_id: printerId } : {}),
-        },
-        security: [{ scheme: "bearer", type: "http" }],
-        throwOnError: true,
-      })
-      return response.data
-    },
+    queryFn: async ({ signal }) =>
+      (
+        await PrintersService.readDashboard({
+          signal,
+          query: {
+            skip: page * 24,
+            limit: 24,
+            ...(group ? { group } : {}),
+            ...(printerId ? { printer_id: printerId } : {}),
+          },
+        })
+      ).data,
     enabled: enabled && !connected,
     refetchInterval: connected ? false : 5000,
   })

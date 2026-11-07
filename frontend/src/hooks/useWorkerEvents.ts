@@ -1,5 +1,14 @@
-import { useQueryClient } from "@tanstack/react-query"
+import { type QueryKey, useQueryClient } from "@tanstack/react-query"
 import { useEffect, useState } from "react"
+import {
+  appsReadApplicationsQueryKey,
+  appsReadJobsQueryKey,
+  usersReadUserMeQueryKey,
+  workersReadTaskQueryKey,
+  workersReadTasksQueryKey,
+  workersReadWorkersQueryKey,
+} from "@/client/@tanstack/react-query.gen"
+import { allOf } from "@/lib/queryKeys"
 
 /** Authenticated SSE invalidations; snapshots and polling recover missed events. */
 export default function useWorkerEvents(
@@ -19,18 +28,22 @@ export default function useWorkerEvents(
     let refresh: ReturnType<typeof setTimeout> | undefined
     let watchdog: ReturnType<typeof setTimeout> | undefined
     let delay = 1000
-    const pending = new Set<string>()
+    let tasksChanged = false
     const invalidate = (topic: string) => {
-      pending.add("workers")
-      if (topic !== "worker.changed") {
-        for (const key of ["worker_tasks", "apps", "app_jobs"]) pending.add(key)
-      }
+      if (topic !== "worker.changed") tasksChanged = true
       if (refresh) return
       refresh = setTimeout(() => {
         refresh = undefined
-        for (const key of pending)
-          void client.invalidateQueries({ queryKey: [key] })
-        pending.clear()
+        const keys: QueryKey[] = [workersReadWorkersQueryKey()]
+        if (tasksChanged)
+          keys.push(
+            allOf(workersReadTasksQueryKey),
+            allOf(workersReadTaskQueryKey),
+            allOf(appsReadApplicationsQueryKey),
+            allOf(appsReadJobsQueryKey),
+          )
+        tasksChanged = false
+        for (const queryKey of keys) void client.invalidateQueries({ queryKey })
       }, 250)
     }
     const connect = async () => {
@@ -59,7 +72,7 @@ export default function useWorkerEvents(
           response.status === 400
         ) {
           setStatus("unauthorized")
-          void client.invalidateQueries({ queryKey: ["currentUser"] })
+          void client.invalidateQueries({ queryKey: usersReadUserMeQueryKey() })
           return
         }
         if (

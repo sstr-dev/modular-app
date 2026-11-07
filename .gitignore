@@ -1,7 +1,7 @@
 .venv/
 .env
 .env.*
-.expermient.env
+.experiment.env
 !.env.example
 .agents/
 .codex/
@@ -15,7 +15,6 @@ __pycache__/
 .coverage
 htmlcov/
 data/
-!src/app/frontend/static/data/
 .run/
 .tools/
 build/

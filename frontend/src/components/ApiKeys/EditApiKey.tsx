@@ -12,8 +12,10 @@ import {
 } from "@/components/ui/dialog"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import useCustomToast from "@/hooks/useCustomToast"
+import { invalidate } from "@/lib/queryKeys"
 import { handleError } from "@/utils"
 import { ApiKeyForm, type ApiKeyFormData } from "./ApiKeyForm"
+import { apiKeyKeys } from "./queryKeys"
 
 export default function EditApiKey({
   apiKey,
@@ -32,8 +34,7 @@ export default function EditApiKey({
       showSuccessToast("API key updated")
       setOpen(false)
       onSuccess()
-      void queryClient.invalidateQueries({ queryKey: ["api_keys"] })
-      void queryClient.invalidateQueries({ queryKey: ["logs"] })
+      void invalidate(queryClient, apiKeyKeys)
     },
     onError: handleError.bind(showErrorToast),
   })

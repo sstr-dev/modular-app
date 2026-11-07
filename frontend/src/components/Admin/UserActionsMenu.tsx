@@ -4,13 +4,13 @@ import { useId, useState } from "react"
 
 import {
   type PermissionPublic,
-  type PermissionsPublic,
-  PermissionsService,
-  type RolePublic,
-  RolesService,
+  UsersService,
   type UserWithRolesPublic,
 } from "@/client"
-import { client } from "@/client/client.gen"
+import {
+  usersReadUserMeQueryKey,
+  usersReadUserPermissionsOptions,
+} from "@/client/@tanstack/react-query.gen"
 import UserSessions from "@/components/UserSettings/UserSessions"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -31,6 +31,12 @@ import {
 import { LoadingButton } from "@/components/ui/loading-button"
 import useAuth from "@/hooks/useAuth"
 import useCustomToast from "@/hooks/useCustomToast"
+import {
+  useAllPermissions,
+  useAllRoles,
+  userKeys,
+} from "@/hooks/useRbacCatalog"
+import { invalidate } from "@/lib/queryKeys"
 import { handleError } from "@/utils"
 import DeleteUser from "./DeleteUser"
 import EditUser from "./EditUser"
@@ -50,38 +56,20 @@ export const UserActionsMenu = ({ user }: UserActionsMenuProps) => {
   const formId = useId()
   const queryClient = useQueryClient()
   const { showSuccessToast, showErrorToast } = useCustomToast()
-  const roles = useQuery({
-    queryKey: ["admin", "roles", "all"],
-    enabled: rolesOpen,
-    queryFn: async () => {
-      const records: RolePublic[] = []
-      let count = 0
-      do {
-        const { data } = await RolesService.readRoles({
-          query: { skip: records.length, limit: 200 },
-        })
-        records.push(...data.data)
-        count = data.count
-        if (data.data.length === 0) break
-      } while (records.length < count)
-      return records
-    },
-  })
+  const roles = useAllRoles(rolesOpen)
   const mutation = useMutation({
     mutationFn: (roleIds: number[]) =>
-      client.put<{ 200: UserWithRolesPublic }, unknown, true>({
-        url: "/api/v1/users/{user_id}/roles",
+      UsersService.updateUserRoles({
         path: { user_id: user.id },
         body: { role_ids: roleIds },
-        headers: { "Content-Type": "application/json" },
-        security: [{ scheme: "bearer", type: "http" }],
-        throwOnError: true,
       }),
     onSuccess: async () => {
-      void queryClient.invalidateQueries({ queryKey: ["currentUser"] })
+      void queryClient.invalidateQueries({
+        queryKey: usersReadUserMeQueryKey(),
+      })
       setRolesOpen(false)
       showSuccessToast("User roles updated successfully")
-      await queryClient.invalidateQueries({ queryKey: ["users"] })
+      await invalidate(queryClient, userKeys)
     },
     onError: handleError.bind(showErrorToast),
   })
@@ -89,39 +77,13 @@ export const UserActionsMenu = ({ user }: UserActionsMenuProps) => {
     selectedIds.length !== user.roles.length ||
     user.roles.some((role) => !selectedIds.includes(role.id))
 
-  const permissions = useQuery({
-    queryKey: ["admin", "permissions", "all"],
-    enabled: permissionsOpen,
-    queryFn: async () => {
-      const records: PermissionPublic[] = []
-      let count = 0
-      do {
-        const { data } = await PermissionsService.readPermissions({
-          query: { skip: records.length, limit: 200 },
-        })
-        records.push(...data.data)
-        count = data.count
-        if (data.data.length === 0) break
-      } while (records.length < count)
-      return records
-    },
+  const permissions = useAllPermissions(permissionsOpen)
+  const directPermissionsOptions = usersReadUserPermissionsOptions({
+    path: { user_id: user.id },
   })
   const directPermissions = useQuery({
-    queryKey: ["users", user.id, "direct_permissions"],
+    ...directPermissionsOptions,
     enabled: permissionsOpen,
-    queryFn: async () => {
-      const { data } = await client.get<
-        { 200: PermissionsPublic },
-        unknown,
-        true
-      >({
-        url: "/api/v1/users/{user_id}/permissions",
-        path: { user_id: user.id },
-        security: [{ scheme: "bearer", type: "http" }],
-        throwOnError: true,
-      })
-      return data
-    },
   })
   const savedPermissions =
     directPermissions.data?.data.map((permission) => permission.id) ?? []
@@ -137,17 +99,15 @@ export const UserActionsMenu = ({ user }: UserActionsMenuProps) => {
   }
   const savePermissions = useMutation({
     mutationFn: (ids: number[]) =>
-      client.put<{ 200: PermissionsPublic }, unknown, true>({
-        url: "/api/v1/users/{user_id}/permissions",
+      UsersService.updateUserPermissions({
         path: { user_id: user.id },
         body: { permission_ids: ids },
-        headers: { "Content-Type": "application/json" },
-        security: [{ scheme: "bearer", type: "http" }],
-        throwOnError: true,
       }),
     onSuccess: ({ data }) => {
-      void queryClient.invalidateQueries({ queryKey: ["currentUser"] })
-      queryClient.setQueryData(["users", user.id, "direct_permissions"], data)
+      void queryClient.invalidateQueries({
+        queryKey: usersReadUserMeQueryKey(),
+      })
+      queryClient.setQueryData(directPermissionsOptions.queryKey, data)
       setPermissionDraft(null)
       setPermissionsOpen(false)
       showSuccessToast("Direct user permissions updated successfully")

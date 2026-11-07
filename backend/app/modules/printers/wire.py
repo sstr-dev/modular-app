@@ -13,6 +13,8 @@ from pydantic import (
     field_validator,
 )
 
+from app.core.schemas import STRICT_RESPONSE_SCHEMA
+
 
 class PrinterEnvelope(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, allow_inf_nan=False)
@@ -58,7 +60,7 @@ class PrinterTemperature(BaseModel):
 
 
 class PrinterMaterialSlot(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
+    model_config = ConfigDict(extra="forbid", strict=True, **STRICT_RESPONSE_SCHEMA)
     id: str = Field(min_length=1, max_length=128)
     source_material_id: str | None = Field(default=None, max_length=128)
     source_color: str | None = Field(default=None, max_length=128)

@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import { AppWindow } from "lucide-react"
-import { NotesService } from "@/client"
+import { notesReadNotesOptions } from "@/client/@tanstack/react-query.gen"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import useAppSettings from "@/hooks/useAppSettings"
@@ -23,9 +23,7 @@ export const Route = createFileRoute("/_layout/")({
 function Dashboard() {
   const { user: currentUser, can } = useAuth()
   const notes = useQuery({
-    queryKey: ["notes", currentUser?.id, "dashboard"],
-    queryFn: async ({ signal }) =>
-      (await NotesService.readNotes({ query: { limit: 5 }, signal })).data,
+    ...notesReadNotesOptions({ query: { limit: 5 } }),
     enabled: can("notes:read"),
   })
   const settings = useAppSettings()

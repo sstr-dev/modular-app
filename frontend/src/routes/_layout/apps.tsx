@@ -9,6 +9,14 @@ import {
   AppsService,
   UsersService,
 } from "@/client"
+import {
+  appsReadApplicationsOptions,
+  appsReadApplicationsQueryKey,
+  appsReadJobsOptions,
+  appsReadJobsQueryKey,
+  appsReadMenuQueryKey,
+  usersReadUserMeQueryKey,
+} from "@/client/@tanstack/react-query.gen"
 import { ConfirmDialog } from "@/components/Common/ConfirmDialog"
 import { DataTable } from "@/components/Common/DataTable"
 import { DetailPanel, LiveFeedback } from "@/components/Common/DetailPanel"
@@ -33,6 +41,8 @@ import { LoadingButton } from "@/components/ui/loading-button"
 import { Textarea } from "@/components/ui/textarea"
 import useAuth, { hasPermission } from "@/hooks/useAuth"
 import useCustomToast from "@/hooks/useCustomToast"
+import { rbacKeys } from "@/hooks/useRbacCatalog"
+import { allOf, invalidate } from "@/lib/queryKeys"
 import { handleError } from "@/utils"
 
 export const Route = createFileRoute("/_layout/apps")({
@@ -150,27 +160,17 @@ function Apps() {
   const [rollbackOpen, setRollbackOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const catalog = useQuery({
-    queryKey: ["apps", page],
+    ...appsReadApplicationsOptions({ query: { skip: page * 20, limit: 20 } }),
     enabled: allowed,
-    queryFn: async () =>
-      (
-        await AppsService.readApplications({
-          query: { skip: page * 20, limit: 20 },
-        })
-      ).data,
     refetchInterval: 10000,
   })
   const selected = catalog.data?.data.find((app) => app.id === selectedId)
   const jobs = useQuery({
-    queryKey: ["app_jobs", selectedId],
+    ...appsReadJobsOptions({
+      path: { app_id: selectedId ?? "" },
+      query: { skip: 0, limit: 200 },
+    }),
     enabled: allowed && !!selected,
-    queryFn: async () =>
-      (
-        await AppsService.readJobs({
-          path: { app_id: selectedId! },
-          query: { skip: 0, limit: 200 },
-        })
-      ).data,
     // Poll quickly only while a job is in flight; mutations invalidate this query.
     refetchInterval: (query) =>
       query.state.data?.data.some(isActiveJob) ? 3000 : 30000,
@@ -178,9 +178,11 @@ function Apps() {
   const busy = jobs.data?.data.some(isActiveJob) ?? false
   const refresh = async () => {
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ["apps"] }),
-      queryClient.invalidateQueries({ queryKey: ["apps_menu"] }),
-      queryClient.invalidateQueries({ queryKey: ["app_jobs"] }),
+      queryClient.invalidateQueries({
+        queryKey: allOf(appsReadApplicationsQueryKey),
+      }),
+      queryClient.invalidateQueries({ queryKey: allOf(appsReadMenuQueryKey) }),
+      queryClient.invalidateQueries({ queryKey: allOf(appsReadJobsQueryKey) }),
     ])
   }
   const save = useMutation({
@@ -197,9 +199,7 @@ function Apps() {
       setEditor(null)
       showSuccessToast("Application saved")
       await refresh()
-      await queryClient.invalidateQueries({
-        queryKey: ["admin", "permissions"],
-      })
+      await invalidate(queryClient, rbacKeys.permissions)
     },
     onError: handleError.bind(showErrorToast),
   })
@@ -247,8 +247,8 @@ function Apps() {
       showSuccessToast(data.message)
       await Promise.all([
         refresh(),
-        queryClient.invalidateQueries({ queryKey: ["admin", "permissions"] }),
-        queryClient.invalidateQueries({ queryKey: ["currentUser"] }),
+        invalidate(queryClient, rbacKeys.permissions),
+        queryClient.invalidateQueries({ queryKey: usersReadUserMeQueryKey() }),
       ])
     },
     onError: handleError.bind(showErrorToast),

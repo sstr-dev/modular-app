@@ -1,25 +1,13 @@
 import { useQuery } from "@tanstack/react-query"
-import { client } from "@/client/client.gen"
+import { AppSettingsService, type AppSettingsValues_Output } from "@/client"
+import { appSettingsPublicInfoOptions } from "@/client/@tanstack/react-query.gen"
 
-export type AppSettings = {
-  app_name: string
-  public_url: string | null
-  default_language: string
-  default_timezone: string
-  registration_enabled: boolean
-  auth_mode: "required" | "optional" | "disabled"
-  password_login_enabled: boolean
-}
+export type AppSettings = AppSettingsValues_Output
 
+/** Uncached read for route guards (`beforeLoad`). */
 export async function readPublicAppSettings(signal?: AbortSignal) {
   return (
-    await client.request<{ 200: AppSettings }, unknown, true>({
-      url: "/api/v1/app-settings/public-info",
-      method: "GET",
-      signal,
-      timeout: 10000,
-      throwOnError: true,
-    })
+    await AppSettingsService.settingsPublicInfo({ signal, timeout: 10000 })
   ).data
 }
 
@@ -33,8 +21,7 @@ export function registrationAllowed(settings: AppSettings) {
 
 export default function useAppSettings() {
   return useQuery({
-    queryKey: ["app-settings-public"],
+    ...appSettingsPublicInfoOptions({ timeout: 10000 }),
     retry: false,
-    queryFn: ({ signal }) => readPublicAppSettings(signal),
   })
 }

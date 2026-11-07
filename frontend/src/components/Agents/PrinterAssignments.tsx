@@ -1,7 +1,14 @@
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { AxiosError } from "axios"
 import { useId, useState } from "react"
-import { client } from "@/client/client.gen"
+import {
+  type AgentConfiguration_Output as AgentConfiguration,
+  type AgentPublic,
+  AgentsService,
+  type PluginInstance_Output as PluginInstance,
+  PrintersService,
+} from "@/client"
+import { printersListPrintersQueryKey } from "@/client/@tanstack/react-query.gen"
 import { ConfirmDialog } from "@/components/Common/ConfirmDialog"
 import { QueryState } from "@/components/Common/QueryState"
 import { Badge } from "@/components/ui/badge"
@@ -12,48 +19,13 @@ import { Label } from "@/components/ui/label"
 import { LoadingButton } from "@/components/ui/loading-button"
 import useAuth from "@/hooks/useAuth"
 import useCustomToast from "@/hooks/useCustomToast"
+import { fetchAllPages } from "@/lib/pagination"
 import { handleError } from "@/utils"
 
-type Instance = {
-  id: string
-  plugin: string
-  config?: Record<string, unknown>
-  enabled?: boolean
-  [key: string]: unknown
-}
-type Configuration = { instances?: Instance[]; [key: string]: unknown }
-type Agent = {
-  id: string
-  config_revision: number
-  configuration: Configuration
-}
-type Printer = {
-  id: string
-  name: string
-  provider: string
-  provider_variant: string | null
-  group: string | null
-}
+type Agent = AgentPublic
+type Configuration = AgentConfiguration
 
-async function request<T>(
-  url: string,
-  method: "GET" | "PUT" = "GET",
-  body?: unknown,
-) {
-  return (
-    await client.request<{ 200: T }, unknown, true>({
-      url,
-      method,
-      body,
-      throwOnError: true,
-      responseType: "json",
-      security: [{ scheme: "bearer", type: "http" }],
-      headers: body ? { "Content-Type": "application/json" } : undefined,
-    })
-  ).data
-}
-
-const printerId = (instance: Instance) =>
+const printerId = (instance: PluginInstance) =>
   typeof instance.config?.printer_id === "string"
     ? instance.config.printer_id
     : undefined
@@ -85,21 +57,19 @@ export function PrinterAssignments({
   const [reloadOpen, setReloadOpen] = useState(false)
   const stale = conflict || base.config_revision !== agent.config_revision
   const inventory = useQuery({
-    queryKey: ["printers", user?.id, "assignment-inventory"],
+    // Under the generated list key, so invalidating the printer list refreshes it.
+    queryKey: [...printersListPrintersQueryKey(), "all"],
     enabled: !!user?.is_superuser,
-    queryFn: async () => {
-      const printers: Printer[] = []
-      let count = 0
-      do {
-        const page = await request<{ data: Printer[]; count: number }>(
-          `/api/v1/printers/?skip=${printers.length}&limit=100`,
-        )
-        if (!page.data.length) break
-        printers.push(...page.data)
-        count = page.count
-      } while (printers.length < count)
-      return printers
-    },
+    queryFn: ({ signal }) =>
+      fetchAllPages(
+        async (skip) =>
+          (
+            await PrintersService.listPrinters({
+              query: { skip, limit: 100 },
+              signal,
+            })
+          ).data,
+      ),
   })
   const save = useMutation({
     mutationFn: async () => {
@@ -126,13 +96,17 @@ export function PrinterAssignments({
             allowed_actions: [],
           }
         })
-      return request<Agent>(`/api/v1/agents/${agent.id}/config`, "PUT", {
-        revision: base.config_revision,
-        configuration: {
-          ...base.configuration,
-          instances: [...retained, ...added],
+      const { data } = await AgentsService.config({
+        path: { agent_id: agent.id },
+        body: {
+          revision: base.config_revision,
+          configuration: {
+            ...base.configuration,
+            instances: [...retained, ...added],
+          },
         },
       })
+      return data
     },
     onSuccess: (updated) => {
       setBase(updated)
@@ -153,7 +127,8 @@ export function PrinterAssignments({
     },
   })
   const reload = useMutation({
-    mutationFn: () => request<Agent>(`/api/v1/agents/${agent.id}`),
+    mutationFn: async () =>
+      (await AgentsService.read({ path: { agent_id: agent.id } })).data,
     onSuccess: (latest) => {
       setBase(latest)
       setSelected(assignedIds(latest.configuration))

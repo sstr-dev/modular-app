@@ -17,5 +17,7 @@ export default defineConfig({
         methodName: (name: string): string => name.replace(/^[^-]*-/, ""),
       },
     },
+    // Generates queryOptions/queryKey/mutationOptions helpers per operation.
+    "@tanstack/react-query",
   ],
 })

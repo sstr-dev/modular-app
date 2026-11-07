@@ -25,6 +25,12 @@ from app.modules.auth.models import (
     OIDCSettings,
     UserSession,
 )
+from app.modules.auth.oidc_schemas import (
+    OIDCIdentities,
+    OIDCLinkComplete,
+    OIDCLinkStart,
+    OIDCUnlinkResult,
+)
 from app.modules.users.models import User
 
 router = APIRouter()
@@ -103,7 +109,7 @@ def has_alternative(
     )
 
 
-@router.get("/identities")
+@router.get("/identities", response_model=OIDCIdentities)
 async def list_identities(session: SessionDep, user: CurrentUser, token: TokenDep):
     await browser_session(session, user, token)
     identities, providers, password = await login_options(session, user)
@@ -129,7 +135,7 @@ async def list_identities(session: SessionDep, user: CurrentUser, token: TokenDe
     }
 
 
-@router.post("/{slug}/link")
+@router.post("/{slug}/link", response_model=OIDCLinkStart)
 async def start_link(
     slug: str, session: SessionDep, user: CurrentUser, token: TokenDep, request: Request
 ):
@@ -146,7 +152,7 @@ async def start_link(
     )
 
 
-@router.post("/identities/link/complete")
+@router.post("/identities/link/complete", response_model=OIDCLinkComplete)
 async def complete_link(
     body: flow.CompleteLogin,
     session: SessionDep,
@@ -222,7 +228,7 @@ async def complete_link(
     return response
 
 
-@router.delete("/identities/{identity_id}")
+@router.delete("/identities/{identity_id}", response_model=OIDCUnlinkResult)
 async def unlink_identity(
     identity_id: uuid.UUID, session: SessionDep, user: CurrentUser, token: TokenDep
 ):

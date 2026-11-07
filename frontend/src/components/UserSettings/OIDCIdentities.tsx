@@ -3,26 +3,19 @@ import { useNavigate } from "@tanstack/react-router"
 import { isAxiosError } from "axios"
 import { Link2, Unlink } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
-import { client } from "@/client/client.gen"
+import { type OIDCIdentityPublic, OidcService } from "@/client"
+import {
+  oidcListIdentitiesOptions,
+  oidcListIdentitiesQueryKey,
+  usersReadUserMeQueryKey,
+} from "@/client/@tanstack/react-query.gen"
 import { QueryState } from "@/components/Common/QueryState"
+import { sessionKeys } from "@/components/UserSettings/UserSessions"
 import { Button } from "@/components/ui/button"
 import useAuth from "@/hooks/useAuth"
 import { formatTimestamp } from "@/utils"
 
-type Identity = {
-  id: string
-  issuer: string
-  email: string | null
-  email_verified: boolean
-  created_at: string
-  last_used_at: string | null
-  can_unlink: boolean
-}
-type Identities = {
-  identities: Identity[]
-  providers: { slug: string; button_text: string }[]
-}
-const security = [{ scheme: "bearer", type: "http" }] as const
+type Identity = OIDCIdentityPublic
 
 function errorMessage(error: unknown) {
   return isAxiosError(error) && typeof error.response?.data?.detail === "string"
@@ -38,22 +31,11 @@ export default function OIDCIdentities() {
   const [error, setError] = useState("")
   const [completing, setCompleting] = useState(false)
   const started = useRef(false)
-  const key = ["oidc-identities", user?.id]
+  const key = oidcListIdentitiesQueryKey()
   const query = useQuery({
-    queryKey: key,
+    ...oidcListIdentitiesOptions({ timeout: 10000 }),
     enabled: !!user && !user.is_service_account,
     retry: false,
-    queryFn: async ({ signal }) =>
-      (
-        await client.request<{ 200: Identities }, unknown, true>({
-          url: "/api/v1/oidc/identities",
-          method: "GET",
-          signal,
-          timeout: 10000,
-          security: [...security],
-          throwOnError: true,
-        })
-      ).data,
   })
   useEffect(() => {
     if (started.current || !user) return
@@ -71,22 +53,16 @@ export default function OIDCIdentities() {
       return
     }
     setCompleting(true)
-    void client
-      .request({
-        url: "/api/v1/oidc/identities/link/complete",
-        baseURL: window.location.origin,
-        method: "POST",
-        body: { code },
-        headers: { "Content-Type": "application/json" },
-        withCredentials: true,
-        security: [...security],
-        timeout: 15000,
-        throwOnError: true,
-      })
+    void OidcService.completeLink({
+      baseURL: window.location.origin,
+      body: { code },
+      withCredentials: true,
+      timeout: 15000,
+    })
       .then(() => {
         setMessage("OIDC account linked.")
-        void cache.invalidateQueries({ queryKey: ["oidc-identities", user.id] })
-        void cache.invalidateQueries({ queryKey: ["currentUser"] })
+        void cache.invalidateQueries({ queryKey: oidcListIdentitiesQueryKey() })
+        void cache.invalidateQueries({ queryKey: usersReadUserMeQueryKey() })
       })
       .catch((failure) => setError(errorMessage(failure)))
       .finally(() => setCompleting(false))
@@ -94,18 +70,11 @@ export default function OIDCIdentities() {
   const link = useMutation({
     mutationFn: async (slug: string) =>
       (
-        await client.request<
-          { 200: { authorization_url: string } },
-          unknown,
-          true
-        >({
-          url: `/api/v1/oidc/${encodeURIComponent(slug)}/link`,
+        await OidcService.startLink({
+          path: { slug },
           baseURL: window.location.origin,
-          method: "POST",
-          security: [...security],
           withCredentials: true,
           timeout: 15000,
-          throwOnError: true,
         })
       ).data,
     onSuccess: (data) => {
@@ -116,16 +85,9 @@ export default function OIDCIdentities() {
   const unlink = useMutation({
     mutationFn: async (identity: Identity) =>
       (
-        await client.request<
-          { 200: { current_session_revoked: boolean } },
-          unknown,
-          true
-        >({
-          url: `/api/v1/oidc/identities/${identity.id}`,
-          method: "DELETE",
-          security: [...security],
+        await OidcService.unlinkIdentity({
+          path: { identity_id: identity.id },
           timeout: 10000,
-          throwOnError: true,
         })
       ).data,
     onSuccess: (data) => {
@@ -137,8 +99,9 @@ export default function OIDCIdentities() {
       }
       setMessage("OIDC account unlinked. Its sessions have been ended.")
       void cache.invalidateQueries({ queryKey: key })
-      void cache.invalidateQueries({ queryKey: ["user-sessions"] })
-      void cache.invalidateQueries({ queryKey: ["currentUser"] })
+      for (const sessions of sessionKeys)
+        void cache.invalidateQueries({ queryKey: sessions })
+      void cache.invalidateQueries({ queryKey: usersReadUserMeQueryKey() })
     },
     onError: (failure) => setError(errorMessage(failure)),
   })

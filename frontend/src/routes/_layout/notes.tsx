@@ -8,6 +8,12 @@ import {
 import { useEffect, useRef, useState } from "react"
 
 import { type NotePublic, NotesService, UsersService } from "@/client"
+import {
+  notesReadNoteOptions,
+  notesReadNoteQueryKey,
+  notesReadNotesOptions,
+  notesReadNotesQueryKey,
+} from "@/client/@tanstack/react-query.gen"
 import { PageHeader } from "@/components/Common/PageHeader"
 import { SavedFilters, useSavedFilters } from "@/components/Common/SavedFilters"
 import { Badge } from "@/components/ui/badge"
@@ -17,6 +23,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import useAuth, { hasPermission } from "@/hooks/useAuth"
+import { allOf } from "@/lib/queryKeys"
 
 export const Route = createFileRoute("/_layout/notes")({
   staticData: { breadcrumb: "Notes" },
@@ -84,8 +91,11 @@ function Editor({ note }: { note?: NotePublic }) {
     onSuccess: (saved) => {
       dirty.current = false
       setChanged(false)
-      client.setQueryData(["note", user?.id, saved.id], saved)
-      void client.invalidateQueries({ queryKey: ["notes"] })
+      client.setQueryData(
+        notesReadNoteQueryKey({ path: { note_id: saved.id } }),
+        saved,
+      )
+      void client.invalidateQueries({ queryKey: allOf(notesReadNotesQueryKey) })
       void navigate({ search: { note: saved.id } })
     },
   })
@@ -94,11 +104,12 @@ function Editor({ note }: { note?: NotePublic }) {
     onSuccess: () => {
       dirty.current = false
       setChanged(false)
-      client.removeQueries({
-        queryKey: ["note", user?.id, note?.id],
-        exact: true,
-      })
-      void client.invalidateQueries({ queryKey: ["notes"] })
+      if (note)
+        client.removeQueries({
+          queryKey: notesReadNoteQueryKey({ path: { note_id: note.id } }),
+          exact: true,
+        })
+      void client.invalidateQueries({ queryKey: allOf(notesReadNotesQueryKey) })
       void navigate({ search: { note: undefined } })
     },
   })
@@ -261,21 +272,13 @@ function Notes() {
     return () => clearTimeout(timer)
   }, [search])
   const list = useQuery({
-    queryKey: ["notes", user?.id, query, scope, page],
-    queryFn: async ({ signal }) =>
-      (
-        await NotesService.readNotes({
-          query: { q: query, scope, skip: page * 20, limit: 20 },
-          signal,
-        })
-      ).data,
+    ...notesReadNotesOptions({
+      query: { q: query, scope, skip: page * 20, limit: 20 },
+    }),
     enabled: can("notes:read"),
   })
   const detail = useQuery({
-    queryKey: ["note", user?.id, noteId],
-    queryFn: async ({ signal }) =>
-      (await NotesService.readNote({ path: { note_id: noteId! }, signal }))
-        .data,
+    ...notesReadNoteOptions({ path: { note_id: noteId ?? "" } }),
     enabled: can("notes:read") && Boolean(noteId),
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,

@@ -3,9 +3,13 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator
 
+from app.core.schemas import STRICT_RESPONSE_SCHEMA
+
 
 class AppSettingsValues(BaseModel):
-    model_config = ConfigDict(extra="forbid", from_attributes=True)
+    model_config = ConfigDict(
+        extra="forbid", from_attributes=True, **STRICT_RESPONSE_SCHEMA
+    )
     app_name: str = Field(default="Apps", min_length=1, max_length=100)
     public_url: HttpUrl | None = Field(default=None, max_length=500)
     default_language: str = Field(

@@ -3,7 +3,21 @@ import { createFileRoute, redirect } from "@tanstack/react-router"
 import { Download, Pause, Play, Plus, RefreshCw } from "lucide-react"
 import { useId, useState } from "react"
 
-import { UsersService } from "@/client"
+import {
+  type AgentConfiguration_Input,
+  type AgentPublic,
+  AgentsService,
+  type EnrollmentPublic,
+  UsersService,
+} from "@/client"
+import {
+  agentsListingOptions,
+  agentsListingQueryKey,
+  agentsMessagesOptions,
+  agentsMessagesQueryKey,
+  agentsReadOptions,
+  agentsReadQueryKey,
+} from "@/client/@tanstack/react-query.gen"
 import { client } from "@/client/client.gen"
 import { PrinterAssignments } from "@/components/Agents/PrinterAssignments"
 import { ConfirmDialog } from "@/components/Common/ConfirmDialog"
@@ -27,62 +41,10 @@ import { LoadingButton } from "@/components/ui/loading-button"
 import { Textarea } from "@/components/ui/textarea"
 import useAuth from "@/hooks/useAuth"
 import useCustomToast from "@/hooks/useCustomToast"
+import { allOf, invalidate } from "@/lib/queryKeys"
 import { formatTimestamp, handleError } from "@/utils"
 
-type Agent = {
-  id: string
-  name: string
-  agent_type: string
-  enabled: boolean
-  online: boolean
-  config_revision: number
-  applied_revision: number
-  config_error: string | null
-  last_seen_at: string | null
-  capabilities: Record<string, string[]>
-  configuration: Record<string, unknown> & {
-    instances?: {
-      id: string
-      plugin: string
-      config?: Record<string, unknown>
-      enabled?: boolean
-    }[]
-    devices?: { id: string }[]
-  }
-}
-type Enrollment = {
-  agent_id: string
-  enrollment_token: string
-  expires_at: string
-}
-type Transmission = {
-  id: string
-  type: string
-  topic: string
-  state: string
-  payload: Record<string, unknown>
-  result: Record<string, unknown> | null
-  created_at: string
-}
-
-async function agentApi<T>(
-  path: string,
-  method: "GET" | "POST" | "PATCH" | "PUT" = "GET",
-  body?: unknown,
-  signal?: AbortSignal,
-) {
-  const response = await client.request<{ 200: T }, unknown, true>({
-    url: `/api/v1/agents${path}`,
-    method,
-    body,
-    throwOnError: true,
-    responseType: "json",
-    signal,
-    security: [{ scheme: "bearer", type: "http" }],
-    headers: body ? { "Content-Type": "application/json" } : undefined,
-  })
-  return response.data
-}
+type Agent = AgentPublic
 
 export const Route = createFileRoute("/_layout/agents")({
   staticData: { breadcrumb: "Agents" },
@@ -108,39 +70,32 @@ function Agents() {
   const [name, setName] = useState("")
   const [agentType, setAgentType] = useState("generic")
   const [selected, setSelected] = useState<string | null>(null)
-  const [registration, setRegistration] = useState<Enrollment | null>(null)
+  const [registration, setRegistration] = useState<EnrollmentPublic | null>(
+    null,
+  )
   const [rotateTarget, setRotateTarget] = useState<Agent | null>(null)
   const allowed = !!user?.is_superuser
-  const refresh = () =>
-    cache.invalidateQueries({ queryKey: ["agents", user?.id] })
+  const agentKeys = [
+    allOf(agentsListingQueryKey),
+    allOf(agentsReadQueryKey),
+    allOf(agentsMessagesQueryKey),
+  ]
+  const refresh = async () => {
+    await invalidate(cache, agentKeys)
+  }
   const listing = useQuery({
-    queryKey: ["agents", user?.id, "list", page],
-    queryFn: ({ signal }) =>
-      agentApi<Agent[]>(
-        `/?skip=${page * 20}&limit=20`,
-        "GET",
-        undefined,
-        signal,
-      ),
+    ...agentsListingOptions({ query: { skip: page * 20, limit: 20 } }),
     enabled: allowed && !paused,
     refetchInterval: paused ? false : 5000,
   })
+  const agentPath = { path: { agent_id: selected ?? "" } }
   const detail = useQuery({
-    queryKey: ["agents", user?.id, "detail", selected],
-    queryFn: ({ signal }) =>
-      agentApi<Agent>(`/${selected}`, "GET", undefined, signal),
+    ...agentsReadOptions(agentPath),
     enabled: allowed && !!selected && !paused,
     refetchInterval: paused ? false : 5000,
   })
   const messages = useQuery({
-    queryKey: ["agents", user?.id, "messages", selected],
-    queryFn: ({ signal }) =>
-      agentApi<Transmission[]>(
-        `/${selected}/messages?limit=20`,
-        "GET",
-        undefined,
-        signal,
-      ),
+    ...agentsMessagesOptions({ ...agentPath, query: { limit: 20 } }),
     enabled: allowed && !!selected && !paused,
     refetchInterval: paused ? false : 5000,
   })
@@ -154,8 +109,8 @@ function Agents() {
       ),
   )
   const enrollment = useMutation({
-    mutationFn: (id: string) =>
-      agentApi<Enrollment>(`/${id}/enrollment`, "POST"),
+    mutationFn: async (id: string) =>
+      (await AgentsService.enrollment({ path: { agent_id: id } })).data,
     gcTime: 0,
     onSuccess: (data) => {
       setRegistration(data)
@@ -165,11 +120,12 @@ function Agents() {
     onSettled: refresh,
   })
   const create = useMutation({
-    mutationFn: () =>
-      agentApi<Agent>("/", "POST", {
-        name: name.trim(),
-        agent_type: agentType.trim(),
-      }),
+    mutationFn: async () =>
+      (
+        await AgentsService.create({
+          body: { name: name.trim(), agent_type: agentType.trim() },
+        })
+      ).data,
     onSuccess: (agent) => {
       setCreateOpen(false)
       setName("")
@@ -183,16 +139,19 @@ function Agents() {
   })
   const toggle = useMutation({
     mutationFn: (agent: Agent) =>
-      agentApi<Agent>(`/${agent.id}`, "PATCH", { enabled: !agent.enabled }),
+      AgentsService.patch({
+        path: { agent_id: agent.id },
+        body: { enabled: !agent.enabled },
+      }),
     onSuccess: () => showSuccessToast("Agent updated"),
     onError: handleError.bind(showErrorToast),
     onSettled: refresh,
   })
   const ping = useMutation({
     mutationFn: (id: string) =>
-      agentApi<Transmission>(`/${id}/commands`, "POST", {
-        id: crypto.randomUUID(),
-        topic: "system.ping",
+      AgentsService.command({
+        path: { agent_id: id },
+        body: { id: crypto.randomUUID(), topic: "system.ping" },
       }),
     onSuccess: () =>
       showSuccessToast("Ping queued; its reply will appear in recent messages"),
@@ -437,7 +396,8 @@ function Agents() {
               onClick={() => {
                 setPaused(!paused)
                 if (!paused)
-                  void cache.cancelQueries({ queryKey: ["agents", user?.id] })
+                  for (const queryKey of agentKeys)
+                    void cache.cancelQueries({ queryKey })
               }}
             >
               {paused ? <Play /> : <Pause />}
@@ -637,11 +597,14 @@ function ConfigEditor({
   const [revision, setRevision] = useState(agent.config_revision)
   const [error, setError] = useState<string | null>(null)
   const save = useMutation({
-    mutationFn: (configuration: Record<string, unknown>) =>
-      agentApi<Agent>(`/${agent.id}/config`, "PUT", {
-        revision,
-        configuration,
-      }),
+    // The draft is free-form JSON; the backend validates its structure.
+    mutationFn: async (configuration: AgentConfiguration_Input) =>
+      (
+        await AgentsService.config({
+          path: { agent_id: agent.id },
+          body: { revision, configuration },
+        })
+      ).data,
     onSuccess: (updated) => {
       setDraft(JSON.stringify(updated.configuration, null, 2))
       setRevision(updated.config_revision)
@@ -738,11 +701,13 @@ function AgentIdentityEditor({
   const [agentType, setAgentType] = useState(agent.agent_type)
   const { showErrorToast, showSuccessToast } = useCustomToast()
   const save = useMutation({
-    mutationFn: () =>
-      agentApi<Agent>(`/${agent.id}`, "PATCH", {
-        name: name.trim(),
-        agent_type: agentType.trim(),
-      }),
+    mutationFn: async () =>
+      (
+        await AgentsService.patch({
+          path: { agent_id: agent.id },
+          body: { name: name.trim(), agent_type: agentType.trim() },
+        })
+      ).data,
     onSuccess: (updated) => {
       setName(updated.name)
       setAgentType(updated.agent_type)

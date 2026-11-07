@@ -1,16 +1,11 @@
 import { zodResolver } from "@hookform/resolvers/zod"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { Plus } from "lucide-react"
 import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
 
-import {
-  type RolePublic,
-  RolesService,
-  type UserCreate,
-  UsersService,
-} from "@/client"
+import { type UserCreate, UsersService } from "@/client"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -34,6 +29,8 @@ import {
 import { Input } from "@/components/ui/input"
 import { LoadingButton } from "@/components/ui/loading-button"
 import useCustomToast from "@/hooks/useCustomToast"
+import { useAllRoles, userKeys } from "@/hooks/useRbacCatalog"
+import { invalidate } from "@/lib/queryKeys"
 import { handleError } from "@/utils"
 
 const formSchema = z
@@ -62,23 +59,7 @@ const AddUser = () => {
   const [isOpen, setIsOpen] = useState(false)
   const queryClient = useQueryClient()
   const { showSuccessToast, showErrorToast } = useCustomToast()
-  const roles = useQuery({
-    queryKey: ["admin", "roles", "all"],
-    enabled: isOpen,
-    queryFn: async () => {
-      const roles: RolePublic[] = []
-      let count = 0
-      do {
-        const { data } = await RolesService.readRoles({
-          query: { skip: roles.length, limit: 200 },
-        })
-        roles.push(...data.data)
-        count = data.count
-        if (data.data.length === 0) break
-      } while (roles.length < count)
-      return roles
-    },
-  })
+  const roles = useAllRoles(isOpen)
 
   const form = useForm<FormData>({
     resolver: zodResolver(formSchema),
@@ -104,7 +85,7 @@ const AddUser = () => {
     },
     onError: handleError.bind(showErrorToast),
     onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ["users"] })
+      void invalidate(queryClient, userKeys)
     },
   })
 

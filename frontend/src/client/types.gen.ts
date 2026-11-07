@@ -5,6 +5,143 @@ export type ClientOptions = {
 };
 
 /**
+ * AgentConfiguration
+ */
+export type AgentConfiguration_Input = {
+  /**
+   * Instances
+   */
+  instances?: Array<PluginInstance_Input>;
+  /**
+   * Plugins
+   */
+  plugins?: Array<string>;
+  /**
+   * Devices
+   */
+  devices?: Array<DeviceConfig_Input>;
+  /**
+   * Allowed Actions
+   */
+  allowed_actions?: Array<string>;
+  /**
+   * Heartbeat Seconds
+   */
+  heartbeat_seconds?: number;
+};
+
+/**
+ * AgentConfiguration
+ */
+export type AgentConfiguration_Output = {
+  /**
+   * Instances
+   */
+  instances: Array<PluginInstance_Output>;
+  /**
+   * Plugins
+   */
+  plugins: Array<string>;
+  /**
+   * Devices
+   */
+  devices: Array<DeviceConfig_Output>;
+  /**
+   * Allowed Actions
+   */
+  allowed_actions: Array<string>;
+  /**
+   * Heartbeat Seconds
+   */
+  heartbeat_seconds: number;
+};
+
+/**
+ * AgentCreate
+ */
+export type AgentCreate = {
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Agent Type
+   */
+  agent_type?: string;
+};
+
+/**
+ * AgentPublic
+ */
+export type AgentPublic = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Agent Type
+   */
+  agent_type: string;
+  /**
+   * Enabled
+   */
+  enabled: boolean;
+  /**
+   * Config Revision
+   */
+  config_revision: number;
+  /**
+   * Applied Revision
+   */
+  applied_revision: number;
+  configuration: AgentConfiguration_Output;
+  /**
+   * Capabilities
+   */
+  capabilities: {
+    [key: string]: unknown;
+  };
+  /**
+   * Config Error
+   */
+  config_error: string | null;
+  /**
+   * Last Seen At
+   */
+  last_seen_at: string | null;
+  /**
+   * Created At
+   */
+  created_at: string;
+  /**
+   * Online
+   */
+  readonly online: boolean;
+};
+
+/**
+ * AgentUpdate
+ */
+export type AgentUpdate = {
+  /**
+   * Enabled
+   */
+  enabled?: boolean | null;
+  /**
+   * Agent Type
+   */
+  agent_type?: string | null;
+  /**
+   * Name
+   */
+  name?: string | null;
+};
+
+/**
  * ApiKeyCreate
  */
 export type ApiKeyCreate = {
@@ -37,23 +174,23 @@ export type ApiKeyCreateResponse = {
   /**
    * Name
    */
-  name?: string;
+  name: string;
   /**
    * Is Active
    */
-  is_active?: boolean;
+  is_active: boolean;
   /**
    * Expires At
    */
-  expires_at?: string | null;
+  expires_at: string | null;
   /**
    * Role
    */
-  role?: 'read_only' | 'read_write';
+  role: 'read_only' | 'read_write';
   /**
    * Allowed Ips
    */
-  allowed_ips?: string;
+  allowed_ips: string;
   /**
    * Id
    */
@@ -79,23 +216,23 @@ export type ApiKeyPublic = {
   /**
    * Name
    */
-  name?: string;
+  name: string;
   /**
    * Is Active
    */
-  is_active?: boolean;
+  is_active: boolean;
   /**
    * Expires At
    */
-  expires_at?: string | null;
+  expires_at: string | null;
   /**
    * Role
    */
-  role?: 'read_only' | 'read_write';
+  role: 'read_only' | 'read_write';
   /**
    * Allowed Ips
    */
-  allowed_ips?: string;
+  allowed_ips: string;
   /**
    * Id
    */
@@ -115,7 +252,7 @@ export type ApiKeyPublic = {
   /**
    * Last Used At
    */
-  last_used_at?: string | null;
+  last_used_at: string | null;
 };
 
 /**
@@ -156,6 +293,74 @@ export type ApiKeysPublic = {
    * Count
    */
   count: number;
+};
+
+/**
+ * AppSettingsValues
+ */
+export type AppSettingsValues_Input = {
+  /**
+   * App Name
+   */
+  app_name?: string;
+  /**
+   * Public Url
+   */
+  public_url?: string | null;
+  /**
+   * Default Language
+   */
+  default_language?: string;
+  /**
+   * Default Timezone
+   */
+  default_timezone?: string;
+  /**
+   * Registration Enabled
+   */
+  registration_enabled?: boolean;
+  /**
+   * Auth Mode
+   */
+  auth_mode?: 'required' | 'optional' | 'disabled';
+  /**
+   * Password Login Enabled
+   */
+  password_login_enabled?: boolean;
+};
+
+/**
+ * AppSettingsValues
+ */
+export type AppSettingsValues_Output = {
+  /**
+   * App Name
+   */
+  app_name: string;
+  /**
+   * Public Url
+   */
+  public_url: string | null;
+  /**
+   * Default Language
+   */
+  default_language: string;
+  /**
+   * Default Timezone
+   */
+  default_timezone: string;
+  /**
+   * Registration Enabled
+   */
+  registration_enabled: boolean;
+  /**
+   * Auth Mode
+   */
+  auth_mode: 'required' | 'optional' | 'disabled';
+  /**
+   * Password Login Enabled
+   */
+  password_login_enabled: boolean;
 };
 
 /**
@@ -293,15 +498,15 @@ export type ApplicationJobPublic = {
   /**
    * Started At
    */
-  started_at?: number | null;
+  started_at: number | null;
   /**
    * Finished At
    */
-  finished_at?: number | null;
+  finished_at: number | null;
   /**
    * Error
    */
-  error?: string | null;
+  error: string | null;
 };
 
 /**
@@ -373,11 +578,11 @@ export type ApplicationLaunch = {
   /**
    * Expires At
    */
-  expires_at?: number | null;
+  expires_at: number | null;
   /**
    * Session Token
    */
-  session_token?: string | null;
+  session_token: string | null;
 };
 
 /**
@@ -455,55 +660,55 @@ export type ApplicationPublic = {
   /**
    * Description
    */
-  description?: string;
+  description: string;
   /**
    * Category
    */
-  category?: string;
+  category: string;
   /**
    * Icon
    *
    * Frontend icon identifier
    */
-  icon?: string;
+  icon: string;
   /**
    * Is Enabled
    */
-  is_enabled?: boolean;
+  is_enabled: boolean;
   /**
    * Sort Order
    */
-  sort_order?: number;
+  sort_order: number;
   /**
    * Url
    *
    * External launch URL
    */
-  url?: string;
+  url: string;
   /**
    * Homepage
    */
-  homepage?: string;
+  homepage: string;
   /**
    * Embedded
    */
-  embedded?: boolean;
+  embedded: boolean;
   /**
    * Trusted Content
    */
-  trusted_content?: boolean;
+  trusted_content: boolean;
   /**
    * Frame Maximized
    */
-  frame_maximized?: boolean;
+  frame_maximized: boolean;
   /**
    * Public Access
    */
-  public_access?: boolean;
+  public_access: boolean;
   /**
    * Entrypoint
    */
-  entrypoint?: string;
+  entrypoint: string;
   /**
    * Install Method
    */
@@ -513,23 +718,23 @@ export type ApplicationPublic = {
    *
    * GitHub owner/repository
    */
-  repository?: string;
+  repository: string;
   /**
    * Asset Pattern
    */
-  asset_pattern?: string;
+  asset_pattern: string;
   /**
    * Strip Directory
    */
-  strip_directory?: string;
+  strip_directory: string;
   /**
    * Entry Pattern
    */
-  entry_pattern?: string;
+  entry_pattern: string;
   /**
    * Check Interval
    */
-  check_interval?: number;
+  check_interval: number;
   /**
    * Id
    */
@@ -541,35 +746,35 @@ export type ApplicationPublic = {
   /**
    * Current Generation
    */
-  current_generation?: string | null;
+  current_generation: string | null;
   /**
    * Previous Generation
    */
-  previous_generation?: string | null;
+  previous_generation: string | null;
   /**
    * Version
    */
-  version?: string | null;
+  version: string | null;
   /**
    * Backup Version
    */
-  backup_version?: string | null;
+  backup_version: string | null;
   /**
    * Latest Version
    */
-  latest_version?: string | null;
+  latest_version: string | null;
   /**
    * Last Check
    */
-  last_check?: number | null;
+  last_check: number | null;
   /**
    * Last Update
    */
-  last_update?: number | null;
+  last_update: number | null;
   /**
    * Error
    */
-  error?: string | null;
+  error: string | null;
   /**
    * Public Url
    */
@@ -753,6 +958,97 @@ export type Body_plugins_install_plugin = {
 };
 
 /**
+ * CommandInput
+ */
+export type CommandInput = {
+  /**
+   * Id
+   */
+  id?: string;
+  /**
+   * Topic
+   */
+  topic: string;
+  /**
+   * Device Id
+   */
+  device_id?: string | null;
+  /**
+   * Payload
+   */
+  payload?: {
+    [key: string]: JsonValue;
+  };
+  /**
+   * Expires In
+   */
+  expires_in?: number;
+};
+
+/**
+ * CompleteLogin
+ */
+export type CompleteLogin = {
+  /**
+   * Code
+   */
+  code: string;
+};
+
+/**
+ * ConfigUpdate
+ */
+export type ConfigUpdate = {
+  /**
+   * Revision
+   */
+  revision: number;
+  configuration: AgentConfiguration_Input;
+};
+
+/**
+ * CredentialInput
+ */
+export type CredentialInput = {
+  /**
+   * Agent Id
+   */
+  agent_id: string;
+};
+
+/**
+ * CredentialPublic
+ */
+export type CredentialPublic = {
+  /**
+   * Agent Id
+   */
+  agent_id: string;
+  /**
+   * Credential
+   */
+  credential: string;
+};
+
+/**
+ * Dashboard
+ */
+export type Dashboard = {
+  /**
+   * Data
+   */
+  data: Array<PrinterOverview>;
+  /**
+   * Count
+   */
+  count: number;
+  /**
+   * Live Available
+   */
+  live_available: boolean;
+};
+
+/**
  * DeleteResponse
  */
 export type DeleteResponse = {
@@ -760,6 +1056,110 @@ export type DeleteResponse = {
    * Count
    */
   count: number;
+};
+
+/**
+ * DeviceConfig
+ */
+export type DeviceConfig_Input = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Plugin
+   */
+  plugin: string;
+  /**
+   * Host
+   */
+  host: string;
+  /**
+   * Port
+   */
+  port: number;
+  /**
+   * Tls
+   */
+  tls?: boolean;
+  /**
+   * Base Path
+   */
+  base_path?: string;
+  /**
+   * Credential Ref
+   */
+  credential_ref?: string | null;
+  /**
+   * Allowed Actions
+   */
+  allowed_actions?: Array<string>;
+};
+
+/**
+ * DeviceConfig
+ */
+export type DeviceConfig_Output = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Plugin
+   */
+  plugin: string;
+  /**
+   * Host
+   */
+  host: string;
+  /**
+   * Port
+   */
+  port: number;
+  /**
+   * Tls
+   */
+  tls: boolean;
+  /**
+   * Base Path
+   */
+  base_path: string;
+  /**
+   * Credential Ref
+   */
+  credential_ref: string | null;
+  /**
+   * Allowed Actions
+   */
+  allowed_actions: Array<string>;
+};
+
+/**
+ * EnrollmentInput
+ */
+export type EnrollmentInput = {
+  /**
+   * Agent Id
+   */
+  agent_id: string;
+};
+
+/**
+ * EnrollmentPublic
+ */
+export type EnrollmentPublic = {
+  /**
+   * Agent Id
+   */
+  agent_id: string;
+  /**
+   * Enrollment Token
+   */
+  enrollment_token: string;
+  /**
+   * Expires At
+   */
+  expires_at: string;
 };
 
 /**
@@ -822,7 +1222,7 @@ export type ItemPublic = {
   /**
    * Description
    */
-  description?: string | null;
+  description: string | null;
   /**
    * Id
    */
@@ -834,7 +1234,7 @@ export type ItemPublic = {
   /**
    * Created At
    */
-  created_at?: string | null;
+  created_at: string | null;
 };
 
 /**
@@ -1091,19 +1491,19 @@ export type NotePublic = {
    *
    * Plain-text content; not interpreted as HTML
    */
-  text?: string;
+  text: string;
   /**
    * Tags
    *
    * Up to 20 tags, each at most 50 characters; trimmed, empty entries removed and duplicates collapsed
    */
-  tags?: Array<string>;
+  tags: Array<string>;
   /**
    * Is Shared
    *
    * False: private to creator. True: readable by users with notes:read and editable with notes:write. Only creator may change visibility.
    */
-  is_shared?: boolean;
+  is_shared: boolean;
   /**
    * Id
    */
@@ -1189,6 +1589,338 @@ export type NotesPublic = {
 };
 
 /**
+ * OIDCIdentities
+ *
+ * Linked external identities of the current user and providers to link.
+ */
+export type OIDCIdentities = {
+  /**
+   * Identities
+   */
+  identities: Array<OIDCIdentityPublic>;
+  /**
+   * Providers
+   */
+  providers: Array<OIDCLinkProvider>;
+};
+
+/**
+ * OIDCIdentityPublic
+ */
+export type OIDCIdentityPublic = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Issuer
+   */
+  issuer: string;
+  /**
+   * Email
+   */
+  email: string | null;
+  /**
+   * Email Verified
+   */
+  email_verified: boolean;
+  /**
+   * Created At
+   */
+  created_at: string;
+  /**
+   * Last Used At
+   */
+  last_used_at: string | null;
+  /**
+   * Can Unlink
+   */
+  can_unlink: boolean;
+};
+
+/**
+ * OIDCLinkComplete
+ */
+export type OIDCLinkComplete = {
+  /**
+   * Id
+   */
+  id: string;
+};
+
+/**
+ * OIDCLinkProvider
+ */
+export type OIDCLinkProvider = {
+  /**
+   * Slug
+   */
+  slug: string;
+  /**
+   * Button Text
+   */
+  button_text: string;
+};
+
+/**
+ * OIDCLinkStart
+ */
+export type OIDCLinkStart = {
+  /**
+   * Authorization Url
+   */
+  authorization_url: string;
+};
+
+/**
+ * OIDCLoginProvider
+ */
+export type OIDCLoginProvider = {
+  /**
+   * Id
+   */
+  id: number;
+  /**
+   * Button Text
+   */
+  button_text: string;
+  /**
+   * Icon Url
+   */
+  icon_url: string | null;
+  /**
+   * Login Url
+   */
+  login_url: string;
+};
+
+/**
+ * OIDCLoginSettings
+ *
+ * Public presentation of enabled providers; no credentials or internal settings.
+ */
+export type OIDCLoginSettings = {
+  /**
+   * Enabled
+   */
+  enabled: boolean;
+  /**
+   * Providers
+   */
+  providers: Array<OIDCLoginProvider>;
+};
+
+/**
+ * OIDCProviderList
+ */
+export type OIDCProviderList = {
+  /**
+   * Callback Url Template
+   */
+  callback_url_template: string;
+  /**
+   * Providers
+   */
+  providers: Array<OIDCPublic>;
+  /**
+   * Available Roles
+   */
+  available_roles: Array<OIDCRole>;
+};
+
+/**
+ * OIDCPublic
+ */
+export type OIDCPublic = {
+  /**
+   * Slug
+   */
+  slug: string;
+  /**
+   * Enabled
+   */
+  enabled: boolean;
+  /**
+   * Discovery Url
+   */
+  discovery_url: string | null;
+  /**
+   * Issuer Url
+   */
+  issuer_url: string | null;
+  /**
+   * Client Id
+   */
+  client_id: string | null;
+  /**
+   * Scopes
+   */
+  scopes: string;
+  /**
+   * Icon Url
+   */
+  icon_url: string | null;
+  /**
+   * Button Text
+   */
+  button_text: string;
+  /**
+   * Auto Create Users
+   */
+  auto_create_users: boolean;
+  /**
+   * Groups Claim
+   */
+  groups_claim: string;
+  /**
+   * Group Role Mapping
+   */
+  group_role_mapping: {
+    [key: string]: Array<string>;
+  };
+  /**
+   * Id
+   */
+  id: number;
+  /**
+   * Callback Url
+   */
+  callback_url: string;
+  /**
+   * Client Secret Set
+   */
+  client_secret_set: boolean;
+  /**
+   * Available Roles
+   */
+  available_roles: Array<OIDCRole>;
+};
+
+/**
+ * OIDCRole
+ */
+export type OIDCRole = {
+  /**
+   * Key
+   */
+  key: string;
+  /**
+   * Name
+   */
+  name: string;
+};
+
+/**
+ * OIDCRolePublic
+ */
+export type OIDCRolePublic = {
+  /**
+   * Key
+   */
+  key: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Description
+   */
+  description: string | null;
+  /**
+   * Id
+   */
+  id: number;
+  /**
+   * Is System
+   *
+   * Whether this is a system role. Read-only through the API.
+   */
+  is_system: boolean;
+  /**
+   * Provider Id
+   */
+  provider_id: number;
+  /**
+   * Provider Slug
+   */
+  provider_slug: string;
+  /**
+   * Provider Enabled
+   */
+  provider_enabled: boolean;
+};
+
+/**
+ * OIDCUnlinkResult
+ */
+export type OIDCUnlinkResult = {
+  /**
+   * Current Session Revoked
+   */
+  current_session_revoked: boolean;
+};
+
+/**
+ * OIDCUpdate
+ */
+export type OIDCUpdate = {
+  /**
+   * Slug
+   */
+  slug?: string | null;
+  /**
+   * Enabled
+   */
+  enabled?: boolean;
+  /**
+   * Discovery Url
+   */
+  discovery_url?: string | null;
+  /**
+   * Issuer Url
+   */
+  issuer_url?: string | null;
+  /**
+   * Client Id
+   */
+  client_id?: string | null;
+  /**
+   * Scopes
+   */
+  scopes?: string;
+  /**
+   * Icon Url
+   */
+  icon_url?: string | null;
+  /**
+   * Button Text
+   */
+  button_text?: string;
+  /**
+   * Auto Create Users
+   */
+  auto_create_users?: boolean;
+  /**
+   * Groups Claim
+   */
+  groups_claim?: string;
+  /**
+   * Group Role Mapping
+   */
+  group_role_mapping?: {
+    [key: string]: Array<string>;
+  };
+  /**
+   * Client Secret
+   */
+  client_secret?: null;
+  /**
+   * Clear Client Secret
+   */
+  clear_client_secret?: boolean;
+};
+
+/**
  * OwnApiKeyCreate
  *
  * Create a personal key; ownership is set by the authenticated user.
@@ -1245,11 +1977,11 @@ export type PermissionPublic = {
   /**
    * Description
    */
-  description?: string | null;
+  description: string | null;
   /**
    * Category
    */
-  category?: string | null;
+  category: string | null;
   /**
    * Id
    */
@@ -1259,7 +1991,7 @@ export type PermissionPublic = {
    *
    * Whether this is a system permission. Read-only through the API.
    */
-  is_system?: boolean;
+  is_system: boolean;
 };
 
 /**
@@ -1327,6 +2059,82 @@ export type PluginDirectorySettings = {
 };
 
 /**
+ * PluginInstance
+ */
+export type PluginInstance_Input = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Name
+   */
+  name?: string;
+  /**
+   * Plugin
+   */
+  plugin: string;
+  /**
+   * Enabled
+   */
+  enabled?: boolean;
+  /**
+   * Config
+   */
+  config?: {
+    [key: string]: JsonValue;
+  };
+  /**
+   * Credential Refs
+   */
+  credential_refs?: {
+    [key: string]: string;
+  };
+  /**
+   * Allowed Actions
+   */
+  allowed_actions?: Array<string>;
+};
+
+/**
+ * PluginInstance
+ */
+export type PluginInstance_Output = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Plugin
+   */
+  plugin: string;
+  /**
+   * Enabled
+   */
+  enabled: boolean;
+  /**
+   * Config
+   */
+  config: {
+    [key: string]: JsonValue;
+  };
+  /**
+   * Credential Refs
+   */
+  credential_refs: {
+    [key: string]: string;
+  };
+  /**
+   * Allowed Actions
+   */
+  allowed_actions: Array<string>;
+};
+
+/**
  * PluginMenu
  */
 export type PluginMenu = {
@@ -1383,31 +2191,31 @@ export type PluginPublic = {
   /**
    * Description
    */
-  description?: string;
+  description: string;
   /**
    * Author
    */
-  author?: string | null;
+  author: string | null;
   /**
    * Homepage
    */
-  homepage?: string | null;
+  homepage: string | null;
   /**
    * License
    */
-  license?: string | null;
+  license: string | null;
   /**
    * App Id
    */
-  app_id?: string | null;
+  app_id: string | null;
   /**
    * Permission
    */
-  permission?: string | null;
+  permission: string | null;
   /**
    * Show In Nav
    */
-  show_in_nav?: boolean;
+  show_in_nav: boolean;
   /**
    * Enabled
    */
@@ -1431,7 +2239,7 @@ export type PluginPublic = {
   /**
    * Error
    */
-  error?: string | null;
+  error: string | null;
 };
 
 /**
@@ -1442,6 +2250,300 @@ export type PluginsPublic = {
    * Data
    */
   data: Array<PluginPublic>;
+  /**
+   * Count
+   */
+  count: number;
+};
+
+/**
+ * PrinterCreate
+ */
+export type PrinterCreate = {
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Provider
+   */
+  provider: string;
+  /**
+   * Provider Variant
+   */
+  provider_variant?: string | null;
+  /**
+   * Model
+   */
+  model?: string | null;
+  /**
+   * Notes
+   */
+  notes?: string;
+  /**
+   * Group
+   */
+  group?: string | null;
+  /**
+   * Provider Parms
+   *
+   * Write-only provider connection configuration, including credentials
+   */
+  provider_parms?: {
+    [key: string]: JsonValue;
+  };
+};
+
+/**
+ * PrinterMaterialSlot
+ */
+export type PrinterMaterialSlot = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Source Material Id
+   */
+  source_material_id: string | null;
+  /**
+   * Source Color
+   */
+  source_color: string | null;
+  /**
+   * Source Spool Id
+   */
+  source_spool_id: string | null;
+};
+
+/**
+ * PrinterOverview
+ */
+export type PrinterOverview = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Group
+   */
+  group: string | null;
+  /**
+   * Model
+   */
+  model: string | null;
+  /**
+   * Detected Model
+   */
+  detected_model: string | null;
+  /**
+   * Detected Name
+   */
+  detected_name: string | null;
+  /**
+   * Detected Version
+   */
+  detected_version: string | null;
+  /**
+   * Connection
+   */
+  connection: 'unknown' | 'online' | 'offline' | 'stale';
+  /**
+   * State
+   */
+  state: string;
+  /**
+   * Message
+   */
+  message: string | null;
+  /**
+   * Observed At
+   */
+  observed_at: string | null;
+  /**
+   * Filename
+   */
+  filename: string | null;
+  /**
+   * Progress
+   */
+  progress: number | null;
+  /**
+   * Print Duration
+   */
+  print_duration: number | null;
+  /**
+   * Estimated Duration
+   *
+   * Estimated total print duration in seconds
+   */
+  estimated_duration: number | null;
+  /**
+   * Current Layer
+   */
+  current_layer: number | null;
+  /**
+   * Total Layers
+   */
+  total_layers: number | null;
+  /**
+   * Current Object
+   */
+  current_object: string | null;
+  /**
+   * Active Tool
+   */
+  active_tool: string | null;
+  /**
+   * Filament Used Mm
+   */
+  filament_used_mm: number | null;
+  /**
+   * Active Material Slot
+   */
+  active_material_slot: string | null;
+  /**
+   * Last Material Slot
+   */
+  last_material_slot: string | null;
+  /**
+   * Material Slots
+   */
+  material_slots: Array<PrinterMaterialSlot>;
+  /**
+   * Temperatures
+   */
+  temperatures: Array<Temperature>;
+};
+
+/**
+ * PrinterPublic
+ */
+export type PrinterPublic = {
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Provider
+   */
+  provider: string;
+  /**
+   * Provider Variant
+   */
+  provider_variant: string | null;
+  /**
+   * Model
+   */
+  model: string | null;
+  /**
+   * Notes
+   */
+  notes: string;
+  /**
+   * Group
+   */
+  group: string | null;
+  /**
+   * Provider Settings
+   */
+  provider_settings: {
+    [key: string]: JsonValue;
+  };
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Version
+   */
+  version: number;
+  /**
+   * Detected Model
+   */
+  detected_model: string | null;
+  /**
+   * Detected Name
+   */
+  detected_name: string | null;
+  /**
+   * Detected Version
+   */
+  detected_version: string | null;
+  /**
+   * Detected At
+   */
+  detected_at: string | null;
+  /**
+   * Created At
+   */
+  created_at: string;
+  /**
+   * Updated At
+   */
+  updated_at: string;
+};
+
+/**
+ * PrinterUpdate
+ */
+export type PrinterUpdate = {
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Provider
+   */
+  provider: string;
+  /**
+   * Provider Variant
+   */
+  provider_variant?: string | null;
+  /**
+   * Model
+   */
+  model?: string | null;
+  /**
+   * Notes
+   */
+  notes?: string;
+  /**
+   * Group
+   */
+  group?: string | null;
+  /**
+   * Merge Provider Parms
+   */
+  merge_provider_parms?: boolean;
+  /**
+   * Version
+   *
+   * Current version; stale versions return 409
+   */
+  version: number;
+  /**
+   * Provider Parms
+   *
+   * Omitted/null preserves existing parameters; an object replaces them
+   */
+  provider_parms?: {
+    [key: string]: JsonValue;
+  } | null;
+};
+
+/**
+ * PrintersPublic
+ */
+export type PrintersPublic = {
+  /**
+   * Data
+   */
+  data: Array<PrinterPublic>;
   /**
    * Count
    */
@@ -1533,7 +2635,7 @@ export type RolePublic = {
   /**
    * Description
    */
-  description?: string | null;
+  description: string | null;
   /**
    * Id
    */
@@ -1543,7 +2645,7 @@ export type RolePublic = {
    *
    * Whether this is a system role. Read-only through the API.
    */
-  is_system?: boolean;
+  is_system: boolean;
 };
 
 /**
@@ -1635,11 +2737,11 @@ export type RulePublic = {
   /**
    * Enabled
    */
-  enabled?: boolean;
+  enabled: boolean;
   /**
    * Conditions
    */
-  conditions?: {
+  conditions: {
     [key: string]: unknown;
   };
   /**
@@ -1649,13 +2751,13 @@ export type RulePublic = {
   /**
    * Config
    */
-  config?: {
+  config: {
     [key: string]: unknown;
   };
   /**
    * Max Attempts
    */
-  max_attempts?: number;
+  max_attempts: number;
   /**
    * Id
    */
@@ -1709,13 +2811,13 @@ export type SchedulePublic = {
   /**
    * Payload
    */
-  payload?: {
+  payload: {
     [key: string]: unknown;
   };
   /**
    * Max Attempts
    */
-  max_attempts?: number;
+  max_attempts: number;
   /**
    * Name
    */
@@ -1723,11 +2825,11 @@ export type SchedulePublic = {
   /**
    * Enabled
    */
-  enabled?: boolean;
+  enabled: boolean;
   /**
    * Interval Seconds
    */
-  interval_seconds?: number;
+  interval_seconds: number;
   /**
    * Next Run At
    */
@@ -1787,6 +2889,24 @@ export type ScheduleUpdate = {
 };
 
 /**
+ * Temperature
+ */
+export type Temperature = {
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Current
+   */
+  current: number | null;
+  /**
+   * Target
+   */
+  target: number | null;
+};
+
+/**
  * Token
  */
 export type Token = {
@@ -1797,7 +2917,79 @@ export type Token = {
   /**
    * Token Type
    */
-  token_type?: string;
+  token_type: string;
+};
+
+/**
+ * TokenPublic
+ */
+export type TokenPublic = {
+  /**
+   * Access Token
+   */
+  access_token: string;
+  /**
+   * Token Type
+   */
+  token_type: 'bearer';
+  /**
+   * Expires In
+   */
+  expires_in: number;
+};
+
+/**
+ * TransmissionPublic
+ */
+export type TransmissionPublic = {
+  /**
+   * Agent Id
+   */
+  agent_id: string;
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Type
+   */
+  type: string;
+  /**
+   * Topic
+   */
+  topic: string;
+  /**
+   * Device Id
+   */
+  device_id: string | null;
+  /**
+   * Payload
+   */
+  payload: {
+    [key: string]: JsonValue;
+  };
+  /**
+   * Result
+   */
+  result: {
+    [key: string]: JsonValue;
+  } | null;
+  /**
+   * State
+   */
+  state: string;
+  /**
+   * Created At
+   */
+  created_at: string;
+  /**
+   * Expires At
+   */
+  expires_at: string;
+  /**
+   * Completed At
+   */
+  completed_at: string | null;
 };
 
 /**
@@ -1863,7 +3055,7 @@ export type UserMePublic = {
   /**
    * Is Service Account
    */
-  is_service_account?: boolean;
+  is_service_account: boolean;
   /**
    * Email
    */
@@ -1871,27 +3063,31 @@ export type UserMePublic = {
   /**
    * Is Active
    */
-  is_active?: boolean;
+  is_active: boolean;
   /**
    * Is Superuser
    */
-  is_superuser?: boolean;
+  is_superuser: boolean;
   /**
    * Full Name
    */
-  full_name?: string | null;
+  full_name: string | null;
   /**
    * Password Login Enabled
    */
-  password_login_enabled?: boolean;
+  password_login_enabled: boolean;
   /**
    * Id
    */
   id: string;
   /**
+   * Last Login At
+   */
+  last_login_at: string | null;
+  /**
    * Created At
    */
-  created_at?: string | null;
+  created_at: string | null;
   /**
    * Permissions
    *
@@ -1919,7 +3115,7 @@ export type UserPublic = {
   /**
    * Is Service Account
    */
-  is_service_account?: boolean;
+  is_service_account: boolean;
   /**
    * Email
    */
@@ -1927,27 +3123,31 @@ export type UserPublic = {
   /**
    * Is Active
    */
-  is_active?: boolean;
+  is_active: boolean;
   /**
    * Is Superuser
    */
-  is_superuser?: boolean;
+  is_superuser: boolean;
   /**
    * Full Name
    */
-  full_name?: string | null;
+  full_name: string | null;
   /**
    * Password Login Enabled
    */
-  password_login_enabled?: boolean;
+  password_login_enabled: boolean;
   /**
    * Id
    */
   id: string;
   /**
+   * Last Login At
+   */
+  last_login_at: string | null;
+  /**
    * Created At
    */
-  created_at?: string | null;
+  created_at: string | null;
 };
 
 /**
@@ -1978,6 +3178,48 @@ export type UserRolesUpdate = {
    * Role Ids
    */
   role_ids: Array<number>;
+};
+
+/**
+ * UserSessionPublic
+ */
+export type UserSessionPublic = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Created At
+   */
+  created_at: string;
+  /**
+   * Last Used At
+   */
+  last_used_at: string | null;
+  /**
+   * Expires At
+   */
+  expires_at: string;
+  /**
+   * Revoked At
+   */
+  revoked_at: string | null;
+  /**
+   * User Agent
+   */
+  user_agent: string | null;
+  /**
+   * Ip Address
+   */
+  ip_address: string | null;
+  /**
+   * Name
+   */
+  name: string | null;
+  /**
+   * Current
+   */
+  current: boolean;
 };
 
 /**
@@ -2029,7 +3271,7 @@ export type UserWithRolesPublic = {
   /**
    * Is Service Account
    */
-  is_service_account?: boolean;
+  is_service_account: boolean;
   /**
    * Email
    */
@@ -2037,32 +3279,39 @@ export type UserWithRolesPublic = {
   /**
    * Is Active
    */
-  is_active?: boolean;
+  is_active: boolean;
   /**
    * Is Superuser
    */
-  is_superuser?: boolean;
+  is_superuser: boolean;
   /**
    * Full Name
    */
-  full_name?: string | null;
+  full_name: string | null;
   /**
    * Password Login Enabled
    */
-  password_login_enabled?: boolean;
+  password_login_enabled: boolean;
   /**
    * Id
    */
   id: string;
   /**
+   * Last Login At
+   */
+  last_login_at: string | null;
+  /**
    * Created At
    */
-  created_at?: string | null;
+  created_at: string | null;
   /**
    * Roles
    */
   roles: Array<RolePublic>;
-  oidc_roles?: Array<RolePublic & { provider_id: number; provider_slug: string; provider_enabled: boolean }>;
+  /**
+   * Oidc Roles
+   */
+  oidc_roles: Array<OIDCRolePublic>;
 };
 
 /**
@@ -2172,15 +3421,15 @@ export type WorkerTask = {
   /**
    * Worker Id
    */
-  worker_id?: string | null;
+  worker_id: string | null;
   /**
    * Worker Name
    */
-  worker_name?: string | null;
+  worker_name: string | null;
   /**
    * Eta
    */
-  eta?: string | null;
+  eta: string | null;
   /**
    * Created At
    */
@@ -2192,31 +3441,31 @@ export type WorkerTask = {
   /**
    * Started At
    */
-  started_at?: number | null;
+  started_at: number | null;
   /**
    * Finished At
    */
-  finished_at?: number | null;
+  finished_at: number | null;
   /**
    * Progress
    */
-  progress?: number | null;
+  progress: number | null;
   /**
    * Attempt
    */
-  attempt?: number;
+  attempt: number;
   /**
    * Cancel Requested
    */
-  cancel_requested?: boolean;
+  cancel_requested: boolean;
   /**
    * Error
    */
-  error?: string | null;
+  error: string | null;
   /**
    * Retry At
    */
-  retry_at?: number | null;
+  retry_at: number | null;
 };
 
 /**
@@ -2260,6 +3509,55 @@ export type WorkersPublic = {
 };
 
 /**
+ * AgentPublic
+ */
+export type AgentPublicWritable = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Agent Type
+   */
+  agent_type: string;
+  /**
+   * Enabled
+   */
+  enabled: boolean;
+  /**
+   * Config Revision
+   */
+  config_revision: number;
+  /**
+   * Applied Revision
+   */
+  applied_revision: number;
+  configuration: AgentConfiguration_Output;
+  /**
+   * Capabilities
+   */
+  capabilities: {
+    [key: string]: unknown;
+  };
+  /**
+   * Config Error
+   */
+  config_error: string | null;
+  /**
+   * Last Seen At
+   */
+  last_seen_at: string | null;
+  /**
+   * Created At
+   */
+  created_at: string;
+};
+
+/**
  * ApplicationPublic
  */
 export type ApplicationPublicWritable = {
@@ -2270,55 +3568,55 @@ export type ApplicationPublicWritable = {
   /**
    * Description
    */
-  description?: string;
+  description: string;
   /**
    * Category
    */
-  category?: string;
+  category: string;
   /**
    * Icon
    *
    * Frontend icon identifier
    */
-  icon?: string;
+  icon: string;
   /**
    * Is Enabled
    */
-  is_enabled?: boolean;
+  is_enabled: boolean;
   /**
    * Sort Order
    */
-  sort_order?: number;
+  sort_order: number;
   /**
    * Url
    *
    * External launch URL
    */
-  url?: string;
+  url: string;
   /**
    * Homepage
    */
-  homepage?: string;
+  homepage: string;
   /**
    * Embedded
    */
-  embedded?: boolean;
+  embedded: boolean;
   /**
    * Trusted Content
    */
-  trusted_content?: boolean;
+  trusted_content: boolean;
   /**
    * Frame Maximized
    */
-  frame_maximized?: boolean;
+  frame_maximized: boolean;
   /**
    * Public Access
    */
-  public_access?: boolean;
+  public_access: boolean;
   /**
    * Entrypoint
    */
-  entrypoint?: string;
+  entrypoint: string;
   /**
    * Install Method
    */
@@ -2328,23 +3626,23 @@ export type ApplicationPublicWritable = {
    *
    * GitHub owner/repository
    */
-  repository?: string;
+  repository: string;
   /**
    * Asset Pattern
    */
-  asset_pattern?: string;
+  asset_pattern: string;
   /**
    * Strip Directory
    */
-  strip_directory?: string;
+  strip_directory: string;
   /**
    * Entry Pattern
    */
-  entry_pattern?: string;
+  entry_pattern: string;
   /**
    * Check Interval
    */
-  check_interval?: number;
+  check_interval: number;
   /**
    * Id
    */
@@ -2356,35 +3654,35 @@ export type ApplicationPublicWritable = {
   /**
    * Current Generation
    */
-  current_generation?: string | null;
+  current_generation: string | null;
   /**
    * Previous Generation
    */
-  previous_generation?: string | null;
+  previous_generation: string | null;
   /**
    * Version
    */
-  version?: string | null;
+  version: string | null;
   /**
    * Backup Version
    */
-  backup_version?: string | null;
+  backup_version: string | null;
   /**
    * Latest Version
    */
-  latest_version?: string | null;
+  latest_version: string | null;
   /**
    * Last Check
    */
-  last_check?: number | null;
+  last_check: number | null;
   /**
    * Last Update
    */
-  last_update?: number | null;
+  last_update: number | null;
   /**
    * Error
    */
-  error?: string | null;
+  error: string | null;
 };
 
 /**
@@ -2400,6 +3698,552 @@ export type ApplicationsPublicWritable = {
    */
   count: number;
 };
+
+/**
+ * CredentialInput
+ */
+export type CredentialInputWritable = {
+  /**
+   * Agent Id
+   */
+  agent_id: string;
+  /**
+   * Credential
+   */
+  credential: string;
+};
+
+/**
+ * EnrollmentInput
+ */
+export type EnrollmentInputWritable = {
+  /**
+   * Agent Id
+   */
+  agent_id: string;
+  /**
+   * Enrollment Token
+   */
+  enrollment_token: string;
+};
+
+/**
+ * OIDCUpdate
+ */
+export type OIDCUpdateWritable = {
+  /**
+   * Slug
+   */
+  slug?: string | null;
+  /**
+   * Enabled
+   */
+  enabled?: boolean;
+  /**
+   * Discovery Url
+   */
+  discovery_url?: string | null;
+  /**
+   * Issuer Url
+   */
+  issuer_url?: string | null;
+  /**
+   * Client Id
+   */
+  client_id?: string | null;
+  /**
+   * Scopes
+   */
+  scopes?: string;
+  /**
+   * Icon Url
+   */
+  icon_url?: string | null;
+  /**
+   * Button Text
+   */
+  button_text?: string;
+  /**
+   * Auto Create Users
+   */
+  auto_create_users?: boolean;
+  /**
+   * Groups Claim
+   */
+  groups_claim?: string;
+  /**
+   * Group Role Mapping
+   */
+  group_role_mapping?: {
+    [key: string]: Array<string>;
+  };
+  /**
+   * Client Secret
+   */
+  client_secret?: string | null;
+  /**
+   * Clear Client Secret
+   */
+  clear_client_secret?: boolean;
+};
+
+export type agentsListingData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Skip
+     */
+    skip?: number;
+    /**
+     * Limit
+     */
+    limit?: number;
+  };
+  url: '/api/v1/agents/';
+};
+
+export type agentsListingErrors = {
+  /**
+   * Invalid or expired credentials
+   */
+  401: ErrorResponse;
+  /**
+   * Superuser access required
+   */
+  403: ErrorResponse;
+  /**
+   * Agent not found
+   */
+  404: ErrorResponse;
+  /**
+   * Configuration revision conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type agentsListingError = agentsListingErrors[keyof agentsListingErrors];
+
+export type agentsListingResponses = {
+  /**
+   * Response Agents-Listing
+   *
+   * Successful Response
+   */
+  200: Array<AgentPublic>;
+};
+
+export type agentsListingResponse = agentsListingResponses[keyof agentsListingResponses];
+
+export type agentsCreateData = {
+  body: AgentCreate;
+  path?: never;
+  query?: never;
+  url: '/api/v1/agents/';
+};
+
+export type agentsCreateErrors = {
+  /**
+   * Invalid or expired credentials
+   */
+  401: ErrorResponse;
+  /**
+   * Superuser access required
+   */
+  403: ErrorResponse;
+  /**
+   * Agent not found
+   */
+  404: ErrorResponse;
+  /**
+   * Configuration revision conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type agentsCreateError = agentsCreateErrors[keyof agentsCreateErrors];
+
+export type agentsCreateResponses = {
+  /**
+   * Successful Response
+   */
+  201: AgentPublic;
+};
+
+export type agentsCreateResponse = agentsCreateResponses[keyof agentsCreateResponses];
+
+export type agentsEnrollData = {
+  body: EnrollmentInputWritable;
+  path?: never;
+  query?: never;
+  url: '/api/v1/agents/enroll';
+};
+
+export type agentsEnrollErrors = {
+  /**
+   * Invalid or expired credentials
+   */
+  401: ErrorResponse;
+  /**
+   * Superuser access required
+   */
+  403: ErrorResponse;
+  /**
+   * Agent not found
+   */
+  404: ErrorResponse;
+  /**
+   * Configuration revision conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type agentsEnrollError = agentsEnrollErrors[keyof agentsEnrollErrors];
+
+export type agentsEnrollResponses = {
+  /**
+   * Successful Response
+   */
+  200: CredentialPublic;
+};
+
+export type agentsEnrollResponse = agentsEnrollResponses[keyof agentsEnrollResponses];
+
+export type agentsTokenData = {
+  body: CredentialInputWritable;
+  path?: never;
+  query?: never;
+  url: '/api/v1/agents/token';
+};
+
+export type agentsTokenErrors = {
+  /**
+   * Invalid or expired credentials
+   */
+  401: ErrorResponse;
+  /**
+   * Superuser access required
+   */
+  403: ErrorResponse;
+  /**
+   * Agent not found
+   */
+  404: ErrorResponse;
+  /**
+   * Configuration revision conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type agentsTokenError = agentsTokenErrors[keyof agentsTokenErrors];
+
+export type agentsTokenResponses = {
+  /**
+   * Successful Response
+   */
+  200: TokenPublic;
+};
+
+export type agentsTokenResponse = agentsTokenResponses[keyof agentsTokenResponses];
+
+export type agentsReadData = {
+  body?: never;
+  path: {
+    /**
+     * Agent Id
+     */
+    agent_id: string;
+  };
+  query?: never;
+  url: '/api/v1/agents/{agent_id}';
+};
+
+export type agentsReadErrors = {
+  /**
+   * Invalid or expired credentials
+   */
+  401: ErrorResponse;
+  /**
+   * Superuser access required
+   */
+  403: ErrorResponse;
+  /**
+   * Agent not found
+   */
+  404: ErrorResponse;
+  /**
+   * Configuration revision conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type agentsReadError = agentsReadErrors[keyof agentsReadErrors];
+
+export type agentsReadResponses = {
+  /**
+   * Successful Response
+   */
+  200: AgentPublic;
+};
+
+export type agentsReadResponse = agentsReadResponses[keyof agentsReadResponses];
+
+export type agentsPatchData = {
+  body: AgentUpdate;
+  path: {
+    /**
+     * Agent Id
+     */
+    agent_id: string;
+  };
+  query?: never;
+  url: '/api/v1/agents/{agent_id}';
+};
+
+export type agentsPatchErrors = {
+  /**
+   * Invalid or expired credentials
+   */
+  401: ErrorResponse;
+  /**
+   * Superuser access required
+   */
+  403: ErrorResponse;
+  /**
+   * Agent not found
+   */
+  404: ErrorResponse;
+  /**
+   * Configuration revision conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type agentsPatchError = agentsPatchErrors[keyof agentsPatchErrors];
+
+export type agentsPatchResponses = {
+  /**
+   * Successful Response
+   */
+  200: AgentPublic;
+};
+
+export type agentsPatchResponse = agentsPatchResponses[keyof agentsPatchResponses];
+
+export type agentsEnrollmentData = {
+  body?: never;
+  path: {
+    /**
+     * Agent Id
+     */
+    agent_id: string;
+  };
+  query?: never;
+  url: '/api/v1/agents/{agent_id}/enrollment';
+};
+
+export type agentsEnrollmentErrors = {
+  /**
+   * Invalid or expired credentials
+   */
+  401: ErrorResponse;
+  /**
+   * Superuser access required
+   */
+  403: ErrorResponse;
+  /**
+   * Agent not found
+   */
+  404: ErrorResponse;
+  /**
+   * Configuration revision conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type agentsEnrollmentError = agentsEnrollmentErrors[keyof agentsEnrollmentErrors];
+
+export type agentsEnrollmentResponses = {
+  /**
+   * Successful Response
+   */
+  200: EnrollmentPublic;
+};
+
+export type agentsEnrollmentResponse = agentsEnrollmentResponses[keyof agentsEnrollmentResponses];
+
+export type agentsConfigData = {
+  body: ConfigUpdate;
+  path: {
+    /**
+     * Agent Id
+     */
+    agent_id: string;
+  };
+  query?: never;
+  url: '/api/v1/agents/{agent_id}/config';
+};
+
+export type agentsConfigErrors = {
+  /**
+   * Invalid or expired credentials
+   */
+  401: ErrorResponse;
+  /**
+   * Superuser access required
+   */
+  403: ErrorResponse;
+  /**
+   * Agent not found
+   */
+  404: ErrorResponse;
+  /**
+   * Configuration revision conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type agentsConfigError = agentsConfigErrors[keyof agentsConfigErrors];
+
+export type agentsConfigResponses = {
+  /**
+   * Successful Response
+   */
+  200: AgentPublic;
+};
+
+export type agentsConfigResponse = agentsConfigResponses[keyof agentsConfigResponses];
+
+export type agentsMessagesData = {
+  body?: never;
+  path: {
+    /**
+     * Agent Id
+     */
+    agent_id: string;
+  };
+  query?: {
+    /**
+     * Limit
+     */
+    limit?: number;
+  };
+  url: '/api/v1/agents/{agent_id}/messages';
+};
+
+export type agentsMessagesErrors = {
+  /**
+   * Invalid or expired credentials
+   */
+  401: ErrorResponse;
+  /**
+   * Superuser access required
+   */
+  403: ErrorResponse;
+  /**
+   * Agent not found
+   */
+  404: ErrorResponse;
+  /**
+   * Configuration revision conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type agentsMessagesError = agentsMessagesErrors[keyof agentsMessagesErrors];
+
+export type agentsMessagesResponses = {
+  /**
+   * Response Agents-Messages
+   *
+   * Successful Response
+   */
+  200: Array<TransmissionPublic>;
+};
+
+export type agentsMessagesResponse = agentsMessagesResponses[keyof agentsMessagesResponses];
+
+export type agentsCommandData = {
+  body: CommandInput;
+  path: {
+    /**
+     * Agent Id
+     */
+    agent_id: string;
+  };
+  query?: never;
+  url: '/api/v1/agents/{agent_id}/commands';
+};
+
+export type agentsCommandErrors = {
+  /**
+   * Invalid or expired credentials
+   */
+  401: ErrorResponse;
+  /**
+   * Superuser access required
+   */
+  403: ErrorResponse;
+  /**
+   * Agent not found
+   */
+  404: ErrorResponse;
+  /**
+   * Configuration revision conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type agentsCommandError = agentsCommandErrors[keyof agentsCommandErrors];
+
+export type agentsCommandResponses = {
+  /**
+   * Successful Response
+   */
+  202: TransmissionPublic;
+};
+
+export type agentsCommandResponse = agentsCommandResponses[keyof agentsCommandResponses];
 
 export type pluginsReadPluginSettingsData = {
   body?: never;
@@ -2738,6 +4582,68 @@ export type pluginsReadPluginMenuResponses = {
 
 export type pluginsReadPluginMenuResponse = pluginsReadPluginMenuResponses[keyof pluginsReadPluginMenuResponses];
 
+export type pluginActivityBridgeInfoData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/integrations/activity/info';
+};
+
+export type pluginActivityBridgeInfoErrors = {
+  /**
+   * The plugin is disabled or not running.
+   */
+  409: unknown;
+};
+
+export type pluginActivityBridgeInfoResponses = {
+  /**
+   * Response Plugin: Activity Bridge-Info
+   *
+   * Public plugin metadata.
+   */
+  200: {
+    [key: string]: string;
+  };
+};
+
+export type pluginActivityBridgeInfoResponse = pluginActivityBridgeInfoResponses[keyof pluginActivityBridgeInfoResponses];
+
+export type pluginActivityBridgeSupportedEventsData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/activity/events';
+};
+
+export type pluginActivityBridgeSupportedEventsErrors = {
+  /**
+   * Authentication is missing or invalid.
+   */
+  401: unknown;
+  /**
+   * The authenticated user lacks apps:read permission.
+   */
+  403: unknown;
+  /**
+   * The plugin is disabled or not running.
+   */
+  409: unknown;
+};
+
+export type pluginActivityBridgeSupportedEventsResponses = {
+  /**
+   * Response Plugin: Activity Bridge-Supported Events
+   *
+   * Supported event names in the events array.
+   */
+  200: {
+    [key: string]: Array<string>;
+  };
+};
+
+export type pluginActivityBridgeSupportedEventsResponse = pluginActivityBridgeSupportedEventsResponses[keyof pluginActivityBridgeSupportedEventsResponses];
+
 export type loginLoginAccessTokenData = {
   body: Body_login_login_access_token;
   path?: never;
@@ -2988,6 +4894,486 @@ export type loginRecoverPasswordHtmlContentResponses = {
 };
 
 export type loginRecoverPasswordHtmlContentResponse = loginRecoverPasswordHtmlContentResponses[keyof loginRecoverPasswordHtmlContentResponses];
+
+export type loginReadSessionsData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/login/sessions';
+};
+
+export type loginReadSessionsResponses = {
+  /**
+   * Response Login-Read Sessions
+   *
+   * Successful Response
+   */
+  200: Array<UserSessionPublic>;
+};
+
+export type loginReadSessionsResponse = loginReadSessionsResponses[keyof loginReadSessionsResponses];
+
+export type loginRevokeSessionData = {
+  body?: never;
+  path: {
+    /**
+     * Session Id
+     */
+    session_id: string;
+  };
+  query?: never;
+  url: '/api/v1/login/sessions/{session_id}';
+};
+
+export type loginRevokeSessionErrors = {
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type loginRevokeSessionError = loginRevokeSessionErrors[keyof loginRevokeSessionErrors];
+
+export type loginRevokeSessionResponses = {
+  /**
+   * Successful Response
+   */
+  200: Message;
+};
+
+export type loginRevokeSessionResponse = loginRevokeSessionResponses[keyof loginRevokeSessionResponses];
+
+export type loginLogoutData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/login/logout';
+};
+
+export type loginLogoutResponses = {
+  /**
+   * Successful Response
+   */
+  200: Message;
+};
+
+export type loginLogoutResponse = loginLogoutResponses[keyof loginLogoutResponses];
+
+export type oidcReadPublicInfoData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/oidc/public-info';
+};
+
+export type oidcReadPublicInfoResponses = {
+  /**
+   * Successful Response
+   */
+  200: OIDCLoginSettings;
+};
+
+export type oidcReadPublicInfoResponse = oidcReadPublicInfoResponses[keyof oidcReadPublicInfoResponses];
+
+export type oidcReadSettingsData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Provider Id
+     */
+    provider_id?: number;
+  };
+  url: '/api/v1/oidc/settings';
+};
+
+export type oidcReadSettingsErrors = {
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type oidcReadSettingsError = oidcReadSettingsErrors[keyof oidcReadSettingsErrors];
+
+export type oidcReadSettingsResponses = {
+  /**
+   * Successful Response
+   */
+  200: OIDCPublic;
+};
+
+export type oidcReadSettingsResponse = oidcReadSettingsResponses[keyof oidcReadSettingsResponses];
+
+export type oidcUpdateSettingsData = {
+  body: OIDCUpdateWritable;
+  path?: never;
+  query?: {
+    /**
+     * Provider Id
+     */
+    provider_id?: number;
+  };
+  url: '/api/v1/oidc/settings';
+};
+
+export type oidcUpdateSettingsErrors = {
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type oidcUpdateSettingsError = oidcUpdateSettingsErrors[keyof oidcUpdateSettingsErrors];
+
+export type oidcUpdateSettingsResponses = {
+  /**
+   * Successful Response
+   */
+  200: OIDCPublic;
+};
+
+export type oidcUpdateSettingsResponse = oidcUpdateSettingsResponses[keyof oidcUpdateSettingsResponses];
+
+export type oidcListProvidersData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/oidc/providers';
+};
+
+export type oidcListProvidersResponses = {
+  /**
+   * Successful Response
+   */
+  200: OIDCProviderList;
+};
+
+export type oidcListProvidersResponse = oidcListProvidersResponses[keyof oidcListProvidersResponses];
+
+export type oidcCreateProviderData = {
+  body: OIDCUpdateWritable;
+  path?: never;
+  query?: never;
+  url: '/api/v1/oidc/providers';
+};
+
+export type oidcCreateProviderErrors = {
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type oidcCreateProviderError = oidcCreateProviderErrors[keyof oidcCreateProviderErrors];
+
+export type oidcCreateProviderResponses = {
+  /**
+   * Successful Response
+   */
+  201: OIDCPublic;
+};
+
+export type oidcCreateProviderResponse = oidcCreateProviderResponses[keyof oidcCreateProviderResponses];
+
+export type oidcReadProviderData = {
+  body?: never;
+  path: {
+    /**
+     * Provider Id
+     */
+    provider_id: number;
+  };
+  query?: never;
+  url: '/api/v1/oidc/providers/{provider_id}';
+};
+
+export type oidcReadProviderErrors = {
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type oidcReadProviderError = oidcReadProviderErrors[keyof oidcReadProviderErrors];
+
+export type oidcReadProviderResponses = {
+  /**
+   * Successful Response
+   */
+  200: OIDCPublic;
+};
+
+export type oidcReadProviderResponse = oidcReadProviderResponses[keyof oidcReadProviderResponses];
+
+export type oidcReplaceProviderData = {
+  body: OIDCUpdateWritable;
+  path: {
+    /**
+     * Provider Id
+     */
+    provider_id: number;
+  };
+  query?: never;
+  url: '/api/v1/oidc/providers/{provider_id}';
+};
+
+export type oidcReplaceProviderErrors = {
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type oidcReplaceProviderError = oidcReplaceProviderErrors[keyof oidcReplaceProviderErrors];
+
+export type oidcReplaceProviderResponses = {
+  /**
+   * Successful Response
+   */
+  200: OIDCPublic;
+};
+
+export type oidcReplaceProviderResponse = oidcReplaceProviderResponses[keyof oidcReplaceProviderResponses];
+
+export type oidcOidcStartData = {
+  body?: never;
+  path: {
+    /**
+     * Slug
+     */
+    slug: string;
+  };
+  query?: never;
+  url: '/api/v1/oidc/{slug}/start';
+};
+
+export type oidcOidcStartErrors = {
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type oidcOidcStartError = oidcOidcStartErrors[keyof oidcOidcStartErrors];
+
+export type oidcOidcStartResponses = {
+  /**
+   * Successful Response
+   */
+  200: unknown;
+};
+
+export type oidcOidcCallbackData = {
+  body?: never;
+  path: {
+    /**
+     * Slug
+     */
+    slug: string;
+  };
+  query?: never;
+  url: '/api/v1/oidc/{slug}/callback';
+};
+
+export type oidcOidcCallbackErrors = {
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type oidcOidcCallbackError = oidcOidcCallbackErrors[keyof oidcOidcCallbackErrors];
+
+export type oidcOidcCallbackResponses = {
+  /**
+   * Successful Response
+   */
+  200: unknown;
+};
+
+export type oidcCompleteData = {
+  body: CompleteLogin;
+  path?: never;
+  query?: never;
+  url: '/api/v1/oidc/complete';
+};
+
+export type oidcCompleteErrors = {
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type oidcCompleteError = oidcCompleteErrors[keyof oidcCompleteErrors];
+
+export type oidcCompleteResponses = {
+  /**
+   * Successful Response
+   */
+  200: Token;
+};
+
+export type oidcCompleteResponse = oidcCompleteResponses[keyof oidcCompleteResponses];
+
+export type oidcListIdentitiesData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/oidc/identities';
+};
+
+export type oidcListIdentitiesResponses = {
+  /**
+   * Successful Response
+   */
+  200: OIDCIdentities;
+};
+
+export type oidcListIdentitiesResponse = oidcListIdentitiesResponses[keyof oidcListIdentitiesResponses];
+
+export type oidcStartLinkData = {
+  body?: never;
+  path: {
+    /**
+     * Slug
+     */
+    slug: string;
+  };
+  query?: never;
+  url: '/api/v1/oidc/{slug}/link';
+};
+
+export type oidcStartLinkErrors = {
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type oidcStartLinkError = oidcStartLinkErrors[keyof oidcStartLinkErrors];
+
+export type oidcStartLinkResponses = {
+  /**
+   * Successful Response
+   */
+  200: OIDCLinkStart;
+};
+
+export type oidcStartLinkResponse = oidcStartLinkResponses[keyof oidcStartLinkResponses];
+
+export type oidcCompleteLinkData = {
+  body: CompleteLogin;
+  path?: never;
+  query?: never;
+  url: '/api/v1/oidc/identities/link/complete';
+};
+
+export type oidcCompleteLinkErrors = {
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type oidcCompleteLinkError = oidcCompleteLinkErrors[keyof oidcCompleteLinkErrors];
+
+export type oidcCompleteLinkResponses = {
+  /**
+   * Successful Response
+   */
+  200: OIDCLinkComplete;
+};
+
+export type oidcCompleteLinkResponse = oidcCompleteLinkResponses[keyof oidcCompleteLinkResponses];
+
+export type oidcUnlinkIdentityData = {
+  body?: never;
+  path: {
+    /**
+     * Identity Id
+     */
+    identity_id: string;
+  };
+  query?: never;
+  url: '/api/v1/oidc/identities/{identity_id}';
+};
+
+export type oidcUnlinkIdentityErrors = {
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type oidcUnlinkIdentityError = oidcUnlinkIdentityErrors[keyof oidcUnlinkIdentityErrors];
+
+export type oidcUnlinkIdentityResponses = {
+  /**
+   * Successful Response
+   */
+  200: OIDCUnlinkResult;
+};
+
+export type oidcUnlinkIdentityResponse = oidcUnlinkIdentityResponses[keyof oidcUnlinkIdentityResponses];
+
+export type appSettingsPublicInfoData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/app-settings/public-info';
+};
+
+export type appSettingsPublicInfoResponses = {
+  /**
+   * Successful Response
+   */
+  200: AppSettingsValues_Output;
+};
+
+export type appSettingsPublicInfoResponse = appSettingsPublicInfoResponses[keyof appSettingsPublicInfoResponses];
+
+export type appSettingsGetSettingsData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/app-settings';
+};
+
+export type appSettingsGetSettingsResponses = {
+  /**
+   * Successful Response
+   */
+  200: AppSettingsValues_Output;
+};
+
+export type appSettingsGetSettingsResponse = appSettingsGetSettingsResponses[keyof appSettingsGetSettingsResponses];
+
+export type appSettingsUpdateSettingsData = {
+  body: AppSettingsValues_Input;
+  path?: never;
+  query?: never;
+  url: '/api/v1/app-settings';
+};
+
+export type appSettingsUpdateSettingsErrors = {
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type appSettingsUpdateSettingsError = appSettingsUpdateSettingsErrors[keyof appSettingsUpdateSettingsErrors];
+
+export type appSettingsUpdateSettingsResponses = {
+  /**
+   * Successful Response
+   */
+  200: AppSettingsValues_Output;
+};
+
+export type appSettingsUpdateSettingsResponse = appSettingsUpdateSettingsResponses[keyof appSettingsUpdateSettingsResponses];
 
 export type datastoreListNamespacesData = {
   body?: never;
@@ -3875,6 +6261,72 @@ export type usersUpdateUserResponses = {
 
 export type usersUpdateUserResponse = usersUpdateUserResponses[keyof usersUpdateUserResponses];
 
+export type usersReadUserSessionsData = {
+  body?: never;
+  path: {
+    /**
+     * User Id
+     */
+    user_id: string;
+  };
+  query?: never;
+  url: '/api/v1/users/{user_id}/sessions';
+};
+
+export type usersReadUserSessionsErrors = {
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type usersReadUserSessionsError = usersReadUserSessionsErrors[keyof usersReadUserSessionsErrors];
+
+export type usersReadUserSessionsResponses = {
+  /**
+   * Response Users-Read User Sessions
+   *
+   * Successful Response
+   */
+  200: Array<UserSessionPublic>;
+};
+
+export type usersReadUserSessionsResponse = usersReadUserSessionsResponses[keyof usersReadUserSessionsResponses];
+
+export type usersRevokeUserSessionData = {
+  body?: never;
+  path: {
+    /**
+     * User Id
+     */
+    user_id: string;
+    /**
+     * Session Id
+     */
+    session_id: string;
+  };
+  query?: never;
+  url: '/api/v1/users/{user_id}/sessions/{session_id}';
+};
+
+export type usersRevokeUserSessionErrors = {
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type usersRevokeUserSessionError = usersRevokeUserSessionErrors[keyof usersRevokeUserSessionErrors];
+
+export type usersRevokeUserSessionResponses = {
+  /**
+   * Successful Response
+   */
+  200: Message;
+};
+
+export type usersRevokeUserSessionResponse = usersRevokeUserSessionResponses[keyof usersRevokeUserSessionResponses];
+
 export type utilsHealthCheckData = {
   body?: never;
   path?: never;
@@ -4436,6 +6888,281 @@ export type notesUpdateNoteResponses = {
 };
 
 export type notesUpdateNoteResponse = notesUpdateNoteResponses[keyof notesUpdateNoteResponses];
+
+export type printersListPrintersData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Skip
+     */
+    skip?: number;
+    /**
+     * Limit
+     */
+    limit?: number;
+    /**
+     * Group
+     */
+    group?: string | null;
+  };
+  url: '/api/v1/printers/';
+};
+
+export type printersListPrintersErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type printersListPrintersError = printersListPrintersErrors[keyof printersListPrintersErrors];
+
+export type printersListPrintersResponses = {
+  /**
+   * Successful Response
+   */
+  200: PrintersPublic;
+};
+
+export type printersListPrintersResponse = printersListPrintersResponses[keyof printersListPrintersResponses];
+
+export type printersCreatePrinterData = {
+  body: PrinterCreate;
+  path?: never;
+  query?: never;
+  url: '/api/v1/printers/';
+};
+
+export type printersCreatePrinterErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type printersCreatePrinterError = printersCreatePrinterErrors[keyof printersCreatePrinterErrors];
+
+export type printersCreatePrinterResponses = {
+  /**
+   * Successful Response
+   */
+  201: PrinterPublic;
+};
+
+export type printersCreatePrinterResponse = printersCreatePrinterResponses[keyof printersCreatePrinterResponses];
+
+export type printersDeletePrinterData = {
+  body?: never;
+  path: {
+    /**
+     * Printer Id
+     */
+    printer_id: string;
+  };
+  query?: never;
+  url: '/api/v1/printers/{printer_id}';
+};
+
+export type printersDeletePrinterErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type printersDeletePrinterError = printersDeletePrinterErrors[keyof printersDeletePrinterErrors];
+
+export type printersDeletePrinterResponses = {
+  /**
+   * Successful Response
+   */
+  200: Message;
+};
+
+export type printersDeletePrinterResponse = printersDeletePrinterResponses[keyof printersDeletePrinterResponses];
+
+export type printersGetPrinterData = {
+  body?: never;
+  path: {
+    /**
+     * Printer Id
+     */
+    printer_id: string;
+  };
+  query?: never;
+  url: '/api/v1/printers/{printer_id}';
+};
+
+export type printersGetPrinterErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type printersGetPrinterError = printersGetPrinterErrors[keyof printersGetPrinterErrors];
+
+export type printersGetPrinterResponses = {
+  /**
+   * Successful Response
+   */
+  200: PrinterPublic;
+};
+
+export type printersGetPrinterResponse = printersGetPrinterResponses[keyof printersGetPrinterResponses];
+
+export type printersUpdatePrinterData = {
+  body: PrinterUpdate;
+  path: {
+    /**
+     * Printer Id
+     */
+    printer_id: string;
+  };
+  query?: never;
+  url: '/api/v1/printers/{printer_id}';
+};
+
+export type printersUpdatePrinterErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type printersUpdatePrinterError = printersUpdatePrinterErrors[keyof printersUpdatePrinterErrors];
+
+export type printersUpdatePrinterResponses = {
+  /**
+   * Successful Response
+   */
+  200: PrinterPublic;
+};
+
+export type printersUpdatePrinterResponse = printersUpdatePrinterResponses[keyof printersUpdatePrinterResponses];
+
+export type printersReadDashboardData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Skip
+     */
+    skip?: number;
+    /**
+     * Limit
+     */
+    limit?: number;
+    /**
+     * Group
+     */
+    group?: string | null;
+    /**
+     * Printer Id
+     */
+    printer_id?: string | null;
+  };
+  url: '/api/v1/printer-dashboard/';
+};
+
+export type printersReadDashboardErrors = {
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type printersReadDashboardError = printersReadDashboardErrors[keyof printersReadDashboardErrors];
+
+export type printersReadDashboardResponses = {
+  /**
+   * Successful Response
+   */
+  200: Dashboard;
+};
+
+export type printersReadDashboardResponse = printersReadDashboardResponses[keyof printersReadDashboardResponses];
 
 export type jobsListHandlersData = {
   body?: never;

@@ -7,6 +7,12 @@ import {
   type RulePublic,
   UsersService,
 } from "@/client"
+import {
+  jobsListHandlersQueryKey,
+  jobsListJobsOptions,
+  jobsListRulesOptions,
+  jobsReadJobOptions,
+} from "@/client/@tanstack/react-query.gen"
 import { ConfirmDialog } from "@/components/Common/ConfirmDialog"
 import { DataTable, type DataTableColumn } from "@/components/Common/DataTable"
 import {
@@ -18,11 +24,13 @@ import { PageHeader } from "@/components/Common/PageHeader"
 import { QueryState } from "@/components/Common/QueryState"
 import { StatusBadge } from "@/components/Common/StatusBadge"
 import { JobEditor } from "@/components/Jobs/JobEditor"
+import { jobKeys } from "@/components/Jobs/queryKeys"
 import { Schedules } from "@/components/Jobs/Schedules"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import useAuth from "@/hooks/useAuth"
 import useCustomToast from "@/hooks/useCustomToast"
+import { invalidate } from "@/lib/queryKeys"
 import { handleError } from "@/utils"
 
 export const Route = createFileRoute("/_layout/jobs")({
@@ -54,41 +62,30 @@ function Jobs() {
     rule?: RulePublic
   } | null>(null)
   const [deleting, setDeleting] = useState<RulePublic | null>(null)
-  const key = ["jobs", user?.id]
-  const refresh = () => cache.invalidateQueries({ queryKey: key })
+  const refresh = () => invalidate(cache, jobKeys)
   const jobs = useQuery({
-    queryKey: [...key, "list", page],
-    queryFn: async () =>
-      (await JobsService.listJobs({ query: { skip: page * 50, limit: 50 } }))
-        .data,
+    ...jobsListJobsOptions({ query: { skip: page * 50, limit: 50 } }),
     enabled: allowed,
     refetchInterval: 5000,
   })
   const rules = useQuery({
-    queryKey: [...key, "rules", rulePage],
-    queryFn: async () =>
-      (
-        await JobsService.listRules({
-          query: { skip: rulePage * 50, limit: 50 },
-        })
-      ).data,
+    ...jobsListRulesOptions({ query: { skip: rulePage * 50, limit: 50 } }),
     enabled: allowed,
   })
   const choices = useQuery({
-    queryKey: [...key, "choices"],
-    queryFn: async () => {
+    // Handlers and events together; invalidated with the handler list.
+    queryKey: [...jobsListHandlersQueryKey(), "with-events"],
+    queryFn: async ({ signal }) => {
       const [handlers, events] = await Promise.all([
-        JobsService.listHandlers(),
-        JobsService.listEvents(),
+        JobsService.listHandlers({ signal }),
+        JobsService.listEvents({ signal }),
       ])
       return { handlers: handlers.data, events: events.data }
     },
     enabled: allowed,
   })
   const detail = useQuery({
-    queryKey: [...key, "detail", selectedJobId],
-    queryFn: async () =>
-      (await JobsService.readJob({ path: { job_id: selectedJobId! } })).data,
+    ...jobsReadJobOptions({ path: { job_id: selectedJobId ?? "" } }),
     enabled: allowed && !!selectedJobId,
     refetchInterval: 3000,
   })

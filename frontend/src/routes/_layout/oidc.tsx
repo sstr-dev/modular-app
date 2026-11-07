@@ -2,8 +2,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, redirect, useBlocker } from "@tanstack/react-router"
 import { Plus, Save, Trash2 } from "lucide-react"
 import { useState } from "react"
-import { UsersService } from "@/client"
-import { client } from "@/client/client.gen"
+import { type OIDCPublic, OidcService, UsersService } from "@/client"
+import {
+  oidcListProvidersOptions,
+  oidcListProvidersQueryKey,
+  oidcReadPublicInfoQueryKey,
+} from "@/client/@tanstack/react-query.gen"
 import { PageHeader } from "@/components/Common/PageHeader"
 import { QueryState } from "@/components/Common/QueryState"
 import { Button } from "@/components/ui/button"
@@ -12,24 +16,9 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import useAuth, { hasPermission } from "@/hooks/useAuth"
 import useCustomToast from "@/hooks/useCustomToast"
+import { allOf } from "@/lib/queryKeys"
 
-type Configuration = {
-  id: number
-  slug: string
-  callback_url: string
-  discovery_url: string | null
-  enabled: boolean
-  issuer_url: string | null
-  client_id: string | null
-  scopes: string
-  icon_url: string | null
-  button_text: string
-  auto_create_users: boolean
-  groups_claim: string
-  group_role_mapping: Record<string, string[]>
-  client_secret_set: boolean
-  available_roles: { key: string; name: string }[]
-}
+type Configuration = OIDCPublic
 
 export const Route = createFileRoute("/_layout/oidc")({
   staticData: { breadcrumb: "OIDC / SSO" },
@@ -42,34 +31,13 @@ export const Route = createFileRoute("/_layout/oidc")({
 })
 
 function OIDCPage() {
-  const { user, can } = useAuth()
+  const { can } = useAuth()
   const [selected, setSelected] = useState<Configuration | null>(null)
   const query = useQuery({
-    queryKey: ["oidc-providers", user?.id],
+    ...oidcListProvidersOptions({ timeout: 10000 }),
     enabled: can("oidc:read"),
     refetchOnWindowFocus: false,
     retry: false,
-    queryFn: async ({ signal }) =>
-      (
-        await client.request<
-          {
-            200: {
-              callback_url_template: string
-              providers: Configuration[]
-              available_roles: Configuration["available_roles"]
-            }
-          },
-          unknown,
-          true
-        >({
-          url: "/api/v1/oidc/providers",
-          method: "GET",
-          signal,
-          timeout: 10000,
-          security: [{ scheme: "bearer", type: "http" }],
-          throwOnError: true,
-        })
-      ).data,
   })
   if (!can("oidc:read"))
     return <p>You do not have permission to view OIDC settings.</p>
@@ -163,7 +131,6 @@ function OIDCForm({
   onClose: () => void
   onSaved: (data: Configuration) => void
 }) {
-  const { user } = useAuth()
   const cache = useQueryClient()
   const { showSuccessToast } = useCustomToast()
   const [values, setValues] = useState(initial)
@@ -200,30 +167,28 @@ function OIDCForm({
         available_roles: _roles,
         ...configuration
       } = values
-      return (
-        await client.request<{ 200: Configuration }, unknown, true>({
-          url: initial.id
-            ? `/api/v1/oidc/providers/${initial.id}`
-            : "/api/v1/oidc/providers",
-          method: initial.id ? "PUT" : "POST",
-          body: {
-            ...configuration,
-            group_role_mapping: mapping,
-            ...(secret ? { client_secret: secret } : {}),
-            clear_client_secret: clearSecret,
-          },
-          headers: { "Content-Type": "application/json" },
-          security: [{ scheme: "bearer", type: "http" }],
-          throwOnError: true,
-        })
-      ).data
+      const body = {
+        ...configuration,
+        group_role_mapping: mapping,
+        ...(secret ? { client_secret: secret } : {}),
+        clear_client_secret: clearSecret,
+      }
+      const { data } = initial.id
+        ? await OidcService.replaceProvider({
+            path: { provider_id: initial.id },
+            body,
+          })
+        : await OidcService.createProvider({ body })
+      return data
     },
     onSuccess: (data) => {
       setDirty(false)
       setSecret("")
       setClearSecret(false)
-      void cache.invalidateQueries({ queryKey: ["oidc-providers", user?.id] })
-      void cache.invalidateQueries({ queryKey: ["oidc-public-info"] })
+      void cache.invalidateQueries({ queryKey: oidcListProvidersQueryKey() })
+      void cache.invalidateQueries({
+        queryKey: allOf(oidcReadPublicInfoQueryKey),
+      })
       onSaved(data)
       showSuccessToast("OIDC settings saved")
     },

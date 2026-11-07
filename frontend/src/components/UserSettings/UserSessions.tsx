@@ -2,7 +2,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 import { LogOut, Monitor, RefreshCw } from "lucide-react"
 import { useState } from "react"
-import { client } from "@/client/client.gen"
+import { LoginService, type UserSessionPublic, UsersService } from "@/client"
+import {
+  loginReadSessionsQueryKey,
+  usersReadUserSessionsQueryKey,
+} from "@/client/@tanstack/react-query.gen"
 import { QueryState } from "@/components/Common/QueryState"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -16,18 +20,16 @@ import {
 } from "@/components/ui/dialog"
 import useAuth from "@/hooks/useAuth"
 import useCustomToast from "@/hooks/useCustomToast"
+import { allOf } from "@/lib/queryKeys"
 import { formatTimestamp } from "@/utils"
 
-type UserSession = {
-  id: string
-  created_at: string
-  last_used_at: string | null
-  expires_at: string
-  user_agent: string | null
-  ip_address: string | null
-  name: string | null
-  current: boolean
-}
+type UserSession = UserSessionPublic
+
+/** Matches every cached session list (own and per-user). */
+export const sessionKeys = [
+  allOf(loginReadSessionsQueryKey),
+  allOf(usersReadUserSessionsQueryKey),
+]
 
 export default function UserSessions({ userId }: { userId?: string }) {
   const { user } = useAuth()
@@ -35,31 +37,31 @@ export default function UserSessions({ userId }: { userId?: string }) {
   const navigate = useNavigate()
   const { showSuccessToast } = useCustomToast()
   const [selected, setSelected] = useState<UserSession | null>(null)
-  const queryKey = ["user-sessions", user?.id, userId ?? user?.id]
-  const endpoint = userId
-    ? `/api/v1/users/${userId}/sessions`
-    : "/api/v1/login/sessions"
+  // Own sessions or (for superusers) another user's sessions.
+  const queryKey = userId
+    ? usersReadUserSessionsQueryKey({ path: { user_id: userId } })
+    : loginReadSessionsQueryKey()
   const sessions = useQuery({
     queryKey,
     enabled: !!user?.id && (!userId || user.is_superuser),
     refetchInterval: 60000,
     queryFn: async ({ signal }) =>
-      (
-        await client.get<{ 200: UserSession[] }, unknown, true>({
-          url: endpoint,
-          signal,
-          security: [{ scheme: "bearer", type: "http" }],
-          throwOnError: true,
-        })
+      (userId
+        ? await UsersService.readUserSessions({
+            path: { user_id: userId },
+            signal,
+          })
+        : await LoginService.readSessions({ signal })
       ).data,
   })
   const revoke = useMutation({
     mutationFn: async (session: UserSession) => {
-      await client.delete({
-        url: `${endpoint}/${session.id}`,
-        security: [{ scheme: "bearer", type: "http" }],
-        throwOnError: true,
-      })
+      if (userId)
+        await UsersService.revokeUserSession({
+          path: { user_id: userId, session_id: session.id },
+        })
+      else
+        await LoginService.revokeSession({ path: { session_id: session.id } })
     },
     onSuccess: async (_, session) => {
       setSelected(null)
@@ -73,7 +75,8 @@ export default function UserSessions({ userId }: { userId?: string }) {
           rows?.filter((row) => row.id !== session.id),
         )
         showSuccessToast("Session ended")
-        void cache.invalidateQueries({ queryKey: ["user-sessions", user?.id] })
+        for (const key of sessionKeys)
+          void cache.invalidateQueries({ queryKey: key })
       }
     },
   })

@@ -10,8 +10,11 @@ import { KeyRound } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
-import type { Body_login_login_access_token as AccessToken } from "@/client"
-import { client } from "@/client/client.gen"
+import {
+  type Body_login_login_access_token as AccessToken,
+  OidcService,
+} from "@/client"
+import { oidcReadPublicInfoOptions } from "@/client/@tanstack/react-query.gen"
 import { AuthLayout } from "@/components/Common/AuthLayout"
 import { QueryState } from "@/components/Common/QueryState"
 import { Button } from "@/components/ui/button"
@@ -66,31 +69,14 @@ export const Route = createFileRoute("/login")({
   }),
 })
 
-type PublicOIDCInfo = {
-  enabled: boolean
-  providers: {
-    id: number
-    button_text: string
-    icon_url: string | null
-    login_url: string | null
-  }[]
-}
-
 function OIDCLoginButtons() {
   const query = useQuery({
-    queryKey: ["oidc-public-info"],
+    // Always requested from this page's origin, not VITE_API_URL (unchanged).
+    ...oidcReadPublicInfoOptions({
+      baseURL: window.location.origin,
+      timeout: 10000,
+    }),
     retry: false,
-    queryFn: async ({ signal }) =>
-      (
-        await client.request<{ 200: PublicOIDCInfo }, unknown, true>({
-          url: "/api/v1/oidc/public-info",
-          baseURL: window.location.origin,
-          method: "GET",
-          signal,
-          timeout: 10000,
-          throwOnError: true,
-        })
-      ).data,
   })
   return (
     <div className="mt-6 grid gap-3">
@@ -297,17 +283,12 @@ function OIDCCompletion({ code }: { code: string }) {
       "",
       window.location.pathname + window.location.search,
     )
-    void client
-      .request<{ 200: { access_token: string } }, unknown, true>({
-        url: "/api/v1/oidc/complete",
-        baseURL: window.location.origin,
-        method: "POST",
-        body: { code },
-        headers: { "Content-Type": "application/json" },
-        withCredentials: true,
-        timeout: 15000,
-        throwOnError: true,
-      })
+    void OidcService.complete({
+      baseURL: window.location.origin,
+      body: { code },
+      withCredentials: true,
+      timeout: 15000,
+    })
       .then(({ data }) => {
         localStorage.setItem("access_token", data.access_token)
         cache.clear()

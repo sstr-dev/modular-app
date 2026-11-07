@@ -1,8 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, redirect, useBlocker } from "@tanstack/react-router"
 import { useState } from "react"
-import { UsersService } from "@/client"
-import { client } from "@/client/client.gen"
+import { AppSettingsService, UsersService } from "@/client"
+import {
+  appSettingsGetSettingsOptions,
+  appSettingsGetSettingsQueryKey,
+  appSettingsPublicInfoQueryKey,
+  oidcListProvidersQueryKey,
+} from "@/client/@tanstack/react-query.gen"
 import { PageHeader } from "@/components/Common/PageHeader"
 import { QueryState } from "@/components/Common/QueryState"
 import { Button } from "@/components/ui/button"
@@ -10,6 +15,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import type { AppSettings } from "@/hooks/useAppSettings"
 import useAuth from "@/hooks/useAuth"
+import { allOf } from "@/lib/queryKeys"
 
 export const Route = createFileRoute("/_layout/app-settings")({
   component: SettingsPage,
@@ -23,21 +29,10 @@ export const Route = createFileRoute("/_layout/app-settings")({
 function SettingsPage() {
   const { user } = useAuth()
   const query = useQuery({
-    queryKey: ["app-settings", user?.id],
+    ...appSettingsGetSettingsOptions({ timeout: 10000 }),
     retry: false,
     refetchOnWindowFocus: false,
     enabled: !!user?.is_superuser,
-    queryFn: async ({ signal }) =>
-      (
-        await client.request<{ 200: AppSettings }, unknown, true>({
-          url: "/api/v1/app-settings",
-          method: "GET",
-          signal,
-          timeout: 10000,
-          security: [{ scheme: "bearer", type: "http" }],
-          throwOnError: true,
-        })
-      ).data,
   })
   return (
     <div className="space-y-6">
@@ -62,7 +57,6 @@ function SettingsPage() {
 function SettingsForm({ initial }: { initial: AppSettings }) {
   const [values, setValues] = useState(initial)
   const [dirty, setDirty] = useState(false)
-  const { user } = useAuth()
   const cache = useQueryClient()
   useBlocker({
     shouldBlockFn: () =>
@@ -72,21 +66,18 @@ function SettingsForm({ initial }: { initial: AppSettings }) {
   const mutation = useMutation({
     mutationFn: async () =>
       (
-        await client.request<{ 200: AppSettings }, unknown, true>({
-          url: "/api/v1/app-settings",
-          method: "PUT",
+        await AppSettingsService.settingsUpdateSettings({
           body: values,
-          security: [{ scheme: "bearer", type: "http" }],
-          headers: { "Content-Type": "application/json" },
           timeout: 10000,
-          throwOnError: true,
         })
       ).data,
     onSuccess: (data) => {
       setDirty(false)
-      cache.setQueryData(["app-settings", user?.id], data)
-      void cache.invalidateQueries({ queryKey: ["app-settings-public"] })
-      void cache.invalidateQueries({ queryKey: ["oidc-providers"] })
+      cache.setQueryData(appSettingsGetSettingsQueryKey(), data)
+      void cache.invalidateQueries({
+        queryKey: allOf(appSettingsPublicInfoQueryKey),
+      })
+      void cache.invalidateQueries({ queryKey: oidcListProvidersQueryKey() })
     },
   })
   function change<K extends keyof AppSettings>(key: K, value: AppSettings[K]) {

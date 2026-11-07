@@ -2,6 +2,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator
 
+from app.core.schemas import STRICT_RESPONSE_SCHEMA
+
 
 class JobInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -39,7 +41,7 @@ class RuleInput(BaseModel):
 
 
 class RulePublic(RuleInput):
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(from_attributes=True, **STRICT_RESPONSE_SCHEMA)
     id: str
 
 
@@ -72,7 +74,7 @@ class ScheduleUpdate(ScheduleInput):
 
 
 class SchedulePublic(ScheduleInput):
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(from_attributes=True, **STRICT_RESPONSE_SCHEMA)
     id: str
     revision: int
     last_job_id: str | None
