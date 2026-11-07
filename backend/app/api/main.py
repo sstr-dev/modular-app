@@ -11,7 +11,6 @@ from app.modules.audit import router as audit
 from app.modules.auth import oidc
 from app.modules.auth import router as auth
 from app.modules.datastore import router as datastore
-from app.modules.items import router as items
 from app.modules.jobs import router as jobs
 from app.modules.notes import router as notes
 from app.modules.notifications import router as notifications
@@ -38,7 +37,6 @@ api_router.include_router(datastore.router)
 api_router.include_router(users.router)
 api_router.include_router(health.router)
 api_router.include_router(notifications.router)
-api_router.include_router(items.router)
 api_router.include_router(notes.router)
 api_router.include_router(printers.router)
 api_router.include_router(printer_dashboard.router)

@@ -10,7 +10,6 @@ from app.core.config import get_app_settings
 from app.modules.api_keys.models import ApiKey
 from app.modules.audit.models import AuditLog
 from app.modules.auth import service as auth_service
-from app.modules.items.models import Item
 from app.modules.users.models import User
 from app.modules.users.schemas import UserPublic
 
@@ -48,10 +47,8 @@ async def test_api_key_lifecycle(
 
     me = await client.get(f"{get_app_settings().API_V1_STR}/users/me", headers=headers)
     assert me.status_code == 200 and me.json()["id"] == str(owner_id)
-    denied = await client.post(
-        f"{get_app_settings().API_V1_STR}/items/",
-        headers=headers,
-        json={"title": "Owned item"},
+    denied = await client.patch(
+        f"{get_app_settings().API_V1_STR}/users/me", headers=headers, json={}
     )
     assert denied.status_code == 403
 
@@ -62,20 +59,12 @@ async def test_api_key_lifecycle(
     )
     assert edited.status_code == 200 and edited.json()["name"] == "Edited"
     assert edited.json()["allowed_ips"] == "127.0.0.1/32"
-    item_response = await client.post(
-        f"{get_app_settings().API_V1_STR}/items/",
-        headers=headers,
-        json={"title": "Owned item"},
-    )
-    assert item_response.status_code == 200
-    item_id = uuid.UUID(item_response.json()["id"])
 
     revoked = await client.delete(f"{URL}{key_id}", headers=superuser_token_headers)
     assert revoked.status_code == 200
     assert await db.get(ApiKey, key_id) is None
-    await db.refresh(owner)
-    assert not owner.is_active
-    assert await db.get(Item, item_id) is not None
+    db.expunge(owner)
+    assert (await db.exec(select(User).where(User.id == owner_id))).first() is None
     assert (
         await client.get(f"{get_app_settings().API_V1_STR}/users/me", headers=headers)
     ).status_code == 401

@@ -12,7 +12,7 @@ from app.modules.audit.models import AuditLog
 from app.modules.auth.dependencies import get_current_active_superuser
 from app.modules.users.models import User
 
-router = APIRouter(prefix="/app-settings", tags=["app-settings"])
+router = APIRouter(prefix="/app-settings", tags=["settings"])
 Admin = Annotated[User, Depends(get_current_active_superuser)]
 
 

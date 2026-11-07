@@ -1183,20 +1183,6 @@ export type HTTPValidationError = {
 };
 
 /**
- * ItemCreate
- */
-export type ItemCreate = {
-  /**
-   * Title
-   */
-  title: string;
-  /**
-   * Description
-   */
-  description?: string | null;
-};
-
-/**
  * ItemInput
  */
 export type ItemInput = {
@@ -1212,32 +1198,6 @@ export type ItemInput = {
 };
 
 /**
- * ItemPublic
- */
-export type ItemPublic = {
-  /**
-   * Title
-   */
-  title: string;
-  /**
-   * Description
-   */
-  description: string | null;
-  /**
-   * Id
-   */
-  id: string;
-  /**
-   * Owner Id
-   */
-  owner_id: string;
-  /**
-   * Created At
-   */
-  created_at: string | null;
-};
-
-/**
  * ItemResponse
  */
 export type ItemResponse = {
@@ -1250,34 +1210,6 @@ export type ItemResponse = {
    */
   key: string | null;
   value: JsonValue;
-};
-
-/**
- * ItemUpdate
- */
-export type ItemUpdate = {
-  /**
-   * Title
-   */
-  title?: string | null;
-  /**
-   * Description
-   */
-  description?: string | null;
-};
-
-/**
- * ItemsPublic
- */
-export type ItemsPublic = {
-  /**
-   * Data
-   */
-  data: Array<ItemPublic>;
-  /**
-   * Count
-   */
-  count: number;
 };
 
 /**
@@ -5318,62 +5250,62 @@ export type oidcUnlinkIdentityResponses = {
 
 export type oidcUnlinkIdentityResponse = oidcUnlinkIdentityResponses[keyof oidcUnlinkIdentityResponses];
 
-export type appSettingsPublicInfoData = {
+export type settingsPublicInfoData = {
   body?: never;
   path?: never;
   query?: never;
   url: '/api/v1/app-settings/public-info';
 };
 
-export type appSettingsPublicInfoResponses = {
+export type settingsPublicInfoResponses = {
   /**
    * Successful Response
    */
   200: AppSettingsValues_Output;
 };
 
-export type appSettingsPublicInfoResponse = appSettingsPublicInfoResponses[keyof appSettingsPublicInfoResponses];
+export type settingsPublicInfoResponse = settingsPublicInfoResponses[keyof settingsPublicInfoResponses];
 
-export type appSettingsGetSettingsData = {
+export type settingsGetSettingsData = {
   body?: never;
   path?: never;
   query?: never;
   url: '/api/v1/app-settings';
 };
 
-export type appSettingsGetSettingsResponses = {
+export type settingsGetSettingsResponses = {
   /**
    * Successful Response
    */
   200: AppSettingsValues_Output;
 };
 
-export type appSettingsGetSettingsResponse = appSettingsGetSettingsResponses[keyof appSettingsGetSettingsResponses];
+export type settingsGetSettingsResponse = settingsGetSettingsResponses[keyof settingsGetSettingsResponses];
 
-export type appSettingsUpdateSettingsData = {
+export type settingsUpdateSettingsData = {
   body: AppSettingsValues_Input;
   path?: never;
   query?: never;
   url: '/api/v1/app-settings';
 };
 
-export type appSettingsUpdateSettingsErrors = {
+export type settingsUpdateSettingsErrors = {
   /**
    * Validation Error
    */
   422: HTTPValidationError;
 };
 
-export type appSettingsUpdateSettingsError = appSettingsUpdateSettingsErrors[keyof appSettingsUpdateSettingsErrors];
+export type settingsUpdateSettingsError = settingsUpdateSettingsErrors[keyof settingsUpdateSettingsErrors];
 
-export type appSettingsUpdateSettingsResponses = {
+export type settingsUpdateSettingsResponses = {
   /**
    * Successful Response
    */
   200: AppSettingsValues_Output;
 };
 
-export type appSettingsUpdateSettingsResponse = appSettingsUpdateSettingsResponses[keyof appSettingsUpdateSettingsResponses];
+export type settingsUpdateSettingsResponse = settingsUpdateSettingsResponses[keyof settingsUpdateSettingsResponses];
 
 export type datastoreListNamespacesData = {
   body?: never;
@@ -6398,275 +6330,6 @@ export type utilsTestEmailResponses = {
 };
 
 export type utilsTestEmailResponse = utilsTestEmailResponses[keyof utilsTestEmailResponses];
-
-export type itemsReadItemsData = {
-  body?: never;
-  path?: never;
-  query?: {
-    /**
-     * Skip
-     */
-    skip?: number;
-    /**
-     * Limit
-     */
-    limit?: number;
-  };
-  url: '/api/v1/items/';
-};
-
-export type itemsReadItemsErrors = {
-  /**
-   * Invalid operation
-   */
-  400: ErrorResponse;
-  /**
-   * Authentication required
-   */
-  401: ErrorResponse;
-  /**
-   * Access denied
-   */
-  403: ErrorResponse;
-  /**
-   * Resource not found
-   */
-  404: ErrorResponse;
-  /**
-   * Conflicting data
-   */
-  409: ErrorResponse;
-  /**
-   * Validation Error
-   */
-  422: HTTPValidationError;
-  /**
-   * Required service unavailable
-   */
-  503: ErrorResponse;
-};
-
-export type itemsReadItemsError = itemsReadItemsErrors[keyof itemsReadItemsErrors];
-
-export type itemsReadItemsResponses = {
-  /**
-   * Successful Response
-   */
-  200: ItemsPublic;
-};
-
-export type itemsReadItemsResponse = itemsReadItemsResponses[keyof itemsReadItemsResponses];
-
-export type itemsCreateItemData = {
-  body: ItemCreate;
-  path?: never;
-  query?: never;
-  url: '/api/v1/items/';
-};
-
-export type itemsCreateItemErrors = {
-  /**
-   * Invalid operation
-   */
-  400: ErrorResponse;
-  /**
-   * Authentication required
-   */
-  401: ErrorResponse;
-  /**
-   * Access denied
-   */
-  403: ErrorResponse;
-  /**
-   * Resource not found
-   */
-  404: ErrorResponse;
-  /**
-   * Conflicting data
-   */
-  409: ErrorResponse;
-  /**
-   * Validation Error
-   */
-  422: HTTPValidationError;
-  /**
-   * Required service unavailable
-   */
-  503: ErrorResponse;
-};
-
-export type itemsCreateItemError = itemsCreateItemErrors[keyof itemsCreateItemErrors];
-
-export type itemsCreateItemResponses = {
-  /**
-   * Successful Response
-   */
-  200: ItemPublic;
-};
-
-export type itemsCreateItemResponse = itemsCreateItemResponses[keyof itemsCreateItemResponses];
-
-export type itemsDeleteItemData = {
-  body?: never;
-  path: {
-    /**
-     * Id
-     */
-    id: string;
-  };
-  query?: never;
-  url: '/api/v1/items/{id}';
-};
-
-export type itemsDeleteItemErrors = {
-  /**
-   * Invalid operation
-   */
-  400: ErrorResponse;
-  /**
-   * Authentication required
-   */
-  401: ErrorResponse;
-  /**
-   * Access denied
-   */
-  403: ErrorResponse;
-  /**
-   * Resource not found
-   */
-  404: ErrorResponse;
-  /**
-   * Conflicting data
-   */
-  409: ErrorResponse;
-  /**
-   * Validation Error
-   */
-  422: HTTPValidationError;
-  /**
-   * Required service unavailable
-   */
-  503: ErrorResponse;
-};
-
-export type itemsDeleteItemError = itemsDeleteItemErrors[keyof itemsDeleteItemErrors];
-
-export type itemsDeleteItemResponses = {
-  /**
-   * Successful Response
-   */
-  200: Message;
-};
-
-export type itemsDeleteItemResponse = itemsDeleteItemResponses[keyof itemsDeleteItemResponses];
-
-export type itemsReadItemData = {
-  body?: never;
-  path: {
-    /**
-     * Id
-     */
-    id: string;
-  };
-  query?: never;
-  url: '/api/v1/items/{id}';
-};
-
-export type itemsReadItemErrors = {
-  /**
-   * Invalid operation
-   */
-  400: ErrorResponse;
-  /**
-   * Authentication required
-   */
-  401: ErrorResponse;
-  /**
-   * Access denied
-   */
-  403: ErrorResponse;
-  /**
-   * Resource not found
-   */
-  404: ErrorResponse;
-  /**
-   * Conflicting data
-   */
-  409: ErrorResponse;
-  /**
-   * Validation Error
-   */
-  422: HTTPValidationError;
-  /**
-   * Required service unavailable
-   */
-  503: ErrorResponse;
-};
-
-export type itemsReadItemError = itemsReadItemErrors[keyof itemsReadItemErrors];
-
-export type itemsReadItemResponses = {
-  /**
-   * Successful Response
-   */
-  200: ItemPublic;
-};
-
-export type itemsReadItemResponse = itemsReadItemResponses[keyof itemsReadItemResponses];
-
-export type itemsUpdateItemData = {
-  body: ItemUpdate;
-  path: {
-    /**
-     * Id
-     */
-    id: string;
-  };
-  query?: never;
-  url: '/api/v1/items/{id}';
-};
-
-export type itemsUpdateItemErrors = {
-  /**
-   * Invalid operation
-   */
-  400: ErrorResponse;
-  /**
-   * Authentication required
-   */
-  401: ErrorResponse;
-  /**
-   * Access denied
-   */
-  403: ErrorResponse;
-  /**
-   * Resource not found
-   */
-  404: ErrorResponse;
-  /**
-   * Conflicting data
-   */
-  409: ErrorResponse;
-  /**
-   * Validation Error
-   */
-  422: HTTPValidationError;
-  /**
-   * Required service unavailable
-   */
-  503: ErrorResponse;
-};
-
-export type itemsUpdateItemError = itemsUpdateItemErrors[keyof itemsUpdateItemErrors];
-
-export type itemsUpdateItemResponses = {
-  /**
-   * Successful Response
-   */
-  200: ItemPublic;
-};
-
-export type itemsUpdateItemResponse = itemsUpdateItemResponses[keyof itemsUpdateItemResponses];
 
 export type notesReadNotesData = {
   body?: never;

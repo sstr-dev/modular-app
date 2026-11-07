@@ -4,8 +4,8 @@ import { type DefaultError, queryOptions, type UseMutationOptions } from '@tanst
 import type { AxiosError } from 'axios';
 
 import { client } from '../client.gen';
-import { AgentsService, ApiKeysService, AppSettingsService, AppsService, DatastoreService, ItemsService, JobsService, LoginService, LogsService, NotesService, OidcService, type Options, PermissionsService, PluginActivityBridgeService, PluginsService, PrintersService, PrivateService, RolesService, UsersService, UtilsService, WorkersService } from '../sdk.gen';
-import type { agentsCommandData, agentsCommandError, agentsCommandResponse, agentsConfigData, agentsConfigError, agentsConfigResponse, agentsCreateData, agentsCreateError, agentsCreateResponse, agentsEnrollData, agentsEnrollError, agentsEnrollmentData, agentsEnrollmentError, agentsEnrollmentResponse, agentsEnrollResponse, agentsListingData, agentsListingError, agentsListingResponse, agentsMessagesData, agentsMessagesError, agentsMessagesResponse, agentsPatchData, agentsPatchError, agentsPatchResponse, agentsReadData, agentsReadError, agentsReadResponse, agentsTokenData, agentsTokenError, agentsTokenResponse, apiKeysCreateApiKeyData, apiKeysCreateApiKeyError, apiKeysCreateApiKeyResponse, apiKeysCreateOwnApiKeyData, apiKeysCreateOwnApiKeyError, apiKeysCreateOwnApiKeyResponse, apiKeysDeleteApiKeyData, apiKeysDeleteApiKeyError, apiKeysDeleteApiKeyResponse, apiKeysDeleteOwnApiKeyData, apiKeysDeleteOwnApiKeyError, apiKeysDeleteOwnApiKeyResponse, apiKeysReadApiKeysData, apiKeysReadApiKeysError, apiKeysReadApiKeysResponse, apiKeysReadOwnApiKeysData, apiKeysReadOwnApiKeysError, apiKeysReadOwnApiKeysResponse, apiKeysUpdateApiKeyData, apiKeysUpdateApiKeyError, apiKeysUpdateApiKeyResponse, appsCreateApplicationData, appsCreateApplicationError, appsCreateApplicationResponse, appsCreateJobData, appsCreateJobError, appsCreateJobResponse, appsDeleteApplicationData, appsDeleteApplicationError, appsDeleteApplicationResponse, appsDispatchJobData, appsDispatchJobError, appsDispatchJobResponse, appSettingsGetSettingsData, appSettingsGetSettingsResponse, appSettingsPublicInfoData, appSettingsPublicInfoResponse, appSettingsUpdateSettingsData, appSettingsUpdateSettingsError, appSettingsUpdateSettingsResponse, appsLaunchApplicationData, appsLaunchApplicationError, appsLaunchApplicationResponse, appsReadApplicationsData, appsReadApplicationsError, appsReadApplicationsResponse, appsReadJobData, appsReadJobError, appsReadJobResponse, appsReadJobsData, appsReadJobsError, appsReadJobsResponse, appsReadMenuData, appsReadMenuError, appsReadMenuResponse, appsRenewApplicationSessionData, appsRenewApplicationSessionError, appsRenewApplicationSessionResponse, appsUpdateApplicationData, appsUpdateApplicationError, appsUpdateApplicationResponse, appsUploadApplicationData, appsUploadApplicationError, appsUploadApplicationResponse, datastoreDeleteItemData, datastoreDeleteItemError, datastoreDeleteItemResponse, datastoreDeleteNamespaceData, datastoreDeleteNamespaceError, datastoreDeleteNamespaceResponse, datastoreGetItemData, datastoreGetItemError, datastoreGetItemResponse, datastoreListNamespacesData, datastoreListNamespacesError, datastoreListNamespacesResponse, datastoreRegisterNamespaceData, datastoreRegisterNamespaceError, datastoreRegisterNamespaceResponse, datastoreSetItemData, datastoreSetItemError, datastoreSetItemResponse, itemsCreateItemData, itemsCreateItemError, itemsCreateItemResponse, itemsDeleteItemData, itemsDeleteItemError, itemsDeleteItemResponse, itemsReadItemData, itemsReadItemError, itemsReadItemResponse, itemsReadItemsData, itemsReadItemsError, itemsReadItemsResponse, itemsUpdateItemData, itemsUpdateItemError, itemsUpdateItemResponse, jobsCreateJobData, jobsCreateJobError, jobsCreateJobResponse, jobsCreateRuleData, jobsCreateRuleError, jobsCreateRuleResponse, jobsCreateScheduleData, jobsCreateScheduleError, jobsCreateScheduleResponse, jobsDeleteRuleData, jobsDeleteRuleError, jobsDeleteRuleResponse, jobsDeleteScheduleData, jobsDeleteScheduleError, jobsDeleteScheduleResponse, jobsDispatchJobData, jobsDispatchJobError, jobsDispatchJobResponse, jobsListEventsData, jobsListEventsError, jobsListEventsResponse, jobsListHandlersData, jobsListHandlersError, jobsListHandlersResponse, jobsListJobsData, jobsListJobsError, jobsListJobsResponse, jobsListRulesData, jobsListRulesError, jobsListRulesResponse, jobsListSchedulesData, jobsListSchedulesError, jobsListSchedulesResponse, jobsReadJobData, jobsReadJobError, jobsReadJobResponse, jobsUpdateRuleData, jobsUpdateRuleError, jobsUpdateRuleResponse, jobsUpdateScheduleData, jobsUpdateScheduleError, jobsUpdateScheduleResponse, loginLoginAccessTokenData, loginLoginAccessTokenError, loginLoginAccessTokenResponse, loginLogoutData, loginLogoutResponse, loginReadSessionsData, loginReadSessionsResponse, loginRecoverPasswordData, loginRecoverPasswordError, loginRecoverPasswordHtmlContentData, loginRecoverPasswordHtmlContentError, loginRecoverPasswordHtmlContentResponse, loginRecoverPasswordResponse, loginResetPasswordData, loginResetPasswordError, loginResetPasswordResponse, loginRevokeSessionData, loginRevokeSessionError, loginRevokeSessionResponse, loginTestTokenData, loginTestTokenError, loginTestTokenResponse, logsReadLogsData, logsReadLogsError, logsReadLogsResponse, notesCreateNoteData, notesCreateNoteError, notesCreateNoteResponse, notesDeleteNoteData, notesDeleteNoteError, notesDeleteNoteResponse, notesReadNoteData, notesReadNoteError, notesReadNoteResponse, notesReadNotesData, notesReadNotesError, notesReadNotesResponse, notesUpdateNoteData, notesUpdateNoteError, notesUpdateNoteResponse, oidcCompleteData, oidcCompleteError, oidcCompleteLinkData, oidcCompleteLinkError, oidcCompleteLinkResponse, oidcCompleteResponse, oidcCreateProviderData, oidcCreateProviderError, oidcCreateProviderResponse, oidcListIdentitiesData, oidcListIdentitiesResponse, oidcListProvidersData, oidcListProvidersResponse, oidcOidcCallbackData, oidcOidcCallbackError, oidcOidcStartData, oidcOidcStartError, oidcReadProviderData, oidcReadProviderError, oidcReadProviderResponse, oidcReadPublicInfoData, oidcReadPublicInfoResponse, oidcReadSettingsData, oidcReadSettingsError, oidcReadSettingsResponse, oidcReplaceProviderData, oidcReplaceProviderError, oidcReplaceProviderResponse, oidcStartLinkData, oidcStartLinkError, oidcStartLinkResponse, oidcUnlinkIdentityData, oidcUnlinkIdentityError, oidcUnlinkIdentityResponse, oidcUpdateSettingsData, oidcUpdateSettingsError, oidcUpdateSettingsResponse, permissionsCreatePermissionData, permissionsCreatePermissionError, permissionsCreatePermissionResponse, permissionsDeletePermissionData, permissionsDeletePermissionError, permissionsDeletePermissionResponse, permissionsReadPermissionData, permissionsReadPermissionError, permissionsReadPermissionResponse, permissionsReadPermissionsData, permissionsReadPermissionsError, permissionsReadPermissionsResponse, permissionsUpdatePermissionData, permissionsUpdatePermissionError, permissionsUpdatePermissionResponse, pluginActivityBridgeInfoData, pluginActivityBridgeInfoResponse, pluginActivityBridgeSupportedEventsData, pluginActivityBridgeSupportedEventsResponse, pluginsConfigurePluginData, pluginsConfigurePluginError, pluginsConfigurePluginResponse, pluginsInstallPluginData, pluginsInstallPluginError, pluginsInstallPluginResponse, pluginsListPluginsData, pluginsListPluginsError, pluginsListPluginsResponse, pluginsReadPluginData, pluginsReadPluginError, pluginsReadPluginMenuData, pluginsReadPluginMenuResponse, pluginsReadPluginResponse, pluginsReadPluginSettingsData, pluginsReadPluginSettingsError, pluginsReadPluginSettingsResponse, pluginsStartPluginData, pluginsStartPluginError, pluginsStartPluginResponse, pluginsStopPluginData, pluginsStopPluginError, pluginsStopPluginResponse, pluginsUpdatePluginNavigationData, pluginsUpdatePluginNavigationError, pluginsUpdatePluginNavigationResponse, printersCreatePrinterData, printersCreatePrinterError, printersCreatePrinterResponse, printersDeletePrinterData, printersDeletePrinterError, printersDeletePrinterResponse, printersGetPrinterData, printersGetPrinterError, printersGetPrinterResponse, printersListPrintersData, printersListPrintersError, printersListPrintersResponse, printersReadDashboardData, printersReadDashboardError, printersReadDashboardResponse, printersUpdatePrinterData, printersUpdatePrinterError, printersUpdatePrinterResponse, privateCreateUserData, privateCreateUserError, privateCreateUserResponse, rolesCreateRoleData, rolesCreateRoleError, rolesCreateRoleResponse, rolesDeleteRoleData, rolesDeleteRoleError, rolesDeleteRoleResponse, rolesReadRoleData, rolesReadRoleError, rolesReadRolePermissionsData, rolesReadRolePermissionsError, rolesReadRolePermissionsResponse, rolesReadRoleResponse, rolesReadRolesData, rolesReadRolesError, rolesReadRolesResponse, rolesUpdateRoleData, rolesUpdateRoleError, rolesUpdateRolePermissionsData, rolesUpdateRolePermissionsError, rolesUpdateRolePermissionsResponse, rolesUpdateRoleResponse, usersCreateUserData, usersCreateUserError, usersCreateUserResponse, usersDeleteUserData, usersDeleteUserError, usersDeleteUserMeData, usersDeleteUserMeError, usersDeleteUserMeResponse, usersDeleteUserResponse, usersReadUserByIdData, usersReadUserByIdError, usersReadUserByIdResponse, usersReadUserMeData, usersReadUserMeError, usersReadUserMeResponse, usersReadUserPermissionsData, usersReadUserPermissionsError, usersReadUserPermissionsResponse, usersReadUsersData, usersReadUsersError, usersReadUserSessionsData, usersReadUserSessionsError, usersReadUserSessionsResponse, usersReadUsersResponse, usersRegisterUserData, usersRegisterUserError, usersRegisterUserResponse, usersRevokeUserSessionData, usersRevokeUserSessionError, usersRevokeUserSessionResponse, usersUpdatePasswordMeData, usersUpdatePasswordMeError, usersUpdatePasswordMeResponse, usersUpdateUserData, usersUpdateUserError, usersUpdateUserMeData, usersUpdateUserMeError, usersUpdateUserMeResponse, usersUpdateUserPermissionsData, usersUpdateUserPermissionsError, usersUpdateUserPermissionsResponse, usersUpdateUserResponse, usersUpdateUserRolesData, usersUpdateUserRolesError, usersUpdateUserRolesResponse, utilsHealthCheckData, utilsHealthCheckResponse, utilsTestEmailData, utilsTestEmailError, utilsTestEmailResponse, workersReadTaskData, workersReadTaskError, workersReadTaskResponse, workersReadTasksData, workersReadTasksError, workersReadTasksResponse, workersReadWorkersData, workersReadWorkersError, workersReadWorkersResponse, workersRevokeTaskData, workersRevokeTaskError, workersRevokeTaskResponse } from '../types.gen';
+import { AgentsService, ApiKeysService, AppsService, DatastoreService, JobsService, LoginService, LogsService, NotesService, OidcService, type Options, PermissionsService, PluginActivityBridgeService, PluginsService, PrintersService, PrivateService, RolesService, SettingsService, UsersService, UtilsService, WorkersService } from '../sdk.gen';
+import type { agentsCommandData, agentsCommandError, agentsCommandResponse, agentsConfigData, agentsConfigError, agentsConfigResponse, agentsCreateData, agentsCreateError, agentsCreateResponse, agentsEnrollData, agentsEnrollError, agentsEnrollmentData, agentsEnrollmentError, agentsEnrollmentResponse, agentsEnrollResponse, agentsListingData, agentsListingError, agentsListingResponse, agentsMessagesData, agentsMessagesError, agentsMessagesResponse, agentsPatchData, agentsPatchError, agentsPatchResponse, agentsReadData, agentsReadError, agentsReadResponse, agentsTokenData, agentsTokenError, agentsTokenResponse, apiKeysCreateApiKeyData, apiKeysCreateApiKeyError, apiKeysCreateApiKeyResponse, apiKeysCreateOwnApiKeyData, apiKeysCreateOwnApiKeyError, apiKeysCreateOwnApiKeyResponse, apiKeysDeleteApiKeyData, apiKeysDeleteApiKeyError, apiKeysDeleteApiKeyResponse, apiKeysDeleteOwnApiKeyData, apiKeysDeleteOwnApiKeyError, apiKeysDeleteOwnApiKeyResponse, apiKeysReadApiKeysData, apiKeysReadApiKeysError, apiKeysReadApiKeysResponse, apiKeysReadOwnApiKeysData, apiKeysReadOwnApiKeysError, apiKeysReadOwnApiKeysResponse, apiKeysUpdateApiKeyData, apiKeysUpdateApiKeyError, apiKeysUpdateApiKeyResponse, appsCreateApplicationData, appsCreateApplicationError, appsCreateApplicationResponse, appsCreateJobData, appsCreateJobError, appsCreateJobResponse, appsDeleteApplicationData, appsDeleteApplicationError, appsDeleteApplicationResponse, appsDispatchJobData, appsDispatchJobError, appsDispatchJobResponse, appsLaunchApplicationData, appsLaunchApplicationError, appsLaunchApplicationResponse, appsReadApplicationsData, appsReadApplicationsError, appsReadApplicationsResponse, appsReadJobData, appsReadJobError, appsReadJobResponse, appsReadJobsData, appsReadJobsError, appsReadJobsResponse, appsReadMenuData, appsReadMenuError, appsReadMenuResponse, appsRenewApplicationSessionData, appsRenewApplicationSessionError, appsRenewApplicationSessionResponse, appsUpdateApplicationData, appsUpdateApplicationError, appsUpdateApplicationResponse, appsUploadApplicationData, appsUploadApplicationError, appsUploadApplicationResponse, datastoreDeleteItemData, datastoreDeleteItemError, datastoreDeleteItemResponse, datastoreDeleteNamespaceData, datastoreDeleteNamespaceError, datastoreDeleteNamespaceResponse, datastoreGetItemData, datastoreGetItemError, datastoreGetItemResponse, datastoreListNamespacesData, datastoreListNamespacesError, datastoreListNamespacesResponse, datastoreRegisterNamespaceData, datastoreRegisterNamespaceError, datastoreRegisterNamespaceResponse, datastoreSetItemData, datastoreSetItemError, datastoreSetItemResponse, jobsCreateJobData, jobsCreateJobError, jobsCreateJobResponse, jobsCreateRuleData, jobsCreateRuleError, jobsCreateRuleResponse, jobsCreateScheduleData, jobsCreateScheduleError, jobsCreateScheduleResponse, jobsDeleteRuleData, jobsDeleteRuleError, jobsDeleteRuleResponse, jobsDeleteScheduleData, jobsDeleteScheduleError, jobsDeleteScheduleResponse, jobsDispatchJobData, jobsDispatchJobError, jobsDispatchJobResponse, jobsListEventsData, jobsListEventsError, jobsListEventsResponse, jobsListHandlersData, jobsListHandlersError, jobsListHandlersResponse, jobsListJobsData, jobsListJobsError, jobsListJobsResponse, jobsListRulesData, jobsListRulesError, jobsListRulesResponse, jobsListSchedulesData, jobsListSchedulesError, jobsListSchedulesResponse, jobsReadJobData, jobsReadJobError, jobsReadJobResponse, jobsUpdateRuleData, jobsUpdateRuleError, jobsUpdateRuleResponse, jobsUpdateScheduleData, jobsUpdateScheduleError, jobsUpdateScheduleResponse, loginLoginAccessTokenData, loginLoginAccessTokenError, loginLoginAccessTokenResponse, loginLogoutData, loginLogoutResponse, loginReadSessionsData, loginReadSessionsResponse, loginRecoverPasswordData, loginRecoverPasswordError, loginRecoverPasswordHtmlContentData, loginRecoverPasswordHtmlContentError, loginRecoverPasswordHtmlContentResponse, loginRecoverPasswordResponse, loginResetPasswordData, loginResetPasswordError, loginResetPasswordResponse, loginRevokeSessionData, loginRevokeSessionError, loginRevokeSessionResponse, loginTestTokenData, loginTestTokenError, loginTestTokenResponse, logsReadLogsData, logsReadLogsError, logsReadLogsResponse, notesCreateNoteData, notesCreateNoteError, notesCreateNoteResponse, notesDeleteNoteData, notesDeleteNoteError, notesDeleteNoteResponse, notesReadNoteData, notesReadNoteError, notesReadNoteResponse, notesReadNotesData, notesReadNotesError, notesReadNotesResponse, notesUpdateNoteData, notesUpdateNoteError, notesUpdateNoteResponse, oidcCompleteData, oidcCompleteError, oidcCompleteLinkData, oidcCompleteLinkError, oidcCompleteLinkResponse, oidcCompleteResponse, oidcCreateProviderData, oidcCreateProviderError, oidcCreateProviderResponse, oidcListIdentitiesData, oidcListIdentitiesResponse, oidcListProvidersData, oidcListProvidersResponse, oidcOidcCallbackData, oidcOidcCallbackError, oidcOidcStartData, oidcOidcStartError, oidcReadProviderData, oidcReadProviderError, oidcReadProviderResponse, oidcReadPublicInfoData, oidcReadPublicInfoResponse, oidcReadSettingsData, oidcReadSettingsError, oidcReadSettingsResponse, oidcReplaceProviderData, oidcReplaceProviderError, oidcReplaceProviderResponse, oidcStartLinkData, oidcStartLinkError, oidcStartLinkResponse, oidcUnlinkIdentityData, oidcUnlinkIdentityError, oidcUnlinkIdentityResponse, oidcUpdateSettingsData, oidcUpdateSettingsError, oidcUpdateSettingsResponse, permissionsCreatePermissionData, permissionsCreatePermissionError, permissionsCreatePermissionResponse, permissionsDeletePermissionData, permissionsDeletePermissionError, permissionsDeletePermissionResponse, permissionsReadPermissionData, permissionsReadPermissionError, permissionsReadPermissionResponse, permissionsReadPermissionsData, permissionsReadPermissionsError, permissionsReadPermissionsResponse, permissionsUpdatePermissionData, permissionsUpdatePermissionError, permissionsUpdatePermissionResponse, pluginActivityBridgeInfoData, pluginActivityBridgeInfoResponse, pluginActivityBridgeSupportedEventsData, pluginActivityBridgeSupportedEventsResponse, pluginsConfigurePluginData, pluginsConfigurePluginError, pluginsConfigurePluginResponse, pluginsInstallPluginData, pluginsInstallPluginError, pluginsInstallPluginResponse, pluginsListPluginsData, pluginsListPluginsError, pluginsListPluginsResponse, pluginsReadPluginData, pluginsReadPluginError, pluginsReadPluginMenuData, pluginsReadPluginMenuResponse, pluginsReadPluginResponse, pluginsReadPluginSettingsData, pluginsReadPluginSettingsError, pluginsReadPluginSettingsResponse, pluginsStartPluginData, pluginsStartPluginError, pluginsStartPluginResponse, pluginsStopPluginData, pluginsStopPluginError, pluginsStopPluginResponse, pluginsUpdatePluginNavigationData, pluginsUpdatePluginNavigationError, pluginsUpdatePluginNavigationResponse, printersCreatePrinterData, printersCreatePrinterError, printersCreatePrinterResponse, printersDeletePrinterData, printersDeletePrinterError, printersDeletePrinterResponse, printersGetPrinterData, printersGetPrinterError, printersGetPrinterResponse, printersListPrintersData, printersListPrintersError, printersListPrintersResponse, printersReadDashboardData, printersReadDashboardError, printersReadDashboardResponse, printersUpdatePrinterData, printersUpdatePrinterError, printersUpdatePrinterResponse, privateCreateUserData, privateCreateUserError, privateCreateUserResponse, rolesCreateRoleData, rolesCreateRoleError, rolesCreateRoleResponse, rolesDeleteRoleData, rolesDeleteRoleError, rolesDeleteRoleResponse, rolesReadRoleData, rolesReadRoleError, rolesReadRolePermissionsData, rolesReadRolePermissionsError, rolesReadRolePermissionsResponse, rolesReadRoleResponse, rolesReadRolesData, rolesReadRolesError, rolesReadRolesResponse, rolesUpdateRoleData, rolesUpdateRoleError, rolesUpdateRolePermissionsData, rolesUpdateRolePermissionsError, rolesUpdateRolePermissionsResponse, rolesUpdateRoleResponse, settingsGetSettingsData, settingsGetSettingsResponse, settingsPublicInfoData, settingsPublicInfoResponse, settingsUpdateSettingsData, settingsUpdateSettingsError, settingsUpdateSettingsResponse, usersCreateUserData, usersCreateUserError, usersCreateUserResponse, usersDeleteUserData, usersDeleteUserError, usersDeleteUserMeData, usersDeleteUserMeError, usersDeleteUserMeResponse, usersDeleteUserResponse, usersReadUserByIdData, usersReadUserByIdError, usersReadUserByIdResponse, usersReadUserMeData, usersReadUserMeError, usersReadUserMeResponse, usersReadUserPermissionsData, usersReadUserPermissionsError, usersReadUserPermissionsResponse, usersReadUsersData, usersReadUsersError, usersReadUserSessionsData, usersReadUserSessionsError, usersReadUserSessionsResponse, usersReadUsersResponse, usersRegisterUserData, usersRegisterUserError, usersRegisterUserResponse, usersRevokeUserSessionData, usersRevokeUserSessionError, usersRevokeUserSessionResponse, usersUpdatePasswordMeData, usersUpdatePasswordMeError, usersUpdatePasswordMeResponse, usersUpdateUserData, usersUpdateUserError, usersUpdateUserMeData, usersUpdateUserMeError, usersUpdateUserMeResponse, usersUpdateUserPermissionsData, usersUpdateUserPermissionsError, usersUpdateUserPermissionsResponse, usersUpdateUserResponse, usersUpdateUserRolesData, usersUpdateUserRolesError, usersUpdateUserRolesResponse, utilsHealthCheckData, utilsHealthCheckResponse, utilsTestEmailData, utilsTestEmailError, utilsTestEmailResponse, workersReadTaskData, workersReadTaskError, workersReadTaskResponse, workersReadTasksData, workersReadTasksError, workersReadTasksResponse, workersReadWorkersData, workersReadWorkersError, workersReadWorkersResponse, workersRevokeTaskData, workersRevokeTaskError, workersRevokeTaskResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
   Pick<TOptions, 'baseURL' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -842,14 +842,14 @@ export const oidcUnlinkIdentityMutation = (options?: Partial<Options<oidcUnlinkI
   return mutationOptions;
 };
 
-export const appSettingsPublicInfoQueryKey = (options?: Options<appSettingsPublicInfoData>) => createQueryKey('appSettingsPublicInfo', options);
+export const settingsPublicInfoQueryKey = (options?: Options<settingsPublicInfoData>) => createQueryKey('settingsPublicInfo', options);
 
 /**
  * Public Info
  */
-export const appSettingsPublicInfoOptions = (options?: Options<appSettingsPublicInfoData>) => queryOptions<appSettingsPublicInfoResponse, AxiosError<DefaultError>, appSettingsPublicInfoResponse, ReturnType<typeof appSettingsPublicInfoQueryKey>>({
+export const settingsPublicInfoOptions = (options?: Options<settingsPublicInfoData>) => queryOptions<settingsPublicInfoResponse, AxiosError<DefaultError>, settingsPublicInfoResponse, ReturnType<typeof settingsPublicInfoQueryKey>>({
   queryFn: async ({ queryKey, signal }) => {
-    const { data } = await AppSettingsService.settingsPublicInfo({
+    const { data } = await SettingsService.publicInfo({
       ...options,
       ...queryKey[0],
       signal,
@@ -857,17 +857,17 @@ export const appSettingsPublicInfoOptions = (options?: Options<appSettingsPublic
     });
     return data;
   },
-  queryKey: appSettingsPublicInfoQueryKey(options)
+  queryKey: settingsPublicInfoQueryKey(options)
 });
 
-export const appSettingsGetSettingsQueryKey = (options?: Options<appSettingsGetSettingsData>) => createQueryKey('appSettingsGetSettings', options);
+export const settingsGetSettingsQueryKey = (options?: Options<settingsGetSettingsData>) => createQueryKey('settingsGetSettings', options);
 
 /**
  * Get Settings
  */
-export const appSettingsGetSettingsOptions = (options?: Options<appSettingsGetSettingsData>) => queryOptions<appSettingsGetSettingsResponse, AxiosError<DefaultError>, appSettingsGetSettingsResponse, ReturnType<typeof appSettingsGetSettingsQueryKey>>({
+export const settingsGetSettingsOptions = (options?: Options<settingsGetSettingsData>) => queryOptions<settingsGetSettingsResponse, AxiosError<DefaultError>, settingsGetSettingsResponse, ReturnType<typeof settingsGetSettingsQueryKey>>({
   queryFn: async ({ queryKey, signal }) => {
-    const { data } = await AppSettingsService.settingsGetSettings({
+    const { data } = await SettingsService.getSettings({
       ...options,
       ...queryKey[0],
       signal,
@@ -875,16 +875,16 @@ export const appSettingsGetSettingsOptions = (options?: Options<appSettingsGetSe
     });
     return data;
   },
-  queryKey: appSettingsGetSettingsQueryKey(options)
+  queryKey: settingsGetSettingsQueryKey(options)
 });
 
 /**
  * Update Settings
  */
-export const appSettingsUpdateSettingsMutation = (options?: Partial<Options<appSettingsUpdateSettingsData>>): UseMutationOptions<appSettingsUpdateSettingsResponse, AxiosError<appSettingsUpdateSettingsError>, Options<appSettingsUpdateSettingsData>> => {
-  const mutationOptions: UseMutationOptions<appSettingsUpdateSettingsResponse, AxiosError<appSettingsUpdateSettingsError>, Options<appSettingsUpdateSettingsData>> = {
+export const settingsUpdateSettingsMutation = (options?: Partial<Options<settingsUpdateSettingsData>>): UseMutationOptions<settingsUpdateSettingsResponse, AxiosError<settingsUpdateSettingsError>, Options<settingsUpdateSettingsData>> => {
+  const mutationOptions: UseMutationOptions<settingsUpdateSettingsResponse, AxiosError<settingsUpdateSettingsError>, Options<settingsUpdateSettingsData>> = {
     mutationFn: async (fnOptions) => {
-      const { data } = await AppSettingsService.settingsUpdateSettings({
+      const { data } = await SettingsService.updateSettings({
         ...options,
         ...fnOptions,
         throwOnError: true
@@ -1330,103 +1330,6 @@ export const utilsTestEmailMutation = (options?: Partial<Options<utilsTestEmailD
   const mutationOptions: UseMutationOptions<utilsTestEmailResponse, AxiosError<utilsTestEmailError>, Options<utilsTestEmailData>> = {
     mutationFn: async (fnOptions) => {
       const { data } = await UtilsService.testEmail({
-        ...options,
-        ...fnOptions,
-        throwOnError: true
-      });
-      return data;
-    }
-  };
-  return mutationOptions;
-};
-
-export const itemsReadItemsQueryKey = (options?: Options<itemsReadItemsData>) => createQueryKey('itemsReadItems', options);
-
-/**
- * Read items
- *
- * Retrieve items.
- */
-export const itemsReadItemsOptions = (options?: Options<itemsReadItemsData>) => queryOptions<itemsReadItemsResponse, AxiosError<itemsReadItemsError>, itemsReadItemsResponse, ReturnType<typeof itemsReadItemsQueryKey>>({
-  queryFn: async ({ queryKey, signal }) => {
-    const { data } = await ItemsService.readItems({
-      ...options,
-      ...queryKey[0],
-      signal,
-      throwOnError: true
-    });
-    return data;
-  },
-  queryKey: itemsReadItemsQueryKey(options)
-});
-
-/**
- * Create item
- *
- * Create new item.
- */
-export const itemsCreateItemMutation = (options?: Partial<Options<itemsCreateItemData>>): UseMutationOptions<itemsCreateItemResponse, AxiosError<itemsCreateItemError>, Options<itemsCreateItemData>> => {
-  const mutationOptions: UseMutationOptions<itemsCreateItemResponse, AxiosError<itemsCreateItemError>, Options<itemsCreateItemData>> = {
-    mutationFn: async (fnOptions) => {
-      const { data } = await ItemsService.createItem({
-        ...options,
-        ...fnOptions,
-        throwOnError: true
-      });
-      return data;
-    }
-  };
-  return mutationOptions;
-};
-
-/**
- * Delete item
- *
- * Delete an item.
- */
-export const itemsDeleteItemMutation = (options?: Partial<Options<itemsDeleteItemData>>): UseMutationOptions<itemsDeleteItemResponse, AxiosError<itemsDeleteItemError>, Options<itemsDeleteItemData>> => {
-  const mutationOptions: UseMutationOptions<itemsDeleteItemResponse, AxiosError<itemsDeleteItemError>, Options<itemsDeleteItemData>> = {
-    mutationFn: async (fnOptions) => {
-      const { data } = await ItemsService.deleteItem({
-        ...options,
-        ...fnOptions,
-        throwOnError: true
-      });
-      return data;
-    }
-  };
-  return mutationOptions;
-};
-
-export const itemsReadItemQueryKey = (options: Options<itemsReadItemData>) => createQueryKey('itemsReadItem', options);
-
-/**
- * Read item
- *
- * Get item by ID.
- */
-export const itemsReadItemOptions = (options: Options<itemsReadItemData>) => queryOptions<itemsReadItemResponse, AxiosError<itemsReadItemError>, itemsReadItemResponse, ReturnType<typeof itemsReadItemQueryKey>>({
-  queryFn: async ({ queryKey, signal }) => {
-    const { data } = await ItemsService.readItem({
-      ...options,
-      ...queryKey[0],
-      signal,
-      throwOnError: true
-    });
-    return data;
-  },
-  queryKey: itemsReadItemQueryKey(options)
-});
-
-/**
- * Update item
- *
- * Update an item.
- */
-export const itemsUpdateItemMutation = (options?: Partial<Options<itemsUpdateItemData>>): UseMutationOptions<itemsUpdateItemResponse, AxiosError<itemsUpdateItemError>, Options<itemsUpdateItemData>> => {
-  const mutationOptions: UseMutationOptions<itemsUpdateItemResponse, AxiosError<itemsUpdateItemError>, Options<itemsUpdateItemData>> = {
-    mutationFn: async (fnOptions) => {
-      const { data } = await ItemsService.updateItem({
         ...options,
         ...fnOptions,
         throwOnError: true

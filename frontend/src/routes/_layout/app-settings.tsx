@@ -1,12 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, redirect } from "@tanstack/react-router"
 import { useState } from "react"
-import { AppSettingsService, UsersService } from "@/client"
+import { SettingsService, UsersService } from "@/client"
 import {
-  appSettingsGetSettingsOptions,
-  appSettingsGetSettingsQueryKey,
-  appSettingsPublicInfoQueryKey,
   oidcListProvidersQueryKey,
+  settingsGetSettingsOptions,
+  settingsGetSettingsQueryKey,
+  settingsPublicInfoQueryKey,
 } from "@/client/@tanstack/react-query.gen"
 import { ErrorNotice } from "@/components/Common/Notice"
 import { PageHeader } from "@/components/Common/PageHeader"
@@ -33,7 +33,7 @@ export const Route = createFileRoute("/_layout/app-settings")({
 function SettingsPage() {
   const { user } = useAuth()
   const query = useQuery({
-    ...appSettingsGetSettingsOptions({ timeout: 10000 }),
+    ...settingsGetSettingsOptions({ timeout: 10000 }),
     retry: false,
     refetchOnWindowFocus: false,
     enabled: !!user?.is_superuser,
@@ -66,16 +66,16 @@ function SettingsForm({ initial }: { initial: AppSettings }) {
   const mutation = useMutation({
     mutationFn: async () =>
       (
-        await AppSettingsService.settingsUpdateSettings({
+        await SettingsService.updateSettings({
           body: values,
           timeout: 10000,
         })
       ).data,
     onSuccess: (data) => {
       setDirty(false)
-      cache.setQueryData(appSettingsGetSettingsQueryKey(), data)
+      cache.setQueryData(settingsGetSettingsQueryKey(), data)
       void cache.invalidateQueries({
-        queryKey: allOf(appSettingsPublicInfoQueryKey),
+        queryKey: allOf(settingsPublicInfoQueryKey),
       })
       void cache.invalidateQueries({ queryKey: oidcListProvidersQueryKey() })
     },

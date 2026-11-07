@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy.orm import selectinload
-from sqlmodel import col, delete, func, select, update
+from sqlmodel import col, func, select, update
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core import domain_events
@@ -17,7 +17,6 @@ from app.core.security import (
 )
 from app.modules.audit import service as audit_service
 from app.modules.auth.models import OIDCRoleGrant, OIDCSettings, UserSession
-from app.modules.items import models as items_models
 from app.modules.notifications import config as notifications_config
 from app.modules.notifications import service as notifications_service
 from app.modules.rbac import models as rbac_models
@@ -503,10 +502,6 @@ async def handle_delete_user(
             status_code=403, detail="Super users are not allowed to delete themselves"
         )
     email = user.email
-    statement = delete(items_models.Item).where(
-        col(items_models.Item.owner_id) == user_id
-    )
-    await session.exec(statement)
     await session.delete(user)
     await commit(session)
     await audit_service.write_audit_log(

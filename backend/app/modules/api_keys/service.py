@@ -16,7 +16,6 @@ from app.modules.api_keys.exceptions import DomainError
 from app.modules.api_keys.models import ApiKey
 from app.modules.api_keys.schemas import ApiKeyCreate, ApiKeyUpdate
 from app.modules.audit import service as audit_service
-from app.modules.items import models as items_models
 from app.modules.users import models as users_models
 from app.modules.users import service as users_service
 
@@ -134,9 +133,9 @@ async def revoke_api_key(
 ) -> users_models.User | None:
     """Delete the key; clean up its backing service account if orphaned.
 
-    The service account is hard-deleted unless some other row (e.g. an Item
-    it created) still references it, in which case it's deactivated instead
-    so it can never authenticate again without leaving a dangling FK.
+    The service account is hard-deleted unless some other row still
+    references it, in which case it's deactivated instead so it can never
+    authenticate again without leaving a dangling FK.
     """
     user_id = api_key.user_id
     await session.delete(api_key)
@@ -147,18 +146,6 @@ async def revoke_api_key(
             await session.exec(select(ApiKey).where(ApiKey.user_id == user_id))
         ).first()
         if remaining is None:
-            has_items = (
-                await session.exec(
-                    select(items_models.Item.id)
-                    .where(items_models.Item.owner_id == user_id)
-                    .limit(1)
-                )
-            ).first()
-            if has_items is not None:
-                user.is_active = False
-                session.add(user)
-                await commit(session)
-                return user
             try:
                 await session.delete(user)
                 await session.commit()

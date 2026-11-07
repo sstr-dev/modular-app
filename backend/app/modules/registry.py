@@ -16,7 +16,6 @@ def load_models() -> None:
         "plugins",
         "rbac",
         "users",
-        "items",
         "api_keys",
         "audit",
         "apps",

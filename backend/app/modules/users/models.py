@@ -13,7 +13,6 @@ from app.modules.rbac.models import UserPermission, UserRole
 if TYPE_CHECKING:
     from app.modules.api_keys.models import ApiKey
     from app.modules.auth.models import OAuthIdentity, UserSession
-    from app.modules.items.models import Item
     from app.modules.rbac.models import Permission, Role
 
 
@@ -36,7 +35,6 @@ class User(ORMModel, table=True):
     sessions: list[UserSession] = Relationship(
         back_populates="user", cascade_delete=True
     )
-    items: list[Item] = Relationship(back_populates="owner", cascade_delete=True)
     api_keys: list[ApiKey] = Relationship(back_populates="user")
     roles: list[Role] = Relationship(back_populates="users", link_model=UserRole)
     direct_permissions: list[Permission] = Relationship(
