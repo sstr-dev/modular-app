@@ -1,42 +1,54 @@
 import { useQuery } from "@tanstack/react-query"
+import { Link } from "@tanstack/react-router"
 import {
   AppWindow,
-  BookOpen,
+  Blocks,
+  Bot,
   Briefcase,
   Database,
-  Home,
+  FileCode,
+  Fingerprint,
   KeyRound,
-  Plug,
+  LayoutDashboard,
+  Package,
   Printer,
+  PrinterCheck,
+  Puzzle,
   ScrollText,
   Server,
   Settings,
   Shield,
   ShieldCheck,
+  StickyNote,
   Users,
 } from "lucide-react"
 import { pluginsReadPluginMenuOptions } from "@/client/@tanstack/react-query.gen"
 
 import { SidebarAppearance } from "@/components/Common/Appearance"
-import { Logo } from "@/components/Common/Logo"
+import { LogoMark } from "@/components/Common/Logo"
 import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
   SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarRail,
 } from "@/components/ui/sidebar"
+import useAppSettings from "@/hooks/useAppSettings"
 import useAppsMenu from "@/hooks/useAppsMenu"
 import useAuth from "@/hooks/useAuth"
 import { type Item, Main } from "./Main"
 import { User } from "./User"
 
 const baseItems: Item[] = [
-  { icon: Home, title: "Dashboard", path: "/" },
-  //{ icon: Settings, title: "User Settings", path: "/settings" },
+  { icon: LayoutDashboard, title: "Dashboard", path: "/" },
 ]
 
 export function AppSidebar() {
   const { user: currentUser, can } = useAuth()
+  const { data: settings } = useAppSettings()
   const appMenu = useAppsMenu()
   const pluginMenu = useQuery({
     ...pluginsReadPluginMenuOptions(),
@@ -45,61 +57,13 @@ export function AppSidebar() {
     // The plugins page invalidates this on change; poll slowly for changes made elsewhere.
     refetchInterval: 60000,
   })
+  const superuser = !!currentUser?.is_superuser
 
-  const adminItems: NonNullable<Item["items"]> = []
-  if (currentUser?.is_superuser) {
-    adminItems.push({
-      icon: Settings,
-      title: "App settings",
-      path: "/app-settings",
-    })
-    adminItems.push({
-      icon: Users,
-      title: "Users",
-      path: "/admin",
-      search: { tab: "users" },
-    })
-  }
-  if (can("admin:rbac_manage")) {
-    adminItems.push(
-      {
-        icon: Shield,
-        title: "Roles",
-        path: "/admin",
-        search: { tab: "roles" },
-      },
-      {
-        icon: ShieldCheck,
-        title: "Permissions",
-        path: "/admin",
-        search: { tab: "permissions" },
-      },
-    )
-  }
-  if (can("apps:read") && can("apps:manage"))
-    adminItems.push({ icon: AppWindow, title: "Apps", path: "/apps" })
-  if (can("oidc:read"))
-    adminItems.push({ icon: KeyRound, title: "OIDC / SSO", path: "/oidc" })
-  if (can("audit:read"))
-    adminItems.push({ icon: ScrollText, title: "Logs", path: "/logs" })
-  if (can("api_keys:manage"))
-    adminItems.push({ icon: KeyRound, title: "API Keys", path: "/keys" })
-  if (currentUser?.is_superuser) {
-    adminItems.push(
-      { icon: Server, title: "Workers", path: "/workers" },
-      { icon: Plug, title: "Agents", path: "/agents" },
-      { icon: Printer, title: "Printer management", path: "/printers" },
-      { icon: Briefcase, title: "Jobs", path: "/jobs" },
-      { icon: Database, title: "Datastore", path: "/datastore" },
-      { icon: Plug, title: "Plugins", path: "/plugins" },
-      { icon: BookOpen, title: "API Docs", path: "/api-docs" },
-    )
-  }
   const items: Item[] = [...baseItems]
   if (can("printers:read"))
     items.push({ icon: Printer, title: "Printers", path: "/printer-dashboard" })
   if (can("notes:read"))
-    items.push({ icon: BookOpen, title: "Notes", path: "/notes" })
+    items.push({ icon: StickyNote, title: "Notes", path: "/notes" })
   if (can("apps:read"))
     items.push({
       icon: AppWindow,
@@ -114,7 +78,7 @@ export function AppSidebar() {
     })
   if (can("apps:read") && pluginMenu.data?.length)
     items.push({
-      icon: Plug,
+      icon: Package,
       title: "Plugin apps",
       items: pluginMenu.data.map((plugin) => ({
         icon: AppWindow,
@@ -123,21 +87,89 @@ export function AppSidebar() {
         search: { app: plugin.app_id },
       })),
     })
-  if (adminItems.length)
-    items.push({ icon: Users, title: "Admin", items: adminItems })
+
+  const accessItems: Item[] = []
+  if (superuser)
+    accessItems.push({
+      icon: Users,
+      title: "Users",
+      path: "/admin",
+      search: { tab: "users" },
+    })
+  if (can("admin:rbac_manage"))
+    accessItems.push(
+      {
+        icon: Shield,
+        title: "Roles",
+        path: "/admin",
+        search: { tab: "roles" },
+      },
+      {
+        icon: ShieldCheck,
+        title: "Permissions",
+        path: "/admin",
+        search: { tab: "permissions" },
+      },
+    )
+  if (can("oidc:read"))
+    accessItems.push({ icon: Fingerprint, title: "OIDC / SSO", path: "/oidc" })
+  if (can("api_keys:manage"))
+    accessItems.push({ icon: KeyRound, title: "API Keys", path: "/keys" })
+
+  const systemItems: Item[] = []
+  if (superuser)
+    systemItems.push({
+      icon: Settings,
+      title: "App settings",
+      path: "/app-settings",
+    })
+  if (can("apps:read") && can("apps:manage"))
+    systemItems.push({ icon: Blocks, title: "App management", path: "/apps" })
+  if (superuser)
+    systemItems.push(
+      { icon: Puzzle, title: "Plugins", path: "/plugins" },
+      { icon: Server, title: "Workers", path: "/workers" },
+      { icon: Bot, title: "Agents", path: "/agents" },
+      { icon: Briefcase, title: "Jobs", path: "/jobs" },
+      { icon: PrinterCheck, title: "Printer management", path: "/printers" },
+      { icon: Database, title: "Datastore", path: "/datastore" },
+    )
+  if (can("audit:read"))
+    systemItems.push({ icon: ScrollText, title: "Logs", path: "/logs" })
+  if (superuser)
+    systemItems.push({ icon: FileCode, title: "API Docs", path: "/api-docs" })
 
   return (
     <Sidebar collapsible="icon">
-      <SidebarHeader className="group-data-[collapsible=icon]:items-center">
-        <Logo variant="responsive" />
+      <SidebarHeader>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton size="lg" tooltip="Dashboard" asChild>
+              <Link to="/">
+                <LogoMark className="size-8! shrink-0" />
+                <div className="grid flex-1 text-left leading-tight">
+                  <span className="truncate font-semibold">
+                    {settings?.app_name || "Apps"}
+                  </span>
+                  <span className="truncate text-xs text-muted-foreground">
+                    sstr-dev
+                  </span>
+                </div>
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
         <Main items={items} />
+        {accessItems.length > 0 && <Main label="Access" items={accessItems} />}
+        {systemItems.length > 0 && <Main label="System" items={systemItems} />}
       </SidebarContent>
       <SidebarFooter>
         <SidebarAppearance />
         <User user={currentUser} />
       </SidebarFooter>
+      <SidebarRail />
     </Sidebar>
   )
 }

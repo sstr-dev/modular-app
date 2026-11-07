@@ -1,14 +1,62 @@
 import { Link } from "@tanstack/react-router"
+import type { SVGProps } from "react"
 
-import { useTheme } from "@/components/theme-provider"
 import { cn } from "@/lib/utils"
-import icon from "/assets/images/sstr-dev-icon.svg"
-import iconLight from "/assets/images/sstr-dev-icon-light.svg"
-import logo from "/assets/images/sstr-dev-logo.svg"
-import logoLight from "/assets/images/sstr-dev-logo-light.svg"
+import { ICON_PATH, WORDMARK_GLYPHS, WORDMARK_TRANSFORM } from "./logo-paths"
+
+const BRAND_BLUE = "#339cff"
+
+/** Compact mark for small sizes (sidebar, avatars): filled square with `</>`. */
+export function LogoMark({ className, ...props }: SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      className={cn("size-5", className)}
+      {...props}
+    >
+      <rect width="24" height="24" rx="5" fill={BRAND_BLUE} />
+      <path
+        d="M9 8l-4 4 4 4M15 8l4 4-4 4M13.5 6.5l-3 11"
+        fill="none"
+        stroke="#fff"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+/** Detailed icon plus wordmark; the wordmark follows the text color. */
+function FullLogo({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 1168.06 256"
+      role="img"
+      aria-label="sstr-dev"
+      className={cn("h-6 w-auto", className)}
+    >
+      <g transform="scale(.25)">
+        <g
+          transform="translate(0,1024) scale(0.1,-0.1)"
+          fill={BRAND_BLUE}
+          stroke="none"
+        >
+          <path d={ICON_PATH} />
+        </g>
+      </g>
+      <g fill="currentColor" transform={WORDMARK_TRANSFORM}>
+        {WORDMARK_GLYPHS.map((glyph) => (
+          <path key={glyph.transform} transform={glyph.transform} d={glyph.d} />
+        ))}
+      </g>
+    </svg>
+  )
+}
 
 interface LogoProps {
-  variant?: "full" | "icon" | "responsive"
+  variant?: "full" | "icon"
   className?: string
   asLink?: boolean
 }
@@ -18,43 +66,13 @@ export function Logo({
   className,
   asLink = true,
 }: LogoProps) {
-  const { resolvedTheme } = useTheme()
-  const isDark = resolvedTheme === "dark"
-
-  const fullLogo = isDark ? logoLight : logo
-  const iconLogo = isDark ? iconLight : icon
-
   const content =
-    variant === "responsive" ? (
-      <>
-        <img
-          src={fullLogo}
-          alt="Logo"
-          className={cn(
-            "h-6 w-auto group-data-[collapsible=icon]:hidden",
-            className,
-          )}
-        />
-        <img
-          src={iconLogo}
-          alt="Icon"
-          className={cn(
-            "size-5 hidden group-data-[collapsible=icon]:block",
-            className,
-          )}
-        />
-      </>
+    variant === "full" ? (
+      <FullLogo className={className} />
     ) : (
-      <img
-        src={variant === "full" ? fullLogo : iconLogo}
-        alt="Logo"
-        className={cn(variant === "full" ? "h-6 w-auto" : "size-5", className)}
-      />
+      <LogoMark className={className} />
     )
 
-  if (!asLink) {
-    return content
-  }
-
+  if (!asLink) return content
   return <Link to="/">{content}</Link>
 }

@@ -9,6 +9,7 @@ import {
 import {
   SidebarGroup,
   SidebarGroupContent,
+  SidebarGroupLabel,
   SidebarMenu,
   SidebarMenuAction,
   SidebarMenuButton,
@@ -23,6 +24,7 @@ export type Item = {
   icon: LucideIcon
   title: string
   path?: string
+  search?: Record<string, string>
   items?: {
     icon?: LucideIcon
     title: string
@@ -33,18 +35,21 @@ export type Item = {
 
 interface MainProps {
   items: Item[]
+  label?: string
 }
 
-export function Main({ items }: MainProps) {
+export function Main({ items, label }: MainProps) {
   const { isMobile, setOpenMobile } = useSidebar()
   const router = useRouterState()
   const currentPath = router.location.pathname
   const currentSearch = router.location.search as Record<string, unknown>
-  const isChildActive = (child: NonNullable<Item["items"]>[number]) =>
-    currentPath === child.path &&
-    Object.entries(child.search ?? {}).every(
+  const matches = (path?: string, search?: Record<string, string>) =>
+    currentPath === path &&
+    Object.entries(search ?? {}).every(
       ([key, value]) => currentSearch[key] === value,
     )
+  const isChildActive = (child: NonNullable<Item["items"]>[number]) =>
+    matches(child.path, child.search)
 
   const handleMenuClick = () => {
     if (isMobile) setOpenMobile(false)
@@ -52,14 +57,15 @@ export function Main({ items }: MainProps) {
 
   return (
     <SidebarGroup>
+      {label && <SidebarGroupLabel>{label}</SidebarGroupLabel>}
       <SidebarGroupContent>
         <SidebarMenu className="gap-1">
           {items.map((item) => {
             const isActive =
-              currentPath === item.path ||
+              matches(item.path, item.search) ||
               item.items?.some(isChildActive) === true
             const hasChildren = !!item.items?.length
-            const groupKey = item.path ?? item.title
+            const groupKey = `${item.path ?? item.title}:${JSON.stringify(item.search ?? {})}`
             const menuItem = (
               <SidebarMenuItem key={groupKey}>
                 {item.path ? (
@@ -69,7 +75,11 @@ export function Main({ items }: MainProps) {
                     data-active={isActive || undefined}
                     asChild
                   >
-                    <RouterLink to={item.path} onClick={handleMenuClick}>
+                    <RouterLink
+                      to={item.path}
+                      search={item.search}
+                      onClick={handleMenuClick}
+                    >
                       {item.icon && <item.icon />}
                       <span>{item.title}</span>
                     </RouterLink>
