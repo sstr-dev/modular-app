@@ -96,7 +96,14 @@ function Workers() {
       (await WorkersService.readTask({ path: { task_id: selectedTaskId! } }))
         .data,
     enabled: allowed && !!selectedTaskId,
-    refetchInterval: 3000,
+    refetchInterval: (query) => {
+      const state = query.state.data?.state
+      return state === "succeeded" ||
+        state === "failed" ||
+        state === "cancelled"
+        ? false
+        : 3000
+    },
     retry: false,
   })
   const live = useWorkerEvents(snapshot.data?.events_url, allowed)

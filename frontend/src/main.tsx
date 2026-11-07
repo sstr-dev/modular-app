@@ -23,10 +23,12 @@ client.setConfig({
 })
 
 const handleApiError = (error: Error) => {
-  if (error instanceof AxiosError && error.response?.status === 401) {
-    localStorage.removeItem("access_token")
-    window.location.href = "/login"
-  }
+  if (!(error instanceof AxiosError) || error.response?.status !== 401) return
+  // Parallel queries can all fail with 401; only act on the first one.
+  if (localStorage.getItem("access_token") === null) return
+  localStorage.removeItem("access_token")
+  queryClient.clear()
+  void router.navigate({ to: "/login" })
 }
 const queryClient = new QueryClient({
   queryCache: new QueryCache({

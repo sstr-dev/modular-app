@@ -21,9 +21,7 @@ export const Route = createFileRoute("/_layout/datastore")({
     if (!data.is_superuser) throw redirect({ to: "/" })
   },
   head: () => ({
-    meta: [
-      { title: "Datastore" },
-    ],
+    meta: [{ title: "Datastore" }],
   }),
 })
 

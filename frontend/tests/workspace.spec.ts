@@ -58,10 +58,7 @@ test("task panel follows state independently of list filters", async ({
   await page.getByLabel("Status", { exact: true }).selectOption("active")
   await page.getByRole("button", { name: "Task details", exact: true }).click()
   const panel = page.getByRole("dialog")
-  await expect(panel.getByRole("progressbar")).toHaveAttribute(
-    "value",
-    "40",
-  )
+  await expect(panel.getByRole("progressbar")).toHaveAttribute("value", "40")
   finished = true
   await expect(panel.getByText("succeeded", { exact: true })).toBeVisible({
     timeout: 10000,

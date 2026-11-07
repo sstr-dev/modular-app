@@ -44,7 +44,8 @@ export function AppSidebar() {
     queryKey: ["plugin_menu", currentUser?.id],
     queryFn: async () => (await PluginsService.readPluginMenu()).data.data,
     enabled: can("apps:read"),
-    refetchInterval: 5000,
+    // The plugins page invalidates this on change; poll slowly for changes made elsewhere.
+    refetchInterval: 60000,
   })
 
   const adminItems: NonNullable<Item["items"]> = []

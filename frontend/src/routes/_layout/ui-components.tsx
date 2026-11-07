@@ -1,4 +1,4 @@
-/** biome-ignore-all assist/source/organizeImports: <explanation> */
+/** biome-ignore-all assist/source/organizeImports: imports are grouped by showcase section */
 import { createFileRoute, redirect } from "@tanstack/react-router"
 import { ChevronDown, Mail, Search } from "lucide-react"
 import { useState } from "react"
@@ -113,9 +113,7 @@ export const Route = createFileRoute("/_layout/ui-components")({
     if (!user.is_superuser) throw redirect({ to: "/" })
   },
   head: () => ({
-    meta: [
-      { title: "UI Components" },
-    ],
+    meta: [{ title: "UI Components" }],
   }),
 })
 

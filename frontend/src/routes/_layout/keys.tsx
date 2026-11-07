@@ -29,9 +29,7 @@ export const Route = createFileRoute("/_layout/keys")({
     if (!hasPermission(user, "api_keys:manage")) throw redirect({ to: "/" })
   },
   head: () => ({
-    meta: [
-      { title: "API Keys" },
-    ],
+    meta: [{ title: "API Keys" }],
   }),
 })
 

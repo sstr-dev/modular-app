@@ -88,9 +88,7 @@ export const Route = createFileRoute("/_layout/printers")({
     if (!user.is_superuser) throw redirect({ to: "/" })
   },
   head: () => ({
-    meta: [
-      { title: "Printers" },
-    ],
+    meta: [{ title: "Printers" }],
   }),
 })
 

@@ -2,7 +2,8 @@ import { AxiosError } from "axios"
 
 function extractErrorMessage(err: Error): string {
   if (err instanceof AxiosError) {
-    const errDetail = (err.response?.data as any)?.detail
+    const errDetail = (err.response?.data as { detail?: unknown } | undefined)
+      ?.detail
     if (Array.isArray(errDetail) && errDetail.length > 0) {
       return errDetail[0].msg
     }
@@ -11,6 +12,7 @@ function extractErrorMessage(err: Error): string {
     }
     return err.message
   }
+  if (err instanceof Error && err.message) return err.message
   return "Something went wrong."
 }
 
@@ -30,15 +32,6 @@ export const getInitials = (name: string): string => {
 
 export const formatTimestamp = (value?: string | null, fallback = "—") => {
   if (!value) return fallback
-
-  /*return new Date(value).toLocaleString("en-US", {
-		month: "2-digit",
-		day: "2-digit",
-		year: "numeric",
-		hour: "2-digit",
-		minute: "2-digit",
-		hour12: false,
-	});*/
 
   // Naive timestamps from SQLite represent UTC in this API.
   const date = new Date(

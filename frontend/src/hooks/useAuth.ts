@@ -69,11 +69,15 @@ const useAuth = () => {
   const logout = async () => {
     try {
       await client.request({
-        url: "/api/v1/login/logout", method: "POST",
-        security: [{ scheme: "bearer", type: "http" }], throwOnError: true,
+        url: "/api/v1/login/logout",
+        method: "POST",
+        security: [{ scheme: "bearer", type: "http" }],
+        throwOnError: true,
       })
     } catch {
-      showErrorToast("Server logout could not be confirmed. The local session was cleared.")
+      showErrorToast(
+        "Server logout could not be confirmed. The local session was cleared.",
+      )
     } finally {
       localStorage.removeItem("access_token")
       queryClient.clear()

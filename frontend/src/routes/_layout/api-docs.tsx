@@ -11,9 +11,7 @@ export const Route = createFileRoute("/_layout/api-docs")({
     if (!user.is_superuser) throw redirect({ to: "/" })
   },
   head: () => ({
-    meta: [
-      { title: "API Docs" },
-    ],
+    meta: [{ title: "API Docs" }],
   }),
 })
 

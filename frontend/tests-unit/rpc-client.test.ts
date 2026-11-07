@@ -132,23 +132,30 @@ test("reconnect restores subscriptions but never replays commands", async () => 
   await flush()
 })
 
-
-test.each([-32001, -32003])("subscription failure closes with a browser-valid code (%s)", async (code) => {
-  const rpc = client()
-  const states: boolean[] = []
-  rpc.subscribe("printers.subscribe", {}, () => {}, (ready) => states.push(ready))
-  const socket = Socket.instances[0]
-  await login(socket)
-  socket.message({
-    jsonrpc: "2.0",
-    id: socket.sent.at(-1)!.id,
-    error: { code, message: "Subscription rejected" },
-  })
-  await flush()
-  expect(socket.readyState).toBe(3)
-  expect(states.at(-1)).toBe(false)
-  if (code === -32001) {
-    await new Promise((resolve) => setTimeout(resolve, 1600))
-    expect(Socket.instances.length).toBe(1)
-  }
-})
+test.each([-32001, -32003])(
+  "subscription failure closes with a browser-valid code (%s)",
+  async (code) => {
+    const rpc = client()
+    const states: boolean[] = []
+    rpc.subscribe(
+      "printers.subscribe",
+      {},
+      () => {},
+      (ready) => states.push(ready),
+    )
+    const socket = Socket.instances[0]
+    await login(socket)
+    socket.message({
+      jsonrpc: "2.0",
+      id: socket.sent.at(-1)!.id,
+      error: { code, message: "Subscription rejected" },
+    })
+    await flush()
+    expect(socket.readyState).toBe(3)
+    expect(states.at(-1)).toBe(false)
+    if (code === -32001) {
+      await new Promise((resolve) => setTimeout(resolve, 1600))
+      expect(Socket.instances.length).toBe(1)
+    }
+  },
+)

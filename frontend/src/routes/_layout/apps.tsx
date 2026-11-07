@@ -129,6 +129,9 @@ const releaseFields = [
   },
 ] as const
 
+const isActiveJob = (job: { status: string }) =>
+  job.status === "queued" || job.status === "running"
+
 function Apps() {
   const { can, user } = useAuth()
   const allowed = can("apps:read") && can("apps:manage")
@@ -168,12 +171,11 @@ function Apps() {
           query: { skip: 0, limit: 200 },
         })
       ).data,
-    refetchInterval: 3000,
+    // Poll quickly only while a job is in flight; mutations invalidate this query.
+    refetchInterval: (query) =>
+      query.state.data?.data.some(isActiveJob) ? 3000 : 30000,
   })
-  const busy =
-    jobs.data?.data.some(
-      (job) => job.status === "queued" || job.status === "running",
-    ) ?? false
+  const busy = jobs.data?.data.some(isActiveJob) ?? false
   const refresh = async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ["apps"] }),
