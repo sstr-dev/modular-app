@@ -1,5 +1,12 @@
 import { AxiosError } from "axios"
 
+/** Readable message for an API or client error (the backend's `detail` if any). */
+export function getErrorMessage(err: unknown): string {
+  return err instanceof Error
+    ? extractErrorMessage(err)
+    : "Something went wrong."
+}
+
 function extractErrorMessage(err: Error): string {
   if (err instanceof AxiosError) {
     const errDetail = (err.response?.data as { detail?: unknown } | undefined)

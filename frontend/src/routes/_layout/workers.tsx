@@ -10,39 +10,33 @@ import {
   type WorkerTask,
 } from "@/client"
 import {
-  appsReadApplicationsQueryKey,
-  appsReadJobsQueryKey,
-  workersReadTaskOptions,
   workersReadTaskQueryKey,
   workersReadTasksOptions,
   workersReadTasksQueryKey,
   workersReadWorkersOptions,
   workersReadWorkersQueryKey,
 } from "@/client/@tanstack/react-query.gen"
+import { appKeys } from "@/components/Apps/queryKeys"
 import { ConfirmDialog } from "@/components/Common/ConfirmDialog"
-import { DataTable, type DataTableColumn } from "@/components/Common/DataTable"
-import {
-  DetailPanel,
-  LiveFeedback,
-  RetryCountdown,
-} from "@/components/Common/DetailPanel"
-import { Disclosure } from "@/components/Common/Disclosure"
+import { DataTable } from "@/components/Common/DataTable"
+import { LiveFeedback } from "@/components/Common/DetailPanel"
 import { EmptyState } from "@/components/Common/EmptyState"
-import { AccessNotice, ErrorNotice } from "@/components/Common/Notice"
+import { AccessNotice } from "@/components/Common/Notice"
 import { PageHeader } from "@/components/Common/PageHeader"
 import { Pager } from "@/components/Common/Pager"
 import { QueryState } from "@/components/Common/QueryState"
 import { SavedFilters, useSavedFilters } from "@/components/Common/SavedFilters"
-import { StatusBadge } from "@/components/Common/StatusBadge"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { cardVariants } from "@/components/ui/card"
 import { NativeSelect } from "@/components/ui/native-select"
-import { Progress } from "@/components/ui/progress"
+import { TaskDetails } from "@/components/Workers/TaskDetails"
+import { taskColumns } from "@/components/Workers/taskColumns"
+import { formatSeconds, TASK_STATES } from "@/components/Workers/tasks"
+import { WorkerCard } from "@/components/Workers/WorkerCard"
 import useAuth from "@/hooks/useAuth"
 import useCustomToast from "@/hooks/useCustomToast"
 import useWorkerEvents from "@/hooks/useWorkerEvents"
-import { allOf } from "@/lib/queryKeys"
+import { allOf, invalidate } from "@/lib/queryKeys"
 import { handleError } from "@/utils"
 
 export const Route = createFileRoute("/_layout/workers")({
@@ -56,19 +50,6 @@ export const Route = createFileRoute("/_layout/workers")({
     meta: [{ title: "Workers" }],
   }),
 })
-const states: WorkerTask["state"][] = [
-  "queued",
-  "reserved",
-  "scheduled",
-  "active",
-  "retrying",
-  "succeeded",
-  "failed",
-  "cancelled",
-  "unknown",
-]
-const date = (value: number) => new Date(value * 1000).toLocaleString()
-
 function Workers() {
   const { user } = useAuth()
   const client = useQueryClient()
@@ -80,7 +61,7 @@ function Workers() {
     page: "0",
   })
   const page = Math.max(0, Number.parseInt(savedFilters.filters.page, 10) || 0)
-  const state = states.includes(
+  const state = TASK_STATES.includes(
     savedFilters.filters.state as WorkerTask["state"],
   )
     ? (savedFilters.filters.state as WorkerTask["state"])
@@ -103,27 +84,13 @@ function Workers() {
     refetchInterval: 15000,
     retry: false,
   })
-  const detail = useQuery({
-    ...workersReadTaskOptions({ path: { task_id: selectedTaskId ?? "" } }),
-    enabled: allowed && !!selectedTaskId,
-    refetchInterval: (query) => {
-      const state = query.state.data?.state
-      return state === "succeeded" ||
-        state === "failed" ||
-        state === "cancelled"
-        ? false
-        : 3000
-    },
-    retry: false,
-  })
   const live = useWorkerEvents(snapshot.data?.events_url, allowed)
-  const refresh = async () => {
-    await Promise.all([
-      client.invalidateQueries({ queryKey: workersReadWorkersQueryKey() }),
-      client.invalidateQueries({ queryKey: allOf(workersReadTasksQueryKey) }),
-      client.invalidateQueries({ queryKey: allOf(workersReadTaskQueryKey) }),
+  const refresh = () =>
+    invalidate(client, [
+      workersReadWorkersQueryKey(),
+      allOf(workersReadTasksQueryKey),
+      allOf(workersReadTaskQueryKey),
     ])
-  }
   const revoke = useMutation({
     mutationFn: (body: RevokeTask) => WorkersService.revokeTask({ body }),
     onSuccess: ({ data }) => {
@@ -132,131 +99,16 @@ function Workers() {
     },
     onError: handleError.bind(showErrorToast),
     onSettled: async () => {
-      await Promise.all([
-        refresh(),
-        client.invalidateQueries({ queryKey: allOf(appsReadJobsQueryKey) }),
-        client.invalidateQueries({
-          queryKey: allOf(appsReadApplicationsQueryKey),
-        }),
-      ])
+      // Cancelling an app job also changes the app's job list.
+      await Promise.all([refresh(), invalidate(client, appKeys)])
     },
   })
-  const columns: DataTableColumn<WorkerTask>[] = [
-    {
-      accessorKey: "name",
-      header: "Task",
-      cell: ({ row }) => (
-        <div>
-          <p className="font-medium">{row.original.name}</p>
-          <p className="break-all font-mono text-xs text-muted-foreground">
-            {row.original.id}
-          </p>
-        </div>
-      ),
-    },
-    {
-      accessorKey: "state",
-      header: "Status",
-      cell: ({ row }) => (
-        <div className="flex flex-wrap gap-2">
-          <StatusBadge status={row.original.state} />
-          {row.original.cancel_requested && (
-            <Badge variant="outline">Cancellation requested</Badge>
-          )}
-        </div>
-      ),
-    },
-    {
-      accessorKey: "worker_name",
-      header: "Worker",
-      cell: ({ row }) => row.original.worker_name || "Not assigned",
-    },
-    {
-      accessorKey: "updated_at",
-      header: "Updated",
-      cell: ({ row }) => date(row.original.updated_at),
-    },
-    {
-      accessorKey: "attempt",
-      header: "Attempt",
-      cell: ({ row }) => (row.original.attempt ?? 0) + 1,
-    },
-    {
-      id: "duration",
-      header: "Elapsed",
-      cell: ({ row }) => {
-        const task = row.original
-        if (!task.started_at) return "—"
-        const end =
-          task.finished_at ??
-          (task.state === "unknown" ? task.updated_at : Date.now() / 1000)
-        return `${Math.max(0, Math.round(end - task.started_at))} s`
-      },
-    },
-    {
-      id: "details",
-      header: "Details",
-      cell: ({ row }) => (
-        <Button
-          variant="link"
-          onClick={() => setSelectedTaskId(row.original.id)}
-        >
-          Task details
-        </Button>
-      ),
-    },
-    {
-      accessorKey: "eta",
-      header: "Scheduled for",
-      cell: ({ row }) =>
-        row.original.eta ? new Date(row.original.eta).toLocaleString() : "—",
-    },
-    {
-      accessorKey: "progress",
-      header: "Progress",
-      cell: ({ row }) =>
-        row.original.progress == null ? (
-          "—"
-        ) : (
-          <div className="flex items-center gap-2">
-            <Progress
-              value={row.original.progress}
-              aria-label={`Progress for ${row.original.name}`}
-              className="w-20"
-            />
-            <span>{row.original.progress}%</span>
-          </div>
-        ),
-    },
-    {
-      id: "actions",
-      header: "Actions",
-      cell: ({ row }) => {
-        const task = row.original
-        const cancellable =
-          ["queued", "reserved", "scheduled", "retrying"].includes(
-            task.state,
-          ) ||
-          (task.state === "active" && task.name === "app.apps.run_job")
-        return (
-          cancellable && (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={
-                task.cancel_requested || revoke.isPending || tasks.isError
-              }
-              onClick={() =>
-                setTarget({ task_id: task.id, worker: task.worker_name })
-              }
-            >
-              Cancel task
-            </Button>
-          )
-        )
-      },
-    },
-  ]
+  const columns = taskColumns({
+    onDetails: (task) => setSelectedTaskId(task.id),
+    onCancel: (task) =>
+      setTarget({ task_id: task.id, worker: task.worker_name }),
+    cancelDisabled: revoke.isPending || tasks.isError,
+  })
   if (!allowed) return <AccessNotice>Superuser access required.</AccessNotice>
 
   return (
@@ -303,9 +155,10 @@ function Workers() {
       {snapshot.data && (
         <>
           <p className="text-sm text-muted-foreground">
-            Last snapshot: {date(snapshot.data.observed_at)} · Worker metadata
-            expires {Math.round(snapshot.data.retention_seconds / 3600)} hours
-            after the last update.
+            Last snapshot: {formatSeconds(snapshot.data.observed_at)} · Worker
+            metadata expires{" "}
+            {Math.round(snapshot.data.retention_seconds / 3600)} hours after the
+            last update.
           </p>
           {snapshot.data.workers.length === 0 && (
             <EmptyState
@@ -316,63 +169,7 @@ function Workers() {
           )}
           <div className="grid gap-4 xl:grid-cols-2">
             {snapshot.data.workers.map((worker) => (
-              <section
-                key={worker.id}
-                className={cardVariants({ className: "space-y-3 p-4" })}
-                aria-label={worker.name}
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="break-all font-semibold">{worker.name}</h2>
-                  <Badge
-                    variant={
-                      worker.state === "offline" ? "outline" : "secondary"
-                    }
-                  >
-                    {worker.state}
-                  </Badge>
-                </div>
-                <p className="break-all font-mono text-xs text-muted-foreground">
-                  {worker.id}
-                </p>
-                <dl className="flex flex-wrap gap-5 text-sm">
-                  <div>
-                    <dt className="text-muted-foreground">Concurrency</dt>
-                    <dd>{worker.concurrency}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-muted-foreground">
-                      Active at last heartbeat
-                    </dt>
-                    <dd>{worker.active_tasks}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-muted-foreground">Tasks processed</dt>
-                    <dd>{worker.processed}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-muted-foreground">Started</dt>
-                    <dd>{date(worker.started_at)}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-muted-foreground">Last seen</dt>
-                    <dd>{date(worker.last_seen)}</dd>
-                  </div>
-                </dl>
-                <p className="text-sm">
-                  Queues: {worker.queues.join(", ") || "—"}
-                </p>
-                <Disclosure
-                  summary={`Registered task types (${worker.task_types.length})`}
-                >
-                  <ul className="space-y-1">
-                    {worker.task_types.map((name) => (
-                      <li key={name} className="break-all font-mono text-xs">
-                        {name}
-                      </li>
-                    ))}
-                  </ul>
-                </Disclosure>
-              </section>
+              <WorkerCard key={worker.id} worker={worker} />
             ))}
           </div>
         </>
@@ -396,7 +193,7 @@ function Workers() {
               }}
             >
               <option value="">All statuses</option>
-              {states.map((value) => (
+              {TASK_STATES.map((value) => (
                 <option key={value} value={value}>
                   {value}
                 </option>
@@ -444,107 +241,15 @@ function Workers() {
           </>
         )}
       </section>
-      <DetailPanel
-        open={!!selectedTaskId}
-        onOpenChange={(open) => {
-          if (!open) setSelectedTaskId(null)
-        }}
-        title="Task details"
-        description={selectedTaskId ?? ""}
-      >
-        <LiveFeedback
-          updatedAt={detail.dataUpdatedAt}
-          fetching={detail.isFetching}
-          error={detail.isError}
-          interval={3}
-          live={live}
-        />
-        <QueryState
-          pending={detail.isPending}
-          error={detail.isError}
-          loadingMessage="Loading task…"
-          errorMessage="Task unavailable or expired. Previous data may be outdated."
-          onRetry={() => void detail.refetch()}
-        />
-        {detail.data && (
-          <>
-            <h2 className="break-all font-semibold">{detail.data.name}</h2>
-            <div role="status" aria-live="polite">
-              <StatusBadge status={detail.data.state} />
-              {detail.data.cancel_requested && (
-                <span> Cancellation requested</span>
-              )}
-            </div>
-            <dl className="space-y-3 text-sm">
-              <div>
-                <dt>Worker</dt>
-                <dd>{detail.data.worker_name || "Not assigned"}</dd>
-              </div>
-              <div>
-                <dt>Created</dt>
-                <dd>{date(detail.data.created_at)}</dd>
-              </div>
-              <div>
-                <dt>Started</dt>
-                <dd>
-                  {detail.data.started_at ? date(detail.data.started_at) : "—"}
-                </dd>
-              </div>
-              <div>
-                <dt>Finished</dt>
-                <dd>
-                  {detail.data.finished_at
-                    ? date(detail.data.finished_at)
-                    : "—"}
-                </dd>
-              </div>
-              <div>
-                <dt>Retries</dt>
-                <dd>{detail.data.attempt}</dd>
-              </div>
-            </dl>
-            {detail.data.progress != null && (
-              <div className="flex items-center gap-3">
-                <Progress
-                  value={detail.data.progress}
-                  aria-label="Task progress"
-                />
-                <span className="text-sm tabular-nums">
-                  {detail.data.progress}%
-                </span>
-              </div>
-            )}
-            {detail.data.retry_at && (
-              <RetryCountdown at={detail.data.retry_at} />
-            )}
-            {detail.data.error && (
-              <ErrorNotice>{detail.data.error}</ErrorNotice>
-            )}
-            {(["queued", "reserved", "scheduled", "retrying"].includes(
-              detail.data.state,
-            ) ||
-              (detail.data.state === "active" &&
-                detail.data.name === "app.apps.run_job")) && (
-              <Button
-                variant="outline"
-                disabled={
-                  detail.isError ||
-                  detail.data.cancel_requested ||
-                  revoke.isPending
-                }
-                onClick={() =>
-                  setTarget({
-                    task_id: detail.data.id,
-                    worker: detail.data.worker_name,
-                  })
-                }
-              >
-                Cancel task
-              </Button>
-            )}
-          </>
-        )}
-      </DetailPanel>
+      <TaskDetails
+        taskId={selectedTaskId}
+        live={live}
+        cancelDisabled={revoke.isPending}
+        onClose={() => setSelectedTaskId(null)}
+        onCancel={(task) =>
+          setTarget({ task_id: task.id, worker: task.worker_name })
+        }
+      />
       <ConfirmDialog
         open={target !== null}
         onOpenChange={(open) => {
