@@ -66,11 +66,13 @@ async def list_rules(
 async def create_rule(body: RuleInput, session: SessionDep, request: Request):
     """Create a rule. Conditions are exact top-level payload field matches (AND)."""
     try:
-        return await service.save_rule(
+        rule = await service.save_rule(
             session, body, request.app.state.job_rules.events
         )
     except DomainError as exc:
         raise HTTPException(exc.status_code, exc.detail) from exc
+    request.app.state.job_rules.invalidate()
+    return rule
 
 
 @router.put("/rules/{rule_id}", response_model=RulePublic)
@@ -79,21 +81,24 @@ async def update_rule(
 ):
     """Replace or disable a rule. Already queued jobs retain their configuration."""
     try:
-        return await service.save_rule(
+        rule = await service.save_rule(
             session, body, request.app.state.job_rules.events, rule_id
         )
     except DomainError as exc:
         raise HTTPException(exc.status_code, exc.detail) from exc
+    request.app.state.job_rules.invalidate()
+    return rule
 
 
 @router.delete("/rules/{rule_id}", response_model=Message)
-async def delete_rule(rule_id: str, session: SessionDep):
+async def delete_rule(rule_id: str, session: SessionDep, request: Request):
     """Delete a rule; existing jobs remain available."""
     rule = await session.get(EventRule, rule_id)
     if rule is None:
         raise HTTPException(404, "Rule not found")
     await session.delete(rule)
     await commit(session)
+    request.app.state.job_rules.invalidate()
     return Message(message="Rule deleted")
 
 

@@ -111,6 +111,8 @@ class ActivityBridge(Plugin):
         settings = ActivityConfig.model_validate(config.model_dump())
         self.context = context
         context.events.register("activity.updated")
+        # Optional: allow event rules (e.g. webhooks) on activity.updated.
+        context.bind_job_rules("activity.updated")
         for event in dict.fromkeys(settings.events):
             context.events.subscribe(event, self.receive)
 

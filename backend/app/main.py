@@ -89,6 +89,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         for event in EVENTS:
             job_rules.bind(event)
         app.state.job_rules = job_rules
+        manager.job_rules = job_rules.bind
         event_examples = register_event_handlers(manager.events)
         session_factory.configure(info={"event_bus": manager.events})
         try:

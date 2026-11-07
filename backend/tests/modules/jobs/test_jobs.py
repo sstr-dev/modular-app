@@ -301,3 +301,103 @@ async def test_rule_disable_and_unknown_handler(db, handler):
             ("apps.created",),
         )
     assert handler.await_count == 0
+
+
+class OtherConfig(BaseModel):
+    required: str
+
+
+@pytest.mark.usefixtures("handler")
+async def test_invalid_rule_is_skipped_and_failures_are_contained(
+    db_engine, db, monkeypatch, caplog
+):
+    dispatch = AsyncMock()
+    monkeypatch.setattr(service, "dispatch", dispatch)
+    bus = EventBus()
+    register_events(bus)
+    sessions = async_sessionmaker(
+        db_engine, class_=AsyncSession, expire_on_commit=False
+    )
+    receiver = RuleReceiver(bus, sessions)
+    receiver.bind("apps.created")
+    unregister = register("test.strict", Handler(AsyncMock(), OtherConfig))
+    try:
+        await service.save_rule(
+            db,
+            RuleInput(
+                name="strict",
+                event="apps.created",
+                handler="test.strict",
+                config={"required": "x"},
+            ),
+            receiver.events,
+        )
+    finally:
+        # Handler disappears after saving: the rule becomes invalid.
+        unregister()
+    await service.save_rule(
+        db,
+        RuleInput(name="valid", event="apps.created", handler="test.handler"),
+        receiver.events,
+    )
+    after = []
+    bus.subscribe("apps.created", lambda *_args: after.append(True))
+    await bus.emit("apps.created", ApplicationCreated(app_id="a"))
+    jobs = (await db.exec(select(Job))).all()
+    assert [job.handler for job in jobs] == ["test.handler"]
+    assert "skipped: invalid job payload" in caplog.text
+    assert after == [True]
+
+    def broken():
+        raise RuntimeError("database secret")
+
+    receiver.sessions = broken
+    receiver.invalidate()
+    await bus.emit("apps.created", ApplicationCreated(app_id="b"))
+    assert after == [True, True]
+    assert "Event rules failed: apps.created" in caplog.text
+    assert "database secret" not in caplog.text
+    receiver.close()
+
+
+@pytest.mark.usefixtures("handler")
+async def test_rules_are_cached_until_invalidated(db_engine, db, monkeypatch):
+    monkeypatch.setattr(service, "dispatch", AsyncMock())
+    bus = EventBus()
+    register_events(bus)
+    factory = async_sessionmaker(db_engine, class_=AsyncSession, expire_on_commit=False)
+    opened = []
+
+    def sessions():
+        opened.append(True)
+        return factory()
+
+    receiver = RuleReceiver(bus, sessions, ttl=3600)
+    receiver.bind("apps.created")
+    for _ in range(3):
+        await bus.emit("apps.created", ApplicationCreated(app_id="a"))
+    assert len(opened) == 1
+    await service.save_rule(
+        db,
+        RuleInput(name="cached", event="apps.created", handler="test.handler"),
+        receiver.events,
+    )
+    await bus.emit("apps.created", ApplicationCreated(app_id="a"))
+    assert not (await db.exec(select(Job))).all()
+    receiver.invalidate()
+    await bus.emit("apps.created", ApplicationCreated(app_id="a"))
+    assert len((await db.exec(select(Job))).all()) == 1
+    receiver.close()
+
+
+async def test_bindings_are_counted():
+    bus = EventBus()
+    register_events(bus)
+    receiver = RuleReceiver(bus, None)
+    first = receiver.bind("apps.created")
+    second = receiver.bind("apps.created")
+    first()
+    first()
+    assert receiver.events == ("apps.created",)
+    second()
+    assert receiver.events == ()

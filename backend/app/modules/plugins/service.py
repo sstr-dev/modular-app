@@ -2,7 +2,7 @@ import asyncio
 import json
 import logging
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from pydantic import BaseModel, JsonValue, ValidationError
@@ -28,6 +28,7 @@ logger = logging.getLogger(__name__)
 class Runtime:
     instance: Plugin | None = None
     events: EventScope | None = None
+    rule_bindings: list[Callable[[], None]] = field(default_factory=list)
     attempted: str | None = None
     error: str | None = None
 
@@ -62,6 +63,8 @@ class PluginManager:
         self.interval = interval
         self.hook_timeout = hook_timeout
         self.task: asyncio.Task[None] | None = None
+        # Set by the API: binds an event to job rules, returns the release callable.
+        self.job_rules: Callable[[str], Callable[[], None]] | None = None
 
     def definition(self, plugin_id: str) -> type[Plugin]:
         if plugin_id not in self.definitions:
@@ -150,6 +153,8 @@ class PluginManager:
         if runtime.events is not None:
             runtime.events.close()
             runtime.events = None
+        while runtime.rule_bindings:
+            runtime.rule_bindings.pop()()
         if runtime.instance is None:
             return True
         try:
@@ -182,9 +187,20 @@ class PluginManager:
         try:
             validated = self.validate_config(plugin_id, config)
             runtime.instance = self.definition(plugin_id)()
-            runtime.events = self.events.scope()
+            scope = runtime.events = self.events.scope()
+
+            def bind_job_rules(event: str) -> None:
+                if runtime.events is not scope:
+                    raise RuntimeError("Plugin context is closed")
+                if self.job_rules is not None:
+                    runtime.rule_bindings.append(self.job_rules(event))
+
             context = PluginContext(
-                plugin_id, self.store, self.session_factory, runtime.events
+                plugin_id,
+                self.store,
+                self.session_factory,
+                scope,
+                bind_job_rules=bind_job_rules,
             )
             await self.store.register_namespace(context.namespace)
             await asyncio.wait_for(

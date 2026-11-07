@@ -76,8 +76,13 @@ Under **Event rules**, set a name, event, handler, configuration, and conditions
 Conditions compare top-level event data fields; all must match. An empty object
 accepts every occurrence. Bound events are listed in [Events](events.md). The
 webhook receives `event`, `data`, and `caller`; `callerobject` stays in the original
-process. Changes/disabling affect future events, not existing jobs. Configurations
-are stored in SQL and readable by superusers; do not put secrets in URLs.
+process. Changes/disabling affect future events, not existing jobs. Each API process
+caches enabled rules: changes apply immediately in the process that saved them and
+within 5 seconds in the others. A rule whose configuration no longer validates
+(handler removed or its schema changed) is skipped and logged; other rules for the
+same event still create jobs. Rule failures never interrupt the emitting operation
+or later event handlers. Configurations are stored in SQL and readable by
+superusers; do not put secrets in URLs.
 
 ## Schedules
 
@@ -151,8 +156,11 @@ or task names from user input. Each new handler does not require another worker 
 broker; changed worker code requires deployment/restart.
 
 Declare additional local events in the bus first, then connect them to rules using
-`app.state.job_rules.bind(event)` in the API. Install this binding in every API
-process; lifecycle events are not automatically bound to job rules.
+`app.state.job_rules.bind(event)` in the API; it returns a release function.
+Install this binding in every API process. Plugins call
+`context.bind_job_rules(event)` for an event they registered; the binding is
+released when the plugin stops. Lifecycle events are deliberately not bound: each
+API worker emits its own `app.started`, so one rule would create one job per worker.
 
 ## Guarantees and limitations
 

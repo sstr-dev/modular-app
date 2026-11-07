@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, ClassVar
 
 from fastapi import APIRouter
@@ -17,12 +17,18 @@ class PluginConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+def _job_rules_unavailable(_event: str) -> None:
+    """Without job rules in this process, binding is a no-op."""
+
+
 @dataclass(frozen=True)
 class PluginContext:
     id: str
     datastore: DataStore
     session_factory: async_sessionmaker[AsyncSession]
     events: EventScope
+    # Make a registered event selectable for event rules; released on stop.
+    bind_job_rules: Callable[[str], None] = field(default=_job_rules_unavailable)
 
     @property
     def namespace(self) -> str:

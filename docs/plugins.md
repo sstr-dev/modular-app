@@ -82,6 +82,7 @@ globally. Use jobs for external/durable work.
 | `datastore` | JSON values without a dedicated table; explicitly coordinate shared namespaces |
 | `session_factory` | Open/close your own short-lived async sessions; the app owns the factory |
 | `events` | Plugin event scope; the manager removes subscriptions on stop/failure |
+| `bind_job_rules(event)` | Makes a registered event selectable for [event rules](jobs.md#webhooks-and-event-rules); released on stop/failure |
 
 The [DataStore](../backend/app/modules/datastore/service.py) provides
 `register_namespace`, `list_namespaces`, `get_namespace`, `get_item`, `set_item`,

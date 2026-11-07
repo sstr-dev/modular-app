@@ -254,3 +254,25 @@ async def test_event_handlers_removed_on_stop_or_failed_start(
     seen.clear()
     await manager.events.emit("example.changed", {})
     assert seen == []
+
+
+async def test_job_rule_bindings_are_released_on_stop(manager, plugin_type):
+    bindings = []
+
+    def bind(event):
+        bindings.append(event)
+        return lambda: bindings.remove(event)
+
+    original = plugin_type.start
+
+    async def start(self, context, config):
+        context.events.register("example.changed")
+        context.bind_job_rules("example.changed")
+        await original(self, context, config)
+
+    plugin_type.start = start
+    manager.job_rules = bind
+    await manager.update("example", enabled=True)
+    assert bindings == ["example.changed"]
+    await manager.update("example", enabled=False)
+    assert bindings == []
