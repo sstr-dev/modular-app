@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react"
+import { WarningNotice } from "@/components/Common/Notice"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { NativeSelect } from "@/components/ui/native-select"
 
 type Filters = Record<string, string>
 type Stored = { current: Filters; views: Record<string, Filters> }
@@ -93,9 +95,9 @@ export function SavedFilters({
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-2">
-        <select
+        <NativeSelect
           aria-label="Saved filters"
-          className="h-9 rounded-md border bg-background px-3 text-sm"
+          wrapperClassName="w-auto"
           value={selected}
           onChange={(event) => {
             const name = event.target.value
@@ -109,7 +111,7 @@ export function SavedFilters({
               {name}
             </option>
           ))}
-        </select>
+        </NativeSelect>
         <Input
           aria-label="Filter name"
           className="w-44"
@@ -157,9 +159,9 @@ export function SavedFilters({
         Filters are remembered for your account in this browser.
       </p>
       {state.storageError && (
-        <p role="alert" className="text-sm text-destructive">
+        <WarningNotice>
           Browser storage unavailable. Filters will not survive a reload.
-        </p>
+        </WarningNotice>
       )}
     </div>
   )

@@ -11,6 +11,9 @@ import {
   usersReadUserMeQueryKey,
   usersReadUserPermissionsOptions,
 } from "@/client/@tanstack/react-query.gen"
+import { IconButton } from "@/components/Common/IconButton"
+import { ErrorNotice } from "@/components/Common/Notice"
+import { LoadingState } from "@/components/Common/QueryState"
 import UserSessions from "@/components/UserSettings/UserSessions"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -119,13 +122,9 @@ export const UserActionsMenu = ({ user }: UserActionsMenuProps) => {
     <>
       <DropdownMenu open={open} onOpenChange={setOpen}>
         <DropdownMenuTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={`Actions for ${user.email}`}
-          >
+          <IconButton label={`Actions for ${user.email}`}>
             <EllipsisVertical />
-          </Button>
+          </IconButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           {currentUser?.is_superuser && (
@@ -209,18 +208,11 @@ export const UserActionsMenu = ({ user }: UserActionsMenuProps) => {
             </section>
           )}
           {roles.isPending ? (
-            <p role="status">Loading roles…</p>
+            <LoadingState message="Loading roles…" />
           ) : roles.isError ? (
-            <div role="alert" className="space-y-2">
-              <p>Unable to load roles.</p>
-              <Button
-                variant="outline"
-                disabled={roles.isFetching}
-                onClick={() => roles.refetch()}
-              >
-                Retry
-              </Button>
-            </div>
+            <ErrorNotice onRetry={() => roles.refetch()}>
+              Unable to load roles.
+            </ErrorNotice>
           ) : (
             <fieldset disabled={mutation.isPending} className="space-y-3">
               <legend className="sr-only">Roles</legend>
@@ -295,23 +287,16 @@ export const UserActionsMenu = ({ user }: UserActionsMenuProps) => {
             </DialogDescription>
           </DialogHeader>
           {permissions.isError || directPermissions.isError ? (
-            <div role="alert" className="space-y-2">
-              <p>Unable to load permissions.</p>
-              <Button
-                variant="outline"
-                disabled={
-                  permissions.isFetching || directPermissions.isFetching
-                }
-                onClick={() => {
-                  void permissions.refetch()
-                  void directPermissions.refetch()
-                }}
-              >
-                Retry
-              </Button>
-            </div>
+            <ErrorNotice
+              onRetry={() => {
+                void permissions.refetch()
+                void directPermissions.refetch()
+              }}
+            >
+              Unable to load permissions.
+            </ErrorNotice>
           ) : permissions.isPending || directPermissions.isPending ? (
-            <p role="status">Loading permissions…</p>
+            <LoadingState message="Loading permissions…" rows={6} />
           ) : (
             <fieldset
               disabled={savePermissions.isPending}

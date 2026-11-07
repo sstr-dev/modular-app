@@ -2,7 +2,7 @@ import { EllipsisVertical } from "lucide-react"
 import { useState } from "react"
 
 import type { ItemPublic } from "@/client"
-import { Button } from "@/components/ui/button"
+import { IconButton } from "@/components/Common/IconButton"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -21,9 +21,9 @@ export const ItemActionsMenu = ({ item }: ItemActionsMenuProps) => {
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon">
+        <IconButton label={`Actions for ${item.title}`}>
           <EllipsisVertical />
-        </Button>
+        </IconButton>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <EditItem item={item} onSuccess={() => setOpen(false)} />

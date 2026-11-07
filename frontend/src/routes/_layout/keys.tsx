@@ -10,6 +10,7 @@ import AddApiKey from "@/components/ApiKeys/AddApiKey"
 import { columns } from "@/components/ApiKeys/columns"
 import { IntegrationGuide } from "@/components/ApiKeys/IntegrationGuide"
 import { DataTable, type DataTableColumn } from "@/components/Common/DataTable"
+import { LoadingState } from "@/components/Common/QueryState"
 import { Badge } from "@/components/ui/badge"
 import {
   Select,
@@ -157,7 +158,9 @@ function ApiKeys() {
         </div>
         <AddApiKey />
       </div>
-      <Suspense fallback={<p role="status">Loading API keys…</p>}>
+      <Suspense
+        fallback={<LoadingState message="Loading API keys…" shape="table" />}
+      >
         <ApiKeysTable />
       </Suspense>
       <IntegrationGuide />

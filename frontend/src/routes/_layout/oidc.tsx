@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { createFileRoute, redirect, useBlocker } from "@tanstack/react-router"
+import { createFileRoute, redirect } from "@tanstack/react-router"
 import { Plus, Save, Trash2 } from "lucide-react"
 import { useState } from "react"
 import { type OIDCPublic, OidcService, UsersService } from "@/client"
@@ -8,14 +8,19 @@ import {
   oidcListProvidersQueryKey,
   oidcReadPublicInfoQueryKey,
 } from "@/client/@tanstack/react-query.gen"
+import { IconButton } from "@/components/Common/IconButton"
+import { ErrorNotice } from "@/components/Common/Notice"
 import { PageHeader } from "@/components/Common/PageHeader"
 import { QueryState } from "@/components/Common/QueryState"
 import { Button } from "@/components/ui/button"
+import { cardVariants } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { LoadingButton } from "@/components/ui/loading-button"
 import useAuth, { hasPermission } from "@/hooks/useAuth"
 import useCustomToast from "@/hooks/useCustomToast"
+import { useUnsavedChanges } from "@/hooks/useUnsavedChanges"
 import { allOf } from "@/lib/queryKeys"
 
 type Configuration = OIDCPublic
@@ -97,7 +102,9 @@ function OIDCPage() {
             {query.data.providers.map((provider) => (
               <div
                 key={provider.id}
-                className="flex items-center justify-between gap-4 rounded-lg border p-4"
+                className={cardVariants({
+                  className: "flex items-center justify-between gap-4 p-4",
+                })}
               >
                 <div>
                   <p className="font-medium">{provider.button_text}</p>
@@ -145,11 +152,7 @@ function OIDCForm({
   )
   const [dirty, setDirty] = useState(false)
   const [error, setError] = useState("")
-  useBlocker({
-    shouldBlockFn: () =>
-      dirty && !window.confirm("Discard unsaved OIDC settings?"),
-    enableBeforeUnload: dirty,
-  })
+  const { confirmDiscard } = useUnsavedChanges(dirty, "OIDC settings")
   const mutation = useMutation({
     mutationFn: async () => {
       const mapping: Record<string, string[]> = Object.create(null)
@@ -232,9 +235,8 @@ function OIDCForm({
         type="button"
         variant="outline"
         disabled={mutation.isPending}
-        onClick={() => {
-          if (!dirty || window.confirm("Discard unsaved OIDC settings?"))
-            onClose()
+        onClick={async () => {
+          if (await confirmDiscard()) onClose()
         }}
       >
         Back to providers
@@ -243,7 +245,7 @@ function OIDCForm({
         disabled={!writable || mutation.isPending}
         className="space-y-6 disabled:opacity-70"
       >
-        <section className="space-y-4 rounded-lg border p-5">
+        <section className={cardVariants({ className: "space-y-4 p-5" })}>
           <h2 className="font-semibold">
             {initial.id ? "Identity provider" : "New provider"}
           </h2>
@@ -404,7 +406,7 @@ function OIDCForm({
             </div>
           </div>
         </section>
-        <section className="space-y-4 rounded-lg border p-5">
+        <section className={cardVariants({ className: "space-y-4 p-5" })}>
           <h2 className="font-semibold">Users and groups</h2>
           <div className="flex items-center gap-2">
             <Checkbox
@@ -460,11 +462,10 @@ function OIDCForm({
                     }}
                   />
                 </div>
-                <Button
+                <IconButton
                   type="button"
                   variant="outline"
-                  size="icon"
-                  aria-label={`Remove group ${index + 1}`}
+                  label={`Remove group ${index + 1}`}
                   onClick={() => {
                     setGroups((rows) =>
                       rows.filter((item) => item.id !== row.id),
@@ -472,8 +473,8 @@ function OIDCForm({
                     setDirty(true)
                   }}
                 >
-                  <Trash2 aria-hidden="true" className="size-4" />
-                </Button>
+                  <Trash2 aria-hidden="true" />
+                </IconButton>
               </div>
               <fieldset
                 className="flex flex-wrap gap-4"
@@ -525,16 +526,16 @@ function OIDCForm({
           </Button>
         </section>
       </fieldset>
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
+      {error && <ErrorNotice>{error}</ErrorNotice>}
       {writable && (
-        <Button type="submit" disabled={!dirty || mutation.isPending}>
-          <Save aria-hidden="true" className="size-4" />
-          {mutation.isPending ? "Saving…" : "Save settings"}
-        </Button>
+        <LoadingButton
+          type="submit"
+          loading={mutation.isPending}
+          disabled={!dirty}
+        >
+          {!mutation.isPending && <Save aria-hidden="true" />}
+          Save settings
+        </LoadingButton>
       )}
     </form>
   )

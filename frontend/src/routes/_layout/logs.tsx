@@ -1,42 +1,29 @@
 import { useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute, redirect } from "@tanstack/react-router"
-import { Suspense } from "react"
+import { type ComponentProps, Suspense } from "react"
 import { type LogPublic, UsersService } from "@/client"
 import { logsReadLogsOptions } from "@/client/@tanstack/react-query.gen"
 import type { DataTableColumn } from "@/components/Common/DataTable"
 import { DataTable } from "@/components/Common/DataTable"
+import { LoadingState } from "@/components/Common/QueryState"
 import { Badge } from "@/components/ui/badge"
 import { hasPermission } from "@/hooks/useAuth"
 import { formatTimestamp } from "@/utils"
 
-const colors = {
-  blue: "bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-200",
-  orange:
-    "bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-200",
-  red: "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200",
-  green: "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200",
-  purple:
-    "bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-200",
-  teal: "bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-200",
-  gray: "bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200",
+type BadgeVariant = NonNullable<ComponentProps<typeof Badge>["variant"]>
+
+const severityVariants: Record<string, BadgeVariant> = {
+  INFO: "info",
+  WARNING: "warning",
+  ERROR: "danger",
 }
 
-const severityColors: Record<string, string> = {
-  INFO: colors.blue,
-  WARNING: colors.orange,
-  ERROR: colors.red,
-}
-
-function actionColor(action: string): string {
-  if (action.startsWith("create")) return colors.green
-  if (action.startsWith("delete")) return colors.red
-  if (action.startsWith("update") || action.startsWith("edit"))
-    return colors.blue
-  if (action.startsWith("sync") || action.includes("metadata"))
-    return colors.purple
-  if (action.startsWith("login") || action.startsWith("logout"))
-    return colors.teal
-  return colors.gray
+function actionVariant(action: string): BadgeVariant {
+  if (action.startsWith("create")) return "success"
+  if (action.startsWith("delete")) return "danger"
+  if (action.startsWith("update") || action.startsWith("edit")) return "info"
+  if (action.startsWith("login") || action.startsWith("logout")) return "brand"
+  return "secondary"
 }
 
 const columns: DataTableColumn<LogPublic>[] = [
@@ -50,10 +37,7 @@ const columns: DataTableColumn<LogPublic>[] = [
     accessorKey: "severity",
     header: "Severity",
     cell: ({ row }) => (
-      <Badge
-        variant="secondary"
-        className={severityColors[row.original.severity] ?? colors.gray}
-      >
+      <Badge variant={severityVariants[row.original.severity] ?? "secondary"}>
         {row.original.severity}
       </Badge>
     ),
@@ -64,7 +48,7 @@ const columns: DataTableColumn<LogPublic>[] = [
     accessorKey: "action",
     header: "Action",
     cell: ({ row }) => (
-      <Badge variant="secondary" className={actionColor(row.original.action)}>
+      <Badge variant={actionVariant(row.original.action)}>
         {row.original.action}
       </Badge>
     ),
@@ -122,7 +106,11 @@ function Logs() {
           Review recent audit events
         </p>
       </div>
-      <Suspense fallback={<p role="status">Loading logs…</p>}>
+      <Suspense
+        fallback={
+          <LoadingState message="Loading logs…" shape="table" rows={8} />
+        }
+      >
         <LogsTable />
       </Suspense>
     </div>

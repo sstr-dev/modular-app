@@ -18,10 +18,14 @@ import {
   usersReadUserMeQueryKey,
 } from "@/client/@tanstack/react-query.gen"
 import { ConfirmDialog } from "@/components/Common/ConfirmDialog"
+import { useConfirm } from "@/components/Common/ConfirmProvider"
 import { DataTable } from "@/components/Common/DataTable"
 import { DetailPanel, LiveFeedback } from "@/components/Common/DetailPanel"
+import { IconButton } from "@/components/Common/IconButton"
+import { AccessNotice, ErrorNotice } from "@/components/Common/Notice"
 import { PageHeader } from "@/components/Common/PageHeader"
-import { QueryState } from "@/components/Common/QueryState"
+import { Pager } from "@/components/Common/Pager"
+import { LoadingState, QueryState } from "@/components/Common/QueryState"
 import { useSavedFilters } from "@/components/Common/SavedFilters"
 import { StatusBadge } from "@/components/Common/StatusBadge"
 import { Badge } from "@/components/ui/badge"
@@ -38,6 +42,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { LoadingButton } from "@/components/ui/loading-button"
+import { NativeSelect } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea"
 import useAuth, { hasPermission } from "@/hooks/useAuth"
 import useCustomToast from "@/hooks/useCustomToast"
@@ -146,6 +151,7 @@ function Apps() {
   const { can, user } = useAuth()
   const allowed = can("apps:read") && can("apps:manage")
   const queryClient = useQueryClient()
+  const confirm = useConfirm()
   const { showSuccessToast, showErrorToast } = useCustomToast()
   const formId = useId()
   const remembered = useSavedFilters("apps", user?.id, { page: "0" })
@@ -289,7 +295,9 @@ function Apps() {
   }
   if (!allowed)
     return (
-      <p role="alert">You do not have permission to manage applications.</p>
+      <AccessNotice>
+        You do not have permission to manage applications.
+      </AccessNotice>
     )
   const actionsDisabled = jobMutation.isPending || busy || !jobs.isSuccess
 
@@ -314,14 +322,11 @@ function Apps() {
       <div className="space-y-4">
         <section className="space-y-3" aria-label="Applications">
           {catalog.isPending ? (
-            <p role="status">Loading applications…</p>
+            <LoadingState message="Loading applications…" rows={4} />
           ) : catalog.isError ? (
-            <div role="alert" className="space-y-2">
-              <p>Unable to load applications.</p>
-              <Button variant="outline" onClick={() => catalog.refetch()}>
-                Retry
-              </Button>
-            </div>
+            <ErrorNotice onRetry={() => catalog.refetch()}>
+              Unable to load applications.
+            </ErrorNotice>
           ) : (
             <>
               {catalog.data.data.length === 0 && (
@@ -358,33 +363,14 @@ function Apps() {
                   </span>
                 </button>
               ))}
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-sm text-muted-foreground">
-                  {catalog.data.count} apps · Page {page + 1}
-                </span>
-                <div className="flex gap-2">
-                  <Button
-                    variant="outline"
-                    disabled={
-                      page === 0 || catalog.isFetching || jobMutation.isPending
-                    }
-                    onClick={() => changePage(page - 1)}
-                  >
-                    Previous
-                  </Button>
-                  <Button
-                    variant="outline"
-                    disabled={
-                      (page + 1) * 20 >= catalog.data.count ||
-                      catalog.isFetching ||
-                      jobMutation.isPending
-                    }
-                    onClick={() => changePage(page + 1)}
-                  >
-                    Next
-                  </Button>
-                </div>
-              </div>
+              <Pager
+                page={page}
+                onPageChange={changePage}
+                count={catalog.data.count}
+                pageSize={20}
+                noun="apps"
+                busy={catalog.isFetching || jobMutation.isPending}
+              />
             </>
           )}
         </section>
@@ -392,11 +378,16 @@ function Apps() {
           open={!!selectedId}
           title={selected?.name ?? "Application details"}
           description="Configuration, releases and background jobs"
-          onOpenChange={(open) => {
+          onOpenChange={async (open) => {
             if (
               !open &&
               !jobMutation.isPending &&
-              (!archive || window.confirm("Discard the selected upload?"))
+              (!archive ||
+                (await confirm({
+                  title: "Discard the selected upload?",
+                  confirmLabel: "Discard",
+                  destructive: true,
+                })))
             ) {
               setSelectedId(null)
               setArchive(null)
@@ -448,12 +439,9 @@ function Apps() {
                   </Button>
                 )}
                 {selected.error && (
-                  <p
-                    role="alert"
-                    className="break-words text-sm text-destructive"
-                  >
+                  <ErrorNotice className="break-words">
                     {selected.error}
-                  </p>
+                  </ErrorNotice>
                 )}
                 {busy && (
                   <p role="status" className="text-sm">
@@ -523,16 +511,14 @@ function Apps() {
                 )}
                 <div className="flex items-center justify-between">
                   <h3 className="font-medium">Jobs</h3>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label="Refresh jobs"
+                  <IconButton
+                    label="Refresh jobs"
                     onClick={() => {
                       void refresh()
                     }}
                   >
                     <RefreshCw />
-                  </Button>
+                  </IconButton>
                 </div>
                 <LiveFeedback
                   updatedAt={jobs.dataUpdatedAt}
@@ -549,6 +535,7 @@ function Apps() {
                   pending={jobs.isPending}
                   error={jobs.isError}
                   loadingMessage="Loading jobs…"
+                  skeleton="table"
                   errorMessage="Unable to load jobs. Use Refresh to retry."
                 />
                 {jobs.isSuccess && (
@@ -568,10 +555,7 @@ function Apps() {
                           accessorKey: "status",
                           header: "Status",
                           cell: ({ row }) => (
-                            <StatusBadge
-                              status={row.original.status}
-                              variant="secondary"
-                            />
+                            <StatusBadge status={row.original.status} />
                           ),
                         },
                         {
@@ -680,9 +664,8 @@ function Apps() {
               ))}
               <div className="space-y-2">
                 <Label htmlFor={`${formId}-method`}>Installation source</Label>
-                <select
+                <NativeSelect
                   id={`${formId}-method`}
-                  className="h-9 w-full rounded-md border bg-background px-3 text-sm"
                   value={draft.install_method}
                   onChange={(event) =>
                     setDraft({
@@ -698,7 +681,7 @@ function Apps() {
                   <option value="github_repo_files">
                     GitHub repository files
                   </option>
-                </select>
+                </NativeSelect>
               </div>
               <div className="space-y-2">
                 <Label htmlFor={`${formId}-order`}>Menu order</Label>

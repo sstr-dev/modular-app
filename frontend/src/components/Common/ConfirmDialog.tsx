@@ -1,15 +1,19 @@
 import type { ReactNode } from "react"
-import { Button } from "@/components/ui/button"
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { LoadingButton } from "@/components/ui/loading-button"
 
+/**
+ * Confirmation as an alert dialog: announced as `alertdialog`, not dismissed
+ * by clicking outside, and Escape/Cancel always mean "no".
+ */
 export function ConfirmDialog({
   open,
   onOpenChange,
@@ -24,7 +28,7 @@ export function ConfirmDialog({
   open: boolean
   onOpenChange: (open: boolean) => void
   title: string
-  description: ReactNode
+  description?: ReactNode
   confirmLabel: string
   cancelLabel?: string
   pending?: boolean
@@ -32,25 +36,26 @@ export function ConfirmDialog({
   onConfirm: () => void
 }) {
   return (
-    <Dialog
+    <AlertDialog
       open={open}
       onOpenChange={(value) => {
         if (!pending) onOpenChange(value)
       }}
     >
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button
-            variant="outline"
-            disabled={pending}
-            onClick={() => onOpenChange(false)}
-          >
+      <AlertDialogContent
+        {...(description ? {} : { "aria-describedby": undefined })}
+      >
+        <AlertDialogHeader>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          {description && (
+            <AlertDialogDescription>{description}</AlertDialogDescription>
+          )}
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={pending}>
             {cancelLabel}
-          </Button>
+          </AlertDialogCancel>
+          {/* Not AlertDialogAction: that closes immediately, before `pending`. */}
           <LoadingButton
             variant={destructive ? "destructive" : "default"}
             loading={pending}
@@ -58,8 +63,8 @@ export function ConfirmDialog({
           >
             {confirmLabel}
           </LoadingButton>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   )
 }

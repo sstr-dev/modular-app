@@ -1,7 +1,7 @@
 import { Check, Copy } from "lucide-react"
 import type { ItemPublic } from "@/client"
 import type { DataTableColumn } from "@/components/Common/DataTable"
-import { Button } from "@/components/ui/button"
+import { IconButton } from "@/components/Common/IconButton"
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard"
 import { cn } from "@/lib/utils"
 import { ItemActionsMenu } from "./ItemActionsMenu"
@@ -13,19 +13,17 @@ function CopyId({ id }: { id: string }) {
   return (
     <div className="flex items-center gap-1.5 group">
       <span className="font-mono text-xs text-muted-foreground">{id}</span>
-      <Button
-        variant="ghost"
-        size="icon"
-        className="size-6 opacity-0 group-hover:opacity-100 transition-opacity"
+      <IconButton
+        label={isCopied ? "Copied" : "Copy ID"}
+        className="size-6 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
         onClick={() => copy(id)}
       >
         {isCopied ? (
-          <Check className="size-3 text-green-500" />
+          <Check className="size-3 text-success" />
         ) : (
           <Copy className="size-3" />
         )}
-        <span className="sr-only">Copy ID</span>
-      </Button>
+      </IconButton>
     </div>
   )
 }

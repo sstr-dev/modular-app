@@ -7,6 +7,7 @@ import {
   useTags,
 } from "@tanstack/react-router"
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools"
+import { useEffect } from "react"
 import ErrorComponent from "@/components/Common/ErrorComponent"
 import NotFound from "@/components/Common/NotFound"
 import useAppSettings from "@/hooks/useAppSettings"
@@ -27,6 +28,10 @@ export const Route = createRootRoute({
 function AppHead() {
   const { data } = useAppSettings()
   const appName = data?.app_name || "Apps"
+  const language = data?.default_language
+  useEffect(() => {
+    if (language) document.documentElement.lang = language
+  }, [language])
   const tags = useTags()
   const nonce = useRouter().options.ssr?.nonce
   return (

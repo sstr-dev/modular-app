@@ -1,10 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import {
-  createFileRoute,
-  Link,
-  redirect,
-  useBlocker,
-} from "@tanstack/react-router"
+import { createFileRoute, Link, redirect } from "@tanstack/react-router"
 import { useEffect, useRef, useState } from "react"
 
 import { type NotePublic, NotesService, UsersService } from "@/client"
@@ -14,15 +9,23 @@ import {
   notesReadNotesOptions,
   notesReadNotesQueryKey,
 } from "@/client/@tanstack/react-query.gen"
+import { useConfirm } from "@/components/Common/ConfirmProvider"
+import { AccessNotice, ErrorNotice } from "@/components/Common/Notice"
 import { PageHeader } from "@/components/Common/PageHeader"
+import { Pager } from "@/components/Common/Pager"
+import { LoadingState } from "@/components/Common/QueryState"
 import { SavedFilters, useSavedFilters } from "@/components/Common/SavedFilters"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { cardVariants } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { LoadingButton } from "@/components/ui/loading-button"
+import { NativeSelect } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea"
 import useAuth, { hasPermission } from "@/hooks/useAuth"
+import { useUnsavedChanges } from "@/hooks/useUnsavedChanges"
 import { allOf } from "@/lib/queryKeys"
 
 export const Route = createFileRoute("/_layout/notes")({
@@ -63,11 +66,8 @@ function Editor({ note }: { note?: NotePublic }) {
   const [shared, setShared] = useState(note?.is_shared ?? false)
   const owner = !note || note.owner_id === user?.id
   const writable = can("notes:write")
-  useBlocker({
-    shouldBlockFn: () =>
-      dirty.current && !window.confirm("Discard unsaved note changes?"),
-    enableBeforeUnload: () => dirty.current,
-  })
+  const confirm = useConfirm()
+  useUnsavedChanges(() => dirty.current, "note changes")
   const save = useMutation({
     mutationFn: async () => {
       const body = {
@@ -117,7 +117,7 @@ function Editor({ note }: { note?: NotePublic }) {
   if (!note && !writable) return <p>Select a note to read it.</p>
   return (
     <form
-      className="min-w-0 space-y-4 rounded-xl border bg-card p-4 sm:p-6"
+      className={cardVariants({ className: "min-w-0 space-y-4 p-4 sm:p-6" })}
       onChange={() => {
         dirty.current = true
         setChanged(true)
@@ -214,23 +214,27 @@ function Editor({ note }: { note?: NotePublic }) {
         )}
         <div className="flex flex-wrap gap-2">
           {writable && (
-            <Button
+            <LoadingButton
               type="submit"
+              loading={save.isPending}
               disabled={busy || !title.trim() || (!!note && !changed)}
             >
-              {save.isPending ? "Saving…" : "Save note"}
-            </Button>
+              Save note
+            </LoadingButton>
           )}
           {note && owner && can("notes:delete") && (
             <Button
               type="button"
               variant="destructive"
               disabled={busy}
-              onClick={() => {
+              onClick={async () => {
                 if (
-                  window.confirm(
-                    "Delete this note? Unsaved changes will also be discarded.",
-                  )
+                  await confirm({
+                    title: "Delete this note?",
+                    description: "Unsaved changes will also be discarded.",
+                    confirmLabel: "Delete note",
+                    destructive: true,
+                  })
                 )
                   remove.mutate()
               }}
@@ -241,9 +245,7 @@ function Editor({ note }: { note?: NotePublic }) {
         </div>
       </fieldset>
       {(save.isError || remove.isError) && (
-        <p role="alert" className="text-destructive">
-          {errorMessage(save.error ?? remove.error)}
-        </p>
+        <ErrorNotice>{errorMessage(save.error ?? remove.error)}</ErrorNotice>
       )}
       {save.isSuccess && <p role="status">Note saved.</p>}
     </form>
@@ -287,7 +289,9 @@ function Notes() {
     retry: false,
   })
   if (!can("notes:read"))
-    return <p role="alert">You do not have permission to view notes.</p>
+    return (
+      <AccessNotice>You do not have permission to view notes.</AccessNotice>
+    )
   return (
     <div className="space-y-4">
       <PageHeader
@@ -319,10 +323,11 @@ function Notes() {
               })
             }}
           />
-          <label className="flex items-center gap-2">
-            Show
-            <select
-              className="rounded-md border bg-background p-2"
+          <div className="flex items-center gap-2">
+            <label htmlFor="notes-scope">Show</label>
+            <NativeSelect
+              id="notes-scope"
+              wrapperClassName="w-auto"
               value={scope}
               onChange={(e) => {
                 filters.setFilters({
@@ -335,23 +340,19 @@ function Notes() {
               <option value="all">All notes</option>
               <option value="private">Private notes</option>
               <option value="shared">Shared notes</option>
-            </select>
-          </label>
+            </NativeSelect>
+          </div>
           <SavedFilters key={user?.id} state={filters} />
           {list.isPending ? (
-            <p role="status">Loading notes…</p>
+            <LoadingState message="Loading notes…" rows={5} />
           ) : list.isError ? (
-            <div role="alert">
-              <p>Unable to load notes.</p>
-              <Button
-                variant="outline"
-                onClick={() => {
-                  void list.refetch()
-                }}
-              >
-                Retry
-              </Button>
-            </div>
+            <ErrorNotice
+              onRetry={() => {
+                void list.refetch()
+              }}
+            >
+              Unable to load notes.
+            </ErrorNotice>
           ) : (
             <>
               {list.data.data.length === 0 && (
@@ -368,7 +369,11 @@ function Notes() {
                     to="/notes"
                     search={{ note: note.id }}
                     aria-current={noteId === note.id ? "page" : undefined}
-                    className="min-w-0 space-y-2 rounded-lg border p-4 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:border-primary aria-[current=page]:bg-muted"
+                    className={cardVariants({
+                      interactive: true,
+                      className:
+                        "min-w-0 space-y-2 p-4 aria-[current=page]:border-primary aria-[current=page]:bg-muted",
+                    })}
                   >
                     <h2 className="break-words font-semibold">{note.title}</h2>
                     <p className="line-clamp-2 whitespace-pre-wrap text-sm text-muted-foreground">
@@ -393,46 +398,29 @@ function Notes() {
                   </Link>
                 ))}
               </div>
-              <div className="flex items-center gap-3">
-                <Button
-                  variant="outline"
-                  disabled={page === 0}
-                  onClick={() => setPage(page - 1)}
-                >
-                  Previous
-                </Button>
-                <span className="text-sm text-muted-foreground">
-                  Page {page + 1} · {list.data.count} notes
-                </span>
-                <Button
-                  variant="outline"
-                  disabled={(page + 1) * 20 >= list.data.count}
-                  onClick={() => setPage(page + 1)}
-                >
-                  Next
-                </Button>
-              </div>
+              <Pager
+                page={page}
+                onPageChange={setPage}
+                count={list.data.count}
+                pageSize={20}
+                noun="notes"
+                busy={list.isFetching}
+              />
             </>
           )}
         </section>
         {noteId ? (
           detail.isPending ? (
-            <p role="status">Loading note…</p>
+            <LoadingState message="Loading note…" rows={6} />
           ) : detail.isError ? (
-            <div role="alert">
-              <p>
-                Note unavailable. It may be private, deleted, or access may have
-                changed.
-              </p>
-              <Button
-                variant="outline"
-                onClick={() => {
-                  void detail.refetch()
-                }}
-              >
-                Retry
-              </Button>
-            </div>
+            <ErrorNotice
+              onRetry={() => {
+                void detail.refetch()
+              }}
+            >
+              Note unavailable. It may be private, deleted, or access may have
+              changed.
+            </ErrorNotice>
           ) : (
             <Editor
               key={`${detail.data.id}:${detail.data.revision}`}

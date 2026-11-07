@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { createFileRoute, redirect, useBlocker } from "@tanstack/react-router"
+import { createFileRoute, redirect } from "@tanstack/react-router"
 import { Database, Plus, RefreshCw, Trash2 } from "lucide-react"
 import { useRef, useState } from "react"
 
@@ -10,14 +10,19 @@ import {
   datastoreListNamespacesOptions,
   datastoreListNamespacesQueryKey,
 } from "@/client/@tanstack/react-query.gen"
+import { useConfirm } from "@/components/Common/ConfirmProvider"
 import { JsonEditor, parseJson } from "@/components/Common/JsonEditor"
+import { AccessNotice, ErrorNotice } from "@/components/Common/Notice"
 import { PageHeader } from "@/components/Common/PageHeader"
 import { QueryState } from "@/components/Common/QueryState"
 import { Button } from "@/components/ui/button"
+import { cardVariants } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { LoadingButton } from "@/components/ui/loading-button"
 import useAuth from "@/hooks/useAuth"
 import useCustomToast from "@/hooks/useCustomToast"
+import { useUnsavedChanges } from "@/hooks/useUnsavedChanges"
 import { allOf, invalidate } from "@/lib/queryKeys"
 
 export const Route = createFileRoute("/_layout/datastore")({
@@ -61,11 +66,11 @@ function Datastore() {
   const [validation, setValidation] = useState("")
   const dirty = useRef(false)
   const allowed = !!user?.is_superuser
-  useBlocker({
-    shouldBlockFn: () =>
-      dirty.current && !window.confirm("Discard unsaved datastore changes?"),
-    enableBeforeUnload: () => dirty.current,
-  })
+  const confirm = useConfirm()
+  const { confirmDiscard: discard } = useUnsavedChanges(
+    () => dirty.current,
+    "datastore changes",
+  )
   const namespaces = useQuery({
     ...datastoreListNamespacesOptions(),
     select: (data) => data.namespaces,
@@ -76,8 +81,6 @@ function Datastore() {
     select: (data) => data.value as Record<string, unknown>,
     enabled: allowed && namespace !== null,
   })
-  const discard = () =>
-    !dirty.current || window.confirm("Discard unsaved datastore changes?")
   const resetEditor = () => {
     dirty.current = false
     setSelectedKey(null)
@@ -138,8 +141,8 @@ function Datastore() {
     },
   })
   const busy = save.isPending || manage.isPending
-  const selectNamespace = (name: string) => {
-    if (!discard()) return
+  const selectNamespace = async (name: string) => {
+    if (!(await discard())) return
     resetEditor()
     save.reset()
     manage.reset()
@@ -147,7 +150,9 @@ function Datastore() {
     setNamespace(name)
   }
   if (!allowed)
-    return <p role="alert">Only superusers can manage the datastore.</p>
+    return (
+      <AccessNotice>Only superusers can manage the datastore.</AccessNotice>
+    )
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
@@ -170,18 +175,16 @@ function Datastore() {
         }
       />
       {manage.isError && (
-        <p role="alert" className="text-destructive">
-          {errorMessage(manage.error)}
-        </p>
+        <ErrorNotice>{errorMessage(manage.error)}</ErrorNotice>
       )}
       <div className="grid gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
-        <aside className="space-y-4 rounded-lg border p-4">
+        <aside className={cardVariants({ className: "space-y-4 p-4" })}>
           <h2 className="font-semibold">Namespaces</h2>
           <form
             className="space-y-2"
-            onSubmit={(event) => {
+            onSubmit={async (event) => {
               event.preventDefault()
-              if (validName(newNamespace) && discard())
+              if (validName(newNamespace) && (await discard()))
                 manage.mutate({ action: "create", name: newNamespace })
             }}
           >
@@ -241,7 +244,9 @@ function Datastore() {
             Select or create a namespace.
           </div>
         ) : (
-          <section className="min-w-0 space-y-4 rounded-lg border p-4">
+          <section
+            className={cardVariants({ className: "min-w-0 space-y-4 p-4" })}
+          >
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="break-all font-semibold">{namespace}</h2>
               <div className="flex flex-wrap gap-2">
@@ -252,11 +257,15 @@ function Datastore() {
                     !entries.data ||
                     Object.keys(entries.data).length === 0
                   }
-                  onClick={() => {
+                  onClick={async () => {
                     if (
-                      window.confirm(
-                        `Delete all values in “${namespace}”? The namespace will remain. Unsaved edits will be discarded.`,
-                      )
+                      await confirm({
+                        title: `Delete all values in “${namespace}”?`,
+                        description:
+                          "The namespace will remain. Unsaved edits will be discarded.",
+                        confirmLabel: "Delete values",
+                        destructive: true,
+                      })
                     )
                       manage.mutate({ action: "clear", name: namespace })
                   }}
@@ -266,11 +275,15 @@ function Datastore() {
                 <Button
                   variant="destructive"
                   disabled={busy}
-                  onClick={() => {
+                  onClick={async () => {
                     if (
-                      window.confirm(
-                        `Delete namespace “${namespace}” and all its values? Unsaved edits will be discarded.`,
-                      )
+                      await confirm({
+                        title: `Delete namespace “${namespace}”?`,
+                        description:
+                          "All its values will be deleted. Unsaved edits will be discarded.",
+                        confirmLabel: "Delete namespace",
+                        destructive: true,
+                      })
                     )
                       manage.mutate({ action: "remove", name: namespace })
                   }}
@@ -294,8 +307,8 @@ function Datastore() {
                     variant="outline"
                     className="w-full"
                     disabled={busy}
-                    onClick={() => {
-                      if (discard()) {
+                    onClick={async () => {
+                      if (await discard()) {
                         resetEditor()
                         save.reset()
                       }
@@ -326,8 +339,8 @@ function Datastore() {
                           className="justify-start"
                           disabled={busy}
                           aria-pressed={selectedKey === key}
-                          onClick={() => {
-                            if (!discard()) return
+                          onClick={async () => {
+                            if (!(await discard())) return
                             dirty.current = false
                             setSelectedKey(key)
                             setKeyName(key)
@@ -350,7 +363,7 @@ function Datastore() {
                 </div>
                 <form
                   className="min-w-0 space-y-4"
-                  onSubmit={(event) => {
+                  onSubmit={async (event) => {
                     event.preventDefault()
                     setValidation("")
                     if (!validName(keyName)) {
@@ -371,9 +384,10 @@ function Datastore() {
                     if (
                       selectedKey === null &&
                       Object.keys(entries.data).includes(keyName) &&
-                      !window.confirm(
-                        `Replace the existing value for “${keyName}”?`,
-                      )
+                      !(await confirm({
+                        title: `Replace the existing value for “${keyName}”?`,
+                        confirmLabel: "Replace",
+                      }))
                     )
                       return
                     save.mutate({ namespace, key: keyName, value: parsed })
@@ -398,7 +412,7 @@ function Datastore() {
                     label="Value (JSON)"
                     value={value}
                     disabled={busy}
-                    className="min-h-72 font-mono text-sm"
+                    className="min-h-72"
                     onChange={(event) => {
                       dirty.current = true
                       setValue(event.target.value)
@@ -407,27 +421,31 @@ function Datastore() {
                     help="Objects, arrays, strings, numbers, booleans and null are supported."
                   />
                   {(validation || save.isError) && (
-                    <p role="alert" className="text-destructive">
+                    <ErrorNotice>
                       {validation || errorMessage(save.error)}
-                    </p>
+                    </ErrorNotice>
                   )}
                   <div className="flex flex-wrap gap-2">
-                    <Button
+                    <LoadingButton
                       type="submit"
+                      loading={save.isPending}
                       disabled={busy || !validName(keyName)}
                     >
-                      {save.isPending ? "Saving…" : "Save value"}
-                    </Button>
+                      Save value
+                    </LoadingButton>
                     {selectedKey !== null && (
                       <Button
                         type="button"
                         variant="destructive"
                         disabled={busy}
-                        onClick={() => {
+                        onClick={async () => {
                           if (
-                            window.confirm(
-                              `Delete “${selectedKey}” from “${namespace}”? Unsaved edits will be discarded.`,
-                            )
+                            await confirm({
+                              title: `Delete “${selectedKey}” from “${namespace}”?`,
+                              description: "Unsaved edits will be discarded.",
+                              confirmLabel: "Delete value",
+                              destructive: true,
+                            })
                           )
                             manage.mutate({
                               action: "delete",

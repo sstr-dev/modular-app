@@ -2,8 +2,8 @@ import { EllipsisVertical } from "lucide-react"
 import { useState } from "react"
 import type { ApiKeyPublic } from "@/client"
 import type { DataTableColumn } from "@/components/Common/DataTable"
+import { IconButton } from "@/components/Common/IconButton"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -24,13 +24,9 @@ function ApiKeyActions({
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={`Actions for ${apiKey.name || apiKey.prefix}`}
-        >
+        <IconButton label={`Actions for ${apiKey.name || apiKey.prefix}`}>
           <EllipsisVertical />
-        </Button>
+        </IconButton>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         {!own && (

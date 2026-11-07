@@ -26,12 +26,17 @@ import {
   LiveFeedback,
   RetryCountdown,
 } from "@/components/Common/DetailPanel"
+import { AccessNotice, ErrorNotice } from "@/components/Common/Notice"
 import { PageHeader } from "@/components/Common/PageHeader"
+import { Pager } from "@/components/Common/Pager"
 import { QueryState } from "@/components/Common/QueryState"
 import { SavedFilters, useSavedFilters } from "@/components/Common/SavedFilters"
 import { StatusBadge } from "@/components/Common/StatusBadge"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { cardVariants } from "@/components/ui/card"
+import { NativeSelect } from "@/components/ui/native-select"
+import { Progress } from "@/components/ui/progress"
 import useAuth from "@/hooks/useAuth"
 import useCustomToast from "@/hooks/useCustomToast"
 import useWorkerEvents from "@/hooks/useWorkerEvents"
@@ -212,11 +217,10 @@ function Workers() {
           "—"
         ) : (
           <div className="flex items-center gap-2">
-            <progress
-              max={100}
+            <Progress
               value={row.original.progress}
               aria-label={`Progress for ${row.original.name}`}
-              className="h-2 w-20"
+              className="w-20"
             />
             <span>{row.original.progress}%</span>
           </div>
@@ -251,7 +255,7 @@ function Workers() {
       },
     },
   ]
-  if (!allowed) return <p role="alert">Superuser access required.</p>
+  if (!allowed) return <AccessNotice>Superuser access required.</AccessNotice>
 
   return (
     <div className="space-y-6">
@@ -311,7 +315,7 @@ function Workers() {
             {snapshot.data.workers.map((worker) => (
               <section
                 key={worker.id}
-                className="space-y-3 rounded-lg border p-4"
+                className={cardVariants({ className: "space-y-3 p-4" })}
                 aria-label={worker.name}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -378,9 +382,9 @@ function Workers() {
             <label htmlFor={filterId} className="text-sm">
               Status
             </label>
-            <select
+            <NativeSelect
               id={filterId}
-              className="h-9 rounded-md border bg-background px-3 text-sm"
+              wrapperClassName="w-auto"
               value={state}
               onChange={(event) => {
                 savedFilters.setFilters({
@@ -395,7 +399,7 @@ function Workers() {
                   {value}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </div>
         </div>
         <SavedFilters state={savedFilters} />
@@ -410,6 +414,7 @@ function Workers() {
           pending={tasks.isPending}
           error={tasks.isError}
           loadingMessage="Loading tasks…"
+          skeleton="table"
           errorMessage="Task tracking unavailable. Displayed data may be outdated."
         />
         {tasks.data && (
@@ -426,29 +431,14 @@ function Workers() {
               manualPagination
               emptyMessage="No tasks in this view."
             />
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm text-muted-foreground">
-                {tasks.data.count} retained tasks · Page {page + 1}
-              </p>
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  disabled={page === 0 || tasks.isFetching}
-                  onClick={() => setPage(page - 1)}
-                >
-                  Previous
-                </Button>
-                <Button
-                  variant="outline"
-                  disabled={
-                    (page + 1) * 50 >= tasks.data.count || tasks.isFetching
-                  }
-                  onClick={() => setPage(page + 1)}
-                >
-                  Next
-                </Button>
-              </div>
-            </div>
+            <Pager
+              page={page}
+              onPageChange={setPage}
+              count={tasks.data.count}
+              pageSize={50}
+              noun="retained tasks"
+              busy={tasks.isFetching}
+            />
           </>
         )}
       </section>
@@ -512,23 +502,21 @@ function Workers() {
               </div>
             </dl>
             {detail.data.progress != null && (
-              <div>
-                <progress
-                  className="w-full"
-                  max={100}
+              <div className="flex items-center gap-3">
+                <Progress
                   value={detail.data.progress}
                   aria-label="Task progress"
                 />
-                <span>{detail.data.progress}%</span>
+                <span className="text-sm tabular-nums">
+                  {detail.data.progress}%
+                </span>
               </div>
             )}
             {detail.data.retry_at && (
               <RetryCountdown at={detail.data.retry_at} />
             )}
             {detail.data.error && (
-              <p role="alert" className="text-destructive">
-                {detail.data.error}
-              </p>
+              <ErrorNotice>{detail.data.error}</ErrorNotice>
             )}
             {(["queued", "reserved", "scheduled", "retrying"].includes(
               detail.data.state,

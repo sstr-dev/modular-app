@@ -1,6 +1,11 @@
+import { cardVariants } from "@/components/ui/card"
+
 export function IntegrationGuide() {
   return (
-    <section className="rounded-lg border p-6" aria-labelledby="api-key-usage">
+    <section
+      className={cardVariants({ className: "p-6" })}
+      aria-labelledby="api-key-usage"
+    >
       <h2 id="api-key-usage" className="text-lg font-semibold">
         Using an API key
       </h2>

@@ -2,8 +2,11 @@ import { useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import { AppWindow } from "lucide-react"
 import { notesReadNotesOptions } from "@/client/@tanstack/react-query.gen"
+import { ErrorNotice } from "@/components/Common/Notice"
+import { LoadingState } from "@/components/Common/QueryState"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { cardVariants } from "@/components/ui/card"
 import useAppSettings from "@/hooks/useAppSettings"
 import useAppsMenu from "@/hooks/useAppsMenu"
 import useAuth from "@/hooks/useAuth"
@@ -74,20 +77,15 @@ function Dashboard() {
             </Button>
           </div>
           {apps.isPending ? (
-            <p role="status">Loading apps…</p>
+            <LoadingState message="Loading apps…" shape="cards" />
           ) : apps.isError ? (
-            <div role="alert" className="space-y-2">
-              <p>Unable to load apps.</p>
-              <Button
-                variant="outline"
-                disabled={apps.isFetching}
-                onClick={() => {
-                  void apps.refetch()
-                }}
-              >
-                Retry
-              </Button>
-            </div>
+            <ErrorNotice
+              onRetry={() => {
+                void apps.refetch()
+              }}
+            >
+              Unable to load apps.
+            </ErrorNotice>
           ) : readyApps.length === 0 ? (
             <p className="text-sm text-muted-foreground">
               No apps are ready to launch yet.
@@ -99,7 +97,10 @@ function Dashboard() {
                   key={app.id}
                   to="/applications"
                   search={{ app: app.id }}
-                  className="space-y-3 rounded-lg border p-4 transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
+                  className={cardVariants({
+                    interactive: true,
+                    className: "space-y-3 p-4",
+                  })}
                 >
                   <div className="flex items-center gap-2">
                     <AppWindow aria-hidden="true" className="size-5 shrink-0" />
@@ -130,19 +131,15 @@ function Dashboard() {
             </Button>
           </div>
           {notes.isPending ? (
-            <p role="status">Loading notes…</p>
+            <LoadingState message="Loading notes…" />
           ) : notes.isError ? (
-            <div role="alert">
-              <p>Unable to load notes.</p>
-              <Button
-                variant="outline"
-                onClick={() => {
-                  void notes.refetch()
-                }}
-              >
-                Retry
-              </Button>
-            </div>
+            <ErrorNotice
+              onRetry={() => {
+                void notes.refetch()
+              }}
+            >
+              Unable to load notes.
+            </ErrorNotice>
           ) : notes.data.data.length === 0 ? (
             <p className="text-muted-foreground">No notes yet.</p>
           ) : (
@@ -152,7 +149,10 @@ function Dashboard() {
                   key={note.id}
                   to="/notes"
                   search={{ note: note.id }}
-                  className="space-y-2 rounded-lg border p-4 hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
+                  className={cardVariants({
+                    interactive: true,
+                    className: "space-y-2 p-4",
+                  })}
                 >
                   <h3 className="font-semibold">{note.title}</h3>
                   <p className="line-clamp-2 whitespace-pre-wrap text-sm text-muted-foreground">

@@ -8,6 +8,7 @@ import {
 import { ConfirmDialog } from "@/components/Common/ConfirmDialog"
 import { DataTable, type DataTableColumn } from "@/components/Common/DataTable"
 import { LiveFeedback } from "@/components/Common/DetailPanel"
+import { Pager } from "@/components/Common/Pager"
 import { QueryState } from "@/components/Common/QueryState"
 import { StatusBadge } from "@/components/Common/StatusBadge"
 import { JobEditor } from "@/components/Jobs/JobEditor"
@@ -152,6 +153,7 @@ export function Schedules({
         pending={query.isPending}
         error={query.isError}
         loadingMessage="Loading schedules…"
+        skeleton="table"
         errorMessage="Unable to load schedules."
         onRetry={() => void query.refetch()}
       />
@@ -165,26 +167,13 @@ export function Schedules({
           />
         </div>
       )}
-      <nav
-        aria-label="Schedule pages"
-        className="flex justify-end items-center gap-3"
-      >
-        <Button
-          variant="outline"
-          disabled={!page || query.isFetching}
-          onClick={() => setPage(page - 1)}
-        >
-          Previous
-        </Button>
-        <span>Page {page + 1}</span>
-        <Button
-          variant="outline"
-          disabled={query.data?.length !== 50 || query.isFetching}
-          onClick={() => setPage(page + 1)}
-        >
-          Next
-        </Button>
-      </nav>
+      <Pager
+        label="Schedule pages"
+        page={page}
+        onPageChange={setPage}
+        hasNext={query.data?.length === 50}
+        busy={query.isFetching}
+      />
       {editing && (
         <JobEditor
           mode="schedule"

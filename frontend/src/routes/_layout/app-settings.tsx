@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { createFileRoute, redirect, useBlocker } from "@tanstack/react-router"
+import { createFileRoute, redirect } from "@tanstack/react-router"
 import { useState } from "react"
 import { AppSettingsService, UsersService } from "@/client"
 import {
@@ -8,13 +8,17 @@ import {
   appSettingsPublicInfoQueryKey,
   oidcListProvidersQueryKey,
 } from "@/client/@tanstack/react-query.gen"
+import { ErrorNotice } from "@/components/Common/Notice"
 import { PageHeader } from "@/components/Common/PageHeader"
 import { QueryState } from "@/components/Common/QueryState"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { NativeSelect } from "@/components/ui/native-select"
 import type { AppSettings } from "@/hooks/useAppSettings"
 import useAuth from "@/hooks/useAuth"
+import { useUnsavedChanges } from "@/hooks/useUnsavedChanges"
 import { allOf } from "@/lib/queryKeys"
 
 export const Route = createFileRoute("/_layout/app-settings")({
@@ -58,11 +62,7 @@ function SettingsForm({ initial }: { initial: AppSettings }) {
   const [values, setValues] = useState(initial)
   const [dirty, setDirty] = useState(false)
   const cache = useQueryClient()
-  useBlocker({
-    shouldBlockFn: () =>
-      dirty && !window.confirm("Discard unsaved app settings?"),
-    enableBeforeUnload: dirty,
-  })
+  useUnsavedChanges(dirty, "app settings")
   const mutation = useMutation({
     mutationFn: async () =>
       (
@@ -119,9 +119,8 @@ function SettingsForm({ initial }: { initial: AppSettings }) {
         ))}
         <div className="space-y-2">
           <Label htmlFor="auth-mode">Login mode</Label>
-          <select
+          <NativeSelect
             id="auth-mode"
-            className="w-full rounded-md border bg-background p-2"
             value={values.auth_mode}
             onChange={(event) =>
               change(
@@ -133,7 +132,7 @@ function SettingsForm({ initial }: { initial: AppSettings }) {
             <option value="required">Required</option>
             <option value="optional">Optional (guest access)</option>
             <option value="disabled">Disabled (guest access)</option>
-          </select>
+          </NativeSelect>
         </div>
         {(
           [
@@ -141,14 +140,16 @@ function SettingsForm({ initial }: { initial: AppSettings }) {
             ["registration_enabled", "Allow registration"],
           ] as const
         ).map(([key, label]) => (
-          <label key={key} className="flex items-center gap-2">
-            <input
-              type="checkbox"
+          <div key={key} className="flex items-center gap-2">
+            <Checkbox
+              id={`app-setting-${key}`}
               checked={values[key]}
-              onChange={(event) => change(key, event.target.checked)}
+              onCheckedChange={(checked) => change(key, checked === true)}
             />
-            {label}
-          </label>
+            <Label htmlFor={`app-setting-${key}`} className="font-normal">
+              {label}
+            </Label>
+          </div>
         ))}
         <p className="text-sm text-muted-foreground">
           Administrator password login remains available. Guests cannot access
@@ -159,9 +160,9 @@ function SettingsForm({ initial }: { initial: AppSettings }) {
         </Button>
       </fieldset>
       {mutation.isError && (
-        <p role="alert">
+        <ErrorNotice>
           Unable to save settings. Check the URL, language and timezone.
-        </p>
+        </ErrorNotice>
       )}
     </form>
   )

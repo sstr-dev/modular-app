@@ -1,9 +1,10 @@
 import { useMutation } from "@tanstack/react-query"
-import { useBlocker } from "@tanstack/react-router"
 import { useState } from "react"
 import { JobsService, type RulePublic, type SchedulePublic } from "@/client"
 import { JsonEditor, parseJson } from "@/components/Common/JsonEditor"
+import { ErrorNotice } from "@/components/Common/Notice"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import {
   Dialog,
   DialogContent,
@@ -13,7 +14,10 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { LoadingButton } from "@/components/ui/loading-button"
+import { NativeSelect } from "@/components/ui/native-select"
 import useCustomToast from "@/hooks/useCustomToast"
+import { useUnsavedChanges } from "@/hooks/useUnsavedChanges"
 import { handleError } from "@/utils"
 
 export function JobEditor({
@@ -78,10 +82,7 @@ export function JobEditor({
   const [dirty, setDirty] = useState(false)
   const [error, setError] = useState("")
   const { showSuccessToast, showErrorToast } = useCustomToast()
-  useBlocker({
-    shouldBlockFn: () => dirty && !window.confirm("Discard unsaved changes?"),
-    enableBeforeUnload: () => dirty,
-  })
+  const { confirmDiscard } = useUnsavedChanges(dirty)
   const buildConfiguration = () => {
     if (handler === "webhook") return { url }
     if (handler === "maintenance.cleanup") {
@@ -181,18 +182,14 @@ export function JobEditor({
       handleError.call(setError, error)
     },
   })
-  const close = () => {
-    if (
-      !save.isPending &&
-      (!dirty || window.confirm("Discard unsaved changes?"))
-    )
-      onClose()
+  const close = async () => {
+    if (!save.isPending && (await confirmDiscard())) onClose()
   }
   return (
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open) close()
+        if (!open) void close()
       }}
     >
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
@@ -241,9 +238,8 @@ export function JobEditor({
             {mode === "rule" && (
               <>
                 <Label htmlFor="rule-event">Event</Label>
-                <select
+                <NativeSelect
                   id="rule-event"
-                  className="w-full rounded-md border bg-background p-2"
                   value={event}
                   required
                   onChange={(e) => setEvent(e.target.value)}
@@ -253,7 +249,7 @@ export function JobEditor({
                       <option key={item}>{item}</option>
                     ),
                   )}
-                </select>
+                </NativeSelect>
               </>
             )}
             {mode === "schedule" && (
@@ -281,19 +277,17 @@ export function JobEditor({
                   onChange={(e) => setNextRun(e.target.value)}
                 />
                 <Label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={enabled}
-                    onChange={(e) => setEnabled(e.target.checked)}
+                    onCheckedChange={(checked) => setEnabled(checked === true)}
                   />
                   Enabled
                 </Label>
               </>
             )}
             <Label htmlFor="job-handler">Handler</Label>
-            <select
+            <NativeSelect
               id="job-handler"
-              className="w-full rounded-md border bg-background p-2"
               value={handler}
               required
               onChange={(e) => setHandler(e.target.value)}
@@ -306,7 +300,7 @@ export function JobEditor({
               ].map((item) => (
                 <option key={item}>{item}</option>
               ))}
-            </select>
+            </NativeSelect>
             {handler === "webhook" ? (
               <>
                 <Label htmlFor="webhook-url">Webhook URL</Label>
@@ -376,10 +370,9 @@ export function JobEditor({
                   onChange={(e) => setConditions(e.target.value)}
                 />
                 <Label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={enabled}
-                    onChange={(e) => setEnabled(e.target.checked)}
+                    onCheckedChange={(checked) => setEnabled(checked === true)}
                   />
                   Enabled
                 </Label>
@@ -403,27 +396,22 @@ export function JobEditor({
               value={attempts}
               onChange={(e) => setAttempts(Number(e.target.value))}
             />
-            {error && (
-              <p role="alert" className="text-destructive">
-                {error}
-              </p>
-            )}
+            {error && <ErrorNotice>{error}</ErrorNotice>}
             <div className="flex justify-end gap-2">
               <Button type="button" variant="outline" onClick={close}>
                 Cancel
               </Button>
-              <Button
+              <LoadingButton
                 type="submit"
+                loading={save.isPending}
                 disabled={!handler || (mode === "rule" && !event)}
               >
-                {save.isPending
-                  ? "Saving…"
-                  : mode === "job"
-                    ? "Create job"
-                    : mode === "schedule"
-                      ? "Save schedule"
-                      : "Save rule"}
-              </Button>
+                {mode === "job"
+                  ? "Create job"
+                  : mode === "schedule"
+                    ? "Save schedule"
+                    : "Save rule"}
+              </LoadingButton>
             </div>
           </fieldset>
         </form>

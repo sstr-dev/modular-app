@@ -11,6 +11,7 @@ import {
 import { EllipsisVertical, ExternalLink, RefreshCw } from "lucide-react"
 import { Fragment, type ReactNode, useRef, useState } from "react"
 import { Footer } from "@/components/Common/Footer"
+import { IconButton } from "@/components/Common/IconButton"
 import AppSidebar from "@/components/Sidebar/AppSidebar"
 import {
   Breadcrumb,
@@ -20,7 +21,6 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb"
-import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -34,6 +34,11 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from "@/components/ui/sidebar"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 import { readPublicAppSettings } from "@/hooks/useAppSettings"
 import useAppsMenu from "@/hooks/useAppsMenu"
 import useAuth, { isLoggedIn } from "@/hooks/useAuth"
@@ -179,7 +184,12 @@ function Layout() {
           <header className="sticky top-0 z-10 flex h-12 shrink-0 items-center gap-2 border-b bg-background px-4">
             <div className="flex flex-1 items-center gap-2 px-3">
               {sidebar && (
-                <SidebarTrigger className="-ml-1 text-muted-foreground" />
+                <Tooltip delayDuration={300}>
+                  <TooltipTrigger asChild>
+                    <SidebarTrigger className="-ml-1 text-muted-foreground" />
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom">Toggle sidebar</TooltipContent>
+                </Tooltip>
               )}
               {sidebar && breadcrumb && (
                 <Separator
@@ -228,9 +238,9 @@ function Layout() {
             <div className="ml-auto px-3">
               <DropdownMenu onOpenChange={refreshFrames}>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" aria-label="Page actions">
+                  <IconButton label="Page actions">
                     <EllipsisVertical />
-                  </Button>
+                  </IconButton>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   {selectedApp?.ready && (

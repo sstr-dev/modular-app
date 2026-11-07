@@ -3,8 +3,15 @@ import { createFileRoute, Link, redirect } from "@tanstack/react-router"
 import { AppWindow, ExternalLink } from "lucide-react"
 
 import { type ApplicationMenuItem, AppsService, UsersService } from "@/client"
+import {
+  AccessNotice,
+  ErrorNotice,
+  WarningNotice,
+} from "@/components/Common/Notice"
+import { LoadingState } from "@/components/Common/QueryState"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { cardVariants } from "@/components/ui/card"
 import { Iframe } from "@/components/ui/iframe"
 import useAppsMenu from "@/hooks/useAppsMenu"
 import useAuth, { hasPermission } from "@/hooks/useAuth"
@@ -82,22 +89,25 @@ function AppView({ app }: { app: ApplicationMenuItem }) {
       {!app.ready ? (
         <p role="status">This application has not been installed yet.</p>
       ) : launch.isError ? (
-        <p role="alert" className="text-destructive">
+        <ErrorNotice>
           Unable to launch this application. Access may have changed or the
           release may be unavailable.
-        </p>
+        </ErrorNotice>
       ) : launch.isPending ? (
         <p role="status">Opening application…</p>
       ) : (
         src && (
           <>
             {renewal.isError && (
-              <div role="alert" className="text-sm text-destructive">
-                App session renewal failed. The app remains open, but new file
-                requests may fail. Check your connection and sign-in; if the
-                session expired or access changed, reopen the app.
+              <WarningNotice title="App session renewal failed">
+                <p>
+                  The app remains open, but new file requests may fail. Check
+                  your connection and sign-in; if the session expired or access
+                  changed, reopen the app.
+                </p>
                 <Button
                   variant="outline"
+                  size="sm"
                   disabled={renewal.isFetching}
                   onClick={() => {
                     void renewal.refetch()
@@ -105,7 +115,7 @@ function AppView({ app }: { app: ApplicationMenuItem }) {
                 >
                   Retry renewal
                 </Button>
-              </div>
+              </WarningNotice>
             )}
             {app.embedded ? (
               <div
@@ -163,7 +173,11 @@ function Applications() {
   const menu = useAppsMenu()
   const { app: appId } = Route.useSearch()
   if (!can("apps:read"))
-    return <p role="alert">You do not have permission to view applications.</p>
+    return (
+      <AccessNotice>
+        You do not have permission to view applications.
+      </AccessNotice>
+    )
   const selected = menu.data?.find((app) => app.id === appId)
   return (
     <div
@@ -184,27 +198,23 @@ function Applications() {
         </div>
       )}
       {menu.isPending ? (
-        <p role="status">Loading applications…</p>
+        <LoadingState message="Loading applications…" shape="cards" />
       ) : menu.isError ? (
-        <div role="alert">
-          <p>Unable to load applications.</p>
-          <Button
-            variant="outline"
-            onClick={() => {
-              void menu.refetch()
-            }}
-          >
-            Retry
-          </Button>
-        </div>
+        <ErrorNotice
+          onRetry={() => {
+            void menu.refetch()
+          }}
+        >
+          Unable to load applications.
+        </ErrorNotice>
       ) : appId ? (
         selected ? (
           <AppView key={selected.id} app={selected} />
         ) : (
-          <p role="alert">
+          <AccessNotice>
             This application is unavailable or you do not have launch
             permission.
-          </p>
+          </AccessNotice>
         )
       ) : menu.data.length === 0 ? (
         <p className="text-muted-foreground">
@@ -217,7 +227,10 @@ function Applications() {
               key={app.id}
               to="/applications"
               search={{ app: app.id }}
-              className="space-y-3 rounded-lg border p-4 transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
+              className={cardVariants({
+                interactive: true,
+                className: "space-y-3 p-4",
+              })}
             >
               <div className="flex items-center gap-2">
                 <AppWindow className="size-5 shrink-0" />

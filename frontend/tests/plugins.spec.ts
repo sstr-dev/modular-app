@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test"
+import { acceptConfirm, dismissConfirm } from "./utils/confirm"
 
 test.use({ storageState: { cookies: [], origins: [] } })
 
@@ -126,13 +127,13 @@ test("configure, start and stop a preinstalled plugin", async ({ page }) => {
   await expect(
     page.getByRole("dialog").getByText("running", { exact: true }),
   ).toBeVisible()
-  page.once("dialog", (dialog) => dialog.dismiss())
   await page.getByRole("button", { name: "Stop plugin", exact: true }).click()
+  await dismissConfirm(page, /^Stop /)
   await expect(
     page.getByRole("dialog").getByText("running", { exact: true }),
   ).toBeVisible()
-  page.once("dialog", (dialog) => dialog.accept())
   await page.getByRole("button", { name: "Stop plugin", exact: true }).click()
+  await acceptConfirm(page, /^Stop /, "Stop plugin")
   await expect(
     page.getByRole("dialog").getByText("disabled", { exact: true }),
   ).toBeVisible()
@@ -270,12 +271,12 @@ test("detail panel protects edits and restores keyboard focus", async ({
   const trigger = page.getByRole("button", { name: "Open Example details" })
   await trigger.click()
   await page.getByLabel("Configuration (JSON)").fill('{"message":"unsaved"}')
-  page.once("dialog", (dialog) => dialog.dismiss())
   await page.keyboard.press("Escape")
+  await dismissConfirm(page, "Discard unsaved plugin configuration?")
   await expect(page.getByRole("dialog")).toBeVisible()
   await expect(page.getByLabel("Configuration (JSON)")).toHaveValue(/unsaved/)
-  page.once("dialog", (dialog) => dialog.accept())
   await page.keyboard.press("Escape")
+  await acceptConfirm(page, "Discard unsaved plugin configuration?", "Discard")
   await expect(page.getByRole("dialog")).toHaveCount(0)
   await expect(trigger).toBeFocused()
 })

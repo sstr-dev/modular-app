@@ -23,10 +23,14 @@ import { PrinterAssignments } from "@/components/Agents/PrinterAssignments"
 import { ConfirmDialog } from "@/components/Common/ConfirmDialog"
 import { DataTable, type DataTableColumn } from "@/components/Common/DataTable"
 import { DetailPanel, LiveFeedback } from "@/components/Common/DetailPanel"
+import { JsonEditor, parseJson } from "@/components/Common/JsonEditor"
+import { ErrorNotice, WarningNotice } from "@/components/Common/Notice"
 import { PageHeader } from "@/components/Common/PageHeader"
+import { Pager } from "@/components/Common/Pager"
 import { QueryState } from "@/components/Common/QueryState"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import {
   Dialog,
   DialogContent,
@@ -38,7 +42,6 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { LoadingButton } from "@/components/ui/loading-button"
-import { Textarea } from "@/components/ui/textarea"
 import useAuth from "@/hooks/useAuth"
 import useCustomToast from "@/hooks/useCustomToast"
 import { allOf, invalidate } from "@/lib/queryKeys"
@@ -260,6 +263,7 @@ function Agents() {
         pending={listing.isPending}
         error={listing.isError}
         loadingMessage="Loading agents…"
+        skeleton="table"
         errorMessage="Unable to load agents."
         onRetry={() => void listing.refetch()}
       />
@@ -271,25 +275,12 @@ function Agents() {
           emptyMessage="No agents yet. Create an agent to connect your first device network."
         />
       )}
-      <div className="flex items-center justify-end gap-3">
-        <Button
-          variant="outline"
-          disabled={page === 0}
-          onClick={() => setPage(page - 1)}
-        >
-          Previous
-        </Button>
-        <span>Page {page + 1}</span>
-        <Button
-          variant="outline"
-          disabled={
-            listing.isFetching || !listing.data || listing.data.length < 20
-          }
-          onClick={() => setPage(page + 1)}
-        >
-          Next
-        </Button>
-      </div>
+      <Pager
+        page={page}
+        onPageChange={setPage}
+        hasNext={!!listing.data && listing.data.length === 20}
+        busy={listing.isFetching}
+      />
 
       <Dialog
         open={createOpen}
@@ -430,9 +421,7 @@ function Agents() {
                 ))}
               </div>
               {detail.data.config_error && (
-                <p role="alert" className="text-sm text-destructive">
-                  {detail.data.config_error}
-                </p>
+                <ErrorNotice>{detail.data.config_error}</ErrorNotice>
               )}
               <div className="flex flex-wrap gap-2">
                 <LoadingButton
@@ -478,14 +467,18 @@ function Agents() {
                 refresh={refresh}
               />
               <h3 className="font-medium">Recent messages</h3>
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id={`${formId}-telemetry`}
                   checked={showTelemetry}
-                  onChange={(event) => setShowTelemetry(event.target.checked)}
+                  onCheckedChange={(checked) =>
+                    setShowTelemetry(checked === true)
+                  }
                 />
-                Show latest telemetry and printer snapshots
-              </label>
+                <Label htmlFor={`${formId}-telemetry`} className="font-normal">
+                  Show latest telemetry and printer snapshots
+                </Label>
+              </div>
               <QueryState
                 pending={messages.isPending}
                 error={messages.isError}
@@ -620,13 +613,7 @@ function ConfigEditor({
       onSubmit={(event) => {
         event.preventDefault()
         try {
-          const configuration = JSON.parse(draft)
-          if (
-            !configuration ||
-            typeof configuration !== "object" ||
-            Array.isArray(configuration)
-          )
-            throw new Error("Configuration must be a JSON object")
+          const configuration = parseJson(draft, true)
           if (
             new TextEncoder().encode(JSON.stringify(configuration)).length >
             65536
@@ -639,31 +626,30 @@ function ConfigEditor({
         }
       }}
     >
-      <Label htmlFor={id}>Configuration (JSON)</Label>
       <p className="text-sm text-muted-foreground">
         Applied revision {agent.applied_revision} / desired{" "}
         {agent.config_revision}
       </p>
       {revision !== agent.config_revision && (
-        <p role="alert" className="text-sm text-destructive">
+        <WarningNotice>
           Configuration changed on the server. Reload before saving; your draft
           has been preserved.
-        </p>
+        </WarningNotice>
       )}
-      <Textarea
+      <JsonEditor
         id={id}
+        label="Configuration (JSON)"
         value={draft}
-        onChange={(event) => setDraft(event.target.value)}
+        onChange={(event) => {
+          setDraft(event.target.value)
+          setError(null)
+        }}
         disabled={save.isPending}
-        spellCheck={false}
         rows={16}
-        className="font-mono text-xs"
+        className="text-xs"
+        validate="object"
+        error={error ?? undefined}
       />
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
       <div className="flex gap-2">
         <LoadingButton
           type="submit"

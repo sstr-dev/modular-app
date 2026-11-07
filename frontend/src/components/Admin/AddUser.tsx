@@ -6,6 +6,7 @@ import { useForm } from "react-hook-form"
 import { z } from "zod"
 
 import { type UserCreate, UsersService } from "@/client"
+import { ErrorNotice } from "@/components/Common/Notice"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -211,19 +212,9 @@ const AddUser = () => {
                           Loading roles…
                         </p>
                       ) : roles.isError ? (
-                        <div role="alert" className="space-y-2">
-                          <p className="text-sm text-destructive">
-                            Unable to load roles.
-                          </p>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            disabled={roles.isFetching}
-                            onClick={() => roles.refetch()}
-                          >
-                            Retry
-                          </Button>
-                        </div>
+                        <ErrorNotice onRetry={() => roles.refetch()}>
+                          Unable to load roles.
+                        </ErrorNotice>
                       ) : roles.data.length === 0 ? (
                         <p className="text-sm text-muted-foreground">
                           No roles available.

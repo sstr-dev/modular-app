@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test"
+import { acceptConfirm, dismissConfirm } from "./utils/confirm"
 
 test.use({ storageState: { cookies: [], origins: [] } })
 
@@ -162,24 +163,24 @@ test("confirms deletions and distinguishes clearing from deleting namespace", as
     .getByRole("button", { name: "nullable", exact: true })
     .click()
   await expect(page.getByLabel("Value (JSON)")).toHaveValue("null")
-  page.once("dialog", (dialog) => dialog.dismiss())
   await page.getByRole("button", { name: "Delete value", exact: true }).click()
+  await dismissConfirm(page, /^Delete “nullable”/)
   expect(backend.writes()).toBe(0)
-  page.once("dialog", (dialog) => dialog.accept())
   await page.getByRole("button", { name: "Delete value", exact: true }).click()
+  await acceptConfirm(page, /^Delete “nullable”/, "Delete value")
   await expect(
     page
       .getByRole("group", { name: "Keys" })
       .getByRole("button", { name: "nullable", exact: true }),
   ).toHaveCount(0)
-  page.once("dialog", (dialog) => dialog.accept())
   await page.getByRole("button", { name: "Clear values" }).click()
+  await acceptConfirm(page, /^Delete all values/, "Delete values")
   await expect(page.getByText("This namespace is empty.")).toBeVisible()
   expect(backend.store.has("plugin.settings")).toBe(true)
-  page.once("dialog", (dialog) => dialog.accept())
   await page
     .getByRole("button", { name: "Delete namespace", exact: true })
     .click()
+  await acceptConfirm(page, /^Delete namespace/, "Delete namespace")
   await expect(page.getByText("Select or create a namespace.")).toBeVisible()
   expect(backend.store.has("plugin.settings")).toBe(false)
 })
@@ -191,8 +192,8 @@ test("preserves edits on cancelled navigation and failed save", async ({
   await openNamespace(page)
   await page.getByLabel("Key", { exact: true }).fill("draft")
   await page.getByLabel("Value (JSON)").fill('"keep me"')
-  page.once("dialog", (dialog) => dialog.dismiss())
   await page.getByRole("button", { name: "New value", exact: true }).click()
+  await dismissConfirm(page, "Discard unsaved datastore changes?")
   await expect(page.getByLabel("Key", { exact: true })).toHaveValue("draft")
   backend.failWrite(true)
   await page.getByRole("button", { name: "Save value" }).click()

@@ -9,8 +9,11 @@ const alertVariants = cva(
     variants: {
       variant: {
         default: "bg-card text-card-foreground",
+        // Status tints use the contrast-checked tokens from index.css.
         destructive:
-          "text-destructive bg-card [&>svg]:text-current *:data-[slot=alert-description]:text-destructive/90",
+          "border-danger/40 bg-danger/10 text-danger [&>svg]:text-current *:data-[slot=alert-description]:text-danger",
+        warning:
+          "border-warning/40 bg-warning/10 text-warning [&>svg]:text-current *:data-[slot=alert-description]:text-warning",
       },
     },
     defaultVariants: {

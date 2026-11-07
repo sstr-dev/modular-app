@@ -15,8 +15,12 @@ import {
   usersReadUserMeQueryKey,
 } from "@/client/@tanstack/react-query.gen"
 import { DataTable } from "@/components/Common/DataTable"
+import { ErrorNotice } from "@/components/Common/Notice"
+import { Pager } from "@/components/Common/Pager"
+import { LoadingState } from "@/components/Common/QueryState"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { cardVariants } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
   Dialog,
@@ -29,6 +33,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { LoadingButton } from "@/components/ui/loading-button"
+import { Textarea } from "@/components/ui/textarea"
 import useCustomToast from "@/hooks/useCustomToast"
 import { rbacKeys, useAllPermissions } from "@/hooks/useRbacCatalog"
 import { invalidate } from "@/lib/queryKeys"
@@ -171,12 +176,11 @@ function RecordEditor({
               <Label htmlFor={`${formId}-description`}>
                 Description (optional)
               </Label>
-              <textarea
+              <Textarea
                 id={`${formId}-description`}
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
                 rows={3}
-                className="border-input bg-transparent focus-visible:ring-ring/50 w-full rounded-md border px-3 py-2 text-sm focus-visible:ring-2"
               />
             </div>
             {record?.is_system && (
@@ -334,18 +338,11 @@ export default function RbacManagement({ resource }: { resource: Resource }) {
               Loading {resource}…
             </p>
           ) : query.isError ? (
-            <div role="alert" className="space-y-3 rounded-lg border p-6">
-              <p>Unable to load {resource}.</p>
-              <Button
-                variant="outline"
-                disabled={query.isFetching}
-                onClick={() => query.refetch()}
-              >
-                Retry
-              </Button>
-            </div>
+            <ErrorNotice onRetry={() => query.refetch()}>
+              Unable to load {resource}.
+            </ErrorNotice>
           ) : (
-            <div className="rounded-lg border">
+            <div className={cardVariants()}>
               {resource === "roles" ? (
                 <div className="space-y-3 p-4">
                   {query.data.data.length === 0 && (
@@ -410,32 +407,15 @@ export default function RbacManagement({ resource }: { resource: Resource }) {
                   emptyMessage={`No ${resource} found. Create a ${label} to get started.`}
                 />
               )}
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t p-4">
-                <p className="text-sm text-muted-foreground">
-                  {query.data.count} {resource} · Page {page + 1} of{" "}
-                  {Math.max(1, Math.ceil(query.data.count / pageSize))}
-                </p>
-                <div className="flex gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={page === 0 || query.isFetching}
-                    onClick={() => setPage(page - 1)}
-                  >
-                    Previous
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={
-                      (page + 1) * pageSize >= query.data.count ||
-                      query.isFetching
-                    }
-                    onClick={() => setPage(page + 1)}
-                  >
-                    Next
-                  </Button>
-                </div>
+              <div className="border-t p-4">
+                <Pager
+                  page={page}
+                  onPageChange={setPage}
+                  count={query.data.count}
+                  pageSize={pageSize}
+                  noun={resource}
+                  busy={query.isFetching}
+                />
               </div>
             </div>
           )}
@@ -455,20 +435,16 @@ export default function RbacManagement({ resource }: { resource: Resource }) {
                 Select a role to view and assign its permissions.
               </p>
             ) : permissionCatalog.isError || rolePermissions.isError ? (
-              <div role="alert" className="space-y-3">
-                <p>Unable to load permissions.</p>
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    void permissionCatalog.refetch()
-                    void rolePermissions.refetch()
-                  }}
-                >
-                  Retry
-                </Button>
-              </div>
+              <ErrorNotice
+                onRetry={() => {
+                  void permissionCatalog.refetch()
+                  void rolePermissions.refetch()
+                }}
+              >
+                Unable to load permissions.
+              </ErrorNotice>
             ) : permissionCatalog.isPending || rolePermissions.isPending ? (
-              <p role="status">Loading permissions…</p>
+              <LoadingState message="Loading permissions…" rows={6} />
             ) : (
               <>
                 <p className="text-sm text-muted-foreground">

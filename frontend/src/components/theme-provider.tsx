@@ -31,11 +31,15 @@ const ThemeProviderContext = createContext<ThemeProviderState>(initialState)
 export function ThemeProvider({
   children,
   defaultTheme = "system",
-  storageKey = "vite-ui-theme",
+  storageKey = "app-theme",
   ...props
 }: ThemeProviderProps) {
   const [theme, setTheme] = useState<Theme>(
-    () => (localStorage.getItem(storageKey) as Theme) || defaultTheme,
+    () =>
+      // "vite-ui-theme" is the key used before the rename; read it once.
+      (localStorage.getItem(storageKey) ??
+        localStorage.getItem("vite-ui-theme") ??
+        defaultTheme) as Theme,
   )
 
   const getResolvedTheme = useCallback((theme: Theme): "dark" | "light" => {
@@ -94,6 +98,7 @@ export function ThemeProvider({
     resolvedTheme,
     setTheme: (theme: Theme) => {
       localStorage.setItem(storageKey, theme)
+      localStorage.removeItem("vite-ui-theme")
       setTheme(theme)
     },
   }

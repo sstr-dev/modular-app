@@ -7,9 +7,11 @@ import {
   loginReadSessionsQueryKey,
   usersReadUserSessionsQueryKey,
 } from "@/client/@tanstack/react-query.gen"
+import { ErrorNotice } from "@/components/Common/Notice"
 import { QueryState } from "@/components/Common/QueryState"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { cardVariants } from "@/components/ui/card"
 import {
   Dialog,
   DialogContent,
@@ -107,6 +109,7 @@ export default function UserSessions({ userId }: { userId?: string }) {
         pending={sessions.isPending}
         error={sessions.isError}
         loadingMessage="Loading sessions…"
+        skeleton="table"
         errorMessage="Unable to load sessions."
         onRetry={() => void sessions.refetch()}
       />
@@ -117,7 +120,7 @@ export default function UserSessions({ userId }: { userId?: string }) {
         {sessions.data?.map((session) => (
           <article
             key={session.id}
-            className="min-w-0 space-y-4 rounded-lg border bg-card p-5"
+            className={cardVariants({ className: "min-w-0 space-y-4 p-5" })}
           >
             <div className="flex flex-wrap items-center gap-2">
               <Monitor
@@ -177,9 +180,9 @@ export default function UserSessions({ userId }: { userId?: string }) {
             </DialogDescription>
           </DialogHeader>
           {revoke.isError && (
-            <p role="alert" className="text-sm text-destructive">
+            <ErrorNotice>
               Unable to end the session. Please try again.
-            </p>
+            </ErrorNotice>
           )}
           <DialogFooter>
             <Button

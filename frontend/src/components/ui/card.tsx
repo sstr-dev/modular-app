@@ -1,15 +1,30 @@
+import { cva } from "class-variance-authority"
 import * as React from "react"
 
 import { cn } from "@/lib/utils"
+
+/**
+ * The card surface on its own, for elements that keep their tag and layout
+ * (sections, list rows, clickable tiles): `className={cardVariants(...)}`.
+ */
+const cardVariants = cva(
+  "bg-card text-card-foreground rounded-xl border shadow-sm",
+  {
+    variants: {
+      interactive: {
+        true: "transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        false: "",
+      },
+    },
+    defaultVariants: { interactive: false },
+  }
+)
 
 function Card({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card"
-      className={cn(
-        "bg-card text-card-foreground flex flex-col gap-6 rounded-xl border py-6 shadow-sm",
-        className
-      )}
+      className={cn(cardVariants(), "flex flex-col gap-6 py-6", className)}
       {...props}
     />
   )
@@ -83,6 +98,7 @@ function CardFooter({ className, ...props }: React.ComponentProps<"div">) {
 
 export {
   Card,
+  cardVariants,
   CardHeader,
   CardFooter,
   CardTitle,

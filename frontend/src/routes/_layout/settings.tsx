@@ -6,12 +6,14 @@ import { apiKeysReadOwnApiKeysOptions } from "@/client/@tanstack/react-query.gen
 import AddApiKey from "@/components/ApiKeys/AddApiKey"
 import { ownColumns } from "@/components/ApiKeys/columns"
 import { DataTable } from "@/components/Common/DataTable"
+import { ErrorNotice } from "@/components/Common/Notice"
+import { Pager } from "@/components/Common/Pager"
+import { LoadingState } from "@/components/Common/QueryState"
 import ChangePassword from "@/components/UserSettings/ChangePassword"
 import DeleteAccount from "@/components/UserSettings/DeleteAccount"
 import OIDCIdentities from "@/components/UserSettings/OIDCIdentities"
 import UserInformation from "@/components/UserSettings/UserInformation"
 import UserSessions from "@/components/UserSettings/UserSessions"
-import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import useAuth from "@/hooks/useAuth"
 
@@ -132,18 +134,11 @@ function UserSettings() {
                 You do not have permission to view existing keys.
               </p>
             ) : keys.isPending ? (
-              <p role="status">Loading API keys…</p>
+              <LoadingState message="Loading API keys…" shape="table" />
             ) : keys.isError ? (
-              <div role="alert" className="space-y-3">
-                <p>Unable to load your API keys.</p>
-                <Button
-                  variant="outline"
-                  disabled={keys.isFetching}
-                  onClick={() => keys.refetch()}
-                >
-                  Retry
-                </Button>
-              </div>
+              <ErrorNotice onRetry={() => keys.refetch()}>
+                Unable to load your API keys.
+              </ErrorNotice>
             ) : (
               <>
                 <DataTable
@@ -156,30 +151,14 @@ function UserSettings() {
                   manualPagination
                   emptyMessage="No personal API keys found."
                 />
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-sm text-muted-foreground">
-                    {keys.data.count} keys · Page {page + 1}
-                  </p>
-                  <div className="flex gap-2">
-                    <Button
-                      variant="outline"
-                      disabled={page === 0 || keys.isFetching}
-                      onClick={() => setPage(page - 1)}
-                    >
-                      Previous
-                    </Button>
-                    <Button
-                      variant="outline"
-                      disabled={
-                        (page + 1) * pageSize >= keys.data.count ||
-                        keys.isFetching
-                      }
-                      onClick={() => setPage(page + 1)}
-                    >
-                      Next
-                    </Button>
-                  </div>
-                </div>
+                <Pager
+                  page={page}
+                  onPageChange={setPage}
+                  count={keys.data.count}
+                  pageSize={pageSize}
+                  noun="keys"
+                  busy={keys.isFetching}
+                />
               </>
             )}
           </TabsContent>

@@ -18,7 +18,10 @@ import {
 import { ConfirmDialog } from "@/components/Common/ConfirmDialog"
 import { DataTable, type DataTableColumn } from "@/components/Common/DataTable"
 import { DetailPanel } from "@/components/Common/DetailPanel"
+import { JsonEditor, parseJson } from "@/components/Common/JsonEditor"
+import { ErrorNotice } from "@/components/Common/Notice"
 import { PageHeader } from "@/components/Common/PageHeader"
+import { Pager } from "@/components/Common/Pager"
 import { QueryState } from "@/components/Common/QueryState"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -161,6 +164,7 @@ function Printers() {
         pending={listing.isPending}
         error={listing.isError}
         loadingMessage="Loading printers…"
+        skeleton="table"
         errorMessage="Unable to load printers."
         onRetry={() => void listing.refetch()}
       />
@@ -172,29 +176,14 @@ function Printers() {
             manualPagination
             emptyMessage="No printers found."
           />
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-sm text-muted-foreground">
-              {listing.data.count} printers · Page {page + 1}
-            </span>
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                disabled={page === 0 || listing.isFetching}
-                onClick={() => setPage(page - 1)}
-              >
-                Previous
-              </Button>
-              <Button
-                variant="outline"
-                disabled={
-                  (page + 1) * 20 >= listing.data.count || listing.isFetching
-                }
-                onClick={() => setPage(page + 1)}
-              >
-                Next
-              </Button>
-            </div>
-          </div>
+          <Pager
+            page={page}
+            onPageChange={setPage}
+            count={listing.data.count}
+            pageSize={20}
+            noun="printers"
+            busy={listing.isFetching}
+          />
         </>
       )}
       {editor !== null && (
@@ -323,7 +312,7 @@ function PrinterEditor({
     let parsed: Record<string, unknown> | undefined
     if (replaceConnection && advanced && parameters.trim()) {
       try {
-        parsed = JSON.parse(parameters)
+        parsed = parseJson(parameters)
         if (!parsed || Array.isArray(parsed) || typeof parsed !== "object")
           throw new Error()
       } catch {
@@ -391,7 +380,7 @@ function PrinterEditor({
               throw new Error()
           }
           if (objects.trim()) {
-            subscriptions = JSON.parse(objects)
+            subscriptions = parseJson(objects)
             if (
               !subscriptions ||
               Array.isArray(subscriptions) ||
@@ -633,22 +622,15 @@ function PrinterEditor({
                 <Label htmlFor={`${id}-advanced`}>Use advanced JSON</Label>
               </div>
               {advanced ? (
-                <div className="space-y-2">
-                  <Label htmlFor={`${id}-parameters`}>
-                    Connection parameters (JSON)
-                  </Label>
-                  <Textarea
-                    id={`${id}-parameters`}
-                    value={parameters}
-                    onChange={(event) => setParameters(event.target.value)}
-                    autoComplete="off"
-                    spellCheck={false}
-                  />
-                  <p className="text-sm text-muted-foreground">
-                    Enter settings to update. Omitted fields are preserved; use
-                    null to clear a value.
-                  </p>
-                </div>
+                <JsonEditor
+                  id={`${id}-parameters`}
+                  label="Connection parameters (JSON)"
+                  help="Enter settings to update. Omitted fields are preserved; use null to clear a value."
+                  value={parameters}
+                  onChange={(event) => setParameters(event.target.value)}
+                  autoComplete="off"
+                  validate="object"
+                />
               ) : (
                 <>
                   <div className="space-y-2">
@@ -733,22 +715,15 @@ function PrinterEditor({
                           reported.
                         </p>
                       </div>
-                      <div className="space-y-2">
-                        <Label htmlFor={`${id}-objects`}>
-                          Object subscriptions (JSON, optional)
-                        </Label>
-                        <Textarea
-                          id={`${id}-objects`}
-                          value={objects}
-                          onChange={(event) => setObjects(event.target.value)}
-                          spellCheck={false}
-                        />
-                        <p className="text-xs text-muted-foreground">
-                          Blank uses printer defaults. Map object names to null
-                          for all fields or to field lists; an empty object
-                          subscribes to none.
-                        </p>
-                      </div>
+                      <JsonEditor
+                        id={`${id}-objects`}
+                        label="Object subscriptions (JSON, optional)"
+                        help="Blank uses printer defaults. Map object names to null for all fields or to field lists; an empty object subscribes to none."
+                        value={objects}
+                        onChange={(event) => setObjects(event.target.value)}
+                        className="min-h-24"
+                        validate="object"
+                      />
                       <div className="flex items-center gap-2">
                         <Checkbox
                           id={`${id}-log-send`}
@@ -807,11 +782,7 @@ function PrinterEditor({
             </div>
           )}
         </fieldset>
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
+        {error && <ErrorNotice>{error}</ErrorNotice>}
         <div className="flex flex-wrap gap-2">
           <LoadingButton
             type="submit"

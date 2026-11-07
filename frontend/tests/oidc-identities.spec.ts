@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test"
+import { acceptConfirm } from "./utils/confirm"
 
 test.use({ storageState: { cookies: [], origins: [] } })
 
@@ -122,8 +123,8 @@ test("unlinking the current identity clears the local session", async ({
 }) => {
   await mockIdentities(page)
   await page.goto("/settings?tab=oidc")
-  page.on("dialog", (dialog) => dialog.accept())
   await page.getByRole("button", { name: "Unlink", exact: true }).click()
+  await acceptConfirm(page, "Unlink this account?", "Unlink")
   await expect(page).toHaveURL(/\/login$/)
   expect(
     await page.evaluate(() => localStorage.getItem("access_token")),

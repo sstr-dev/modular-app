@@ -1,10 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import {
-  createFileRoute,
-  Link,
-  redirect,
-  useBlocker,
-} from "@tanstack/react-router"
+import { createFileRoute, Link, redirect } from "@tanstack/react-router"
 import { Plug, RefreshCw } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 
@@ -16,18 +11,24 @@ import {
   pluginsReadPluginSettingsOptions,
   pluginsReadPluginSettingsQueryKey,
 } from "@/client/@tanstack/react-query.gen"
+import { useConfirm } from "@/components/Common/ConfirmProvider"
 import { DetailPanel, LiveFeedback } from "@/components/Common/DetailPanel"
 import { JsonEditor, parseJson } from "@/components/Common/JsonEditor"
+import { AccessNotice, ErrorNotice } from "@/components/Common/Notice"
 import { PageHeader } from "@/components/Common/PageHeader"
 import { QueryState } from "@/components/Common/QueryState"
 import { SavedFilters, useSavedFilters } from "@/components/Common/SavedFilters"
 import { StatusBadge } from "@/components/Common/StatusBadge"
 import { Button } from "@/components/ui/button"
+import { cardVariants } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { LoadingButton } from "@/components/ui/loading-button"
+import { NativeSelect } from "@/components/ui/native-select"
 import { Switch } from "@/components/ui/switch"
 import useAuth from "@/hooks/useAuth"
 import useCustomToast from "@/hooks/useCustomToast"
+import { useUnsavedChanges } from "@/hooks/useUnsavedChanges"
 
 export const Route = createFileRoute("/_layout/plugins")({
   staticData: { breadcrumb: "Plugins" },
@@ -67,11 +68,11 @@ function PluginEditor({
   useEffect(() => {
     if (!dirty.current) setConfig(JSON.stringify(plugin.config, null, 2))
   }, [plugin.config])
-  useBlocker({
-    shouldBlockFn: () =>
-      dirty.current && !window.confirm("Discard unsaved plugin configuration?"),
-    enableBeforeUnload: () => dirty.current,
-  })
+  const confirm = useConfirm()
+  const { confirmDiscard } = useUnsavedChanges(
+    () => dirty.current,
+    "plugin configuration",
+  )
   const mutation = useMutation({
     mutationFn: async (action: "start" | "stop" | "save" | "navigation") => {
       const path = { plugin_id: plugin.id }
@@ -119,14 +120,8 @@ function PluginEditor({
       open
       title={plugin.name}
       description={`Plugin ${plugin.id} · ${plugin.version}`}
-      onOpenChange={(open) => {
-        if (
-          !open &&
-          !mutation.isPending &&
-          (!dirty.current ||
-            window.confirm("Discard unsaved plugin configuration?"))
-        )
-          onClose()
+      onOpenChange={async (open) => {
+        if (!open && !mutation.isPending && (await confirmDiscard())) onClose()
       }}
     >
       <section className="space-y-5">
@@ -139,7 +134,8 @@ function PluginEditor({
           </div>
           <StatusBadge
             status={plugin.status}
-            variant={plugin.status === "running" ? "default" : "secondary"}
+            // For plugins "running" means healthy, not in progress.
+            variant={plugin.status === "running" ? "success" : undefined}
           />
         </div>
         <p className="text-muted-foreground">{plugin.description}</p>
@@ -188,11 +184,7 @@ function PluginEditor({
             Navigation requires a linked app.
           </p>
         )}
-        {plugin.error && (
-          <p role="alert" className="text-destructive">
-            {plugin.error}
-          </p>
-        )}
+        {plugin.error && <ErrorNotice>{plugin.error}</ErrorNotice>}
         <div className="flex flex-wrap gap-2">
           <Button
             disabled={
@@ -210,11 +202,13 @@ function PluginEditor({
               mutation.isPending ||
               (!plugin.enabled && plugin.status === "disabled")
             }
-            onClick={() => {
+            onClick={async () => {
               if (
-                window.confirm(
-                  `Stop “${plugin.name}”? Its configuration and saved data will be kept.`,
-                )
+                await confirm({
+                  title: `Stop “${plugin.name}”?`,
+                  description: "Its configuration and saved data will be kept.",
+                  confirmLabel: "Stop plugin",
+                })
               )
                 mutation.mutate("stop")
             }}
@@ -258,23 +252,20 @@ function PluginEditor({
             help="Saving restarts an enabled plugin when its configuration changes."
           />
           {(validation || mutation.isError) && (
-            <p role="alert" className="text-destructive">
+            <ErrorNotice>
               {validation || errorMessage(mutation.error)}
-            </p>
+            </ErrorNotice>
           )}
           <div className="flex gap-2">
-            <Button type="submit" disabled={mutation.isPending}>
-              {mutation.isPending ? "Updating…" : "Save configuration"}
-            </Button>
+            <LoadingButton type="submit" loading={mutation.isPending}>
+              Save configuration
+            </LoadingButton>
             <Button
               type="button"
               variant="outline"
               disabled={mutation.isPending}
-              onClick={() => {
-                if (
-                  !dirty.current ||
-                  window.confirm("Discard unsaved plugin configuration?")
-                ) {
+              onClick={async () => {
+                if (await confirmDiscard()) {
                   setConfig(JSON.stringify(plugin.config, null, 2))
                   dirty.current = false
                   setValidation("")
@@ -326,7 +317,7 @@ function PluginInstallation() {
     },
   })
   return (
-    <section className="space-y-3 rounded-lg border p-5">
+    <section className={cardVariants({ className: "space-y-3 p-5" })}>
       <h2 className="text-lg font-semibold">Install plugin</h2>
       <p className="text-sm text-muted-foreground">
         Upload a trusted Python plugin as a ZIP file (maximum 20 MiB).
@@ -350,15 +341,13 @@ function PluginInstallation() {
         {install.isPending ? "Installing…" : "Install plugin"}
       </Button>
       {file && file.size > 20 * 1024 * 1024 && (
-        <p role="alert">ZIP exceeds 20 MiB.</p>
+        <ErrorNotice>ZIP exceeds 20 MiB.</ErrorNotice>
       )}
       {install.isError && (
-        <p role="alert" className="text-destructive">
-          {errorMessage(install.error)}
-        </p>
+        <ErrorNotice>{errorMessage(install.error)}</ErrorNotice>
       )}
       {settings.isError && (
-        <p role="alert">Unable to load plugin directory settings.</p>
+        <ErrorNotice>Unable to load plugin directory settings.</ErrorNotice>
       )}
       {settings.data?.plugins_dir && (
         <p className="text-sm text-muted-foreground">
@@ -367,9 +356,9 @@ function PluginInstallation() {
         </p>
       )}
       {Object.entries(settings.data?.errors ?? {}).map(([id, error]) => (
-        <p key={id} role="alert" className="text-destructive">
+        <ErrorNotice key={id}>
           {id}: {error}
-        </p>
+        </ErrorNotice>
       ))}
     </section>
   )
@@ -398,7 +387,7 @@ function Plugins() {
           .includes(savedFilters.filters.search.toLowerCase()),
     ) ?? []
   if (!user?.is_superuser)
-    return <p role="alert">Only superusers can manage plugins.</p>
+    return <AccessNotice>Only superusers can manage plugins.</AccessNotice>
   return (
     <div className="space-y-6">
       <PageHeader
@@ -434,9 +423,9 @@ function Plugins() {
             })
           }
         />
-        <select
+        <NativeSelect
           aria-label="Plugin status"
-          className="h-9 rounded-md border bg-background px-3 text-sm"
+          wrapperClassName="w-auto"
           value={savedFilters.filters.status}
           onChange={(event) =>
             savedFilters.setFilters({
@@ -449,7 +438,7 @@ function Plugins() {
           <option value="running">Running</option>
           <option value="disabled">Disabled</option>
           <option value="error">Error</option>
-        </select>
+        </NativeSelect>
       </div>
       <SavedFilters key={user?.id} state={savedFilters} />
       <LiveFeedback
@@ -462,6 +451,7 @@ function Plugins() {
         pending={plugins.isPending}
         error={plugins.isError}
         loadingMessage="Loading plugins…"
+        skeleton="table"
         errorMessage="Unable to load plugins."
         onRetry={() => void plugins.refetch()}
       />
@@ -489,12 +479,18 @@ function Plugins() {
           <button
             type="button"
             key={plugin.id}
-            className="space-y-2 rounded-lg border p-5 text-left hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
+            className={cardVariants({
+              interactive: true,
+              className: "space-y-2 p-5 text-left",
+            })}
             onClick={() => setSelectedId(plugin.id)}
             aria-label={`Open ${plugin.name} details`}
           >
             <h2 className="font-semibold">{plugin.name}</h2>
-            <StatusBadge status={plugin.status} />
+            <StatusBadge
+              status={plugin.status}
+              variant={plugin.status === "running" ? "success" : undefined}
+            />
             <p className="text-sm text-muted-foreground">
               {plugin.description}
             </p>

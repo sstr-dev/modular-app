@@ -2,13 +2,17 @@ import { createFileRoute, Link } from "@tanstack/react-router"
 import { Printer as PrinterIcon, RefreshCw } from "lucide-react"
 import { useState } from "react"
 import { LiveFeedback } from "@/components/Common/DetailPanel"
+import { WarningNotice } from "@/components/Common/Notice"
 import { PageHeader } from "@/components/Common/PageHeader"
+import { Pager } from "@/components/Common/Pager"
+import { LoadingState } from "@/components/Common/QueryState"
 import {
   Progress,
   Readings,
   Status,
 } from "@/components/Printers/PrinterDetails"
 import { Button } from "@/components/ui/button"
+import { cardVariants } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import useAuth from "@/hooks/useAuth"
@@ -64,11 +68,13 @@ function PrinterDashboard() {
         interval={connected ? 15 : 5}
         live={connected ? "live" : "reconnecting"}
       />
-      {overview.isPending && <p role="status">Loading printers…</p>}
+      {overview.isPending && (
+        <LoadingState message="Loading printers…" shape="cards" rows={6} />
+      )}
       {unavailable && (
-        <p role="alert" className="text-sm text-destructive">
+        <WarningNotice>
           Live printer data is unavailable. Displayed readings may be outdated.
-        </p>
+        </WarningNotice>
       )}
       {overview.data?.data.length === 0 && (
         <p className="text-muted-foreground">
@@ -83,7 +89,10 @@ function PrinterDashboard() {
             params={{ printerId: item.id }}
             aria-label={`View ${item.name}`}
             disabled={!canDetails}
-            className="space-y-4 rounded-xl border bg-card p-5 text-left shadow-sm transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className={cardVariants({
+              interactive: true,
+              className: "space-y-4 p-5 text-left hover:border-primary",
+            })}
           >
             <div className="flex items-center gap-3">
               <PrinterIcon
@@ -114,30 +123,15 @@ function PrinterDashboard() {
           </Link>
         ))}
       </div>
-      {overview.data && overview.data.count > 24 && (
-        <div className="flex items-center justify-between gap-3">
-          <Button
-            variant="outline"
-            disabled={page === 0}
-            onClick={() => {
-              setPage(page - 1)
-            }}
-          >
-            Previous
-          </Button>
-          <span className="text-sm">
-            Page {page + 1} · {overview.data.count} printers
-          </span>
-          <Button
-            variant="outline"
-            disabled={(page + 1) * 24 >= overview.data.count}
-            onClick={() => {
-              setPage(page + 1)
-            }}
-          >
-            Next
-          </Button>
-        </div>
+      {overview.data && (
+        <Pager
+          page={page}
+          onPageChange={setPage}
+          count={overview.data.count}
+          pageSize={24}
+          noun="printers"
+          hideWhenSinglePage
+        />
       )}
     </div>
   )

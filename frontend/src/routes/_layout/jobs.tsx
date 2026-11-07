@@ -20,7 +20,9 @@ import {
   LiveFeedback,
   RetryCountdown,
 } from "@/components/Common/DetailPanel"
+import { AccessNotice, ErrorNotice } from "@/components/Common/Notice"
 import { PageHeader } from "@/components/Common/PageHeader"
+import { Pager } from "@/components/Common/Pager"
 import { QueryState } from "@/components/Common/QueryState"
 import { StatusBadge } from "@/components/Common/StatusBadge"
 import { JobEditor } from "@/components/Jobs/JobEditor"
@@ -173,7 +175,8 @@ function Jobs() {
       ),
     },
   ]
-  if (!allowed) return <p role="alert">Only superusers can manage jobs.</p>
+  if (!allowed)
+    return <AccessNotice>Only superusers can manage jobs.</AccessNotice>
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
@@ -215,6 +218,7 @@ function Jobs() {
             pending={jobs.isPending}
             error={jobs.isError}
             loadingMessage="Loading jobs…"
+            skeleton="table"
             errorMessage="Unable to load jobs."
             onRetry={() => void jobs.refetch()}
           />
@@ -228,9 +232,10 @@ function Jobs() {
               />
             </div>
           )}
-          <Pagination
+          <Pager
+            label="Job pages"
             page={page}
-            setPage={setPage}
+            onPageChange={setPage}
             hasNext={jobs.data?.length === 50}
             busy={jobs.isFetching || jobs.isError}
           />
@@ -248,6 +253,7 @@ function Jobs() {
             pending={rules.isPending}
             error={rules.isError}
             loadingMessage="Loading rules…"
+            skeleton="table"
             errorMessage="Unable to load event rules."
             onRetry={() => void rules.refetch()}
           />
@@ -261,9 +267,10 @@ function Jobs() {
               />
             </div>
           )}
-          <Pagination
+          <Pager
+            label="Rule pages"
             page={rulePage}
-            setPage={setRulePage}
+            onPageChange={setRulePage}
             hasNext={rules.data?.length === 50}
             busy={rules.isFetching || rules.isError}
           />
@@ -332,9 +339,7 @@ function Jobs() {
               <RetryCountdown at={detail.data.retry_at} />
             )}
             {detail.data.error && (
-              <p role="alert" className="text-destructive">
-                {detail.data.error}
-              </p>
+              <ErrorNotice>{detail.data.error}</ErrorNotice>
             )}
             {isJobPending(detail.data) && (
               <Button
@@ -378,40 +383,5 @@ function Jobs() {
         }}
       />
     </div>
-  )
-}
-
-function Pagination({
-  page,
-  setPage,
-  hasNext,
-  busy,
-}: {
-  page: number
-  setPage: (page: number) => void
-  hasNext: boolean
-  busy: boolean
-}) {
-  return (
-    <nav
-      aria-label="Pagination"
-      className="flex items-center justify-end gap-3"
-    >
-      <Button
-        variant="outline"
-        disabled={page === 0 || busy}
-        onClick={() => setPage(page - 1)}
-      >
-        Previous
-      </Button>
-      <span>Page {page + 1}</span>
-      <Button
-        variant="outline"
-        disabled={!hasNext || busy}
-        onClick={() => setPage(page + 1)}
-      >
-        Next
-      </Button>
-    </nav>
   )
 }

@@ -9,6 +9,7 @@ import {
   PrinterDetails,
   Status,
 } from "@/components/Printers/PrinterDetails"
+import { cardVariants } from "@/components/ui/card"
 import useAuth from "@/hooks/useAuth"
 import { usePrinterOverview } from "@/hooks/usePrinterOverview"
 
@@ -96,7 +97,7 @@ function PrinterDetailPage() {
             ].map(([label, value]) => (
               <div
                 key={label}
-                className="min-w-0 space-y-2 rounded-lg border bg-card p-4"
+                className={cardVariants({ className: "min-w-0 space-y-2 p-4" })}
               >
                 <dt className="text-xs uppercase tracking-wider text-muted-foreground">
                   {label}

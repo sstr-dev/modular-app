@@ -1,6 +1,6 @@
 import { EllipsisVertical, Pencil, Trash2 } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
+import { IconButton } from "@/components/Common/IconButton"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -23,13 +23,9 @@ export function RbacActionsMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={`Actions for ${record.key}`}
-        >
+        <IconButton label={`Actions for ${record.key}`}>
           <EllipsisVertical />
-        </Button>
+        </IconButton>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuItem onSelect={() => onEdit(record)}>

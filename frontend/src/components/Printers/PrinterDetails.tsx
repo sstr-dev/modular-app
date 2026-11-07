@@ -13,9 +13,13 @@ import {
 } from "lucide-react"
 import { useState } from "react"
 import type { Dashboard, PrinterOverview } from "@/client"
+import { Pager } from "@/components/Common/Pager"
 import { QueryState } from "@/components/Common/QueryState"
+import { statusVariant } from "@/components/Common/StatusBadge"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { cardVariants } from "@/components/ui/card"
+import { Progress as ProgressBar } from "@/components/ui/progress"
 import {
   Table,
   TableBody,
@@ -58,15 +62,15 @@ export function Status({
   const ConnectionIcon = live ? Wifi : WifiOff
   return (
     <div className="flex flex-wrap gap-2">
-      <Badge variant={live ? "secondary" : "outline"}>
+      <Badge
+        variant={unavailable ? "secondary" : statusVariant(printer.connection)}
+      >
         <ConnectionIcon aria-hidden="true" className="size-3" />
         {unavailable
           ? "Live data unavailable"
           : connections[printer.connection]}
       </Badge>
-      <Badge
-        variant={printer.state === "error" && live ? "destructive" : "outline"}
-      >
+      <Badge variant={printer.state === "error" && live ? "danger" : "outline"}>
         {states[printer.state] ?? "Unknown"}
         {!live && printer.state !== "unknown" ? " (last known)" : ""}
       </Badge>
@@ -118,10 +122,8 @@ export function Progress({ printer }: { printer: Printer }) {
         <span>Progress</span>
         <span>{percent}%</span>
       </div>
-      <progress
-        className="h-2 w-full accent-primary"
+      <ProgressBar
         aria-label={`${printer.name} print progress`}
-        max={100}
         value={percent}
       />
     </div>
@@ -172,7 +174,7 @@ export function PrinterDetails({
       <TabsContent value="status">
         <div className="grid items-start gap-4 lg:grid-cols-3">
           <section
-            className="min-w-0 rounded-lg border bg-card lg:col-span-2"
+            className={cardVariants({ className: "min-w-0 lg:col-span-2" })}
             aria-label="Current print"
           >
             <h3 className="flex items-center gap-2 border-b px-5 py-4 font-semibold">
@@ -251,7 +253,7 @@ export function PrinterDetails({
             </div>
           </section>
           <section
-            className="min-w-0 rounded-lg border bg-card"
+            className={cardVariants({ className: "min-w-0" })}
             aria-label="Temperatures"
           >
             <h3 className="flex items-center gap-2 border-b px-5 py-4 font-semibold">
@@ -287,8 +289,8 @@ export function PrinterDetails({
                   {temperature.current != null &&
                     temperature.target != null &&
                     temperature.target > 0 && (
-                      <progress
-                        className="block h-1 w-full accent-primary"
+                      <ProgressBar
+                        className="h-1"
                         aria-label={`${temperatureName(temperature.name)} target temperature`}
                         max={temperature.target}
                         value={Math.max(
@@ -435,6 +437,7 @@ function PrinterHistoryTab({
         pending={false}
         error={history.isError}
         loadingMessage="Loading job history…"
+        skeleton="table"
         errorMessage={history.error?.message || "Unable to load job history."}
         onRetry={() => void history.refetch()}
       />
@@ -487,23 +490,13 @@ function PrinterHistoryTab({
           </TableBody>
         </Table>
       )}
-      <div className="flex items-center justify-between gap-2">
-        <Button
-          variant="outline"
-          disabled={page === 0 || history.isFetching}
-          onClick={() => setPage(page - 1)}
-        >
-          Previous
-        </Button>
-        <span className="text-sm">Page {page + 1}</span>
-        <Button
-          variant="outline"
-          disabled={!history.data?.has_more || history.isFetching}
-          onClick={() => setPage(page + 1)}
-        >
-          Next
-        </Button>
-      </div>
+      <Pager
+        label="Print history pages"
+        page={page}
+        onPageChange={setPage}
+        hasNext={!!history.data?.has_more}
+        busy={history.isFetching}
+      />
     </section>
   )
 }

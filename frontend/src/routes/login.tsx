@@ -16,6 +16,7 @@ import {
 } from "@/client"
 import { oidcReadPublicInfoOptions } from "@/client/@tanstack/react-query.gen"
 import { AuthLayout } from "@/components/Common/AuthLayout"
+import { ErrorNotice } from "@/components/Common/Notice"
 import { QueryState } from "@/components/Common/QueryState"
 import { Button } from "@/components/ui/button"
 import {
@@ -170,9 +171,9 @@ function Login() {
   return (
     <AuthLayout>
       {oidcError && (
-        <p role="alert" className="mb-4 text-destructive">
+        <ErrorNotice>
           SSO login failed. Please try again or contact your administrator.
-        </p>
+        </ErrorNotice>
       )}
       {admin && <p className="mb-4 text-center">Administrator login</p>}
       {passwordAllowed && (
@@ -298,7 +299,9 @@ function OIDCCompletion({ code }: { code: string }) {
   }, [code, cache, navigate])
   return failed ? (
     <div className="space-y-4">
-      <p role="alert">SSO login could not be completed. Please start again.</p>
+      <ErrorNotice>
+        SSO login could not be completed. Please start again.
+      </ErrorNotice>
       <a href="/login" className="underline">
         Back to login
       </a>

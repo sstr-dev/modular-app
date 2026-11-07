@@ -10,6 +10,7 @@ import {
 } from "@/client"
 import { printersListPrintersQueryKey } from "@/client/@tanstack/react-query.gen"
 import { ConfirmDialog } from "@/components/Common/ConfirmDialog"
+import { ErrorNotice, WarningNotice } from "@/components/Common/Notice"
 import { QueryState } from "@/components/Common/QueryState"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -246,16 +247,12 @@ export function PrinterAssignments({
         )}
       </div>
       {stale && (
-        <p role="alert" className="text-sm text-destructive">
+        <WarningNotice>
           Configuration changed. Reload before saving; your selection is
           preserved.
-        </p>
+        </WarningNotice>
       )}
-      {error && !stale && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
+      {error && !stale && <ErrorNotice>{error}</ErrorNotice>}
       <div className="flex gap-2">
         <LoadingButton
           type="button"

@@ -9,9 +9,12 @@ import {
   oidcListIdentitiesQueryKey,
   usersReadUserMeQueryKey,
 } from "@/client/@tanstack/react-query.gen"
+import { useConfirm } from "@/components/Common/ConfirmProvider"
+import { ErrorNotice } from "@/components/Common/Notice"
 import { QueryState } from "@/components/Common/QueryState"
 import { sessionKeys } from "@/components/UserSettings/UserSessions"
 import { Button } from "@/components/ui/button"
+import { cardVariants } from "@/components/ui/card"
 import useAuth from "@/hooks/useAuth"
 import { formatTimestamp } from "@/utils"
 
@@ -27,6 +30,7 @@ export default function OIDCIdentities() {
   const { user } = useAuth()
   const cache = useQueryClient()
   const navigate = useNavigate()
+  const confirm = useConfirm()
   const [message, setMessage] = useState("")
   const [error, setError] = useState("")
   const [completing, setCompleting] = useState(false)
@@ -125,17 +129,15 @@ export default function OIDCIdentities() {
         errorMessage="Unable to load linked accounts."
         onRetry={() => void query.refetch()}
       />
-      {error && (
-        <p role="alert" className="text-destructive">
-          {error}
-        </p>
-      )}
+      {error && <ErrorNotice>{error}</ErrorNotice>}
       {message && <p role="status">{message}</p>}
       {query.data?.identities.length === 0 && <p>No OIDC accounts linked.</p>}
       {query.data?.identities.map((identity) => (
         <div
           key={identity.id}
-          className="flex items-center justify-between gap-4 rounded-lg border p-4"
+          className={cardVariants({
+            className: "flex items-center justify-between gap-4 p-4",
+          })}
         >
           <div className="min-w-0 space-y-1">
             <p className="break-all font-medium">{identity.issuer}</p>
@@ -160,8 +162,15 @@ export default function OIDCIdentities() {
           <Button
             variant="outline"
             disabled={busy || !identity.can_unlink}
-            onClick={() => {
-              if (window.confirm("Unlink this account and end its sessions?")) {
+            onClick={async () => {
+              if (
+                await confirm({
+                  title: "Unlink this account?",
+                  description: "Sessions signed in with it will be ended.",
+                  confirmLabel: "Unlink",
+                  destructive: true,
+                })
+              ) {
                 setError("")
                 setMessage("")
                 unlink.mutate(identity)
