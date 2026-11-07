@@ -42,7 +42,9 @@ function Plugins() {
   const plugins = useQuery({
     ...pluginsListPluginsOptions(),
     enabled: !!user?.is_superuser,
-    refetchInterval: 5000,
+    // Actions refresh the list themselves; polling only picks up packages
+    // added to the plugin folder.
+    refetchInterval: 30000,
   })
   const selected = plugins.data?.data.find((plugin) => plugin.id === selectedId)
   const visible =
@@ -113,7 +115,7 @@ function Plugins() {
         updatedAt={plugins.dataUpdatedAt}
         fetching={plugins.isFetching}
         error={plugins.isError}
-        interval={5}
+        interval={30}
       />
       <QueryState
         pending={plugins.isPending}

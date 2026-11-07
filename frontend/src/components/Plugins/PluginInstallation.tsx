@@ -23,7 +23,7 @@ export function PluginInstallation() {
   const input = useRef<HTMLInputElement>(null)
   const settings = useQuery({
     ...pluginsReadPluginSettingsOptions(),
-    refetchInterval: 5000,
+    refetchInterval: 30000,
   })
   const install = useMutation({
     mutationFn: async () => {

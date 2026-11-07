@@ -66,8 +66,16 @@ def test_files_per_event(monkeypatch, tmp_path, capsys):
         logger.info("connected")
         for event in ("printer.info", "notify_status_update", "../outside"):
             logger.info("wire", extra={"event": event})
-        assert json.loads((tmp_path / "moonraker-printer.info.jsonl").read_text())["event"] == "printer.info"
-        assert json.loads((tmp_path / "moonraker-notify_status_update.jsonl").read_text())["event"] == "notify_status_update"
+        assert (
+            json.loads((tmp_path / "moonraker-printer.info.jsonl").read_text())["event"]
+            == "printer.info"
+        )
+        assert (
+            json.loads((tmp_path / "moonraker-notify_status_update.jsonl").read_text())[
+                "event"
+            ]
+            == "notify_status_update"
+        )
         assert (tmp_path / "moonraker-..%2Foutside.jsonl").exists()
         assert not (tmp_path / "moonraker-{event}.jsonl").exists()
         for _ in range(30):

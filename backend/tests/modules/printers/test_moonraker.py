@@ -133,9 +133,7 @@ async def test_invalid_configuration_is_rejected(change):
         MoonrakerConfig.model_validate({**options(), **change})
 
 
-@pytest.mark.parametrize(
-    "variant", [None, "default", "creality", "creality_nexusp"]
-)
+@pytest.mark.parametrize("variant", [None, "default", "creality", "creality_nexusp"])
 async def test_moonraker_variants_retain_their_configuration(variant):
     config = MoonrakerConfig.model_validate({**options(), "provider_variant": variant})
     assert config.provider_variant == variant
