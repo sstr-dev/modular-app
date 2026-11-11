@@ -17,6 +17,7 @@ class GcodeMetadata:
     slicer: str | None = None
     printer_model: str | None = None
     filament_type: str | None = None
+    filament_brand: str | None = None
     estimated_seconds: float | None = None
     filament_used_mm: float | None = None
     filament_used_g: float | None = None
@@ -60,6 +61,14 @@ def _settings(text: str) -> dict[str, str]:
     return values
 
 
+def _first_match(text: str, patterns: tuple[re.Pattern[str], ...]) -> str | None:
+    for pattern in patterns:
+        match = pattern.search(text)
+        if match:
+            return match.group(1).strip()
+    return None
+
+
 def parse_metadata(head: bytes, tail: bytes, filename: str) -> GcodeMetadata:
     text = head.decode("utf-8", "replace") + "\n" + tail.decode("utf-8", "replace")
     values = _settings(text)
@@ -82,6 +91,11 @@ def parse_metadata(head: bytes, tail: bytes, filename: str) -> GcodeMetadata:
     for key in ("filament_type", "material"):
         if values.get(key):
             result.filament_type = _first(values[key])[:64]
+            break
+
+    for key in ("filament_brand", "filament_vendor", "filament_settings_id"):
+        if values.get(key):
+            result.filament_brand = _first(values[key])[:128]
             break
 
     for key in (

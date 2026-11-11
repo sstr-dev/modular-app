@@ -154,6 +154,7 @@ class PrintFile(ORMModel, table=True):
     slicer: str | None = Field(default=None, max_length=128)
     printer_model: str | None = Field(default=None, max_length=128)
     filament_type: str | None = Field(default=None, max_length=64)
+    filament_brand: str | None = Field(default=None, max_length=64)
     estimated_seconds: float | None = None
     filament_used_mm: float | None = None
     filament_used_g: float | None = None

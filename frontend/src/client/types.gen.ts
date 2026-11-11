@@ -2880,6 +2880,10 @@ export type PrintFilePublic = {
    */
   filament_type: string | null;
   /**
+   * Filament Brand
+   */
+  filament_brand: string | null;
+  /**
    * Estimated Seconds
    */
   estimated_seconds: number | null;

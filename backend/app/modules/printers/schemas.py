@@ -238,6 +238,7 @@ class PrintFilePublic(Schema):
     slicer: str | None
     printer_model: str | None
     filament_type: str | None
+    filament_brand: str | None
     estimated_seconds: float | None
     filament_used_mm: float | None
     filament_used_g: float | None
