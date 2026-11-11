@@ -336,11 +336,9 @@ async def connection(socket: WebSocket, store: AgentStore) -> None:
                         session, agent, message, store, session_id
                     )
                 await session.commit()
-            if accepted and message.topic in {
-                "moonraker.status",
-                "moonraker.info",
-                "moonraker.connection",
-            }:
+            if accepted and (message.topic or "").endswith(
+                (".status", ".info", ".connection")
+            ):
                 with suppress(RedisError):
                     await store.notify_dashboard()
             await send(

@@ -8,7 +8,15 @@ from agent.modules.base import (
     Payload,
 )
 from agent.modules.example import ExampleConfig, ExampleModule
-from agent.modules.moonraker import MoonrakerConfig, MoonrakerModule
+from agent.modules.http_printer import actions as http_actions
+from agent.modules.moonraker import (
+    CONTROL_ACTIONS,
+    FILE_ACTIONS,
+    MoonrakerConfig,
+    MoonrakerModule,
+)
+from agent.modules.octoprint import OctoPrintConfig, OctoPrintModule
+from agent.modules.prusalink import PrusaLinkConfig, PrusaLinkModule
 from agent.modules.system import SystemConfig, SystemModule
 
 __all__ = [
@@ -25,8 +33,16 @@ def builtin_modules() -> dict[str, ModuleDefinition]:
     return {
         "moonraker": ModuleDefinition(
             MoonrakerConfig,
-            frozenset({"moonraker.info", "moonraker.history"}),
+            frozenset({"moonraker.info", "moonraker.history"})
+            | CONTROL_ACTIONS
+            | FILE_ACTIONS,
             MoonrakerModule,
+        ),
+        "octoprint": ModuleDefinition(
+            OctoPrintConfig, http_actions("octoprint"), OctoPrintModule
+        ),
+        "prusalink": ModuleDefinition(
+            PrusaLinkConfig, http_actions("prusalink"), PrusaLinkModule
         ),
         "system": ModuleDefinition(
             SystemConfig, frozenset({"system.ping", "system.info"}), SystemModule

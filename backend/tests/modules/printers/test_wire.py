@@ -340,6 +340,77 @@ async def test_nexus_material_slots_and_selection_are_separate_from_tool():
     assert not (await report()).material_slots
 
 
+async def test_cfs_remaining_environment_and_material_names():
+    from app.modules.printers.dashboard import Dashboard, visible_dashboard
+    from app.modules.printers.materials import color_hex, material_name
+
+    identifiers = envelope()
+    module = MoonrakerModule(
+        SimpleNamespace(logger=logging.getLogger("test")),
+        {
+            "printer_id": identifiers["printer_id"],
+            "printer_version": 1,
+            "provider_variant": "creality",
+            "provider_parms": {"url": "http://printer"},
+        },
+    )
+    # K2 CFS style: no unit "state", material_type instead of material_id.
+    box = {
+        "T1": {
+            "temperature": 27.5,
+            "dry_and_humidity": 31,
+            "material_type": ["100003", "999999", "-1", "-1"],
+            "color_value": ["0F7B30F", "0FFFFFF", "-1", "-1"],
+            "remain_len": [80, 12.5, -1, 140],
+        },
+        "T2": {"dry_and_humidity": 20},
+    }
+    emit = AsyncMock()
+    await module.publish(
+        emit,
+        "event",
+        "moonraker.status",
+        {**identifiers, "status": {"box": box}},
+    )
+    state = wire.PrinterMessage.validate_python(emit.call_args.args[2])
+    assert [unit.id for unit in state.material_units] == ["T1"]
+    assert state.material_units[0].humidity == 31
+    assert state.material_units[0].temperature == 27.5
+    assert [slot.remaining_percent for slot in state.material_slots] == [
+        80,
+        12.5,
+        None,
+        None,
+    ]
+    assert state.material_slots[0].source_material_id == "100003"
+
+    view = PrinterOverview(
+        id=identifiers["printer_id"],
+        name="Printer",
+        group=None,
+        model=None,
+        detected_model=None,
+        detected_name=None,
+        detected_version=None,
+    )
+    apply_snapshot(
+        view,
+        {"topic": "moonraker.status", "payload": state.model_dump(mode="json")},
+        True,
+        get_datetime_utc(),
+    )
+    assert view.material_slots[0].material_name == "PETG"
+    assert view.material_slots[0].color_hex == "#F7B30F"
+    assert view.material_slots[1].material_name is None  # unknown code stays raw
+    assert view.material_units[0].humidity == 31
+    visible_dashboard(Dashboard(data=[view], count=1), False)
+    assert not view.material_units and not view.material_slots
+
+    assert material_name(" 104001 ") == "Hyper PLA" and material_name(None) is None
+    assert color_hex("#ff0000") == "#FF0000" and color_hex("FF0000FF") == "#FF0000"
+    assert color_hex("-1") is None and color_hex("xyz") is None
+
+
 async def test_dynamic_temperatures_and_error_message():
     identifiers = envelope()
     module = MoonrakerModule(

@@ -1,4 +1,4 @@
-"""Read-only Moonraker identity reporting, isolated per printer instance."""
+"""Moonraker reporting and opt-in print control, isolated per printer instance."""
 
 import asyncio
 import math
@@ -27,6 +27,16 @@ from agent.printers import (
 )
 from agent.schemas import StrictModel
 
+CONTROL_METHODS = {
+    "pause": "printer.print.pause",
+    "resume": "printer.print.resume",
+    "cancel": "printer.print.cancel",
+}
+CONTROL_ACTIONS = frozenset(f"moonraker.{action}" for action in CONTROL_METHODS)
+FILE_ACTIONS = frozenset({"moonraker.print_file"})
+FILE_DOWNLOAD_SECONDS = 1800
+FILE_UPLOAD_SECONDS = 1800
+
 
 class MoonrakerParameters(StrictModel):
     url: HttpUrl
@@ -46,6 +56,15 @@ class MoonrakerParameters(StrictModel):
         if value and any(char in value.get_secret_value() for char in "\r\n"):
             raise ValueError("Invalid API key")
         return value
+
+
+class PrintFileRequest(StrictModel):
+    url: str = Field(max_length=4096)
+    sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    filename: str = Field(
+        min_length=1, max_length=255, pattern=r"^[^/\\\x00-\x1f]+\.gcode$"
+    )
+    start: bool = True
 
 
 class MoonrakerConfig(StrictModel):
@@ -78,24 +97,46 @@ class MoonrakerModule:
             logger=context.logger,
         )
 
-    async def info(self) -> Payload:
-        parameters = self.config.provider_parms
-        headers = (
-            {"X-Api-Key": parameters.api_key.get_secret_value()}
-            if parameters.api_key
-            else {}
-        )
+    def _headers(self) -> dict[str, str]:
+        key = self.config.provider_parms.api_key
+        return {"X-Api-Key": key.get_secret_value()} if key else {}
+
+    def _url(self, path: str) -> str:
+        return str(self.config.provider_parms.url).rstrip("/") + path
+
+    async def _rest(
+        self, http_method: str, path: str, params: dict | None = None, **kwargs
+    ):
+        """Moonraker HTTP API; used when the WebSocket is not connected."""
+        timeout = kwargs.pop("timeout", 10)
+        async with httpx.AsyncClient(
+            timeout=timeout, follow_redirects=False, trust_env=False
+        ) as client:
+            response = await client.request(
+                http_method,
+                self._url(path),
+                params=params,
+                headers=self._headers(),
+                **kwargs,
+            )
+            response.raise_for_status()
+            return response.json()["result"]
+
+    async def _call(self, method: str, params: dict | None = None, *, post: bool):
+        """JSON-RPC over the WebSocket, else the equivalent REST endpoint.
+
+        Moonraker mirrors methods as paths: printer.print.pause -> /printer/print/pause.
+        """
         if self.websocket.connected:
-            source_body = await self.websocket.request("printer.info")
-        else:
-            async with httpx.AsyncClient(
-                timeout=10, follow_redirects=False, trust_env=False
-            ) as client:
-                response = await client.get(
-                    str(parameters.url).rstrip("/") + "/printer/info", headers=headers
-                )
-                response.raise_for_status()
-                source_body = response.json()["result"]
+            if params is None:
+                return await self.websocket.request(method)
+            return await self.websocket.request(method, params)
+        return await self._rest(
+            "POST" if post else "GET", "/" + method.replace(".", "/"), params
+        )
+
+    async def info(self) -> Payload:
+        source_body = await self._call("printer.info", post=False)
         info = PrinterInfo.model_validate(source_body)
         return PrinterIdentity(
             printer_id=str(self.config.printer_id),
@@ -175,6 +216,7 @@ class MoonrakerModule:
                 else {}
             )
             slots = []
+            units = []
             active_slot = None
             last_slot = box.get("last_tnn")
             if not isinstance(last_slot, str) or not re.fullmatch(
@@ -184,16 +226,47 @@ class MoonrakerModule:
             for unit in range(1, 5):
                 unit_id = f"T{unit}"
                 data = box.get(unit_id)
-                if not isinstance(data, dict) or data.get("state") != "connect":
+                # Some firmware (K2 CFS) omits "state"; slot lists imply a unit.
+                if not isinstance(data, dict) or (
+                    data.get("state") != "connect"
+                    and (
+                        "state" in data or not isinstance(data.get("remain_len"), list)
+                    )
+                ):
                     continue
+                humidity = number(data.get("dry_and_humidity"))
+                units.append(
+                    {
+                        "id": unit_id,
+                        "temperature": number(data.get("temperature")),
+                        "humidity": humidity
+                        if humidity is not None and 0 <= humidity <= 100
+                        else None,
+                    }
+                )
+                remaining = data.get("remain_len")
                 for index, letter in enumerate("ABCD"):
                     slot = {"id": f"{unit_id}{letter}"}
-                    for source, target, limit in (
-                        ("material_id", "source_material_id", 128),
-                        ("color_value", "source_color", 128),
-                        ("uuid", "source_spool_id", 256),
+                    percent = number(
+                        remaining[index]
+                        if isinstance(remaining, list) and index < len(remaining)
+                        else None
+                    )
+                    if percent is not None and 0 <= percent <= 100:
+                        slot["remaining_percent"] = percent
+                    for sources, target, limit in (
+                        (("material_id", "material_type"), "source_material_id", 128),
+                        (("color_value",), "source_color", 128),
+                        (("uuid",), "source_spool_id", 256),
                     ):
-                        values = data.get(source)
+                        values = next(
+                            (
+                                data[source]
+                                for source in sources
+                                if isinstance(data.get(source), list)
+                            ),
+                            None,
+                        )
                         value = (
                             values[index]
                             if isinstance(values, list) and index < len(values)
@@ -241,6 +314,7 @@ class MoonrakerModule:
                 active_material_slot=active_slot,
                 last_material_slot=last_slot,
                 material_slots=slots,
+                material_units=units,
                 filament_used_mm=(
                     filament_used
                     if filament_used is not None and filament_used >= 0
@@ -303,16 +377,15 @@ class MoonrakerModule:
             await asyncio.sleep(self.config.report_interval)
 
     async def history(self, request: PrinterHistoryRequest) -> Payload:
-        if not self.websocket.connected:
-            raise ConnectionError("Printer WebSocket is offline")
         async with asyncio.timeout(5):
-            source = await self.websocket.request(
+            source = await self._call(
                 "server.history.list",
                 {
                     "start": request.skip,
                     "limit": request.limit + 1,
                     "order": "desc",
                 },
+                post=False,
             )
         if not isinstance(source, dict) or not isinstance(source.get("jobs"), list):
             raise ValueError("Invalid history response")
@@ -375,7 +448,58 @@ class MoonrakerModule:
             data=jobs,
         ).model_dump(mode="json")
 
+    async def control(self, action: str) -> Payload:
+        await self._call(CONTROL_METHODS[action], post=True)
+        return {
+            "printer_id": str(self.config.printer_id),
+            "action": action,
+            "accepted": True,
+        }
+
+    async def print_file(self, request: PrintFileRequest) -> Payload:
+        """Download a file from the backend, upload it to Moonraker, optionally print.
+
+        Uploads always use HTTP: Moonraker accepts files only via its REST API.
+        """
+        transfers = self.context.transfers
+        if transfers is None:
+            raise ValueError("File transfers are unavailable")
+        transfer = transfers.start_download(
+            request.url, sha256=request.sha256, timeout_seconds=FILE_DOWNLOAD_SECONDS
+        )
+        try:
+            path = await transfers.wait(transfer)
+
+            def read():
+                return path.read_bytes()
+
+            content = await asyncio.to_thread(read)
+            result = await self._rest(
+                "POST",
+                "/server/files/upload",
+                files={"file": (request.filename, content, "application/octet-stream")},
+                data={"root": "gcodes", "print": "true" if request.start else "false"},
+                timeout=FILE_UPLOAD_SECONDS,
+            )
+        finally:
+            await transfers.remove(transfer)
+        item = result.get("item", {}) if isinstance(result, dict) else {}
+        return {
+            "printer_id": str(self.config.printer_id),
+            "filename": str(item.get("path") or request.filename)[:1024],
+            "started": bool(result.get("print_started"))
+            if isinstance(result, dict)
+            else False,
+        }
+
     async def execute(self, topic: str, payload: Payload) -> Payload:
+        if topic == "moonraker.print_file":
+            return await self.print_file(PrintFileRequest.model_validate(payload))
+        action = topic.removeprefix("moonraker.")
+        if action in CONTROL_METHODS:
+            if payload:
+                raise ValueError("Printer control takes no parameters")
+            return await self.control(action)
         if topic == "moonraker.history":
             return await self.history(PrinterHistoryRequest.model_validate(payload))
         if topic != "moonraker.info" or payload:

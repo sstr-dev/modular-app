@@ -1,10 +1,11 @@
-import { useQuery } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   Activity,
   FileText,
   History,
   Info,
   LoaderCircle,
+  NotebookPen,
   RefreshCw,
   Spool,
   Thermometer,
@@ -12,7 +13,13 @@ import {
   WifiOff,
 } from "lucide-react"
 import { useState } from "react"
-import type { Dashboard, PrinterOverview } from "@/client"
+import { type Dashboard, type PrinterOverview, PrintersService } from "@/client"
+import {
+  printersListLogOptions,
+  printersListLogQueryKey,
+  printersListPrintJobsOptions,
+} from "@/client/@tanstack/react-query.gen"
+import { Disclosure } from "@/components/Common/Disclosure"
 import { EmptyState } from "@/components/Common/EmptyState"
 import { Pager } from "@/components/Common/Pager"
 import { QueryState } from "@/components/Common/QueryState"
@@ -20,6 +27,8 @@ import { statusVariant } from "@/components/Common/StatusBadge"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { cardVariants } from "@/components/ui/card"
+import { Label } from "@/components/ui/label"
+import { LoadingButton } from "@/components/ui/loading-button"
 import { Progress as ProgressBar } from "@/components/ui/progress"
 import {
   Table,
@@ -30,8 +39,14 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Textarea } from "@/components/ui/textarea"
+import useAuth from "@/hooks/useAuth"
+import useCustomToast from "@/hooks/useCustomToast"
+import { allOf } from "@/lib/queryKeys"
 import { getRpcClient } from "@/lib/rpc"
-import { formatTimestamp } from "@/utils"
+import { formatTimestamp, handleError } from "@/utils"
+import { LoadedFilament, LoadedFilamentEditor, MaterialUnits } from "./Filament"
+import { PrinterSpool } from "./Spoolman"
 export type Printer = PrinterOverview
 export type Overview = Dashboard
 
@@ -75,6 +90,10 @@ export function Status({
         {states[printer.state] ?? "Unknown"}
         {!live && printer.state !== "unknown" ? " (last known)" : ""}
       </Badge>
+      {!printer.is_active && <Badge variant="secondary">Decommissioned</Badge>}
+      {printer.is_active && printer.is_held && (
+        <Badge variant="warning">Held</Badge>
+      )}
     </div>
   )
 }
@@ -138,6 +157,7 @@ export function PrinterDetails({
   printer: Printer
   userId: string
 }) {
+  const { can } = useAuth()
   const remainingSeconds =
     ["printing", "paused"].includes(printer.state) &&
     printer.estimated_duration != null &&
@@ -167,6 +187,9 @@ export function PrinterDetails({
         </TabsTrigger>
         <TabsTrigger value="history">
           <History aria-hidden="true" className="size-4" /> Job history
+        </TabsTrigger>
+        <TabsTrigger value="log">
+          <NotebookPen aria-hidden="true" className="size-4" /> Log
         </TabsTrigger>
         <TabsTrigger value="info">
           <Info aria-hidden="true" className="size-4" /> Printer info
@@ -311,24 +334,54 @@ export function PrinterDetails({
           </section>
         </div>
       </TabsContent>
-      <TabsContent value="material">
+      <TabsContent value="material" className="space-y-6">
+        <section className="space-y-3" aria-label="Loaded filament">
+          <h3 className="font-medium">Loaded filament</h3>
+          <p className="text-sm text-muted-foreground">
+            Recorded by operators from the filament library; not reported by the
+            printer.
+          </p>
+          {can("printers:operate") ? (
+            <LoadedFilamentEditor
+              key={`${printer.loaded_material}:${printer.loaded_color}`}
+              printer={printer}
+            />
+          ) : (
+            <LoadedFilament printer={printer} />
+          )}
+        </section>
         <PrinterFields
           values={{
             "Active tool": printer.active_tool,
             "Selected material slot": printer.active_material_slot,
             "Last reported material slot": printer.last_material_slot,
-            "Material slots": printer.material_slots
-              ?.map((slot) => slot.id)
-              .join(", "),
             "Filament used (job total)":
               printer.filament_used_mm == null
                 ? null
                 : `${(printer.filament_used_mm / 1000).toFixed(2)} m`,
           }}
         />
+        <PrinterSpool
+          key={printer.spoolman_spool_id ?? "none"}
+          printer={printer}
+          assigned={printer.spoolman_spool_id}
+        />
+        <MaterialUnits printer={printer} />
       </TabsContent>
-      <TabsContent value="history">
-        {userId && <PrinterHistoryTab printerId={printer.id} userId={userId} />}
+      <TabsContent value="history" className="space-y-6">
+        <RecordedPrints printerId={printer.id} />
+        {printer.provider === "moonraker" && (
+          <Disclosure bordered summary="Load history from the printer">
+            <div className="pt-4">
+              {userId && (
+                <PrinterHistoryTab printerId={printer.id} userId={userId} />
+              )}
+            </div>
+          </Disclosure>
+        )}
+      </TabsContent>
+      <TabsContent value="log">
+        <PrinterLog printerId={printer.id} />
       </TabsContent>
       <TabsContent value="info">
         <PrinterFields
@@ -361,20 +414,252 @@ function PrinterFields({
   )
 }
 
+type JobRow = {
+  id: string
+  filename: string
+  state: string
+  started_at: string | null
+  finished_at: string | null
+  print_duration: number | null
+  total_duration?: number | null
+  filament_used_mm: number | null
+  spoolman_spool_id?: number | null
+}
 type JobHistory = {
   skip: number
   limit: number
   has_more: boolean
-  data: {
-    id: string
-    filename: string
-    state: string
-    started_at: string | null
-    finished_at: string | null
-    print_duration: number | null
-    total_duration: number | null
-    filament_used_mm: number | null
-  }[]
+  data: JobRow[]
+}
+
+const jobStates: Record<string, string> = {
+  ...states,
+  failed: "Failed",
+  interrupted: "Interrupted",
+}
+const duration = (seconds: number | null | undefined) =>
+  seconds == null
+    ? "—"
+    : `${Math.floor(seconds / 3600)}h ${Math.floor(seconds / 60) % 60}m`
+
+function JobsTable({ jobs }: { jobs: JobRow[] }) {
+  const totals = jobs.some((job) => job.total_duration !== undefined)
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>File</TableHead>
+          <TableHead>State</TableHead>
+          <TableHead>Started / finished</TableHead>
+          <TableHead>{totals ? "Print / total time" : "Print time"}</TableHead>
+          <TableHead>Filament</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {jobs.map((job) => (
+          <TableRow key={job.id}>
+            <TableCell className="max-w-56 whitespace-normal break-words">
+              {job.filename || "—"}
+            </TableCell>
+            <TableCell>{jobStates[job.state] ?? "Unknown"}</TableCell>
+            <TableCell>
+              <div>
+                {job.started_at ? formatTimestamp(job.started_at) : "—"}
+              </div>
+              <div className="text-xs text-muted-foreground">
+                {job.finished_at ? formatTimestamp(job.finished_at) : "—"}
+              </div>
+            </TableCell>
+            <TableCell>
+              <div>{duration(job.print_duration)}</div>
+              {totals && (
+                <div className="text-xs text-muted-foreground">
+                  {duration(job.total_duration)}
+                </div>
+              )}
+            </TableCell>
+            <TableCell>
+              {job.filament_used_mm == null
+                ? "—"
+                : `${(job.filament_used_mm / 1000).toFixed(2)} m`}
+              {job.spoolman_spool_id != null && (
+                <div className="text-xs text-muted-foreground">
+                  Spoolman #{job.spoolman_spool_id}
+                </div>
+              )}
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  )
+}
+
+const PAGE_SIZE = 20
+
+function RecordedPrints({ printerId }: { printerId: string }) {
+  const [page, setPage] = useState(0)
+  const jobs = useQuery({
+    ...printersListPrintJobsOptions({
+      path: { printer_id: printerId },
+      query: { skip: page * PAGE_SIZE, limit: PAGE_SIZE },
+    }),
+    refetchInterval: 30_000,
+  })
+  return (
+    <section className="space-y-4" aria-label="Recorded prints">
+      <div>
+        <h3 className="font-medium">Recorded prints</h3>
+        <p className="text-sm text-muted-foreground">
+          Prints recorded by this application from live printer reports.
+        </p>
+      </div>
+      <QueryState
+        pending={jobs.isPending}
+        error={jobs.isError}
+        loadingMessage="Loading recorded prints…"
+        skeleton="table"
+        errorMessage="Unable to load recorded prints."
+        onRetry={() => void jobs.refetch()}
+      />
+      {jobs.data?.count === 0 && (
+        <EmptyState compact icon={History} title="No prints recorded yet." />
+      )}
+      {!!jobs.data?.data.length && <JobsTable jobs={jobs.data.data} />}
+      {jobs.data && (
+        <Pager
+          label="Recorded print pages"
+          page={page}
+          onPageChange={setPage}
+          count={jobs.data.count}
+          pageSize={PAGE_SIZE}
+          noun="prints"
+          busy={jobs.isFetching}
+          hideWhenSinglePage
+        />
+      )}
+    </section>
+  )
+}
+
+const logKinds: Record<string, string> = {
+  note: "Note",
+  hold: "Held",
+  release: "Released",
+  decommission: "Decommissioned",
+  recommission: "Recommissioned",
+  command: "Command",
+  material: "Filament",
+  spoolman: "Spoolman",
+  production: "Production",
+}
+
+function PrinterLog({ printerId }: { printerId: string }) {
+  const { can } = useAuth()
+  const cache = useQueryClient()
+  const { showSuccessToast, showErrorToast } = useCustomToast()
+  const [page, setPage] = useState(0)
+  const [note, setNote] = useState("")
+  const log = useQuery(
+    printersListLogOptions({
+      path: { printer_id: printerId },
+      query: { skip: page * PAGE_SIZE, limit: PAGE_SIZE },
+    }),
+  )
+  const add = useMutation({
+    mutationFn: () =>
+      PrintersService.addNote({
+        path: { printer_id: printerId },
+        body: { note: note.trim() },
+      }),
+    onSuccess: () => {
+      setNote("")
+      setPage(0)
+      showSuccessToast("Note added")
+      void cache.invalidateQueries({
+        queryKey: allOf(printersListLogQueryKey),
+      })
+    },
+    onError: handleError.bind(showErrorToast),
+  })
+  return (
+    <section className="space-y-4" aria-label="Printer log">
+      {can("printers:operate") && (
+        <form
+          className="space-y-2"
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (note.trim()) add.mutate()
+          }}
+        >
+          <Label htmlFor="printer-log-note">Add note</Label>
+          <Textarea
+            id="printer-log-note"
+            value={note}
+            maxLength={10000}
+            placeholder="e.g. Nozzle replaced, belts tensioned"
+            onChange={(event) => setNote(event.target.value)}
+          />
+          <LoadingButton
+            type="submit"
+            size="sm"
+            loading={add.isPending}
+            disabled={!note.trim()}
+          >
+            Add note
+          </LoadingButton>
+        </form>
+      )}
+      <QueryState
+        pending={log.isPending}
+        error={log.isError}
+        loadingMessage="Loading log…"
+        skeleton="table"
+        errorMessage="Unable to load the printer log."
+        onRetry={() => void log.refetch()}
+      />
+      {log.data?.count === 0 && (
+        <EmptyState
+          compact
+          icon={NotebookPen}
+          title="No log entries yet."
+          description="Notes, holds, decommissioning and print commands appear here."
+        />
+      )}
+      {!!log.data?.data.length && (
+        <ol className="divide-y rounded-md border">
+          {log.data.data.map((entry) => (
+            <li key={entry.id} className="space-y-1 p-3 text-sm">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="outline">
+                  {logKinds[entry.kind] ?? entry.kind}
+                </Badge>
+                <span className="text-xs text-muted-foreground">
+                  {formatTimestamp(entry.created_at)}
+                  {entry.actor ? ` · ${entry.actor}` : ""}
+                </span>
+              </div>
+              {entry.note && (
+                <p className="whitespace-pre-wrap break-words">{entry.note}</p>
+              )}
+            </li>
+          ))}
+        </ol>
+      )}
+      {log.data && (
+        <Pager
+          label="Printer log pages"
+          page={page}
+          onPageChange={setPage}
+          count={log.data.count}
+          pageSize={PAGE_SIZE}
+          noun="entries"
+          busy={log.isFetching}
+          hideWhenSinglePage
+        />
+      )}
+    </section>
+  )
 }
 
 function PrinterHistoryTab({
@@ -399,10 +684,6 @@ function PrinterHistoryTab({
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   })
-  const duration = (seconds: number | null) =>
-    seconds == null
-      ? "—"
-      : `${Math.floor(seconds / 3600)}h ${Math.floor(seconds / 60) % 60}m`
   return (
     <section
       className="space-y-4"
@@ -410,7 +691,7 @@ function PrinterHistoryTab({
       aria-busy={history.isFetching}
     >
       <div className="flex items-center justify-between gap-2">
-        <h3 className="font-medium">Job history</h3>
+        <h3 className="font-medium">Printer history</h3>
         <Button
           variant="outline"
           size="sm"
@@ -445,52 +726,7 @@ function PrinterHistoryTab({
       {history.data?.data.length === 0 && (
         <EmptyState compact icon={History} title="No jobs found." />
       )}
-      {!!history.data?.data.length && (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>File</TableHead>
-              <TableHead>State</TableHead>
-              <TableHead>Started / finished</TableHead>
-              <TableHead>Print / total time</TableHead>
-              <TableHead>Filament</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {history.data.data.map((job) => (
-              <TableRow key={job.id}>
-                <TableCell className="max-w-56 whitespace-normal break-words">
-                  {job.filename || "—"}
-                </TableCell>
-                <TableCell>
-                  {{ ...states, failed: "Failed", interrupted: "Interrupted" }[
-                    job.state
-                  ] ?? "Unknown"}
-                </TableCell>
-                <TableCell>
-                  <div>
-                    {job.started_at ? formatTimestamp(job.started_at) : "—"}
-                  </div>
-                  <div className="text-xs text-muted-foreground">
-                    {job.finished_at ? formatTimestamp(job.finished_at) : "—"}
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <div>{duration(job.print_duration)}</div>
-                  <div className="text-xs text-muted-foreground">
-                    {duration(job.total_duration)}
-                  </div>
-                </TableCell>
-                <TableCell>
-                  {job.filament_used_mm == null
-                    ? "—"
-                    : `${(job.filament_used_mm / 1000).toFixed(2)} m`}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
+      {!!history.data?.data.length && <JobsTable jobs={history.data.data} />}
       <Pager
         label="Print history pages"
         page={page}

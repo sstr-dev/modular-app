@@ -4,7 +4,12 @@ import { PrintersService } from "@/client"
 import type { Overview } from "@/components/Printers/PrinterDetails"
 import useAuth from "@/hooks/useAuth"
 import { getRpcClient } from "@/lib/rpc"
-export function usePrinterOverview(page = 0, group = "", printerId?: string) {
+export function usePrinterOverview(
+  page = 0,
+  group = "",
+  printerId?: string,
+  includeInactive = false,
+) {
   const { user, can } = useAuth()
   const canDetails = can("printers:details")
   const enabled = can("printers:read") && (!printerId || canDetails)
@@ -20,6 +25,7 @@ export function usePrinterOverview(page = 0, group = "", printerId?: string) {
       group,
       canDetails,
       printerId,
+      includeInactive,
     ]
     let latest: Overview | undefined
     const rpc = getRpcClient(user.id)
@@ -30,6 +36,7 @@ export function usePrinterOverview(page = 0, group = "", printerId?: string) {
         limit: 24,
         ...(group ? { group } : {}),
         ...(printerId ? { printer_id: printerId } : {}),
+        ...(includeInactive ? { include_inactive: true } : {}),
       },
       (value) => {
         const frame = value as Overview & {
@@ -65,7 +72,16 @@ export function usePrinterOverview(page = 0, group = "", printerId?: string) {
       },
       setConnected,
     )
-  }, [user?.id, page, group, cache, enabled, canDetails, printerId])
+  }, [
+    user?.id,
+    page,
+    group,
+    cache,
+    enabled,
+    canDetails,
+    printerId,
+    includeInactive,
+  ])
   const overview = useQuery({
     queryKey: [
       "printer-dashboard",
@@ -74,6 +90,7 @@ export function usePrinterOverview(page = 0, group = "", printerId?: string) {
       group,
       canDetails,
       printerId,
+      includeInactive,
     ],
     queryFn: async ({ signal }) =>
       (
@@ -84,6 +101,7 @@ export function usePrinterOverview(page = 0, group = "", printerId?: string) {
             limit: 24,
             ...(group ? { group } : {}),
             ...(printerId ? { printer_id: printerId } : {}),
+            ...(includeInactive ? { include_inactive: true } : {}),
           },
         })
       ).data,

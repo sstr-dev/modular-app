@@ -16,11 +16,17 @@ from app.modules.notes import router as notes
 from app.modules.notifications import router as notifications
 from app.modules.plugins import router as plugins
 from app.modules.plugins.registry import INSTALLED_PLUGINS
+from app.modules.printers import backup as printer_backup
 from app.modules.printers import dashboard as printer_dashboard
+from app.modules.printers import filaments, spoolman
+from app.modules.printers import files as print_files
+from app.modules.printers import fleet as printer_fleet
 from app.modules.printers import (
     live as printer_live,  # noqa: F401 -- registers RPC methods
 )
+from app.modules.printers import operations as printer_operations
 from app.modules.printers import router as printers
+from app.modules.production import router as production
 from app.modules.rbac import router as rbac
 from app.modules.users import router as users
 from app.modules.workers import router as workers
@@ -40,6 +46,13 @@ api_router.include_router(notifications.router)
 api_router.include_router(notes.router)
 api_router.include_router(printers.router)
 api_router.include_router(printer_dashboard.router)
+api_router.include_router(printer_fleet.router)
+api_router.include_router(filaments.router)
+api_router.include_router(printer_backup.router)
+api_router.include_router(print_files.router)
+api_router.include_router(spoolman.router)
+api_router.include_router(production.router)
+api_router.include_router(printer_operations.router)
 api_router.include_router(rpc.router)
 api_router.include_router(jobs.router)
 api_router.include_router(audit.router)

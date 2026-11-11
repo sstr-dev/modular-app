@@ -12,6 +12,7 @@ def load_models() -> None:
         "app_settings",
         "agents",
         "printers",
+        "production",
         "datastore",
         "plugins",
         "rbac",

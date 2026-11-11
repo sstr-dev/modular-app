@@ -13,9 +13,12 @@ import { DataTable, type DataTableColumn } from "@/components/Common/DataTable"
 import { PageHeader } from "@/components/Common/PageHeader"
 import { Pager } from "@/components/Common/Pager"
 import { QueryState } from "@/components/Common/QueryState"
+import { StatusBadge } from "@/components/Common/StatusBadge"
+import { GroupSelect } from "@/components/Printers/Groups"
+import { PrinterBackup } from "@/components/Printers/PrinterBackup"
 import { PrinterEditor } from "@/components/Printers/PrinterEditor"
+import { PrinterImport } from "@/components/Printers/PrinterImport"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import useAuth from "@/hooks/useAuth"
 import useCustomToast from "@/hooks/useCustomToast"
@@ -68,6 +71,20 @@ function Printers() {
     { accessorKey: "provider_variant", header: "Variant" },
     { accessorKey: "model", header: "Model" },
     { accessorKey: "group", header: "Group" },
+    {
+      id: "status",
+      header: "Status",
+      cell: ({ row }) =>
+        !row.original.is_active ? (
+          <span title={row.original.decommission_note ?? undefined}>
+            <StatusBadge status="Decommissioned" variant="secondary" />
+          </span>
+        ) : row.original.is_held ? (
+          <StatusBadge status="Held" variant="warning" />
+        ) : (
+          <StatusBadge status="Active" variant="success" />
+        ),
+    },
     { accessorKey: "version", header: "Version" },
     {
       id: "actions",
@@ -99,7 +116,9 @@ function Printers() {
         title="Printers"
         description="Manage printer details and connection settings."
         actions={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            <PrinterImport onImported={() => void refresh()} />
+            <PrinterBackup onRestored={() => void refresh()} />
             <Button variant="outline" onClick={() => void refresh()}>
               <RefreshCw />
               Refresh
@@ -113,12 +132,11 @@ function Printers() {
       />
       <div className="max-w-sm space-y-2">
         <Label htmlFor="printer-group-filter">Filter by group</Label>
-        <Input
+        <GroupSelect
           id="printer-group-filter"
-          placeholder="All groups"
           value={group}
-          onChange={(event) => {
-            setGroup(event.target.value)
+          onChange={(next) => {
+            setGroup(next)
             setPage(0)
           }}
         />

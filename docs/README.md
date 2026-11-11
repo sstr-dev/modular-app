@@ -10,6 +10,8 @@ Menu names match the English interface.
 2. [Jobs and schedules](jobs.md): webhooks, recurring cleanup, and error handling.
 3. [Plugins](plugins.md#using-plugins): install, configure, start, and stop plugins.
 4. [GitHub repository files](apps-repository-files.md): install individual app files.
+5. [Printers](printers.md): live status, print history, operations, print files and fleet overview.
+6. [Production](production.md): projects, parts and automatic dispatch with operator sign-off.
 
 ## I install or operate the application
 

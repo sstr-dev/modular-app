@@ -63,6 +63,21 @@ class PrinterMaterialSlot(BaseModel):
     source_material_id: str | None = Field(default=None, max_length=128)
     source_color: str | None = Field(default=None, max_length=128)
     source_spool_id: str | None = Field(default=None, max_length=256)
+    remaining_percent: float | None = Field(
+        default=None,
+        ge=0,
+        le=100,
+        description="Remaining filament reported by the unit",
+    )
+
+
+class PrinterMaterialUnit(BaseModel):
+    """A material unit (e.g. Creality CFS box) with its environment readings."""
+
+    model_config = ConfigDict(extra="forbid", strict=True, allow_inf_nan=False)
+    id: str = Field(min_length=1, max_length=128)
+    temperature: float | None = None
+    humidity: float | None = Field(default=None, ge=0, le=100)
 
 
 class PrinterState(PrinterEnvelope):
@@ -86,6 +101,9 @@ class PrinterState(PrinterEnvelope):
     last_material_slot: str | None = Field(default=None, min_length=1, max_length=128)
     material_slots: list[PrinterMaterialSlot] = Field(
         default_factory=list, max_length=100
+    )
+    material_units: list[PrinterMaterialUnit] = Field(
+        default_factory=list, max_length=16
     )
     temperatures: list[PrinterTemperature] = Field(default_factory=list, max_length=100)
 

@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type ServerSentEventsResult, type TDataShape, urlSearchParamsBodySerializer } from './client';
 import { client } from './client.gen';
-import type { agentsCommandData, agentsCommandErrors, agentsCommandResponses, agentsConfigData, agentsConfigErrors, agentsConfigResponses, agentsCreateData, agentsCreateErrors, agentsCreateResponses, agentsEnrollData, agentsEnrollErrors, agentsEnrollmentData, agentsEnrollmentErrors, agentsEnrollmentResponses, agentsEnrollResponses, agentsListingData, agentsListingErrors, agentsListingResponses, agentsMessagesData, agentsMessagesErrors, agentsMessagesResponses, agentsPatchData, agentsPatchErrors, agentsPatchResponses, agentsReadData, agentsReadErrors, agentsReadResponses, agentsTokenData, agentsTokenErrors, agentsTokenResponses, apiKeysCreateApiKeyData, apiKeysCreateApiKeyErrors, apiKeysCreateApiKeyResponses, apiKeysCreateOwnApiKeyData, apiKeysCreateOwnApiKeyErrors, apiKeysCreateOwnApiKeyResponses, apiKeysDeleteApiKeyData, apiKeysDeleteApiKeyErrors, apiKeysDeleteApiKeyResponses, apiKeysDeleteOwnApiKeyData, apiKeysDeleteOwnApiKeyErrors, apiKeysDeleteOwnApiKeyResponses, apiKeysReadApiKeysData, apiKeysReadApiKeysErrors, apiKeysReadApiKeysResponses, apiKeysReadOwnApiKeysData, apiKeysReadOwnApiKeysErrors, apiKeysReadOwnApiKeysResponses, apiKeysUpdateApiKeyData, apiKeysUpdateApiKeyErrors, apiKeysUpdateApiKeyResponses, appsCreateApplicationData, appsCreateApplicationErrors, appsCreateApplicationResponses, appsCreateJobData, appsCreateJobErrors, appsCreateJobResponses, appsDeleteApplicationData, appsDeleteApplicationErrors, appsDeleteApplicationResponses, appsDispatchJobData, appsDispatchJobErrors, appsDispatchJobResponses, appsLaunchApplicationData, appsLaunchApplicationErrors, appsLaunchApplicationResponses, appsReadApplicationsData, appsReadApplicationsErrors, appsReadApplicationsResponses, appsReadJobData, appsReadJobErrors, appsReadJobResponses, appsReadJobsData, appsReadJobsErrors, appsReadJobsResponses, appsReadMenuData, appsReadMenuErrors, appsReadMenuResponses, appsRenewApplicationSessionData, appsRenewApplicationSessionErrors, appsRenewApplicationSessionResponses, appsUpdateApplicationData, appsUpdateApplicationErrors, appsUpdateApplicationResponses, appsUploadApplicationData, appsUploadApplicationErrors, appsUploadApplicationResponses, datastoreDeleteItemData, datastoreDeleteItemErrors, datastoreDeleteItemResponses, datastoreDeleteNamespaceData, datastoreDeleteNamespaceErrors, datastoreDeleteNamespaceResponses, datastoreGetItemData, datastoreGetItemErrors, datastoreGetItemResponses, datastoreListNamespacesData, datastoreListNamespacesErrors, datastoreListNamespacesResponses, datastoreRegisterNamespaceData, datastoreRegisterNamespaceErrors, datastoreRegisterNamespaceResponses, datastoreSetItemData, datastoreSetItemErrors, datastoreSetItemResponses, jobsCreateJobData, jobsCreateJobErrors, jobsCreateJobResponses, jobsCreateRuleData, jobsCreateRuleErrors, jobsCreateRuleResponses, jobsCreateScheduleData, jobsCreateScheduleErrors, jobsCreateScheduleResponses, jobsDeleteRuleData, jobsDeleteRuleErrors, jobsDeleteRuleResponses, jobsDeleteScheduleData, jobsDeleteScheduleErrors, jobsDeleteScheduleResponses, jobsDispatchJobData, jobsDispatchJobErrors, jobsDispatchJobResponses, jobsListEventsData, jobsListEventsErrors, jobsListEventsResponses, jobsListHandlersData, jobsListHandlersErrors, jobsListHandlersResponses, jobsListJobsData, jobsListJobsErrors, jobsListJobsResponses, jobsListRulesData, jobsListRulesErrors, jobsListRulesResponses, jobsListSchedulesData, jobsListSchedulesErrors, jobsListSchedulesResponses, jobsReadJobData, jobsReadJobErrors, jobsReadJobResponses, jobsUpdateRuleData, jobsUpdateRuleErrors, jobsUpdateRuleResponses, jobsUpdateScheduleData, jobsUpdateScheduleErrors, jobsUpdateScheduleResponses, loginLoginAccessTokenData, loginLoginAccessTokenErrors, loginLoginAccessTokenResponses, loginLogoutData, loginLogoutResponses, loginReadSessionsData, loginReadSessionsResponses, loginRecoverPasswordData, loginRecoverPasswordErrors, loginRecoverPasswordHtmlContentData, loginRecoverPasswordHtmlContentErrors, loginRecoverPasswordHtmlContentResponses, loginRecoverPasswordResponses, loginResetPasswordData, loginResetPasswordErrors, loginResetPasswordResponses, loginRevokeSessionData, loginRevokeSessionErrors, loginRevokeSessionResponses, loginTestTokenData, loginTestTokenErrors, loginTestTokenResponses, logsReadLogsData, logsReadLogsErrors, logsReadLogsResponses, notesCreateNoteData, notesCreateNoteErrors, notesCreateNoteResponses, notesDeleteNoteData, notesDeleteNoteErrors, notesDeleteNoteResponses, notesReadNoteData, notesReadNoteErrors, notesReadNoteResponses, notesReadNotesData, notesReadNotesErrors, notesReadNotesResponses, notesUpdateNoteData, notesUpdateNoteErrors, notesUpdateNoteResponses, oidcCompleteData, oidcCompleteErrors, oidcCompleteLinkData, oidcCompleteLinkErrors, oidcCompleteLinkResponses, oidcCompleteResponses, oidcCreateProviderData, oidcCreateProviderErrors, oidcCreateProviderResponses, oidcListIdentitiesData, oidcListIdentitiesResponses, oidcListProvidersData, oidcListProvidersResponses, oidcOidcCallbackData, oidcOidcCallbackErrors, oidcOidcCallbackResponses, oidcOidcStartData, oidcOidcStartErrors, oidcOidcStartResponses, oidcReadProviderData, oidcReadProviderErrors, oidcReadProviderResponses, oidcReadPublicInfoData, oidcReadPublicInfoResponses, oidcReadSettingsData, oidcReadSettingsErrors, oidcReadSettingsResponses, oidcReplaceProviderData, oidcReplaceProviderErrors, oidcReplaceProviderResponses, oidcStartLinkData, oidcStartLinkErrors, oidcStartLinkResponses, oidcUnlinkIdentityData, oidcUnlinkIdentityErrors, oidcUnlinkIdentityResponses, oidcUpdateSettingsData, oidcUpdateSettingsErrors, oidcUpdateSettingsResponses, permissionsCreatePermissionData, permissionsCreatePermissionErrors, permissionsCreatePermissionResponses, permissionsDeletePermissionData, permissionsDeletePermissionErrors, permissionsDeletePermissionResponses, permissionsReadPermissionData, permissionsReadPermissionErrors, permissionsReadPermissionResponses, permissionsReadPermissionsData, permissionsReadPermissionsErrors, permissionsReadPermissionsResponses, permissionsUpdatePermissionData, permissionsUpdatePermissionErrors, permissionsUpdatePermissionResponses, pluginActivityBridgeInfoData, pluginActivityBridgeInfoErrors, pluginActivityBridgeInfoResponses, pluginActivityBridgeSupportedEventsData, pluginActivityBridgeSupportedEventsErrors, pluginActivityBridgeSupportedEventsResponses, pluginsConfigurePluginData, pluginsConfigurePluginErrors, pluginsConfigurePluginResponses, pluginsInstallPluginData, pluginsInstallPluginErrors, pluginsInstallPluginResponses, pluginsListPluginsData, pluginsListPluginsErrors, pluginsListPluginsResponses, pluginsReadPluginData, pluginsReadPluginErrors, pluginsReadPluginMenuData, pluginsReadPluginMenuResponses, pluginsReadPluginResponses, pluginsReadPluginSettingsData, pluginsReadPluginSettingsErrors, pluginsReadPluginSettingsResponses, pluginsStartPluginData, pluginsStartPluginErrors, pluginsStartPluginResponses, pluginsStopPluginData, pluginsStopPluginErrors, pluginsStopPluginResponses, pluginsUpdatePluginNavigationData, pluginsUpdatePluginNavigationErrors, pluginsUpdatePluginNavigationResponses, printersCreatePrinterData, printersCreatePrinterErrors, printersCreatePrinterResponses, printersDeletePrinterData, printersDeletePrinterErrors, printersDeletePrinterResponses, printersGetPrinterData, printersGetPrinterErrors, printersGetPrinterResponses, printersListPrintersData, printersListPrintersErrors, printersListPrintersResponses, printersReadDashboardData, printersReadDashboardErrors, printersReadDashboardResponses, printersUpdatePrinterData, printersUpdatePrinterErrors, printersUpdatePrinterResponses, privateCreateUserData, privateCreateUserErrors, privateCreateUserResponses, rolesCreateRoleData, rolesCreateRoleErrors, rolesCreateRoleResponses, rolesDeleteRoleData, rolesDeleteRoleErrors, rolesDeleteRoleResponses, rolesReadRoleData, rolesReadRoleErrors, rolesReadRolePermissionsData, rolesReadRolePermissionsErrors, rolesReadRolePermissionsResponses, rolesReadRoleResponses, rolesReadRolesData, rolesReadRolesErrors, rolesReadRolesResponses, rolesUpdateRoleData, rolesUpdateRoleErrors, rolesUpdateRolePermissionsData, rolesUpdateRolePermissionsErrors, rolesUpdateRolePermissionsResponses, rolesUpdateRoleResponses, settingsGetSettingsData, settingsGetSettingsResponses, settingsPublicInfoData, settingsPublicInfoResponses, settingsUpdateSettingsData, settingsUpdateSettingsErrors, settingsUpdateSettingsResponses, usersCreateUserData, usersCreateUserErrors, usersCreateUserResponses, usersDeleteUserData, usersDeleteUserErrors, usersDeleteUserMeData, usersDeleteUserMeErrors, usersDeleteUserMeResponses, usersDeleteUserResponses, usersReadUserByIdData, usersReadUserByIdErrors, usersReadUserByIdResponses, usersReadUserMeData, usersReadUserMeErrors, usersReadUserMeResponses, usersReadUserPermissionsData, usersReadUserPermissionsErrors, usersReadUserPermissionsResponses, usersReadUsersData, usersReadUsersErrors, usersReadUserSessionsData, usersReadUserSessionsErrors, usersReadUserSessionsResponses, usersReadUsersResponses, usersRegisterUserData, usersRegisterUserErrors, usersRegisterUserResponses, usersRevokeUserSessionData, usersRevokeUserSessionErrors, usersRevokeUserSessionResponses, usersUpdatePasswordMeData, usersUpdatePasswordMeErrors, usersUpdatePasswordMeResponses, usersUpdateUserData, usersUpdateUserErrors, usersUpdateUserMeData, usersUpdateUserMeErrors, usersUpdateUserMeResponses, usersUpdateUserPermissionsData, usersUpdateUserPermissionsErrors, usersUpdateUserPermissionsResponses, usersUpdateUserResponses, usersUpdateUserRolesData, usersUpdateUserRolesErrors, usersUpdateUserRolesResponses, utilsHealthCheckData, utilsHealthCheckResponses, utilsTestEmailData, utilsTestEmailErrors, utilsTestEmailResponses, workersReadTaskData, workersReadTaskErrors, workersReadTaskResponses, workersReadTasksData, workersReadTasksErrors, workersReadTasksResponses, workersReadWorkersData, workersReadWorkersErrors, workersReadWorkersResponses, workersRevokeTaskData, workersRevokeTaskErrors, workersRevokeTaskResponses, workersWorkerEventsData, workersWorkerEventsErrors, workersWorkerEventsResponse, workersWorkerEventsResponses } from './types.gen';
+import type { agentsCommandData, agentsCommandErrors, agentsCommandResponses, agentsConfigData, agentsConfigErrors, agentsConfigResponses, agentsCreateData, agentsCreateErrors, agentsCreateResponses, agentsEnrollData, agentsEnrollErrors, agentsEnrollmentData, agentsEnrollmentErrors, agentsEnrollmentResponses, agentsEnrollResponses, agentsListingData, agentsListingErrors, agentsListingResponses, agentsMessagesData, agentsMessagesErrors, agentsMessagesResponses, agentsPatchData, agentsPatchErrors, agentsPatchResponses, agentsReadData, agentsReadErrors, agentsReadResponses, agentsTokenData, agentsTokenErrors, agentsTokenResponses, apiKeysCreateApiKeyData, apiKeysCreateApiKeyErrors, apiKeysCreateApiKeyResponses, apiKeysCreateOwnApiKeyData, apiKeysCreateOwnApiKeyErrors, apiKeysCreateOwnApiKeyResponses, apiKeysDeleteApiKeyData, apiKeysDeleteApiKeyErrors, apiKeysDeleteApiKeyResponses, apiKeysDeleteOwnApiKeyData, apiKeysDeleteOwnApiKeyErrors, apiKeysDeleteOwnApiKeyResponses, apiKeysReadApiKeysData, apiKeysReadApiKeysErrors, apiKeysReadApiKeysResponses, apiKeysReadOwnApiKeysData, apiKeysReadOwnApiKeysErrors, apiKeysReadOwnApiKeysResponses, apiKeysUpdateApiKeyData, apiKeysUpdateApiKeyErrors, apiKeysUpdateApiKeyResponses, appsCreateApplicationData, appsCreateApplicationErrors, appsCreateApplicationResponses, appsCreateJobData, appsCreateJobErrors, appsCreateJobResponses, appsDeleteApplicationData, appsDeleteApplicationErrors, appsDeleteApplicationResponses, appsDispatchJobData, appsDispatchJobErrors, appsDispatchJobResponses, appsLaunchApplicationData, appsLaunchApplicationErrors, appsLaunchApplicationResponses, appsReadApplicationsData, appsReadApplicationsErrors, appsReadApplicationsResponses, appsReadJobData, appsReadJobErrors, appsReadJobResponses, appsReadJobsData, appsReadJobsErrors, appsReadJobsResponses, appsReadMenuData, appsReadMenuErrors, appsReadMenuResponses, appsRenewApplicationSessionData, appsRenewApplicationSessionErrors, appsRenewApplicationSessionResponses, appsUpdateApplicationData, appsUpdateApplicationErrors, appsUpdateApplicationResponses, appsUploadApplicationData, appsUploadApplicationErrors, appsUploadApplicationResponses, datastoreDeleteItemData, datastoreDeleteItemErrors, datastoreDeleteItemResponses, datastoreDeleteNamespaceData, datastoreDeleteNamespaceErrors, datastoreDeleteNamespaceResponses, datastoreGetItemData, datastoreGetItemErrors, datastoreGetItemResponses, datastoreListNamespacesData, datastoreListNamespacesErrors, datastoreListNamespacesResponses, datastoreRegisterNamespaceData, datastoreRegisterNamespaceErrors, datastoreRegisterNamespaceResponses, datastoreSetItemData, datastoreSetItemErrors, datastoreSetItemResponses, filamentsCreateColorData, filamentsCreateColorErrors, filamentsCreateColorResponses, filamentsCreateTypeData, filamentsCreateTypeErrors, filamentsCreateTypeResponses, filamentsDeleteColorData, filamentsDeleteColorErrors, filamentsDeleteColorResponses, filamentsDeleteTypeData, filamentsDeleteTypeErrors, filamentsDeleteTypeResponses, filamentsReadLibraryData, filamentsReadLibraryErrors, filamentsReadLibraryResponses, jobsCreateJobData, jobsCreateJobErrors, jobsCreateJobResponses, jobsCreateRuleData, jobsCreateRuleErrors, jobsCreateRuleResponses, jobsCreateScheduleData, jobsCreateScheduleErrors, jobsCreateScheduleResponses, jobsDeleteRuleData, jobsDeleteRuleErrors, jobsDeleteRuleResponses, jobsDeleteScheduleData, jobsDeleteScheduleErrors, jobsDeleteScheduleResponses, jobsDispatchJobData, jobsDispatchJobErrors, jobsDispatchJobResponses, jobsListEventsData, jobsListEventsErrors, jobsListEventsResponses, jobsListHandlersData, jobsListHandlersErrors, jobsListHandlersResponses, jobsListJobsData, jobsListJobsErrors, jobsListJobsResponses, jobsListRulesData, jobsListRulesErrors, jobsListRulesResponses, jobsListSchedulesData, jobsListSchedulesErrors, jobsListSchedulesResponses, jobsReadJobData, jobsReadJobErrors, jobsReadJobResponses, jobsUpdateRuleData, jobsUpdateRuleErrors, jobsUpdateRuleResponses, jobsUpdateScheduleData, jobsUpdateScheduleErrors, jobsUpdateScheduleResponses, loginLoginAccessTokenData, loginLoginAccessTokenErrors, loginLoginAccessTokenResponses, loginLogoutData, loginLogoutResponses, loginReadSessionsData, loginReadSessionsResponses, loginRecoverPasswordData, loginRecoverPasswordErrors, loginRecoverPasswordHtmlContentData, loginRecoverPasswordHtmlContentErrors, loginRecoverPasswordHtmlContentResponses, loginRecoverPasswordResponses, loginResetPasswordData, loginResetPasswordErrors, loginResetPasswordResponses, loginRevokeSessionData, loginRevokeSessionErrors, loginRevokeSessionResponses, loginTestTokenData, loginTestTokenErrors, loginTestTokenResponses, logsReadLogsData, logsReadLogsErrors, logsReadLogsResponses, notesCreateNoteData, notesCreateNoteErrors, notesCreateNoteResponses, notesDeleteNoteData, notesDeleteNoteErrors, notesDeleteNoteResponses, notesReadNoteData, notesReadNoteErrors, notesReadNoteResponses, notesReadNotesData, notesReadNotesErrors, notesReadNotesResponses, notesUpdateNoteData, notesUpdateNoteErrors, notesUpdateNoteResponses, oidcCompleteData, oidcCompleteErrors, oidcCompleteLinkData, oidcCompleteLinkErrors, oidcCompleteLinkResponses, oidcCompleteResponses, oidcCreateProviderData, oidcCreateProviderErrors, oidcCreateProviderResponses, oidcListIdentitiesData, oidcListIdentitiesResponses, oidcListProvidersData, oidcListProvidersResponses, oidcOidcCallbackData, oidcOidcCallbackErrors, oidcOidcCallbackResponses, oidcOidcStartData, oidcOidcStartErrors, oidcOidcStartResponses, oidcReadProviderData, oidcReadProviderErrors, oidcReadProviderResponses, oidcReadPublicInfoData, oidcReadPublicInfoResponses, oidcReadSettingsData, oidcReadSettingsErrors, oidcReadSettingsResponses, oidcReplaceProviderData, oidcReplaceProviderErrors, oidcReplaceProviderResponses, oidcStartLinkData, oidcStartLinkErrors, oidcStartLinkResponses, oidcUnlinkIdentityData, oidcUnlinkIdentityErrors, oidcUnlinkIdentityResponses, oidcUpdateSettingsData, oidcUpdateSettingsErrors, oidcUpdateSettingsResponses, permissionsCreatePermissionData, permissionsCreatePermissionErrors, permissionsCreatePermissionResponses, permissionsDeletePermissionData, permissionsDeletePermissionErrors, permissionsDeletePermissionResponses, permissionsReadPermissionData, permissionsReadPermissionErrors, permissionsReadPermissionResponses, permissionsReadPermissionsData, permissionsReadPermissionsErrors, permissionsReadPermissionsResponses, permissionsUpdatePermissionData, permissionsUpdatePermissionErrors, permissionsUpdatePermissionResponses, pluginActivityBridgeInfoData, pluginActivityBridgeInfoErrors, pluginActivityBridgeInfoResponses, pluginActivityBridgeSupportedEventsData, pluginActivityBridgeSupportedEventsErrors, pluginActivityBridgeSupportedEventsResponses, pluginsConfigurePluginData, pluginsConfigurePluginErrors, pluginsConfigurePluginResponses, pluginsInstallPluginData, pluginsInstallPluginErrors, pluginsInstallPluginResponses, pluginsListPluginsData, pluginsListPluginsErrors, pluginsListPluginsResponses, pluginsReadPluginData, pluginsReadPluginErrors, pluginsReadPluginMenuData, pluginsReadPluginMenuResponses, pluginsReadPluginResponses, pluginsReadPluginSettingsData, pluginsReadPluginSettingsErrors, pluginsReadPluginSettingsResponses, pluginsStartPluginData, pluginsStartPluginErrors, pluginsStartPluginResponses, pluginsStopPluginData, pluginsStopPluginErrors, pluginsStopPluginResponses, pluginsUpdatePluginNavigationData, pluginsUpdatePluginNavigationErrors, pluginsUpdatePluginNavigationResponses, printersAddNoteData, printersAddNoteErrors, printersAddNoteResponses, printersChangeOperationData, printersChangeOperationErrors, printersChangeOperationResponses, printersControlData, printersControlErrors, printersControlResponses, printersCreatePrinterData, printersCreatePrinterErrors, printersCreatePrinterResponses, printersDeletePrinterData, printersDeletePrinterErrors, printersDeletePrinterResponses, printersDownloadBackupData, printersDownloadBackupErrors, printersDownloadBackupResponses, printersFleetSummaryData, printersFleetSummaryErrors, printersFleetSummaryResponses, printersGetPrinterData, printersGetPrinterErrors, printersGetPrinterResponses, printersImportPrintersData, printersImportPrintersErrors, printersImportPrintersResponses, printersListGroupsData, printersListGroupsErrors, printersListGroupsResponses, printersListLogData, printersListLogErrors, printersListLogResponses, printersListPrintersData, printersListPrintersErrors, printersListPrintersResponses, printersListPrintJobsData, printersListPrintJobsErrors, printersListPrintJobsResponses, printersReadDashboardData, printersReadDashboardErrors, printersReadDashboardResponses, printersSendFileData, printersSendFileErrors, printersSendFileResponses, printersSetMaterialData, printersSetMaterialErrors, printersSetMaterialResponses, printersSetSpoolData, printersSetSpoolErrors, printersSetSpoolResponses, printersUpdatePrinterData, printersUpdatePrinterErrors, printersUpdatePrinterResponses, printersUploadBackupData, printersUploadBackupErrors, printersUploadBackupResponses, printFilesDeleteFileData, printFilesDeleteFileErrors, printFilesDeleteFileResponses, printFilesDownloadData, printFilesDownloadErrors, printFilesDownloadResponses, printFilesGetFileData, printFilesGetFileErrors, printFilesGetFileResponses, printFilesListFilesData, printFilesListFilesErrors, printFilesListFilesResponses, printFilesUpdateFileData, printFilesUpdateFileErrors, printFilesUpdateFileResponses, printFilesUploadFileData, printFilesUploadFileErrors, printFilesUploadFileResponses, privateCreateUserData, privateCreateUserErrors, privateCreateUserResponses, productionCancelDispatchData, productionCancelDispatchErrors, productionCancelDispatchResponses, productionConfirmDispatchData, productionConfirmDispatchErrors, productionConfirmDispatchResponses, productionCreatePartData, productionCreatePartErrors, productionCreatePartResponses, productionCreateProjectData, productionCreateProjectErrors, productionCreateProjectResponses, productionDeletePartData, productionDeletePartErrors, productionDeletePartResponses, productionDeleteProjectData, productionDeleteProjectErrors, productionDeleteProjectResponses, productionDispatchPartData, productionDispatchPartErrors, productionDispatchPartResponses, productionGetProjectData, productionGetProjectErrors, productionGetProjectResponses, productionListDispatchesData, productionListDispatchesErrors, productionListDispatchesResponses, productionListProjectsData, productionListProjectsErrors, productionListProjectsResponses, productionRunDispatcherData, productionRunDispatcherErrors, productionRunDispatcherResponses, productionScheduleData, productionScheduleErrors, productionScheduleResponses, productionUpdatePartData, productionUpdatePartErrors, productionUpdatePartResponses, productionUpdateProjectData, productionUpdateProjectErrors, productionUpdateProjectResponses, rolesCreateRoleData, rolesCreateRoleErrors, rolesCreateRoleResponses, rolesDeleteRoleData, rolesDeleteRoleErrors, rolesDeleteRoleResponses, rolesReadRoleData, rolesReadRoleErrors, rolesReadRolePermissionsData, rolesReadRolePermissionsErrors, rolesReadRolePermissionsResponses, rolesReadRoleResponses, rolesReadRolesData, rolesReadRolesErrors, rolesReadRolesResponses, rolesUpdateRoleData, rolesUpdateRoleErrors, rolesUpdateRolePermissionsData, rolesUpdateRolePermissionsErrors, rolesUpdateRolePermissionsResponses, rolesUpdateRoleResponses, settingsGetSettingsData, settingsGetSettingsResponses, settingsPublicInfoData, settingsPublicInfoResponses, settingsUpdateSettingsData, settingsUpdateSettingsErrors, settingsUpdateSettingsResponses, spoolmanImportLibraryData, spoolmanImportLibraryErrors, spoolmanImportLibraryResponses, spoolmanReadSpoolsData, spoolmanReadSpoolsErrors, spoolmanReadSpoolsResponses, spoolmanReadStatusData, spoolmanReadStatusErrors, spoolmanReadStatusResponses, usersCreateUserData, usersCreateUserErrors, usersCreateUserResponses, usersDeleteUserData, usersDeleteUserErrors, usersDeleteUserMeData, usersDeleteUserMeErrors, usersDeleteUserMeResponses, usersDeleteUserResponses, usersReadUserByIdData, usersReadUserByIdErrors, usersReadUserByIdResponses, usersReadUserMeData, usersReadUserMeErrors, usersReadUserMeResponses, usersReadUserPermissionsData, usersReadUserPermissionsErrors, usersReadUserPermissionsResponses, usersReadUsersData, usersReadUsersErrors, usersReadUserSessionsData, usersReadUserSessionsErrors, usersReadUserSessionsResponses, usersReadUsersResponses, usersRegisterUserData, usersRegisterUserErrors, usersRegisterUserResponses, usersRevokeUserSessionData, usersRevokeUserSessionErrors, usersRevokeUserSessionResponses, usersUpdatePasswordMeData, usersUpdatePasswordMeErrors, usersUpdatePasswordMeResponses, usersUpdateUserData, usersUpdateUserErrors, usersUpdateUserMeData, usersUpdateUserMeErrors, usersUpdateUserMeResponses, usersUpdateUserPermissionsData, usersUpdateUserPermissionsErrors, usersUpdateUserPermissionsResponses, usersUpdateUserResponses, usersUpdateUserRolesData, usersUpdateUserRolesErrors, usersUpdateUserRolesResponses, utilsHealthCheckData, utilsHealthCheckResponses, utilsTestEmailData, utilsTestEmailErrors, utilsTestEmailResponses, workersReadTaskData, workersReadTaskErrors, workersReadTaskResponses, workersReadTasksData, workersReadTasksErrors, workersReadTasksResponses, workersReadWorkersData, workersReadWorkersErrors, workersReadWorkersResponses, workersRevokeTaskData, workersRevokeTaskErrors, workersRevokeTaskResponses, workersWorkerEventsData, workersWorkerEventsErrors, workersWorkerEventsResponse, workersWorkerEventsResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
   /**
@@ -1161,6 +1161,8 @@ export class PrintersService {
    * List Printers
    *
    * List printer inventory with editable settings, excluding credentials.
+   *
+   * `active` filters decommissioned (false) or active (true) printers.
    */
   public static listPrinters<ThrowOnError extends boolean = true>(options?: Options<printersListPrintersData, ThrowOnError>): RequestResult<printersListPrintersResponses, printersListPrintersErrors, ThrowOnError> {
     return (options?.client ?? client).get<printersListPrintersResponses, printersListPrintersErrors, ThrowOnError>({
@@ -1182,6 +1184,30 @@ export class PrintersService {
       ...options,
       headers: {
         'Content-Type': 'application/json',
+        ...options.headers
+      }
+    });
+  }
+
+  /**
+   * Import Printers
+   *
+   * Create printers from CSV (UTF-8, `,` `;` or tab separated, header row).
+   *
+   * Columns: name (required), provider (default moonraker), url, api_key,
+   * username, password, storage, provider_variant, model, group, notes.
+   * `ip`/`host` are accepted for url, `type` for provider. Existing names are
+   * skipped. dry_run (default) validates without saving.
+   */
+  public static importPrinters<ThrowOnError extends boolean = true>(options: Options<printersImportPrintersData, ThrowOnError>): RequestResult<printersImportPrintersResponses, printersImportPrintersErrors, ThrowOnError> {
+    return (options.client ?? client).post<printersImportPrintersResponses, printersImportPrintersErrors, ThrowOnError>({
+      ...formDataBodySerializer,
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/printers/import',
+      ...options,
+      headers: {
+        'Content-Type': null,
         ...options.headers
       }
     });
@@ -1235,12 +1261,623 @@ export class PrintersService {
 
   /**
    * Read Dashboard
+   *
+   * Printers with live state; decommissioned ones only with include_inactive.
    */
   public static readDashboard<ThrowOnError extends boolean = true>(options?: Options<printersReadDashboardData, ThrowOnError>): RequestResult<printersReadDashboardResponses, printersReadDashboardErrors, ThrowOnError> {
     return (options?.client ?? client).get<printersReadDashboardResponses, printersReadDashboardErrors, ThrowOnError>({
       responseType: 'json',
       security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
       url: '/api/v1/printer-dashboard/',
+      ...options
+    });
+  }
+
+  /**
+   * Fleet Summary
+   *
+   * Counts and lists for a wall display; utilization uses recorded prints.
+   */
+  public static fleetSummary<ThrowOnError extends boolean = true>(options?: Options<printersFleetSummaryData, ThrowOnError>): RequestResult<printersFleetSummaryResponses, printersFleetSummaryErrors, ThrowOnError> {
+    return (options?.client ?? client).get<printersFleetSummaryResponses, printersFleetSummaryErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/printer-dashboard/summary',
+      ...options
+    });
+  }
+
+  /**
+   * Download Backup
+   *
+   * Printer-domain data as JSON. Credentials only when explicitly requested.
+   */
+  public static downloadBackup<ThrowOnError extends boolean = true>(options?: Options<printersDownloadBackupData, ThrowOnError>): RequestResult<printersDownloadBackupResponses, printersDownloadBackupErrors, ThrowOnError> {
+    return (options?.client ?? client).get<printersDownloadBackupResponses, printersDownloadBackupErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/printer-backup/',
+      ...options
+    });
+  }
+
+  /**
+   * Upload Backup
+   *
+   * Create missing records; with overwrite, update existing ones (not connections).
+   */
+  public static uploadBackup<ThrowOnError extends boolean = true>(options: Options<printersUploadBackupData, ThrowOnError>): RequestResult<printersUploadBackupResponses, printersUploadBackupErrors, ThrowOnError> {
+    return (options.client ?? client).post<printersUploadBackupResponses, printersUploadBackupErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/printer-backup/restore',
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+      }
+    });
+  }
+
+  /**
+   * List Groups
+   *
+   * Printer groups in use, with printer and active counts.
+   */
+  public static listGroups<ThrowOnError extends boolean = true>(options?: Options<printersListGroupsData, ThrowOnError>): RequestResult<printersListGroupsResponses, printersListGroupsErrors, ThrowOnError> {
+    return (options?.client ?? client).get<printersListGroupsResponses, printersListGroupsErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/printer-dashboard/groups',
+      ...options
+    });
+  }
+
+  /**
+   * List Print Jobs
+   *
+   * Prints recorded from live state reports, newest first.
+   */
+  public static listPrintJobs<ThrowOnError extends boolean = true>(options: Options<printersListPrintJobsData, ThrowOnError>): RequestResult<printersListPrintJobsResponses, printersListPrintJobsErrors, ThrowOnError> {
+    return (options.client ?? client).get<printersListPrintJobsResponses, printersListPrintJobsErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/printer-dashboard/{printer_id}/jobs',
+      ...options
+    });
+  }
+
+  /**
+   * List Log
+   *
+   * Operator notes and actions, newest first.
+   */
+  public static listLog<ThrowOnError extends boolean = true>(options: Options<printersListLogData, ThrowOnError>): RequestResult<printersListLogResponses, printersListLogErrors, ThrowOnError> {
+    return (options.client ?? client).get<printersListLogResponses, printersListLogErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/printer-dashboard/{printer_id}/log',
+      ...options
+    });
+  }
+
+  /**
+   * Add Note
+   */
+  public static addNote<ThrowOnError extends boolean = true>(options: Options<printersAddNoteData, ThrowOnError>): RequestResult<printersAddNoteResponses, printersAddNoteErrors, ThrowOnError> {
+    return (options.client ?? client).post<printersAddNoteResponses, printersAddNoteErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/printer-dashboard/{printer_id}/log',
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+      }
+    });
+  }
+
+  /**
+   * Change Operation
+   *
+   * Change operational state; the inventory version is not changed.
+   */
+  public static changeOperation<ThrowOnError extends boolean = true>(options: Options<printersChangeOperationData, ThrowOnError>): RequestResult<printersChangeOperationResponses, printersChangeOperationErrors, ThrowOnError> {
+    return (options.client ?? client).post<printersChangeOperationResponses, printersChangeOperationErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/printer-dashboard/{printer_id}/operations/{action}',
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+      }
+    });
+  }
+
+  /**
+   * Control
+   *
+   * Pause, resume or cancel the current print via the assigned agent.
+   *
+   * Requires <provider>.<action> in the agent instance's allowed_actions.
+   */
+  public static control<ThrowOnError extends boolean = true>(options: Options<printersControlData, ThrowOnError>): RequestResult<printersControlResponses, printersControlErrors, ThrowOnError> {
+    return (options.client ?? client).post<printersControlResponses, printersControlErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/printer-dashboard/{printer_id}/control/{action}',
+      ...options
+    });
+  }
+
+  /**
+   * Set Material
+   *
+   * Set or clear the loaded filament (names from the filament library).
+   */
+  public static setMaterial<ThrowOnError extends boolean = true>(options: Options<printersSetMaterialData, ThrowOnError>): RequestResult<printersSetMaterialResponses, printersSetMaterialErrors, ThrowOnError> {
+    return (options.client ?? client).put<printersSetMaterialResponses, printersSetMaterialErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/printer-dashboard/{printer_id}/material',
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+      }
+    });
+  }
+
+  /**
+   * Send File
+   *
+   * Upload a print file to the printer and optionally start it.
+   *
+   * Waits for the agent (PRINT_SEND_TIMEOUT_SECONDS). Requires
+   * <provider>.print_file in the agent instance's allowed_actions.
+   */
+  public static sendFile<ThrowOnError extends boolean = true>(options: Options<printersSendFileData, ThrowOnError>): RequestResult<printersSendFileResponses, printersSendFileErrors, ThrowOnError> {
+    return (options.client ?? client).post<printersSendFileResponses, printersSendFileErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/printer-dashboard/{printer_id}/print',
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+      }
+    });
+  }
+
+  /**
+   * Set Spool
+   *
+   * Assign the Spoolman spool that receives this printer's filament usage.
+   */
+  public static setSpool<ThrowOnError extends boolean = true>(options: Options<printersSetSpoolData, ThrowOnError>): RequestResult<printersSetSpoolResponses, printersSetSpoolErrors, ThrowOnError> {
+    return (options.client ?? client).put<printersSetSpoolResponses, printersSetSpoolErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/printer-dashboard/{printer_id}/spool',
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+      }
+    });
+  }
+}
+
+export class FilamentsService {
+  /**
+   * Read Library
+   *
+   * All filament types and colors, ordered by name.
+   */
+  public static readLibrary<ThrowOnError extends boolean = true>(options?: Options<filamentsReadLibraryData, ThrowOnError>): RequestResult<filamentsReadLibraryResponses, filamentsReadLibraryErrors, ThrowOnError> {
+    return (options?.client ?? client).get<filamentsReadLibraryResponses, filamentsReadLibraryErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/filaments/',
+      ...options
+    });
+  }
+
+  /**
+   * Create Type
+   */
+  public static createType<ThrowOnError extends boolean = true>(options: Options<filamentsCreateTypeData, ThrowOnError>): RequestResult<filamentsCreateTypeResponses, filamentsCreateTypeErrors, ThrowOnError> {
+    return (options.client ?? client).post<filamentsCreateTypeResponses, filamentsCreateTypeErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/filaments/types',
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+      }
+    });
+  }
+
+  /**
+   * Delete Type
+   *
+   * Delete a type and its colors; printers keep the stored names.
+   */
+  public static deleteType<ThrowOnError extends boolean = true>(options: Options<filamentsDeleteTypeData, ThrowOnError>): RequestResult<filamentsDeleteTypeResponses, filamentsDeleteTypeErrors, ThrowOnError> {
+    return (options.client ?? client).delete<filamentsDeleteTypeResponses, filamentsDeleteTypeErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/filaments/types/{type_id}',
+      ...options
+    });
+  }
+
+  /**
+   * Create Color
+   */
+  public static createColor<ThrowOnError extends boolean = true>(options: Options<filamentsCreateColorData, ThrowOnError>): RequestResult<filamentsCreateColorResponses, filamentsCreateColorErrors, ThrowOnError> {
+    return (options.client ?? client).post<filamentsCreateColorResponses, filamentsCreateColorErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/filaments/colors',
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+      }
+    });
+  }
+
+  /**
+   * Delete Color
+   */
+  public static deleteColor<ThrowOnError extends boolean = true>(options: Options<filamentsDeleteColorData, ThrowOnError>): RequestResult<filamentsDeleteColorResponses, filamentsDeleteColorErrors, ThrowOnError> {
+    return (options.client ?? client).delete<filamentsDeleteColorResponses, filamentsDeleteColorErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/filaments/colors/{color_id}',
+      ...options
+    });
+  }
+}
+
+export class PrintFilesService {
+  /**
+   * List Files
+   *
+   * Uploaded print files, newest first; search matches name, model, material.
+   */
+  public static listFiles<ThrowOnError extends boolean = true>(options?: Options<printFilesListFilesData, ThrowOnError>): RequestResult<printFilesListFilesResponses, printFilesListFilesErrors, ThrowOnError> {
+    return (options?.client ?? client).get<printFilesListFilesResponses, printFilesListFilesErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/print-files/',
+      ...options
+    });
+  }
+
+  /**
+   * Upload File
+   *
+   * Upload a .gcode file; slicer metadata is read from its comments.
+   */
+  public static uploadFile<ThrowOnError extends boolean = true>(options: Options<printFilesUploadFileData, ThrowOnError>): RequestResult<printFilesUploadFileResponses, printFilesUploadFileErrors, ThrowOnError> {
+    return (options.client ?? client).post<printFilesUploadFileResponses, printFilesUploadFileErrors, ThrowOnError>({
+      ...formDataBodySerializer,
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/print-files/',
+      ...options,
+      headers: {
+        'Content-Type': null,
+        ...options.headers
+      }
+    });
+  }
+
+  /**
+   * Delete File
+   */
+  public static deleteFile<ThrowOnError extends boolean = true>(options: Options<printFilesDeleteFileData, ThrowOnError>): RequestResult<printFilesDeleteFileResponses, printFilesDeleteFileErrors, ThrowOnError> {
+    return (options.client ?? client).delete<printFilesDeleteFileResponses, printFilesDeleteFileErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/print-files/{file_id}',
+      ...options
+    });
+  }
+
+  /**
+   * Get File
+   */
+  public static getFile<ThrowOnError extends boolean = true>(options: Options<printFilesGetFileData, ThrowOnError>): RequestResult<printFilesGetFileResponses, printFilesGetFileErrors, ThrowOnError> {
+    return (options.client ?? client).get<printFilesGetFileResponses, printFilesGetFileErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/print-files/{file_id}',
+      ...options
+    });
+  }
+
+  /**
+   * Update File
+   */
+  public static updateFile<ThrowOnError extends boolean = true>(options: Options<printFilesUpdateFileData, ThrowOnError>): RequestResult<printFilesUpdateFileResponses, printFilesUpdateFileErrors, ThrowOnError> {
+    return (options.client ?? client).patch<printFilesUpdateFileResponses, printFilesUpdateFileErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/print-files/{file_id}',
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+      }
+    });
+  }
+
+  /**
+   * Download
+   *
+   * Download for signed-in users.
+   */
+  public static download<ThrowOnError extends boolean = true>(options: Options<printFilesDownloadData, ThrowOnError>): RequestResult<printFilesDownloadResponses, printFilesDownloadErrors, ThrowOnError> {
+    return (options.client ?? client).get<printFilesDownloadResponses, printFilesDownloadErrors, ThrowOnError>({
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/print-files/{file_id}/download',
+      ...options
+    });
+  }
+}
+
+export class SpoolmanService {
+  /**
+   * Read Status
+   *
+   * Whether Spoolman is configured and reachable.
+   */
+  public static readStatus<ThrowOnError extends boolean = true>(options?: Options<spoolmanReadStatusData, ThrowOnError>): RequestResult<spoolmanReadStatusResponses, spoolmanReadStatusErrors, ThrowOnError> {
+    return (options?.client ?? client).get<spoolmanReadStatusResponses, spoolmanReadStatusErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/spoolman/status',
+      ...options
+    });
+  }
+
+  /**
+   * Read Spools
+   *
+   * Active (not archived) spools.
+   */
+  public static readSpools<ThrowOnError extends boolean = true>(options?: Options<spoolmanReadSpoolsData, ThrowOnError>): RequestResult<spoolmanReadSpoolsResponses, spoolmanReadSpoolsErrors, ThrowOnError> {
+    return (options?.client ?? client).get<spoolmanReadSpoolsResponses, spoolmanReadSpoolsErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/spoolman/spools',
+      ...options
+    });
+  }
+
+  /**
+   * Import Library
+   *
+   * Add Spoolman materials and filament colors missing in the library.
+   */
+  public static importLibrary<ThrowOnError extends boolean = true>(options?: Options<spoolmanImportLibraryData, ThrowOnError>): RequestResult<spoolmanImportLibraryResponses, spoolmanImportLibraryErrors, ThrowOnError> {
+    return (options?.client ?? client).post<spoolmanImportLibraryResponses, spoolmanImportLibraryErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/spoolman/import-filaments',
+      ...options
+    });
+  }
+}
+
+export class ProductionService {
+  /**
+   * List Projects
+   *
+   * Projects by priority with part totals.
+   */
+  public static listProjects<ThrowOnError extends boolean = true>(options?: Options<productionListProjectsData, ThrowOnError>): RequestResult<productionListProjectsResponses, productionListProjectsErrors, ThrowOnError> {
+    return (options?.client ?? client).get<productionListProjectsResponses, productionListProjectsErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/production/projects',
+      ...options
+    });
+  }
+
+  /**
+   * Create Project
+   */
+  public static createProject<ThrowOnError extends boolean = true>(options: Options<productionCreateProjectData, ThrowOnError>): RequestResult<productionCreateProjectResponses, productionCreateProjectErrors, ThrowOnError> {
+    return (options.client ?? client).post<productionCreateProjectResponses, productionCreateProjectErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/production/projects',
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+      }
+    });
+  }
+
+  /**
+   * Delete Project
+   */
+  public static deleteProject<ThrowOnError extends boolean = true>(options: Options<productionDeleteProjectData, ThrowOnError>): RequestResult<productionDeleteProjectResponses, productionDeleteProjectErrors, ThrowOnError> {
+    return (options.client ?? client).delete<productionDeleteProjectResponses, productionDeleteProjectErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/production/projects/{project_id}',
+      ...options
+    });
+  }
+
+  /**
+   * Get Project
+   */
+  public static getProject<ThrowOnError extends boolean = true>(options: Options<productionGetProjectData, ThrowOnError>): RequestResult<productionGetProjectResponses, productionGetProjectErrors, ThrowOnError> {
+    return (options.client ?? client).get<productionGetProjectResponses, productionGetProjectErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/production/projects/{project_id}',
+      ...options
+    });
+  }
+
+  /**
+   * Update Project
+   */
+  public static updateProject<ThrowOnError extends boolean = true>(options: Options<productionUpdateProjectData, ThrowOnError>): RequestResult<productionUpdateProjectResponses, productionUpdateProjectErrors, ThrowOnError> {
+    return (options.client ?? client).put<productionUpdateProjectResponses, productionUpdateProjectErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/production/projects/{project_id}',
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+      }
+    });
+  }
+
+  /**
+   * Create Part
+   */
+  public static createPart<ThrowOnError extends boolean = true>(options: Options<productionCreatePartData, ThrowOnError>): RequestResult<productionCreatePartResponses, productionCreatePartErrors, ThrowOnError> {
+    return (options.client ?? client).post<productionCreatePartResponses, productionCreatePartErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/production/projects/{project_id}/parts',
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+      }
+    });
+  }
+
+  /**
+   * Delete Part
+   */
+  public static deletePart<ThrowOnError extends boolean = true>(options: Options<productionDeletePartData, ThrowOnError>): RequestResult<productionDeletePartResponses, productionDeletePartErrors, ThrowOnError> {
+    return (options.client ?? client).delete<productionDeletePartResponses, productionDeletePartErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/production/parts/{part_id}',
+      ...options
+    });
+  }
+
+  /**
+   * Update Part
+   */
+  public static updatePart<ThrowOnError extends boolean = true>(options: Options<productionUpdatePartData, ThrowOnError>): RequestResult<productionUpdatePartResponses, productionUpdatePartErrors, ThrowOnError> {
+    return (options.client ?? client).put<productionUpdatePartResponses, productionUpdatePartErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/production/parts/{part_id}',
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+      }
+    });
+  }
+
+  /**
+   * Dispatch Part
+   *
+   * Send one plate of the part to a printer and start it (waits for the agent).
+   */
+  public static dispatchPart<ThrowOnError extends boolean = true>(options: Options<productionDispatchPartData, ThrowOnError>): RequestResult<productionDispatchPartResponses, productionDispatchPartErrors, ThrowOnError> {
+    return (options.client ?? client).post<productionDispatchPartResponses, productionDispatchPartErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/production/parts/{part_id}/dispatch',
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+      }
+    });
+  }
+
+  /**
+   * List Dispatches
+   *
+   * Dispatched plates, newest first; active=true limits to unfinished ones.
+   */
+  public static listDispatches<ThrowOnError extends boolean = true>(options?: Options<productionListDispatchesData, ThrowOnError>): RequestResult<productionListDispatchesResponses, productionListDispatchesErrors, ThrowOnError> {
+    return (options?.client ?? client).get<productionListDispatchesResponses, productionListDispatchesErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/production/dispatches',
+      ...options
+    });
+  }
+
+  /**
+   * Confirm Dispatch
+   *
+   * Credit good parts and, by default, release the printer for the next plate.
+   */
+  public static confirmDispatch<ThrowOnError extends boolean = true>(options: Options<productionConfirmDispatchData, ThrowOnError>): RequestResult<productionConfirmDispatchResponses, productionConfirmDispatchErrors, ThrowOnError> {
+    return (options.client ?? client).post<productionConfirmDispatchResponses, productionConfirmDispatchErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/production/dispatches/{dispatch_id}/confirm',
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+      }
+    });
+  }
+
+  /**
+   * Cancel Dispatch
+   *
+   * Stop tracking a plate; does not stop the printer (use print control).
+   */
+  public static cancelDispatch<ThrowOnError extends boolean = true>(options: Options<productionCancelDispatchData, ThrowOnError>): RequestResult<productionCancelDispatchResponses, productionCancelDispatchErrors, ThrowOnError> {
+    return (options.client ?? client).post<productionCancelDispatchResponses, productionCancelDispatchErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/production/dispatches/{dispatch_id}/cancel',
+      ...options
+    });
+  }
+
+  /**
+   * Run Dispatcher
+   *
+   * Fill idle printers now instead of waiting for the next sweep.
+   */
+  public static runDispatcher<ThrowOnError extends boolean = true>(options?: Options<productionRunDispatcherData, ThrowOnError>): RequestResult<productionRunDispatcherResponses, productionRunDispatcherErrors, ThrowOnError> {
+    return (options?.client ?? client).post<productionRunDispatcherResponses, productionRunDispatcherErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/production/run',
+      ...options
+    });
+  }
+
+  /**
+   * Schedule
+   *
+   * Projected plates per printer for automatic-dispatch projects (prediction only).
+   */
+  public static schedule<ThrowOnError extends boolean = true>(options?: Options<productionScheduleData, ThrowOnError>): RequestResult<productionScheduleResponses, productionScheduleErrors, ThrowOnError> {
+    return (options?.client ?? client).get<productionScheduleResponses, productionScheduleErrors, ThrowOnError>({
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-API-Key', type: 'apiKey' }],
+      url: '/api/v1/production/schedule',
       ...options
     });
   }

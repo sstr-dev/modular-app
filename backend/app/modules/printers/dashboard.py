@@ -17,11 +17,13 @@ from app.modules.agents.models import Agent
 from app.modules.agents.schemas import AgentConfiguration
 from app.modules.agents.store import communication_store
 from app.modules.auth.dependencies import CurrentUser
+from app.modules.printers.materials import color_hex, material_name
 from app.modules.printers.models import Printer
 from app.modules.printers.service import list_printers
 from app.modules.printers.wire import (
     PrinterConnection,
     PrinterMaterialSlot,
+    PrinterMaterialUnit,
     PrinterMessage,
     PrinterState,
 )
@@ -41,15 +43,28 @@ class Temperature(BaseModel):
     target: float | None = None
 
 
+class MaterialSlotView(PrinterMaterialSlot):
+    """Reported slot plus a readable material name and normalized color."""
+
+    material_name: str | None = None
+    color_hex: str | None = None
+
+
 class PrinterOverview(BaseModel):
     model_config = STRICT_RESPONSE_SCHEMA
     id: uuid.UUID
     name: str
+    provider: str = ""
     group: str | None
     model: str | None
     detected_model: str | None
     detected_name: str | None
     detected_version: str | None
+    is_active: bool = True
+    is_held: bool = False
+    loaded_material: str | None = None
+    loaded_color: str | None = None
+    spoolman_spool_id: int | None = None
     connection: Literal["unknown", "online", "offline", "stale"] = "unknown"
     state: str = "unknown"
     message: str | None = None
@@ -67,7 +82,8 @@ class PrinterOverview(BaseModel):
     filament_used_mm: float | None = None
     active_material_slot: str | None = None
     last_material_slot: str | None = None
-    material_slots: list[PrinterMaterialSlot] = Field(default_factory=list)
+    material_slots: list[MaterialSlotView] = Field(default_factory=list)
+    material_units: list[PrinterMaterialUnit] = Field(default_factory=list)
     temperatures: list[Temperature] = Field(default_factory=list)
 
 
@@ -135,7 +151,15 @@ def apply_snapshot(
         view.filament_used_mm = standard.filament_used_mm
         view.active_material_slot = standard.active_material_slot
         view.last_material_slot = standard.last_material_slot
-        view.material_slots = standard.material_slots
+        view.material_slots = [
+            MaterialSlotView(
+                **slot.model_dump(),
+                material_name=material_name(slot.source_material_id),
+                color_hex=color_hex(slot.source_color),
+            )
+            for slot in standard.material_slots
+        ]
+        view.material_units = standard.material_units
         view.temperatures = [
             Temperature(**item.model_dump()) for item in standard.temperatures
         ]
@@ -188,9 +212,12 @@ async def overview(
     limit: Annotated[int, Query(ge=1, le=100)] = 24,
     group: Annotated[str | None, Query(max_length=128)] = None,
     printer_id: uuid.UUID | None = None,
+    include_inactive: bool = False,
 ) -> Dashboard:
     if printer_id is None:
-        inventory = await list_printers(session, skip, limit, group)
+        inventory = await list_printers(
+            session, skip, limit, group, None if include_inactive else True
+        )
     else:
         printer = await session.get(Printer, printer_id)
         inventory = {
@@ -205,11 +232,17 @@ async def overview(
                 for name in (
                     "id",
                     "name",
+                    "provider",
                     "group",
                     "model",
                     "detected_model",
                     "detected_name",
                     "detected_version",
+                    "is_active",
+                    "is_held",
+                    "loaded_material",
+                    "loaded_color",
+                    "spoolman_spool_id",
                 )
             }
         )
@@ -297,6 +330,7 @@ def visible_dashboard(result: Dashboard, details: bool) -> Dashboard:
             printer.active_material_slot = None
             printer.last_material_slot = None
             printer.material_slots = []
+            printer.material_units = []
     return result
 
 
@@ -309,12 +343,14 @@ async def read_dashboard(
     limit: Annotated[int, Query(ge=1, le=100)] = 24,
     group: Annotated[str | None, Query(max_length=128)] = None,
     printer_id: uuid.UUID | None = None,
+    include_inactive: bool = False,
 ) -> Dashboard:
+    """Printers with live state; decommissioned ones only with include_inactive."""
     if printer_id is not None and not (
         current_user.is_superuser or "printers:details" in permission_keys
     ):
         raise HTTPException(status_code=403, detail="Permission denied")
     return visible_dashboard(
-        await overview(session, skip, limit, group, printer_id),
+        await overview(session, skip, limit, group, printer_id, include_inactive),
         current_user.is_superuser or "printers:details" in permission_keys,
     )

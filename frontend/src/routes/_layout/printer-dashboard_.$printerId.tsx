@@ -4,11 +4,13 @@ import { ArrowLeft } from "lucide-react"
 import { LiveFeedback } from "@/components/Common/DetailPanel"
 import { PageHeader } from "@/components/Common/PageHeader"
 import { QueryState } from "@/components/Common/QueryState"
+import { PrinterActions } from "@/components/Printers/PrinterActions"
 import {
   type Overview,
   PrinterDetails,
   Status,
 } from "@/components/Printers/PrinterDetails"
+import { DispatchList } from "@/components/Production/Dispatches"
 import { cardVariants } from "@/components/ui/card"
 import useAuth from "@/hooks/useAuth"
 import { usePrinterOverview } from "@/hooks/usePrinterOverview"
@@ -29,6 +31,7 @@ function PrinterBreadcrumb() {
       "",
       can("printers:details"),
       printerId,
+      false,
     ],
     queryFn: skipToken,
     enabled: false,
@@ -79,7 +82,15 @@ function PrinterDetailPage() {
       {overview.data && !printer && <p>This printer no longer exists.</p>}
       {printer && user && (
         <>
-          <Status printer={printer} unavailable={unavailable} />
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Status printer={printer} unavailable={unavailable} />
+            {can("printers:operate") && <PrinterActions printer={printer} />}
+          </div>
+          <DispatchList
+            title="Production plate"
+            printerId={printer.id}
+            activeOnly
+          />
           <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {[
               [

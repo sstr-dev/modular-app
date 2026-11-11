@@ -1,0 +1,221 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { createFileRoute, redirect } from "@tanstack/react-router"
+import { Plus, Spool, Trash2 } from "lucide-react"
+import { useState } from "react"
+import { FilamentsService, UsersService } from "@/client"
+import { filamentsReadLibraryQueryKey } from "@/client/@tanstack/react-query.gen"
+import { useConfirm } from "@/components/Common/ConfirmProvider"
+import { EmptyState } from "@/components/Common/EmptyState"
+import { IconButton } from "@/components/Common/IconButton"
+import { PageHeader } from "@/components/Common/PageHeader"
+import { QueryState } from "@/components/Common/QueryState"
+import { Swatch, useFilamentLibrary } from "@/components/Printers/Filament"
+import { SpoolmanPanel } from "@/components/Printers/Spoolman"
+import { cardVariants } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { LoadingButton } from "@/components/ui/loading-button"
+import useCustomToast from "@/hooks/useCustomToast"
+import { handleError } from "@/utils"
+
+export const Route = createFileRoute("/_layout/filaments")({
+  staticData: { breadcrumb: "Filament library" },
+  component: Filaments,
+  beforeLoad: async () => {
+    const { data: user } = await UsersService.readUserMe()
+    if (!user.is_superuser) throw redirect({ to: "/" })
+  },
+  head: () => ({ meta: [{ title: "Filament library" }] }),
+})
+
+function useLibraryMutation<T>(
+  mutationFn: (value: T) => Promise<unknown>,
+  message: string,
+  onDone?: () => void,
+) {
+  const cache = useQueryClient()
+  const { showSuccessToast, showErrorToast } = useCustomToast()
+  return useMutation({
+    mutationFn,
+    onSuccess: () => {
+      showSuccessToast(message)
+      onDone?.()
+      void cache.invalidateQueries({ queryKey: filamentsReadLibraryQueryKey() })
+    },
+    onError: handleError.bind(showErrorToast),
+  })
+}
+
+function Filaments() {
+  const library = useFilamentLibrary()
+  const confirm = useConfirm()
+  const [typeName, setTypeName] = useState("")
+  const addType = useLibraryMutation(
+    (name: string) => FilamentsService.createType({ body: { name } }),
+    "Filament type added",
+    () => setTypeName(""),
+  )
+  const deleteType = useLibraryMutation(
+    (id: string) => FilamentsService.deleteType({ path: { type_id: id } }),
+    "Filament type deleted",
+  )
+  const deleteColor = useLibraryMutation(
+    (id: string) => FilamentsService.deleteColor({ path: { color_id: id } }),
+    "Color deleted",
+  )
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Filament library"
+        description="Materials and colors operators can record as loaded on a printer."
+      />
+      <form
+        className="flex max-w-md items-end gap-2"
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (typeName.trim()) addType.mutate(typeName.trim())
+        }}
+      >
+        <div className="flex-1 space-y-2">
+          <Label htmlFor="filament-type">New material</Label>
+          <Input
+            id="filament-type"
+            value={typeName}
+            maxLength={64}
+            placeholder="e.g. PLA, PETG, ASA"
+            onChange={(event) => setTypeName(event.target.value)}
+          />
+        </div>
+        <LoadingButton
+          type="submit"
+          loading={addType.isPending}
+          disabled={!typeName.trim()}
+        >
+          <Plus /> Add material
+        </LoadingButton>
+      </form>
+      <QueryState
+        pending={library.isPending}
+        error={library.isError}
+        loadingMessage="Loading filament library…"
+        errorMessage="Unable to load the filament library."
+        onRetry={() => void library.refetch()}
+      />
+      {library.data?.types.length === 0 && (
+        <EmptyState
+          icon={Spool}
+          title="No materials yet"
+          description="Add the materials you print with, then their colors."
+        />
+      )}
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {library.data?.types.map((type) => (
+          <section
+            key={type.id}
+            aria-label={type.name}
+            className={cardVariants({ className: "space-y-4 p-4" })}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-semibold">{type.name}</h2>
+              <IconButton
+                label={`Delete ${type.name}`}
+                disabled={deleteType.isPending}
+                onClick={async () => {
+                  if (
+                    await confirm({
+                      title: `Delete ${type.name}?`,
+                      description:
+                        "Its colors are deleted too. Printers keep the recorded name until changed.",
+                      confirmLabel: "Delete material",
+                      destructive: true,
+                    })
+                  )
+                    deleteType.mutate(type.id)
+                }}
+              >
+                <Trash2 />
+              </IconButton>
+            </div>
+            <ul className="space-y-2">
+              {library.data?.colors
+                .filter((color) => color.type_id === type.id)
+                .map((color) => (
+                  <li
+                    key={color.id}
+                    className="flex items-center justify-between gap-2 text-sm"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <Swatch hex={color.hex_color} />
+                      {color.name}
+                      {color.hex_color && (
+                        <span className="font-mono text-xs text-muted-foreground">
+                          {color.hex_color}
+                        </span>
+                      )}
+                    </span>
+                    <IconButton
+                      label={`Delete ${color.name}`}
+                      disabled={deleteColor.isPending}
+                      onClick={() => deleteColor.mutate(color.id)}
+                    >
+                      <Trash2 />
+                    </IconButton>
+                  </li>
+                ))}
+            </ul>
+            <AddColor typeId={type.id} typeName={type.name} />
+          </section>
+        ))}
+      </div>
+      <SpoolmanPanel />
+    </div>
+  )
+}
+
+function AddColor({ typeId, typeName }: { typeId: string; typeName: string }) {
+  const [name, setName] = useState("")
+  const [hex, setHex] = useState("#808080")
+  const add = useLibraryMutation(
+    () =>
+      FilamentsService.createColor({
+        body: { type_id: typeId, name: name.trim(), hex_color: hex },
+      }),
+    "Color added",
+    () => setName(""),
+  )
+  return (
+    <form
+      className="flex items-end gap-2 border-t pt-4"
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (name.trim()) add.mutate(undefined)
+      }}
+    >
+      <div className="flex-1 space-y-2">
+        <Label htmlFor={`color-${typeId}`}>New {typeName} color</Label>
+        <Input
+          id={`color-${typeId}`}
+          value={name}
+          maxLength={64}
+          placeholder="e.g. Galaxy Black"
+          onChange={(event) => setName(event.target.value)}
+        />
+      </div>
+      <Input
+        type="color"
+        aria-label={`Swatch for new ${typeName} color`}
+        className="w-12 p-1"
+        value={hex}
+        onChange={(event) => setHex(event.target.value)}
+      />
+      <LoadingButton
+        type="submit"
+        size="sm"
+        loading={add.isPending}
+        disabled={!name.trim()}
+      >
+        Add
+      </LoadingButton>
+    </form>
+  )
+}

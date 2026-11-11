@@ -11,7 +11,7 @@ from app.core.datetime import get_datetime_utc
 from app.main import app
 from app.modules.agents.models import Agent
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.usefixtures("redis_available")]
 BASE = "/api/v1/agents"
 
 

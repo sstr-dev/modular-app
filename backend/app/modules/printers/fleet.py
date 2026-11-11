@@ -1,0 +1,211 @@
+"""Fleet summary: live state counts, attention list and recorded print statistics."""
+
+from datetime import UTC, datetime, timedelta
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel
+from sqlmodel import col, func, or_, select
+from sqlmodel.ext.asyncio.session import AsyncSession
+
+from app.core.datetime import get_datetime_utc
+from app.core.dependencies import SessionDep
+from app.core.schemas import STRICT_RESPONSE_SCHEMA
+from app.modules.printers.dashboard import PrinterOverview, overview
+from app.modules.printers.models import Printer, PrintJob
+from app.modules.production.models import Dispatch
+from app.modules.rbac.dependencies import require_permission
+
+router = APIRouter(
+    prefix="/printer-dashboard",
+    tags=["printers"],
+    dependencies=[Depends(require_permission("printers:read"))],
+)
+
+# Upper bound for one summary; larger fleets should filter by group.
+MAX_PRINTERS = 1000
+ATTENTION_STATES = {"error", "paused"}
+
+
+class FleetPrinter(BaseModel):
+    model_config = STRICT_RESPONSE_SCHEMA
+    id: str
+    name: str
+    group: str | None
+    state: str
+    connection: str
+    is_held: bool
+    filename: str | None = None
+    progress: float | None = None
+    remaining_seconds: float | None = None
+    reason: str | None = None
+
+
+class FleetStats(BaseModel):
+    model_config = STRICT_RESPONSE_SCHEMA
+    completed: int = 0
+    failed: int = 0
+    cancelled: int = 0
+    success_rate: float | None = None
+    print_hours: float = 0
+    filament_m: float = 0
+    utilization: float | None = None
+
+
+class FleetSummary(BaseModel):
+    model_config = STRICT_RESPONSE_SCHEMA
+    active: int
+    decommissioned: int
+    held: int
+    states: dict[str, int]
+    live_available: bool
+    finishing_soon: list[FleetPrinter]
+    attention: list[FleetPrinter]
+    period_hours: int
+    stats: FleetStats
+
+
+def remaining(view: PrinterOverview) -> float | None:
+    if (
+        view.state != "printing"
+        or view.estimated_duration is None
+        or view.print_duration is None
+    ):
+        return None
+    return max(0.0, view.estimated_duration - view.print_duration)
+
+
+def as_fleet(view: PrinterOverview, reason: str | None = None) -> FleetPrinter:
+    return FleetPrinter(
+        id=str(view.id),
+        name=view.name,
+        group=view.group,
+        state=view.state,
+        connection=view.connection,
+        is_held=view.is_held,
+        filename=view.filename,
+        progress=view.progress,
+        remaining_seconds=remaining(view),
+        reason=reason,
+    )
+
+
+def live_state(view: PrinterOverview) -> str:
+    """Bucket a printer for counting; stale/offline readings are not trusted."""
+    if view.connection in {"offline", "unknown"}:
+        return "offline"
+    if view.state in {"standby", "idle", "complete", "completed", "cancelled"}:
+        return "idle"
+    return view.state if view.state in {"printing", "paused", "error"} else "unknown"
+
+
+def _aware(value: datetime) -> datetime:
+    return value if value.tzinfo else value.replace(tzinfo=UTC)
+
+
+async def print_stats(
+    session: AsyncSession,
+    since: datetime,
+    now: datetime,
+    group: str | None,
+    active_printers: int,
+) -> FleetStats:
+    query = (
+        select(PrintJob)
+        .join(Printer, col(Printer.id) == col(PrintJob.printer_id))
+        .where(
+            or_(
+                col(PrintJob.finished_at).is_(None),
+                col(PrintJob.finished_at) >= since,
+            ),
+            col(PrintJob.started_at) <= now,
+        )
+    )
+    if group is not None:
+        query = query.where(Printer.group == group)
+    stats = FleetStats()
+    busy_seconds = 0.0
+    for job in (await session.exec(query)).all():
+        end = _aware(job.finished_at) if job.finished_at else now
+        overlap = (min(end, now) - max(_aware(job.started_at), since)).total_seconds()
+        busy_seconds += max(0.0, overlap)
+        if job.finished_at is None or _aware(job.finished_at) < since:
+            continue
+        if job.state == "completed":
+            stats.completed += 1
+        elif job.state in {"failed", "interrupted"}:
+            stats.failed += 1
+        elif job.state == "cancelled":
+            stats.cancelled += 1
+        stats.print_hours += (job.print_duration or 0) / 3600
+        stats.filament_m += (job.filament_used_mm or 0) / 1000
+    finished = stats.completed + stats.failed
+    stats.success_rate = stats.completed / finished if finished else None
+    capacity = active_printers * (now - since).total_seconds()
+    stats.utilization = min(1.0, busy_seconds / capacity) if capacity else None
+    stats.print_hours = round(stats.print_hours, 2)
+    stats.filament_m = round(stats.filament_m, 2)
+    return stats
+
+
+@router.get("/summary", response_model=FleetSummary)
+async def fleet_summary(
+    session: SessionDep,
+    group: Annotated[str | None, Query(max_length=128)] = None,
+    period_hours: Annotated[int, Query(ge=1, le=24 * 31)] = 24,
+    soon_limit: Annotated[int, Query(ge=1, le=50)] = 8,
+) -> FleetSummary:
+    """Counts and lists for a wall display; utilization uses recorded prints."""
+    board = await overview(session, 0, MAX_PRINTERS, group, None, False)
+    decommissioned_query = select(func.count()).where(Printer.is_active == False)  # noqa: E712
+    if group is not None:
+        decommissioned_query = decommissioned_query.where(Printer.group == group)
+    decommissioned = (await session.exec(decommissioned_query)).one()
+    states = dict.fromkeys(
+        ("printing", "paused", "idle", "error", "offline", "unknown"), 0
+    )
+    confirming = set(
+        (
+            await session.exec(
+                select(Dispatch.printer_id).where(
+                    Dispatch.status == "awaiting_confirmation"
+                )
+            )
+        ).all()
+    )
+    attention = []
+    for view in board.data:
+        bucket = live_state(view)
+        states[bucket] += 1
+        if view.id in confirming:
+            attention.append(as_fleet(view, "confirm"))
+        elif bucket in ATTENTION_STATES:
+            attention.append(as_fleet(view, bucket))
+        elif view.is_held:
+            attention.append(as_fleet(view, "held"))
+        elif bucket == "offline" and board.live_available:
+            attention.append(as_fleet(view, "offline"))
+    order = {"error": 0, "confirm": 1, "paused": 2, "held": 3, "offline": 4}
+    attention.sort(key=lambda item: (order.get(item.reason or "", 9), item.name))
+    soon = sorted(
+        (as_fleet(view) for view in board.data if remaining(view) is not None),
+        key=lambda item: item.remaining_seconds or 0,
+    )[:soon_limit]
+    now = get_datetime_utc().astimezone(UTC)
+    return FleetSummary(
+        active=len(board.data),
+        decommissioned=decommissioned,
+        held=sum(1 for view in board.data if view.is_held),
+        states=states,
+        live_available=board.live_available,
+        finishing_soon=soon,
+        attention=attention,
+        period_hours=period_hours,
+        stats=await print_stats(
+            session,
+            now - timedelta(hours=period_hours),
+            now,
+            group,
+            len(board.data),
+        ),
+    )

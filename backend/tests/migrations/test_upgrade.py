@@ -53,6 +53,7 @@ def test_full_migration_chain_and_downgrade(migrated_database):
             "notes:delete",
             "printers:read",
             "printers:details",
+            "printers:operate",
         } <= permissions
     migrate("downgrade", "base")
     assert set(inspect(engine).get_table_names()) <= {"alembic_version"}

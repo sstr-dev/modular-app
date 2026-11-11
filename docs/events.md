@@ -37,6 +37,9 @@ plugins; past events are not replayed. A handler must not trigger itself indefin
 | `apps.created` | `app_id` |
 | `api_keys.created` | `api_key_id`, `user_id`; never the raw key |
 | `users.updated` | `user_id`, `changed_fields`; no password values |
+| `printers.print_started`, `printers.print_paused`, `printers.print_resumed`, `printers.print_completed`, `printers.print_failed`, `printers.print_cancelled` | `printer_id`, `printer_name`, `group`, `job_id`, `filename`, `state`, `message`, `progress`, `print_duration`, `filament_used_mm`. `print_failed` covers errors and `interrupted` prints |
+| `production.dispatched`, `production.dispatch_failed`, `production.awaiting_confirmation`, `production.print_confirmed`, `production.part_completed`, `production.project_completed` | `project_id`, `project_name`, `part_id`, `part_name`, `printer_id`, `printer_name`, `dispatch_id`, `filename`, `good_qty`, `completed_qty`, `target_qty`, `error`, `actor` (see [Production](production.md)) |
+| `printers.held`, `printers.released`, `printers.decommissioned`, `printers.recommissioned`, `printers.note_added`, `printers.command_sent`, `printers.material_changed` | `printer_id`, `printer_name`, `group`, `action`, `actor` (email), `note` |
 
 These events follow successful domain processing or commit. They are best-effort:
 a handler failure cannot roll back a completed operation. A process crash before

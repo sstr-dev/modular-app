@@ -7,6 +7,8 @@ import { WarningNotice } from "@/components/Common/Notice"
 import { PageHeader } from "@/components/Common/PageHeader"
 import { Pager } from "@/components/Common/Pager"
 import { LoadingState } from "@/components/Common/QueryState"
+import { LoadedFilament } from "@/components/Printers/Filament"
+import { GroupSelect } from "@/components/Printers/Groups"
 import {
   Progress,
   Readings,
@@ -14,7 +16,7 @@ import {
 } from "@/components/Printers/PrinterDetails"
 import { Button } from "@/components/ui/button"
 import { cardVariants } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
 import useAuth from "@/hooks/useAuth"
 import { usePrinterOverview } from "@/hooks/usePrinterOverview"
@@ -30,7 +32,13 @@ function PrinterDashboard() {
   const canDetails = can("printers:details")
   const [page, setPage] = useState(0)
   const [group, setGroup] = useState("")
-  const { overview, connected } = usePrinterOverview(page, group)
+  const [showInactive, setShowInactive] = useState(false)
+  const { overview, connected } = usePrinterOverview(
+    page,
+    group,
+    undefined,
+    showInactive,
+  )
   const unavailable =
     overview.isError || overview.data?.live_available === false
   if (!canRead) return <p>You do not have permission to view printers.</p>
@@ -43,15 +51,25 @@ function PrinterDashboard() {
       <div className="flex flex-wrap items-end gap-3">
         <div className="space-y-2">
           <Label htmlFor="printer-group">Filter by group</Label>
-          <Input
+          <GroupSelect
             id="printer-group"
             value={group}
-            placeholder="All groups"
-            onChange={(event) => {
-              setGroup(event.target.value)
+            onChange={(next) => {
+              setGroup(next)
               setPage(0)
             }}
           />
+        </div>
+        <div className="flex h-9 items-center gap-2">
+          <Checkbox
+            id="printer-show-inactive"
+            checked={showInactive}
+            onCheckedChange={(value) => {
+              setShowInactive(value === true)
+              setPage(0)
+            }}
+          />
+          <Label htmlFor="printer-show-inactive">Show decommissioned</Label>
         </div>
         <Button
           variant="outline"
@@ -98,7 +116,7 @@ function PrinterDashboard() {
             disabled={!canDetails}
             className={cardVariants({
               interactive: true,
-              className: "space-y-4 p-5 text-left hover:border-primary",
+              className: `space-y-4 p-5 text-left hover:border-primary ${item.is_active ? "" : "opacity-60"}`,
             })}
           >
             <div className="flex items-center gap-3">
@@ -119,6 +137,7 @@ function PrinterDashboard() {
             <p className="truncate text-sm" title={item.filename ?? undefined}>
               {item.filename || "No current file"}
             </p>
+            <LoadedFilament printer={item} />
             <Progress printer={item} />
             <Readings printer={item} />
             <p className="text-xs text-muted-foreground">

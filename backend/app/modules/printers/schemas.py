@@ -102,6 +102,13 @@ class PrinterPublic(PrinterFields):
     detected_name: str | None
     detected_version: str | None
     detected_at: datetime | None
+    is_active: bool
+    is_held: bool
+    decommissioned_at: datetime | None
+    decommission_note: str | None
+    loaded_material: str | None
+    loaded_color: str | None
+    spoolman_spool_id: int | None
     created_at: datetime
     updated_at: datetime
 
@@ -109,3 +116,174 @@ class PrinterPublic(PrinterFields):
 class PrintersPublic(Schema):
     data: list[PrinterPublic]
     count: int
+
+
+class PrinterOperationInput(Schema):
+    model_config = ConfigDict(extra="forbid")
+    note: str | None = Field(default=None, max_length=2000)
+
+
+class PrinterNoteInput(Schema):
+    model_config = ConfigDict(extra="forbid")
+    note: str = Field(min_length=1, max_length=10000)
+
+    @field_validator("note")
+    @classmethod
+    def nonblank_note(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Note must not be blank")
+        return value.strip()
+
+
+class PrintJobPublic(Schema):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    printer_id: uuid.UUID
+    filename: str
+    state: str
+    message: str | None
+    progress: float | None
+    print_duration: float | None
+    estimated_duration: float | None
+    filament_used_mm: float | None
+    spoolman_spool_id: int | None
+    spoolman_reported_mm: float | None
+    started_at: datetime
+    finished_at: datetime | None
+    last_observed_at: datetime
+
+
+class PrintJobsPublic(Schema):
+    data: list[PrintJobPublic]
+    count: int
+
+
+class PrinterLogEntryPublic(Schema):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    printer_id: uuid.UUID
+    kind: str
+    note: str
+    actor: str | None
+    created_at: datetime
+
+
+class PrinterLogPublic(Schema):
+    data: list[PrinterLogEntryPublic]
+    count: int
+
+
+def _name(value: str) -> str:
+    value = value.strip()
+    if not value:
+        raise ValueError("Name must not be blank")
+    return value
+
+
+class FilamentTypeInput(Schema):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1, max_length=64)
+
+    @field_validator("name")
+    @classmethod
+    def clean_name(cls, value: str) -> str:
+        return _name(value)
+
+
+class FilamentTypePublic(Schema):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    name: str
+
+
+class FilamentColorInput(Schema):
+    model_config = ConfigDict(extra="forbid")
+    type_id: uuid.UUID
+    name: str = Field(min_length=1, max_length=64)
+    hex_color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
+
+    @field_validator("name")
+    @classmethod
+    def clean_name(cls, value: str) -> str:
+        return _name(value)
+
+
+class FilamentColorPublic(Schema):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    type_id: uuid.UUID
+    name: str
+    hex_color: str | None
+
+
+class FilamentLibrary(Schema):
+    types: list[FilamentTypePublic]
+    colors: list[FilamentColorPublic]
+
+
+class LoadedFilamentInput(Schema):
+    """Both null clears the loaded filament; a color requires a material."""
+
+    model_config = ConfigDict(extra="forbid")
+    material: str | None = Field(default=None, max_length=64)
+    color: str | None = Field(default=None, max_length=64)
+
+
+class PrintFilePublic(Schema):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    filename: str
+    size: int
+    sha256: str
+    slicer: str | None
+    printer_model: str | None
+    filament_type: str | None
+    estimated_seconds: float | None
+    filament_used_mm: float | None
+    filament_used_g: float | None
+    layer_height: float | None
+    nozzle_diameter: float | None
+    parts_per_plate: int
+    notes: str
+    uploaded_by: str | None
+    uploaded_at: datetime
+
+
+class PrintFilesPublic(Schema):
+    data: list[PrintFilePublic]
+    count: int
+
+
+class PrintFileUpdate(Schema):
+    """Editable fields; omitted fields stay unchanged."""
+
+    model_config = ConfigDict(extra="forbid")
+    printer_model: str | None = Field(default=None, max_length=128)
+    filament_type: str | None = Field(default=None, max_length=64)
+    parts_per_plate: int | None = Field(default=None, ge=1, le=10000)
+    notes: str | None = Field(default=None, max_length=10000)
+
+
+class SendFileInput(Schema):
+    model_config = ConfigDict(extra="forbid")
+    file_id: uuid.UUID
+    start: bool = True
+
+
+class PrinterGroup(Schema):
+    name: str
+    printers: int
+    active: int
+
+
+class ImportRow(Schema):
+    row: int
+    name: str | None
+    status: str  # created | exists | invalid | ready
+    error: str | None = None
+
+
+class ImportResult(Schema):
+    dry_run: bool
+    created: int
+    rows: list[ImportRow]

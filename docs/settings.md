@@ -78,6 +78,23 @@ Archive settings apply to apps. Plugin uploads have separate fixed limits:
 20 MiB ZIP, 100 MiB extracted, and 1000 entries. The five-second plugin scan and
 ten-second hook timeout are not currently environment settings.
 
+## Printers
+
+Sources: [Printer settings](../backend/app/modules/printers/config.py),
+[Production settings](../backend/app/modules/production/config.py).
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| `PRINT_FILES_DIR` | `../data/print-files` | Uploaded G-code files; resolved relative to the backend working directory |
+| `PRINT_FILE_MAX_BYTES` | `536870912` (512 MiB) | Maximum print file size |
+| `PRINT_FILES_PUBLIC_URL` | unset | Base URL agents use to download print files; defaults to the URL of the sending request |
+| `PRINT_SEND_TIMEOUT_SECONDS` | `300` | How long sending a file waits for the agent; 10–3600 seconds |
+| `SPOOLMAN_URL` | unset | [Spoolman](printers.md#spoolman) base URL; unset disables the integration |
+| `SPOOLMAN_TIMEOUT_SECONDS` | `10` | Timeout for Spoolman requests |
+| `PRODUCTION_CHANGEOVER_MINUTES` | `15` | Operator time between plates in the [schedule](production.md#schedule) |
+| `PRODUCTION_STAFFED_HOURS` | `06:00-22:00` | Server-local hours when plates are confirmed; empty means always |
+| `PRODUCTION_DEFAULT_PRINT_MINUTES` | `60` | Assumed duration for files without a slicer estimate |
+
 ## Celery and monitoring
 
 Source: [workers/config.py](../backend/app/workers/config.py).

@@ -5,17 +5,29 @@
 ## Manage and connect printers
 
 Under **Admin → Printer management**, superusers create and edit printers with a
-name, model, group, notes and connection settings. Moonraker is the supported live
-provider. Variants are `default`, `creality` and `creality_nexusp`.
-Other providers can be stored in inventory but have no live
-adapter yet.
+name, model, group, notes and connection settings. Live providers:
+
+| Provider | Connection | Live data | Actions |
+| --- | --- | --- | --- |
+| `moonraker` (Klipper) | WebSocket subscriptions, HTTP fallback; variants `default`, `creality`, `creality_nexusp` | Push | history, pause/resume/cancel, send files |
+| `octoprint` | REST polling (`X-Api-Key`) | Every 5 s | pause/resume/cancel, send files |
+| `prusalink` | REST polling, API v1 (`X-Api-Key`, or digest login with `username`/`password` in advanced JSON); `storage` `usb` (default) or `local` | Every 5 s | pause/resume/cancel, send files |
+
+All drivers report the same provider-independent state, so the overview, recorded
+prints, events and production work identically. OctoPrint has no lasting
+"finished" state: after a print, the last job's completion (100 % or less)
+is reported as completed or cancelled. Other providers can be stored in inventory
+without a live adapter.
 
 Enter the Moonraker URL and optional API key. Editing preserves stored connection
 settings; an empty API-key field keeps the existing key. **Remove API key** clears
 it. **Replace connection settings** requires the complete configuration; an empty
 key then removes authentication. Credentials are excluded from read responses.
 
-Assign printers under **Admin → Agents → Details → Assigned printers**. The backend
+Assign printers under **Admin → Agents → Details → Assigned printers**. Allowed
+actions are selected per printer there; only actions the connected agent
+advertises can be enabled (unknown actions would make the agent reject its whole
+configuration, so the backend refuses them). The backend
 supplies their connection settings to the agent. Printer edits update assigned
 agent configurations; deleting a printer removes its instances. Detected names,
 models and firmware remain separate from manually entered inventory fields.
@@ -23,6 +35,20 @@ models and firmware remain separate from manually entered inventory fields.
 See [Moonraker instances](agents.md#moonraker-printer-instances) for agent setup and
 [WebSocket subscriptions and logging](agents.md#websocket-subscriptions-and-logging)
 for connection settings, captured events and logging.
+
+### CSV import
+
+**Printer management → Import CSV** creates many printers at once. The file
+needs a header row and `name`; optional columns are `provider` (default
+`moonraker`; alias `type`), `url` (aliases `ip`, `host`; `http://` is added when
+missing), `api_key`, `username`, `password`, `storage`, `provider_variant`,
+`model`, `group` and `notes`. Comma, semicolon and tab separators are detected;
+the file must be UTF-8 (max 1 MiB, 1000 rows). **Check file** shows per row
+whether it will be created, already exists (names compare case-insensitively)
+or is invalid; nothing is saved until **Import**. Assign agents afterwards.
+
+Groups are free text on each printer. Filters list the groups in use with their
+number of active printers, and group inputs suggest existing names.
 
 ## User printer overview
 
@@ -33,7 +59,8 @@ identity, firmware, print duration, active tool and filament usage.
 | Permission | Access |
 | --- | --- |
 | `printers:read` | Overview, current status and live subscriptions |
-| `printers:details` | Additional details and job history; also requires read access |
+| `printers:details` | Additional details, job history and printer log; also requires read access |
+| `printers:operate` | Hold, decommission, notes and pause/resume/cancel |
 | Superuser | Full access, including inventory management |
 
 The default `viewer` role receives read access; `user` and `admin` receive both
@@ -52,7 +79,12 @@ millimetres, without per-tool or per-spool accounting. Custom Moonraker object
 subscriptions must include `toolhead: [extruder]` to report tool changes.
 
 Creality variants expose connected Nexus/CFS material slots and current/last slot
-selection. Selection does not confirm that filament is physically loaded. Material,
+selection. Per slot, the *Material* tab shows the material (RFID code translated
+via [materials.py](../backend/app/modules/printers/materials.py); unknown codes
+appear as "Code …"), the color and the remaining amount in percent; per unit
+(T1–T4) the temperature and humidity. Units without a `state` field (K2 CFS)
+are recognized by their slot lists. Remaining amount and environment require an
+updated agent. Selection does not confirm that filament is physically loaded. Material,
 color and spool identifiers remain provider values, separate from application
 inventory. Missing readings stay unknown. These fields require `printers:details`.
 
@@ -70,12 +102,136 @@ Jobs show filename, state, timestamps, duration and filament usage. If loading
 fails, check agent connectivity, assignment, permissions and allowed actions, then
 retry.
 
+## Recorded prints
+
+The application records prints from live state reports in its own database, so
+history survives Redis restarts and needs no agent round trip. A print starts when
+a printer reports `printing` (or `paused`) and ends with `completed`, `cancelled`
+or `failed` (printer error). A new file name while printing, or standby without a
+final state, closes the open print as `interrupted`. Progress-only updates are
+written at most every 30 seconds. Prints that happen while the backend or agent
+is down are not recorded; **Load history from the printer** in the *Job history*
+tab still queries Moonraker directly.
+
+Each transition publishes a `printers.print_*` [domain event](events.md), so
+[event rules](jobs.md#webhooks-and-event-rules) can send webhooks, e.g. on
+`printers.print_completed` or `printers.print_failed`, optionally filtered by
+`group` or `printer_name`.
+
+## Operating printers
+
+Users with `printers:operate` (roles `user` and `admin`; superusers always) see
+actions on the printer detail page:
+
+| Action | Effect |
+| --- | --- |
+| Hold / Release | Marks a printer as needing attention (badge *Held*). Optional reason. |
+| Decommission / Recommission | Hides the printer from the overview (*Show decommissioned* shows it). Live monitoring continues. Optional reason. |
+| Pause / Resume / Cancel print | Sends the command through the assigned agent and waits up to 15 seconds for the result. |
+| Add note | Free-text entry in the printer's *Log* tab. |
+
+All actions are written to the printer log with the acting user's email and
+publish a `printers.*` domain event. They do not change the inventory `version`.
+
+Print control requires an online, applied agent assignment like job history,
+plus `moonraker.pause`, `moonraker.resume` and/or `moonraker.cancel` in the
+instance's `allowed_actions`. Existing allowlists are not expanded automatically,
+and the agent must be updated to advertise these actions.
+
+## Spoolman
+
+With `SPOOLMAN_URL` set (e.g. `http://spoolman:7912`), the filament library page
+shows Spoolman's status and active spools, and superusers can **Import materials
+and colors** from Spoolman filaments into the library (existing entries are kept).
+
+Operators assign a spool to a printer in its *Material* tab. When the print
+tracker closes a print (completed, failed or cancelled), the filament length the
+printer reported for it is written to that spool (`PUT /api/v1/spool/{id}/use`)
+exactly once; recorded prints show the spool. Failures are noted in the printer
+log, and printing is never affected. Do not assign a spool when Moonraker already
+reports usage to Spoolman itself, or usage is counted twice. Usage is per printer,
+not per CFS slot.
+
+## Fleet overview
+
+**Fleet** (`printers:read`) summarizes active printers for a wall display: live
+state counts (printing, idle, paused, error, offline, held), prints finishing
+soon, printers needing attention (error, paused, held, offline) and statistics
+for the selected period from recorded prints: completed, failed (including
+interrupted), success rate, utilization (recorded print time ÷ active printers ×
+period), print hours and filament. It refreshes every 15 seconds; **Full screen**
+hides the filters. Prints not recorded by the application are not counted.
+
+## Filament library
+
+Superusers maintain materials and colors (with optional hex swatch) under
+**System → Filament library**. Operators (`printers:operate`) record the loaded
+filament in a printer's *Material* tab; values must exist in the library and the
+change is logged (`printers.material_changed`). Printers store names, so deleting
+a library entry does not change printers until their filament is edited again.
+This is manual bookkeeping, separate from material slots reported by the printer.
+
+## Print files
+
+**Print files** (`printers:read`; upload, edit, delete and send with
+`printers:operate`) stores sliced `.gcode` files in `PRINT_FILES_DIR` (default
+`../data/print-files`, limit `PRINT_FILE_MAX_BYTES`). On upload, slicer comments
+from PrusaSlicer, OrcaSlicer/Bambu Studio and Cura provide printer model,
+material, estimated time, filament and layer height. A file name starting with
+`12x ` sets 12 parts per plate. Missing values can be edited.
+
+**Send** (from the file list or *Print file…* on a printer) asks the printer's
+agent to download the file and upload it to Moonraker, optionally starting the
+print. The request waits up to `PRINT_SEND_TIMEOUT_SECONDS`. The dialog warns
+when model or loaded material differ from the file's metadata, or the printer is
+busy or held. Requirements:
+
+- `moonraker.print_file` in the instance's `allowed_actions` and an updated agent.
+- The agent must reach the backend. The download URL uses the URL the browser
+  used, or `PRINT_FILES_PUBLIC_URL` (e.g. `http://192.168.1.10:8000`) when agents
+  reach the backend under another address.
+- Downloads are authorized by a signed token valid for 15 minutes. The URL is
+  part of the queued command and visible to administrators in agent messages.
+
+### Moonraker without WebSocket
+
+Identity, history and print control use the Moonraker WebSocket when it is
+connected and the equivalent HTTP API otherwise. File uploads always use HTTP.
+
+## Backup and restore
+
+Superusers download a JSON backup under **Printer management → Backup**:
+printers, recorded prints, printer log, filament library and print file records.
+Printer credentials are included only when chosen; the file then contains API
+keys in plain text. Print file contents are not included; copy `PRINT_FILES_DIR`
+separately.
+
+**Restore** is additive: records are matched by ID, missing ones are created and
+existing ones skipped. *Overwrite existing records* updates them with backup
+values, except printer connection settings, which are never replaced (agent
+assignments stay valid). Nothing is deleted. Printers restored without
+credentials need their API keys re-entered.
+
 ## API and integration
 
 | Endpoint | Purpose |
 | --- | --- |
 | `/api/v1/printers` | Superuser inventory CRUD; lists support `skip`, `limit` and `group` |
-| `/api/v1/printer-dashboard/` | Permission-filtered dashboard snapshot with the same filters |
+| `/api/v1/printer-dashboard/` | Permission-filtered dashboard snapshot with the same filters; `include_inactive=true` adds decommissioned printers |
+| `/api/v1/printer-dashboard/{id}/jobs` | Recorded prints (`printers:details`) |
+| `/api/v1/printer-dashboard/{id}/log` | `GET` printer log (`printers:details`), `POST {note}` (`printers:operate`) |
+| `/api/v1/printer-dashboard/{id}/operations/{hold,release,decommission,recommission}` | Operational state, optional `{note}` (`printers:operate`) |
+| `/api/v1/printer-dashboard/{id}/control/{pause,resume,cancel}` | Print control via the agent (`printers:operate`) |
+| `/api/v1/printer-dashboard/{id}/material` | `PUT {material, color}` loaded filament (`printers:operate`) |
+| `/api/v1/printers/import` | `POST` CSV (`multipart`, field `file`), `dry_run` default true; superusers |
+| `/api/v1/printer-dashboard/groups` | Groups in use with printer and active counts (`printers:read`) |
+| `/api/v1/printer-dashboard/summary` | Fleet summary; `group`, `period_hours` (`printers:read`) |
+| `/api/v1/print-files/` | Print file library; upload (`multipart`, field `file`), `PATCH`, `DELETE`, `/{id}/download` |
+| `/api/v1/printer-dashboard/{id}/print` | `POST {file_id, start}` send a print file (`printers:operate`) |
+| `/api/v1/printer-backup/` | `GET` backup (`include_credentials`), `POST /restore` (`overwrite`); superusers |
+| `/api/v1/spoolman/status`, `/spools`, `/import-filaments` | Spoolman status and spools (`printers:read`); library import for superusers |
+| `/api/v1/printer-dashboard/{id}/spool` | `PUT {spool_id}` assign a Spoolman spool (`printers:operate`) |
+| `/api/v1/filaments/` | Filament library (`printers:read`); `types`/`colors` create/delete for superusers |
 | `/api/v1/rpc/ws` | Shared authenticated JSON-RPC connection for live updates and history |
 
 Inventory updates require the current `version`; stale writes return 409. Reload

@@ -20,6 +20,9 @@ export type ProviderSettings = {
   }
 }
 
+/** Providers with a built-in agent driver and simple URL/API-key settings. */
+export const DRIVER_PROVIDERS = ["moonraker", "octoprint", "prusalink"]
+
 export const MOONRAKER_VARIANTS = {
   default: "Default",
   creality: "Creality",
@@ -65,7 +68,7 @@ export function toFormValues(printer?: PrinterPublic): PrinterFormValues {
     provider: printer?.provider ?? "moonraker",
     provider_variant: printer ? (printer.provider_variant ?? "") : "default",
     replaceConnection: !printer || !!settings?.url,
-    advanced: !!printer && printer.provider !== "moonraker",
+    advanced: !!printer && !DRIVER_PROVIDERS.includes(printer.provider),
     parameters: settings ? JSON.stringify(settings, null, 2) : "",
     url: settings?.url ?? "",
     apiKey: "",

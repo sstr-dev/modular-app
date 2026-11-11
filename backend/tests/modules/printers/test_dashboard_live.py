@@ -13,7 +13,7 @@ from app.modules.printers.live import update_frame
 from app.modules.printers.models import Printer
 from app.modules.users.models import User
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.usefixtures("redis_available")]
 
 
 @pytest.fixture(autouse=True)

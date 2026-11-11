@@ -20,6 +20,9 @@ from app.modules.plugins.config import get_settings as get_plugin_settings
 from app.modules.plugins.registry import INSTALLED_PLUGINS
 from app.modules.plugins.router import dynamic_routes
 from app.modules.plugins.service import PluginManager
+from app.modules.printers.spoolman import SpoolmanReporter
+from app.modules.printers.tracking import PrintTracker
+from app.modules.production.runner import ProductionRunner
 
 logger = logging.getLogger(__name__)
 
@@ -91,16 +94,25 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.job_rules = job_rules
         manager.job_rules = job_rules.bind
         event_examples = register_event_handlers(manager.events)
+        print_tracker = PrintTracker(manager.events, session_factory)
+        spoolman_reporter = SpoolmanReporter(manager.events, session_factory)
+        production_runner = ProductionRunner(manager.events, session_factory)
+        app.state.production_runner = production_runner
         session_factory.configure(info={"event_bus": manager.events})
         try:
             await manager.start()
             await emit_lifecycle(manager.events, "app.started", "fastapi", app)
+            production_runner.start()
             yield
         finally:
             try:
                 await emit_lifecycle(manager.events, "app.stopping", "fastapi", app)
             finally:
                 job_rules.close()
+                print_tracker.close()
+                spoolman_reporter.close()
+                await production_runner.close()
+                del app.state.production_runner
                 del app.state.job_rules
                 event_examples.close()
                 try:

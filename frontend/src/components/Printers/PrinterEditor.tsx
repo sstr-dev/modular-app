@@ -27,8 +27,10 @@ import {
 import useCustomToast from "@/hooks/useCustomToast"
 import { useUnsavedChanges } from "@/hooks/useUnsavedChanges"
 import { formatTimestamp, handleError } from "@/utils"
+import { GROUPS_LIST_ID, GroupSuggestions } from "./Groups"
 import { MoonrakerFields } from "./MoonrakerFields"
 import {
+  DRIVER_PROVIDERS,
   MOONRAKER_VARIANTS,
   type PrinterFormValues,
   printerSchema,
@@ -39,7 +41,13 @@ import {
 
 const PROVIDERS = {
   moonraker: "Moonraker / Klipper",
-  prusalink: "PrusaLink (driver planned)",
+  octoprint: "OctoPrint",
+  prusalink: "PrusaLink",
+}
+const URLS: Record<string, [string, string]> = {
+  moonraker: ["Moonraker URL", "http://printer:7125"],
+  octoprint: ["OctoPrint URL", "http://octopi.local"],
+  prusalink: ["PrusaLink URL", "http://printer.local"],
 }
 
 /**
@@ -132,7 +140,7 @@ export function PrinterEditor({
       options,
     )
     form.setValue("replaceConnection", true, options)
-    form.setValue("advanced", next !== "moonraker", options)
+    form.setValue("advanced", !DRIVER_PROVIDERS.includes(next), options)
     form.setValue("parameters", "", options)
     form.setValue("url", "", options)
     form.setValue("apiKey", "", options)
@@ -159,7 +167,15 @@ export function PrinterEditor({
           <FieldGroup className="gap-4">
             <TextField form={form} name="name" label="Name" maxLength={128} />
             <TextField form={form} name="model" label="Model" maxLength={256} />
-            <TextField form={form} name="group" label="Group" maxLength={128} />
+            <TextField
+              form={form}
+              name="group"
+              label="Group"
+              maxLength={128}
+              list={GROUPS_LIST_ID}
+              autoComplete="off"
+            />
+            <GroupSuggestions />
             <Field>
               <FieldLabel htmlFor={`${id}-provider`}>Provider</FieldLabel>
               <Select value={provider} onValueChange={changeProvider}>
@@ -226,12 +242,14 @@ export function PrinterEditor({
                 )}
               </Field>
             ) : (
-              <TextField
-                form={form}
-                name="provider_variant"
-                label="Provider variant"
-                maxLength={128}
-              />
+              !(provider in PROVIDERS) && (
+                <TextField
+                  form={form}
+                  name="provider_variant"
+                  label="Provider variant"
+                  maxLength={128}
+                />
+              )
             )}
             <TextField
               form={form}
@@ -280,15 +298,20 @@ export function PrinterEditor({
                     <TextField
                       form={form}
                       name="url"
-                      label="Moonraker URL"
+                      label={URLS[provider]?.[0] ?? "Base URL"}
                       type="url"
-                      placeholder="http://printer:7125"
+                      placeholder={URLS[provider]?.[1] ?? "http://printer"}
                       autoComplete="off"
                     />
                     <TextField
                       form={form}
                       name="apiKey"
                       label="API key"
+                      description={
+                        provider === "prusalink"
+                          ? "Firmware without API keys uses digest login: enable Use advanced JSON and set url, username and password."
+                          : undefined
+                      }
                       type="password"
                       autoComplete="new-password"
                       // readOnly, not disabled: disabled inputs submit undefined.

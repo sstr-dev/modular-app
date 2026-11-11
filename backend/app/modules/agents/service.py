@@ -119,10 +119,35 @@ async def issue_token(
     return {"access_token": f"{agent_id}.{token}"}
 
 
+def unsupported_actions(agent: Agent, configuration: AgentConfiguration) -> list[str]:
+    """Instance actions the connected agent did not advertise.
+
+    The agent rejects a whole configuration with unknown actions, which would stop
+    every module on it. Unknown before the first connection, so not checked then.
+    """
+    if not agent.capabilities:
+        return []
+    result = set()
+    for instance in configuration.module_instances():
+        advertised = agent.capabilities.get(instance.plugin, [])
+        result.update(
+            action for action in instance.allowed_actions if action not in advertised
+        )
+    return sorted(result)
+
+
 async def update_config(
     session: AsyncSession, agent_id: uuid.UUID, body: ConfigUpdate, actor: str
 ) -> Agent:
-    await get_agent(session, agent_id)
+    agent = await get_agent(session, agent_id)
+    unsupported = unsupported_actions(agent, body.configuration)
+    if unsupported:
+        raise DomainError(
+            status_code=422,
+            detail="The agent does not support "
+            + ", ".join(unsupported)
+            + "; update the agent first",
+        )
     await agent_config.configuration(
         session, body.configuration, resolved=True, lock=True
     )

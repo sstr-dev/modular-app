@@ -43,30 +43,3 @@ class Agent(ORMModel, table=True):
         default_factory=get_datetime_utc,
         sa_column=Column(DateTime(timezone=True), nullable=False),
     )
-
-
-class AgentTransmission(ORMModel, table=True):
-    """Bounded incoming messages and durable, non-replayed outgoing commands."""
-
-    __tablename__ = "agent_transmission"
-
-    agent_id: uuid.UUID = Field(
-        foreign_key="agent.id", ondelete="CASCADE", primary_key=True
-    )
-    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
-    type: str = Field(max_length=32)
-    topic: str = Field(max_length=128)
-    device_id: uuid.UUID | None = None
-    payload: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
-    result: dict | None = Field(default=None, sa_column=Column(JSON))
-    state: str = Field(default="received", max_length=32)
-    created_at: datetime = Field(
-        default_factory=get_datetime_utc,
-        sa_column=Column(DateTime(timezone=True), nullable=False, index=True),
-    )
-    expires_at: datetime = Field(
-        sa_column=Column(DateTime(timezone=True), nullable=False)
-    )
-    completed_at: datetime | None = Field(
-        default=None, sa_column=Column(DateTime(timezone=True))
-    )

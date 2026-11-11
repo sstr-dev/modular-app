@@ -19,8 +19,9 @@ from app.modules.agents.schemas import AgentMessage, CommandInput
 _SNAPSHOT_KEY = """
 local function snapshot_key(record)
     if record.type == 'telemetry' then return 'telemetry' end
-    if record.type == 'event' and
-       (record.topic == 'moonraker.status' or record.topic == 'moonraker.info') then
+    -- Printer providers report <plugin>.status and <plugin>.info snapshots.
+    if record.type == 'event' and record.topic and
+       (string.sub(record.topic, -7) == '.status' or string.sub(record.topic, -5) == '.info') then
         return record.topic .. ':' .. tostring(record.device_id)
     end
     return nil

@@ -19,6 +19,7 @@ class Filters(Params):
     skip: int = Field(default=0, ge=0)
     limit: int = Field(default=24, ge=1, le=100)
     group: str | None = Field(default=None, max_length=128)
+    include_inactive: bool = False
 
 
 def update_frame(previous: dict | None, current: dict) -> dict:
@@ -44,7 +45,12 @@ async def list_printers(connection: Connection, params: Filters):
         keys = await get_user_permission_keys(session=session, user_id=user.id)
         return visible_dashboard(
             await overview(
-                session, params.skip, params.limit, params.group, params.printer_id
+                session,
+                params.skip,
+                params.limit,
+                params.group,
+                params.printer_id,
+                params.include_inactive,
             ),
             user.is_superuser or "printers:details" in keys,
         ).model_dump(mode="json")

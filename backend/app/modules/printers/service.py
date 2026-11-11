@@ -9,6 +9,7 @@ from sqlalchemy import update
 from sqlmodel import col, func, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.core import domain_events
 from app.core.database import commit
 from app.core.datetime import get_datetime_utc
 from app.core.exceptions import DomainError
@@ -17,7 +18,13 @@ from app.modules.agents.schemas import AgentConfiguration, CommandInput
 from app.modules.agents.service import action_allowed
 from app.modules.agents.store import communication_store
 from app.modules.printers.agent_config import refresh_assignments
-from app.modules.printers.models import Printer
+from app.modules.printers.models import (
+    FilamentColor,
+    FilamentType,
+    Printer,
+    PrinterLogEntry,
+    PrintJob,
+)
 from app.modules.printers.schemas import PrinterCreate, PrinterUpdate
 from app.modules.printers.wire import PrinterHistory, PrinterHistoryRequest
 
@@ -29,11 +36,17 @@ async def notify_dashboard() -> None:
 
 
 async def list_printers(
-    session: AsyncSession, skip: int, limit: int, group: str | None
+    session: AsyncSession,
+    skip: int,
+    limit: int,
+    group: str | None,
+    active: bool | None = None,
 ) -> dict:
     query = select(Printer)
     if group is not None:
         query = query.where(Printer.group == group)
+    if active is not None:
+        query = query.where(Printer.is_active == active)
     count = (
         await session.exec(select(func.count()).select_from(query.subquery()))
     ).one()
@@ -127,14 +140,27 @@ async def delete_printer(session: AsyncSession, printer_id: uuid.UUID) -> None:
     await notify_dashboard()
 
 
-async def history_target(session: AsyncSession, printer_id: uuid.UUID):
+CONTROL_ACTIONS = ("pause", "resume", "cancel")
+# Commands each provider's agent module implements; topics are <provider>.<action>.
+PROVIDER_ACTIONS = {
+    "moonraker": {"history", "print_file", *CONTROL_ACTIONS},
+    "octoprint": {"print_file", *CONTROL_ACTIONS},
+    "prusalink": {"print_file", *CONTROL_ACTIONS},
+}
+
+
+async def command_target(
+    session: AsyncSession, printer_id: uuid.UUID, action: str, purpose: str
+):
+    """Resolve the single agent instance allowed to run `action` for a printer."""
     printer = await session.get(Printer, printer_id)
     if printer is None:
         raise DomainError(status_code=404, detail="Printer not found")
-    if printer.provider != "moonraker":
+    if action not in PROVIDER_ACTIONS.get(printer.provider, ()):
         raise DomainError(
-            status_code=409, detail="This provider does not support job history yet"
+            status_code=409, detail=f"This provider does not support {purpose} yet"
         )
+    topic = f"{printer.provider}.{action}"
     candidates = []
     for agent in (await session.exec(select(Agent).where(Agent.enabled == True))).all():  # noqa: E712
         for instance in AgentConfiguration.model_validate(
@@ -147,37 +173,56 @@ async def history_target(session: AsyncSession, printer_id: uuid.UUID):
     if len(candidates) != 1:
         raise DomainError(
             status_code=409,
-            detail="Job history requires exactly one enabled printer agent assignment",
+            detail=f"{purpose[:1].upper()}{purpose[1:]} requires exactly one enabled printer agent assignment",
         )
     agent, instance = candidates[0]
     if agent.applied_revision != agent.config_revision:
         raise DomainError(
             status_code=409, detail="Agent configuration is not applied yet"
         )
-    if not action_allowed(agent, "moonraker.history", instance.id):
+    if not action_allowed(agent, topic, instance.id):
         raise DomainError(
             status_code=409,
-            detail="Enable moonraker.history in the agent instance allowed_actions",
+            detail=f"Enable {topic} in the agent instance allowed_actions",
         )
-    if "moonraker.history" not in agent.capabilities.get("moonraker", []):
+    if topic not in agent.capabilities.get(printer.provider, []):
         raise DomainError(
-            status_code=409, detail="Update the agent to support job history"
+            status_code=409, detail=f"Update the agent to support {purpose}"
         )
     return printer, agent, instance
 
 
-async def load_history(
-    factory, printer_id: uuid.UUID, request: PrinterHistoryRequest
-) -> PrinterHistory:
+async def history_target(session: AsyncSession, printer_id: uuid.UUID):
+    return await command_target(session, printer_id, "history", "job history")
+
+
+def _target_key(printer, agent, instance) -> tuple:
+    return (
+        printer.version,
+        agent.id,
+        agent.session_id,
+        agent.config_revision,
+        instance.id,
+    )
+
+
+async def run_command(
+    factory,
+    printer_id: uuid.UUID,
+    action: str,
+    payload: dict,
+    purpose: str,
+    failure: str,
+    timeout: int = 8,
+) -> tuple[dict | None, tuple]:
+    """Queue `<provider>.<action>` on the printer's agent and wait for the result."""
     async with factory() as session:
-        printer, agent, instance = await history_target(session, printer_id)
-        target = (
-            printer.version,
-            agent.id,
-            agent.session_id,
-            agent.config_revision,
-            instance.id,
-        )
+        resolved = await command_target(session, printer_id, action, purpose)
+        printer = resolved[0]
+        target = _target_key(*resolved)
+        topic = f"{printer.provider}.{action}"
+        agent = await session.get(Agent, target[1])
+        device_id = target[4]
     async with communication_store() as store:
         presence = (await store.presence([agent.id]))[0]
         try:
@@ -193,14 +238,11 @@ async def load_history(
         if not fresh or presence.get("session_id") != str(agent.session_id):
             raise DomainError(status_code=503, detail="Printer agent is offline")
         command = CommandInput(
-            topic="moonraker.history",
-            device_id=instance.id,
-            payload=request.model_dump(mode="json"),
-            expires_in=8,
+            topic=topic, device_id=device_id, payload=payload, expires_in=timeout
         )
         await store.enqueue(agent.id, command, agent.credential_hash)
         try:
-            async with asyncio.timeout(8):
+            async with asyncio.timeout(timeout):
                 while True:
                     row = await store.commands(
                         agent.id,
@@ -211,18 +253,30 @@ async def load_history(
                     if row and row["state"] == "succeeded":
                         break
                     if row and row["state"] not in {"queued", "sent"}:
-                        raise DomainError(
-                            status_code=503,
-                            detail="Agent could not load history; check the printer connection and Moonraker history component",
-                        )
+                        raise DomainError(status_code=503, detail=failure)
                     await asyncio.sleep(0.2)
         except TimeoutError:
             raise DomainError(
-                status_code=504, detail="Job history request timed out; retry"
+                status_code=504,
+                detail=f"{purpose[:1].upper()}{purpose[1:]} request timed out; retry",
             ) from None
+    return row.get("result"), target
+
+
+async def load_history(
+    factory, printer_id: uuid.UUID, request: PrinterHistoryRequest
+) -> PrinterHistory:
+    result, target = await run_command(
+        factory,
+        printer_id,
+        "history",
+        request.model_dump(mode="json"),
+        "job history",
+        "Agent could not load history; check the printer connection and Moonraker history component",
+    )
     try:
-        result = PrinterHistory.model_validate(row["result"])
-    except ValidationError, KeyError:
+        result = PrinterHistory.model_validate(result)
+    except ValidationError:
         raise DomainError(
             status_code=502, detail="Agent returned invalid job history"
         ) from None
@@ -237,15 +291,264 @@ async def load_history(
             status_code=502, detail="Agent returned history for a different request"
         )
     async with factory() as session:
-        printer, agent, instance = await history_target(session, printer_id)
-        if target != (
-            printer.version,
-            agent.id,
-            agent.session_id,
-            agent.config_revision,
-            instance.id,
-        ):
+        if target != _target_key(*await history_target(session, printer_id)):
             raise DomainError(
                 status_code=409, detail="Printer assignment changed; reload history"
             )
     return result
+
+
+async def send_control(
+    factory, printer_id: uuid.UUID, action: str, actor: str | None
+) -> None:
+    """Pause, resume or cancel the current print through the printer's agent."""
+    if action not in CONTROL_ACTIONS:
+        raise DomainError(status_code=422, detail="Unsupported printer action")
+    await run_command(
+        factory,
+        printer_id,
+        action,
+        {},
+        "printer control",
+        f"Printer rejected {action}; check its state and connection",
+        timeout=15,
+    )
+    async with factory() as session:
+        await record_operation(
+            session, await get_printer(session, printer_id), "command", actor, action
+        )
+
+
+# Operational state and log -------------------------------------------------
+
+OPERATIONS = {
+    "decommission": ("printers.decommissioned", {"is_active": False, "is_held": False}),
+    "recommission": ("printers.recommissioned", {"is_active": True, "is_held": False}),
+    "hold": ("printers.held", {"is_held": True}),
+    "release": ("printers.released", {"is_held": False}),
+}
+LOG_EVENTS = {
+    **{action: event for action, (event, _) in OPERATIONS.items()},
+    "note": "printers.note_added",
+    "command": "printers.command_sent",
+    "material": "printers.material_changed",
+}
+
+
+async def record_operation(
+    session: AsyncSession,
+    printer: Printer,
+    kind: str,
+    actor: str | None,
+    note: str | None,
+) -> PrinterLogEntry:
+    """Persist a log entry, commit, then publish its domain event."""
+    entry = PrinterLogEntry(
+        printer_id=printer.id, kind=kind, note=note or "", actor=actor
+    )
+    session.add(entry)
+    await commit(session)
+    await session.refresh(entry)
+    await domain_events.publish(
+        session,
+        LOG_EVENTS[kind],
+        domain_events.PrinterOperation(
+            printer_id=printer.id,
+            printer_name=printer.name,
+            group=printer.group,
+            action=kind,
+            actor=actor,
+            note=note or None,
+        ),
+        caller="printers",
+    )
+    return entry
+
+
+async def change_operation(
+    session: AsyncSession,
+    printer_id: uuid.UUID,
+    action: str,
+    actor: str | None,
+    note: str | None,
+) -> Printer:
+    """Decommission, recommission, hold or release without bumping the version."""
+    printer = await get_printer(session, printer_id)
+    _, values = OPERATIONS[action]
+    if action == "decommission" and not printer.is_active:
+        raise DomainError(status_code=409, detail="Printer is already decommissioned")
+    if action == "recommission" and printer.is_active:
+        raise DomainError(status_code=409, detail="Printer is already active")
+    if action in {"hold", "release"} and not printer.is_active:
+        raise DomainError(status_code=409, detail="Printer is decommissioned")
+    if action == "hold" and printer.is_held:
+        raise DomainError(status_code=409, detail="Printer is already held")
+    if action == "release" and not printer.is_held:
+        raise DomainError(status_code=409, detail="Printer is not held")
+    for name, value in values.items():
+        setattr(printer, name, value)
+    if action == "decommission":
+        printer.decommissioned_at = get_datetime_utc()
+        printer.decommission_note = note or None
+    elif action == "recommission":
+        printer.decommissioned_at = None
+        printer.decommission_note = None
+    session.add(printer)
+    await record_operation(session, printer, action, actor, note)
+    await session.refresh(printer)
+    await notify_dashboard()
+    return printer
+
+
+async def add_note(
+    session: AsyncSession, printer_id: uuid.UUID, note: str, actor: str | None
+) -> PrinterLogEntry:
+    printer = await get_printer(session, printer_id)
+    return await record_operation(session, printer, "note", actor, note)
+
+
+async def _page(session: AsyncSession, query, order, skip: int, limit: int) -> dict:
+    count = (
+        await session.exec(select(func.count()).select_from(query.subquery()))
+    ).one()
+    rows = (await session.exec(query.order_by(*order).offset(skip).limit(limit))).all()
+    return {"data": rows, "count": count}
+
+
+async def list_print_jobs(
+    session: AsyncSession, printer_id: uuid.UUID, skip: int, limit: int
+) -> dict:
+    await get_printer(session, printer_id)
+    query = select(PrintJob).where(PrintJob.printer_id == printer_id)
+    return await _page(
+        session,
+        query,
+        (col(PrintJob.started_at).desc(), col(PrintJob.id)),
+        skip,
+        limit,
+    )
+
+
+async def list_log(
+    session: AsyncSession, printer_id: uuid.UUID, skip: int, limit: int
+) -> dict:
+    await get_printer(session, printer_id)
+    query = select(PrinterLogEntry).where(PrinterLogEntry.printer_id == printer_id)
+    return await _page(
+        session,
+        query,
+        (col(PrinterLogEntry.created_at).desc(), col(PrinterLogEntry.id)),
+        skip,
+        limit,
+    )
+
+
+# Filament library -----------------------------------------------------------
+
+
+async def filament_library(session: AsyncSession) -> dict:
+    types = (
+        await session.exec(select(FilamentType).order_by(col(FilamentType.name)))
+    ).all()
+    colors = (
+        await session.exec(select(FilamentColor).order_by(col(FilamentColor.name)))
+    ).all()
+    return {"types": types, "colors": colors}
+
+
+async def create_filament_type(session: AsyncSession, name: str) -> FilamentType:
+    exists = (
+        await session.exec(select(FilamentType).where(FilamentType.name == name))
+    ).first()
+    if exists:
+        raise DomainError(status_code=409, detail="Filament type already exists")
+    item = FilamentType(name=name)
+    session.add(item)
+    await commit(session)
+    await session.refresh(item)
+    return item
+
+
+async def create_filament_color(
+    session: AsyncSession, type_id: uuid.UUID, name: str, hex_color: str | None
+) -> FilamentColor:
+    if await session.get(FilamentType, type_id) is None:
+        raise DomainError(status_code=404, detail="Filament type not found")
+    exists = (
+        await session.exec(
+            select(FilamentColor).where(
+                FilamentColor.type_id == type_id, FilamentColor.name == name
+            )
+        )
+    ).first()
+    if exists:
+        raise DomainError(
+            status_code=409, detail="Color already exists for this filament type"
+        )
+    item = FilamentColor(
+        type_id=type_id, name=name, hex_color=hex_color.upper() if hex_color else None
+    )
+    session.add(item)
+    await commit(session)
+    await session.refresh(item)
+    return item
+
+
+async def delete_filament(session: AsyncSession, model, item_id: uuid.UUID) -> None:
+    """Delete a library entry; printers keep the stored name until edited."""
+    item = await session.get(model, item_id)
+    if item is None:
+        raise DomainError(status_code=404, detail="Filament entry not found")
+    if model is FilamentType:
+        for color in (
+            await session.exec(
+                select(FilamentColor).where(FilamentColor.type_id == item_id)
+            )
+        ).all():
+            await session.delete(color)
+    await session.delete(item)
+    await commit(session)
+
+
+async def set_loaded_filament(
+    session: AsyncSession,
+    printer_id: uuid.UUID,
+    material: str | None,
+    color: str | None,
+    actor: str | None,
+) -> Printer:
+    """Record what is loaded; values must exist in the filament library."""
+    printer = await get_printer(session, printer_id)
+    material = material.strip() if material and material.strip() else None
+    color = color.strip() if color and color.strip() else None
+    if color and not material:
+        raise DomainError(status_code=422, detail="A color requires a material")
+    if material:
+        kind = (
+            await session.exec(
+                select(FilamentType).where(FilamentType.name == material)
+            )
+        ).first()
+        if kind is None:
+            raise DomainError(status_code=422, detail="Unknown filament type")
+        if (
+            color
+            and not (
+                await session.exec(
+                    select(FilamentColor).where(
+                        FilamentColor.type_id == kind.id, FilamentColor.name == color
+                    )
+                )
+            ).first()
+        ):
+            raise DomainError(
+                status_code=422, detail="Unknown color for this filament type"
+            )
+    printer.loaded_material = material
+    printer.loaded_color = color
+    session.add(printer)
+    label = " ".join(value for value in (material, color) if value) or "cleared"
+    await record_operation(session, printer, "material", actor, label)
+    await session.refresh(printer)
+    await notify_dashboard()
+    return printer

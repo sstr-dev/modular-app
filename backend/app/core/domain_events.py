@@ -67,6 +67,77 @@ class AgentDataReceived(AgentEvent):
     payload: dict[str, JsonValue]
 
 
+class PrinterEvent(DomainEvent):
+    printer_id: UUID
+    printer_name: str
+    group: str | None = None
+
+
+class PrintEvent(PrinterEvent):
+    """Print lifecycle derived from live state reports; best-effort."""
+
+    job_id: UUID
+    filename: str
+    state: str
+    message: str | None = None
+    progress: float | None = None
+    print_duration: float | None = None
+    filament_used_mm: float | None = None
+
+
+class PrinterOperation(PrinterEvent):
+    """Operator action on a printer; actor is the user's email if known."""
+
+    action: str
+    actor: str | None = None
+    note: str | None = None
+
+
+class ProductionEvent(DomainEvent):
+    """Production progress; printer and dispatch fields are set where relevant."""
+
+    project_id: UUID
+    project_name: str
+    part_id: UUID | None = None
+    part_name: str | None = None
+    printer_id: UUID | None = None
+    printer_name: str | None = None
+    dispatch_id: UUID | None = None
+    filename: str | None = None
+    good_qty: int | None = None
+    completed_qty: int | None = None
+    target_qty: int | None = None
+    error: str | None = None
+    actor: str | None = None
+
+
+PRODUCTION_EVENTS = (
+    "production.dispatched",
+    "production.dispatch_failed",
+    "production.awaiting_confirmation",
+    "production.print_confirmed",
+    "production.part_completed",
+    "production.project_completed",
+)
+
+PRINT_EVENTS = (
+    "printers.print_started",
+    "printers.print_paused",
+    "printers.print_resumed",
+    "printers.print_completed",
+    "printers.print_failed",
+    "printers.print_cancelled",
+)
+PRINTER_OPERATION_EVENTS = (
+    "printers.decommissioned",
+    "printers.recommissioned",
+    "printers.held",
+    "printers.released",
+    "printers.note_added",
+    "printers.command_sent",
+    "printers.material_changed",
+)
+
 EVENTS = {
     "agents.config_updated": AgentConfigUpdated,
     "agents.command_sent": AgentCommandSent,
@@ -75,6 +146,9 @@ EVENTS = {
     "apps.created": ApplicationCreated,
     "api_keys.created": ApiKeyCreated,
     "users.updated": UserUpdated,
+    **dict.fromkeys(PRINT_EVENTS, PrintEvent),
+    **dict.fromkeys(PRINTER_OPERATION_EVENTS, PrinterOperation),
+    **dict.fromkeys(PRODUCTION_EVENTS, ProductionEvent),
 }
 
 

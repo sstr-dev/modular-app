@@ -1,14 +1,15 @@
 import uuid
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile
 
 from app.core.dependencies import SessionDep
 from app.core.exceptions import DomainError
 from app.core.schemas import ErrorResponse, Message
 from app.modules.auth.dependencies import get_current_active_superuser
-from app.modules.printers import service
+from app.modules.printers import importer, service
 from app.modules.printers.schemas import (
+    ImportResult,
     PrinterCreate,
     PrinterPublic,
     PrintersPublic,
@@ -41,9 +42,33 @@ async def list_printers(
     skip: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     group: Annotated[str | None, Query(max_length=128)] = None,
+    active: bool | None = None,
 ) -> Any:
-    """List printer inventory with editable settings, excluding credentials."""
-    return await service.list_printers(session, skip, limit, group)
+    """List printer inventory with editable settings, excluding credentials.
+
+    `active` filters decommissioned (false) or active (true) printers.
+    """
+    return await service.list_printers(session, skip, limit, group, active)
+
+
+@router.post("/import", response_model=ImportResult)
+async def import_printers(
+    file: UploadFile,
+    session: SessionDep,
+    dry_run: Annotated[bool, Query()] = True,
+) -> Any:
+    """Create printers from CSV (UTF-8, `,` `;` or tab separated, header row).
+
+    Columns: name (required), provider (default moonraker), url, api_key,
+    username, password, storage, provider_variant, model, group, notes.
+    `ip`/`host` are accepted for url, `type` for provider. Existing names are
+    skipped. dry_run (default) validates without saving.
+    """
+    try:
+        content = await file.read(importer.MAX_BYTES + 1)
+    finally:
+        await file.close()
+    return await domain_call(importer.import_csv(session, content, dry_run))
 
 
 @router.post("/", response_model=PrinterPublic, status_code=201)

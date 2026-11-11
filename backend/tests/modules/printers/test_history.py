@@ -98,9 +98,14 @@ async def test_history_contract_and_normalization():
     ):
         with pytest.raises(ValidationError):
             await provider.execute("moonraker.history", params)
+    # Without a WebSocket, history falls back to Moonraker's REST API.
     provider.websocket.socket = None
-    with pytest.raises(ConnectionError):
-        await provider.execute("moonraker.history", {})
+    provider._rest = AsyncMock(return_value={"jobs": [source_job()]})
+    payload = await provider.execute("moonraker.history", {})
+    assert payload["data"][0]["state"] == "completed"
+    provider._rest.assert_awaited_once_with(
+        "GET", "/server/history/list", {"start": 0, "limit": 21, "order": "desc"}
+    )
 
 
 @pytest.fixture

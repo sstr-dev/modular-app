@@ -177,3 +177,25 @@ async def normal_user_token_headers(
             session=db, db_user=user, user_in=UserUpdate(password=TEST_PASSWORD)
         )
     return await _token_headers(client, email)
+
+
+@pytest.fixture
+async def redis_available() -> AsyncGenerator[None]:
+    """Skip tests that need Redis/Valkey (agent comms, live dashboard) without it."""
+    from redis.asyncio import Redis
+    from redis.exceptions import RedisError
+
+    from app.modules.agents.config import get_settings as get_agent_settings
+
+    client = Redis.from_url(
+        get_agent_settings().redis_url, socket_connect_timeout=1, socket_timeout=1
+    )
+    try:
+        await client.ping()
+    except RedisError, OSError:
+        pytest.skip(
+            "Redis/Valkey not reachable; start it with scripts/containers.sh start"
+        )
+    finally:
+        await client.aclose()
+    yield
