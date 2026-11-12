@@ -17,7 +17,7 @@ function getUsersQueryOptions() {
 }
 
 export const Route = createFileRoute("/_layout/admin")({
-  staticData: { breadcrumb: "Administration" },
+  staticData: { breadcrumb: "Users & roles" },
   component: Admin,
   validateSearch: (
     search: Record<string, unknown>,

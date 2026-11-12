@@ -7,13 +7,13 @@ from app.modules.users.models import User
 
 pytestmark = pytest.mark.anyio
 
-CSV = """name;type;ip;api_key;group;model;notes
-MK4S_01;prusalink;192.168.1.100;key1;Prusa Farm;MK4S;bay 1
-K1C-01;;http://10.0.0.5:7125;;Creality;K1C;
-Existing;moonraker;10.0.0.9;;;;
-;moonraker;10.0.0.10;;;;
-Bad;Not A Provider;10.0.0.11;;;;
-MK4S_01;prusalink;192.168.1.101;;;;
+CSV = """name;type;ip;api_key;group;model;notes;tools
+MK4S_01;prusalink;192.168.1.100;key1;Prusa Farm;MK4S;bay 1;8
+K1C-01;;http://10.0.0.5:7125;;Creality;K1C;;
+Existing;moonraker;10.0.0.9;;;;;
+;moonraker;10.0.0.10;;;;;
+Bad;Not A Provider;10.0.0.11;;;;;
+MK4S_01;prusalink;192.168.1.101;;;;;
 
 """
 
@@ -58,9 +58,11 @@ async def test_csv_import_dry_run_and_create(
     assert prusa.provider == "prusalink" and prusa.group == "Prusa Farm"
     assert prusa.provider_parms == {"url": "http://192.168.1.100", "api_key": "key1"}
     assert prusa.notes == "bay 1" and prusa.provider_variant is None
+    assert prusa.tool_count == 8
     k1c = printers["K1C-01"]
     assert k1c.provider == "moonraker" and k1c.provider_variant == "default"
     assert k1c.provider_parms == {"url": "http://10.0.0.5:7125"}
+    assert k1c.tool_count == 1
 
     # Re-import is idempotent: everything exists now.
     again = (await upload(client, superuser_token_headers, CSV, dry_run=False)).json()

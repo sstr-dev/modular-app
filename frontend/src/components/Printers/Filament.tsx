@@ -6,10 +6,10 @@ import {
   printersListLogQueryKey,
   printersListPrintersQueryKey,
 } from "@/client/@tanstack/react-query.gen"
+import { SearchableSelect } from "@/components/Common/SearchableSelect"
 import { Badge } from "@/components/ui/badge"
 import { Label } from "@/components/ui/label"
 import { LoadingButton } from "@/components/ui/loading-button"
-import { NativeSelect } from "@/components/ui/native-select"
 import { Progress as ProgressBar } from "@/components/ui/progress"
 import useAuth from "@/hooks/useAuth"
 import useCustomToast from "@/hooks/useCustomToast"
@@ -51,33 +51,62 @@ export function Swatch({ hex }: { hex: string | null }) {
   )
 }
 
-/** "PLA · Red" with swatch, or nothing when no filament is recorded. */
+/** Tool `index` of a printer (tool 0 always exists). */
+export function printerTool(printer: Printer, index: number) {
+  return (
+    printer.tools?.find((tool) => tool.index === index) ?? {
+      index,
+      material: index === 0 ? printer.loaded_material : null,
+      color: index === 0 ? printer.loaded_color : null,
+      spool_provider: index === 0 ? printer.spool_provider : null,
+      spool_id: index === 0 ? printer.spool_id : null,
+    }
+  )
+}
+
+/**
+ * "PLA · Red" with swatch, or nothing when no filament is recorded.
+ * Multi-tool printers list every loaded tool ("T0 PLA · T2 PETG").
+ */
 export function LoadedFilament({ printer }: { printer: Printer }) {
   const library = useFilamentLibrary()
-  if (!printer.loaded_material) return null
+  const tools = printer.tools?.length
+    ? printer.tools
+    : [printerTool(printer, 0)]
+  const loaded = tools.filter((tool) => tool.material)
+  if (!loaded.length) return null
+  const multi = (printer.tool_count ?? 1) > 1
   return (
-    <span className="inline-flex items-center gap-1.5 text-sm">
-      <Swatch
-        hex={colorHex(
-          library.data,
-          printer.loaded_material,
-          printer.loaded_color,
-        )}
-      />
-      {[printer.loaded_material, printer.loaded_color]
-        .filter(Boolean)
-        .join(" · ")}
+    <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+      {loaded.map((tool) => (
+        <span key={tool.index} className="inline-flex items-center gap-1.5">
+          {multi && (
+            <span className="font-mono text-xs text-muted-foreground">
+              T{tool.index}
+            </span>
+          )}
+          <Swatch hex={colorHex(library.data, tool.material, tool.color)} />
+          {[tool.material, tool.color].filter(Boolean).join(" · ")}
+        </span>
+      ))}
     </span>
   )
 }
 
-/** Select material and color from the library; operators only. */
-export function LoadedFilamentEditor({ printer }: { printer: Printer }) {
+/** Select a tool's material and color from the library; operators only. */
+export function LoadedFilamentEditor({
+  printer,
+  tool = 0,
+}: {
+  printer: Printer
+  tool?: number
+}) {
   const library = useFilamentLibrary()
   const cache = useQueryClient()
   const { showSuccessToast, showErrorToast } = useCustomToast()
-  const [material, setMaterial] = useState(printer.loaded_material ?? "")
-  const [color, setColor] = useState(printer.loaded_color ?? "")
+  const saved = printerTool(printer, tool)
+  const [material, setMaterial] = useState(saved.material ?? "")
+  const [color, setColor] = useState(saved.color ?? "")
   const type = library.data?.types.find((item) => item.name === material)
   const colors =
     library.data?.colors.filter((item) => item.type_id === type?.id) ?? []
@@ -85,7 +114,7 @@ export function LoadedFilamentEditor({ printer }: { printer: Printer }) {
     mutationFn: () =>
       PrintersService.setMaterial({
         path: { printer_id: printer.id },
-        body: { material: material || null, color: color || null },
+        body: { tool, material: material || null, color: color || null },
       }),
     onSuccess: () => {
       showSuccessToast("Loaded filament saved")
@@ -98,8 +127,7 @@ export function LoadedFilamentEditor({ printer }: { printer: Printer }) {
     onError: handleError.bind(showErrorToast),
   })
   const unchanged =
-    material === (printer.loaded_material ?? "") &&
-    color === (printer.loaded_color ?? "")
+    material === (saved.material ?? "") && color === (saved.color ?? "")
   if (library.data && !library.data.types.length)
     return (
       <p className="text-sm text-muted-foreground">
@@ -115,39 +143,45 @@ export function LoadedFilamentEditor({ printer }: { printer: Printer }) {
         save.mutate()
       }}
     >
-      <div className="space-y-2">
-        <Label htmlFor="loaded-material">Loaded material</Label>
-        <NativeSelect
-          id="loaded-material"
+      <div className="w-48 space-y-2">
+        <Label htmlFor={`loaded-material-${tool}`}>Loaded material</Label>
+        <SearchableSelect
+          id={`loaded-material-${tool}`}
           value={material}
-          onChange={(event) => {
-            setMaterial(event.target.value)
+          onValueChange={(next) => {
+            setMaterial(next)
             setColor("")
           }}
-        >
-          <option value="">None</option>
-          {library.data?.types.map((item) => (
-            <option key={item.id} value={item.name}>
-              {item.name}
-            </option>
-          ))}
-        </NativeSelect>
+          options={[
+            { value: "", label: "None" },
+            ...(library.data?.types ?? []).map((item) => ({
+              value: item.name,
+              label: item.name,
+            })),
+          ]}
+          searchPlaceholder="Search materials…"
+          emptyMessage="No matching material."
+        />
       </div>
-      <div className="space-y-2">
-        <Label htmlFor="loaded-color">Color</Label>
-        <NativeSelect
-          id="loaded-color"
+      <div className="w-56 space-y-2">
+        <Label htmlFor={`loaded-color-${tool}`}>Color</Label>
+        <SearchableSelect
+          id={`loaded-color-${tool}`}
           value={color}
           disabled={!material || !colors.length}
-          onChange={(event) => setColor(event.target.value)}
-        >
-          <option value="">{material ? "Any / unknown" : "—"}</option>
-          {colors.map((item) => (
-            <option key={item.id} value={item.name}>
-              {item.name}
-            </option>
-          ))}
-        </NativeSelect>
+          onValueChange={setColor}
+          options={[
+            { value: "", label: material ? "Any / unknown" : "—" },
+            ...colors.map((item) => ({
+              value: item.name,
+              label: item.name,
+              icon: <Swatch hex={item.hex_color} />,
+              keywords: item.hex_color ? [item.hex_color] : [],
+            })),
+          ]}
+          searchPlaceholder="Search colors…"
+          emptyMessage="No matching color."
+        />
       </div>
       <LoadingButton
         type="submit"

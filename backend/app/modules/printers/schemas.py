@@ -4,6 +4,7 @@ from datetime import datetime
 from pydantic import ConfigDict, Field, JsonValue, field_validator
 
 from app.core.schemas import Schema
+from app.modules.printers.inventory.usage import FilamentUsage
 
 
 class PrinterFields(Schema):
@@ -15,6 +16,9 @@ class PrinterFields(Schema):
     model: str | None = Field(default=None, max_length=256)
     notes: str = Field(default="", max_length=10000)
     group: str | None = Field(default=None, max_length=128)
+    tool_count: int = Field(
+        default=1, ge=1, le=16, description="Tools (extruders), e.g. 8 for Prusa INDX"
+    )
 
     @field_validator("name")
     @classmethod
@@ -34,6 +38,9 @@ class PrinterCreate(PrinterFields):
 
 
 class PrinterUpdate(PrinterFields):
+    tool_count: int | None = Field(  # type: ignore[assignment]
+        default=None, ge=1, le=16, description="Omitted/null keeps the tool count"
+    )
     merge_provider_parms: bool = False
     version: int = Field(ge=1, description="Current version; stale versions return 409")
     provider_parms: dict[str, JsonValue] | None = Field(
@@ -42,6 +49,17 @@ class PrinterUpdate(PrinterFields):
         max_length=100,
         description="Omitted/null preserves existing parameters; an object replaces them",
     )
+
+
+class ToolSlot(Schema):
+    """Loaded filament and inventory spool of one tool (T0, T1, ...)."""
+
+    model_config = ConfigDict(from_attributes=True)
+    index: int
+    material: str | None = None
+    color: str | None = None
+    spool_provider: str | None = None
+    spool_id: int | None = None
 
 
 class PrinterPublic(PrinterFields):
@@ -108,7 +126,9 @@ class PrinterPublic(PrinterFields):
     decommission_note: str | None
     loaded_material: str | None
     loaded_color: str | None
-    spoolman_spool_id: int | None
+    spool_provider: str | None
+    spool_id: int | None
+    tools: list[ToolSlot]
     created_at: datetime
     updated_at: datetime
 
@@ -146,8 +166,8 @@ class PrintJobPublic(Schema):
     print_duration: float | None
     estimated_duration: float | None
     filament_used_mm: float | None
-    spoolman_spool_id: int | None
-    spoolman_reported_mm: float | None
+    filament_usage: list[FilamentUsage]
+    usage_recorded_at: datetime | None
     started_at: datetime
     finished_at: datetime | None
     last_observed_at: datetime
@@ -225,8 +245,20 @@ class LoadedFilamentInput(Schema):
     """Both null clears the loaded filament; a color requires a material."""
 
     model_config = ConfigDict(extra="forbid")
+    tool: int = Field(default=0, ge=0, lt=16)
     material: str | None = Field(default=None, max_length=64)
     color: str | None = Field(default=None, max_length=64)
+
+
+class PrintFileTool(Schema):
+    """Slicer values of one tool in a multi-tool print file."""
+
+    index: int
+    filament_type: str | None = None
+    color_hex: str | None = None
+    used_mm: float | None = None
+    used_g: float | None = None
+    nozzle_diameter: float | None = None
 
 
 class PrintFilePublic(Schema):
@@ -245,6 +277,8 @@ class PrintFilePublic(Schema):
     layer_height: float | None
     nozzle_diameter: float | None
     parts_per_plate: int
+    tool_count: int | None
+    tools: list[PrintFileTool]
     notes: str
     uploaded_by: str | None
     uploaded_at: datetime

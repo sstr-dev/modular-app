@@ -1,0 +1,150 @@
+"""Spool inventory API, library import and per-tool spool assignment."""
+
+import uuid
+from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, ConfigDict, Field
+from sqlmodel import select
+from sqlmodel.ext.asyncio.session import AsyncSession
+
+from app.core.database import commit
+from app.core.dependencies import SessionDep
+from app.core.exceptions import DomainError
+from app.core.schemas import STRICT_RESPONSE_SCHEMA, ErrorResponse
+from app.modules.auth.dependencies import get_current_active_superuser
+from app.modules.printers import inventory
+from app.modules.printers.inventory.base import LABELS, InventoryStatus, Spool
+from app.modules.printers.models import (
+    FilamentColor,
+    FilamentType,
+    Printer,
+    PrinterLogEntry,
+)
+from app.modules.rbac.dependencies import require_permission
+
+
+class ImportCounts(BaseModel):
+    model_config = STRICT_RESPONSE_SCHEMA
+    types_created: int
+    colors_created: int
+
+
+class SpoolInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    spool_id: int | None
+    tool: int = Field(default=0, ge=0, lt=16)
+
+
+async def import_filaments(session: AsyncSession) -> ImportCounts:
+    """Create missing library materials and colors from inventory filaments."""
+    filaments = await inventory.client().filaments()
+    types = {
+        item.name.lower(): item
+        for item in (await session.exec(select(FilamentType))).all()
+    }
+    colors = {
+        (item.type_id, item.name.lower())
+        for item in (await session.exec(select(FilamentColor))).all()
+    }
+    counts = ImportCounts(types_created=0, colors_created=0)
+    for filament in filaments:
+        material = filament.material.strip()[:64]
+        if not material:
+            continue
+        kind = types.get(material.lower())
+        if kind is None:
+            kind = FilamentType(name=material)
+            session.add(kind)
+            await session.flush()
+            types[material.lower()] = kind
+            counts.types_created += 1
+        name = filament.name.strip()[:64]
+        if name and (kind.id, name.lower()) not in colors:
+            session.add(
+                FilamentColor(type_id=kind.id, name=name, hex_color=filament.color_hex)
+            )
+            colors.add((kind.id, name.lower()))
+            counts.colors_created += 1
+    await commit(session)
+    return counts
+
+
+async def assign_spool(
+    session: AsyncSession,
+    printer_id: uuid.UUID,
+    spool_id: int | None,
+    actor: str | None,
+    tool: int = 0,
+) -> Printer:
+    """Assign a spool of the active inventory to one tool, or clear it."""
+    printer = await session.get(Printer, printer_id)
+    if printer is None:
+        raise DomainError(status_code=404, detail="Printer not found")
+    if tool >= printer.tool_count:
+        raise DomainError(status_code=422, detail="Unknown tool")
+    provider, label = None, "none"
+    if spool_id is not None:
+        provider = inventory.active()
+        spool = await inventory.client().get_spool(spool_id)
+        label = f"{LABELS[provider]} #{spool.id} {spool.name}"  # type: ignore[index]
+    printer.set_tool(tool, spool_provider=provider, spool_id=spool_id)
+    session.add(printer)
+    prefix = f"T{tool} " if printer.tool_count > 1 else ""
+    session.add(
+        PrinterLogEntry(
+            printer_id=printer.id,
+            kind="spool",
+            note=f"{prefix}Spool: {label}",
+            actor=actor,
+        )
+    )
+    await commit(session)
+    await session.refresh(printer)
+    return printer
+
+
+router = APIRouter(
+    prefix="/spool-inventory",
+    tags=["spool-inventory"],
+    dependencies=[Depends(require_permission("printers:read"))],
+    responses={
+        401: {"model": ErrorResponse},
+        403: {"model": ErrorResponse},
+        409: {"model": ErrorResponse},
+        502: {"model": ErrorResponse},
+    },
+)
+
+
+async def domain_call(awaitable):
+    try:
+        return await awaitable
+    except DomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+
+
+@router.get("/status", response_model=InventoryStatus)
+async def read_status() -> Any:
+    """Which inventory (Spoolman or FilaMan) is configured and whether it is reachable."""
+    return await inventory.status()
+
+
+@router.get("/spools", response_model=list[Spool])
+async def read_spools() -> Any:
+    """Active (not archived) spools."""
+
+    async def spools():
+        return await inventory.client().list_spools()
+
+    return await domain_call(spools())
+
+
+@router.post(
+    "/import-filaments",
+    response_model=ImportCounts,
+    dependencies=[Depends(get_current_active_superuser)],
+)
+async def import_library(session: SessionDep) -> Any:
+    """Add inventory materials and filament colors missing in the library."""
+    return await domain_call(import_filaments(session))

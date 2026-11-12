@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
-import type { ComponentProps } from "react"
 import { printersListGroupsOptions } from "@/client/@tanstack/react-query.gen"
-import { NativeSelect } from "@/components/ui/native-select"
+import { SearchableSelect } from "@/components/Common/SearchableSelect"
 import useAuth from "@/hooks/useAuth"
 
 /** Printer groups in use; cached briefly, shared by filters and forms. */
@@ -14,32 +13,36 @@ export function usePrinterGroups() {
   })
 }
 
-/** Group filter: "All groups" plus every group in use (value "" = all). */
+/** Searchable group filter: "All groups" plus every group in use (value "" = all). */
 export function GroupSelect({
+  id,
   value,
   onChange,
-  ...props
 }: {
+  id?: string
   value: string
   onChange: (group: string) => void
-} & Omit<ComponentProps<typeof NativeSelect>, "value" | "onChange">) {
+}) {
   const groups = usePrinterGroups()
+  const options = [
+    { value: "", label: "All groups" },
+    ...(groups.data ?? []).map((group) => ({
+      value: group.name,
+      label: group.name,
+      description: `${group.active} active / ${group.printers} printers`,
+    })),
+  ]
+  if (value && !options.some((option) => option.value === value))
+    options.push({ value, label: value, description: "Not in use" })
   return (
-    <NativeSelect
+    <SearchableSelect
+      id={id}
       value={value}
-      onChange={(event) => onChange(event.target.value)}
-      {...props}
-    >
-      <option value="">All groups</option>
-      {groups.data?.map((group) => (
-        <option key={group.name} value={group.name}>
-          {group.name} ({group.active})
-        </option>
-      ))}
-      {value && !groups.data?.some((group) => group.name === value) && (
-        <option value={value}>{value}</option>
-      )}
-    </NativeSelect>
+      onValueChange={onChange}
+      options={options}
+      searchPlaceholder="Search groups…"
+      emptyMessage="No matching group."
+    />
   )
 }
 

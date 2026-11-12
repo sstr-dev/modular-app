@@ -42,6 +42,34 @@ import { Textarea } from "@/components/ui/textarea";
 import useAuth from "@/hooks/useAuth";
 import useCustomToast from "@/hooks/useCustomToast";
 import { formatTimestamp, handleError } from "@/utils";
+import { Swatch } from "@/components/Printers/Filament";
+import type { PrintFileTool } from "@/client";
+
+/** Tools a multi-tool file uses (e.g. Prusa INDX), with amount per tool. */
+function ToolUsage({ tools }: { tools: PrintFileTool[] }) {
+	const used = tools.filter((tool) => (tool.used_g || tool.used_mm || 0) > 0);
+	if (!used.length) return null;
+	return (
+		<ul className="text-xs text-muted-foreground">
+			{used.map((tool) => (
+				<li key={tool.index} className="flex items-center gap-1.5">
+					<span className="font-mono">T{tool.index}</span>
+					<Swatch hex={tool.color_hex} />
+					{[
+						tool.filament_type,
+						tool.used_g
+							? `${tool.used_g.toFixed(1)} g`
+							: tool.used_mm
+								? `${(tool.used_mm / 1000).toFixed(2)} m`
+								: null,
+					]
+						.filter(Boolean)
+						.join(" · ")}
+				</li>
+			))}
+		</ul>
+	);
+}
 
 export const Route = createFileRoute("/_layout/print-files")({
 	staticData: { breadcrumb: "Print files" },
@@ -140,7 +168,7 @@ function PrintFiles() {
 							<input
 								ref={input}
 								type="file"
-								accept=".gcode"
+								accept=".gcode,.bgcode"
 								className="hidden"
 								aria-label="Choose G-code file"
 								onChange={(event) => {
@@ -185,7 +213,7 @@ function PrintFiles() {
 					description={
 						search
 							? "Try another search."
-							: "Upload sliced .gcode files to send them to printers."
+							: "Upload sliced .gcode or .bgcode files to send them to printers."
 					}
 				/>
 			)}
@@ -226,6 +254,7 @@ function PrintFiles() {
 										: file.filament_used_mm != null
 											? `${(file.filament_used_mm / 1000).toFixed(2)} m`
 											: "—"}
+									<ToolUsage tools={file.tools} />
 								</TableCell>
 								<TableCell>{file.parts_per_plate}</TableCell>
 								<TableCell>

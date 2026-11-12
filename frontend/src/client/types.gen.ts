@@ -1489,6 +1489,50 @@ export type FilamentTypePublic = {
 };
 
 /**
+ * FilamentUsage
+ *
+ * One tool's share of a print; stored in PrintJob.filament_usage.
+ */
+export type FilamentUsage = {
+  /**
+   * Tool
+   */
+  tool: number;
+  /**
+   * Material
+   */
+  material: string | null;
+  /**
+   * Color
+   */
+  color: string | null;
+  /**
+   * Used Mm
+   */
+  used_mm: number | null;
+  /**
+   * Used G
+   */
+  used_g: number | null;
+  /**
+   * Spool Provider
+   */
+  spool_provider: string | null;
+  /**
+   * Spool Id
+   */
+  spool_id: number | null;
+  /**
+   * Reported
+   */
+  reported: boolean;
+  /**
+   * Error
+   */
+  error: string | null;
+};
+
+/**
  * FleetPrinter
  */
 export type FleetPrinter = {
@@ -1674,6 +1718,33 @@ export type ImportRow = {
 };
 
 /**
+ * InventoryStatus
+ */
+export type InventoryStatus = {
+  provider: ProviderName | null;
+  /**
+   * Label
+   */
+  label: string | null;
+  /**
+   * Enabled
+   */
+  enabled: boolean;
+  /**
+   * Reachable
+   */
+  reachable: boolean;
+  /**
+   * Version
+   */
+  version: string | null;
+  /**
+   * Error
+   */
+  error: string | null;
+};
+
+/**
  * ItemInput
  */
 export type ItemInput = {
@@ -1791,6 +1862,10 @@ export type JsonValue = unknown;
  * Both null clears the loaded filament; a color requires a material.
  */
 export type LoadedFilamentInput = {
+  /**
+   * Tool
+   */
+  tool?: number;
   /**
    * Material
    */
@@ -2908,6 +2983,14 @@ export type PrintFilePublic = {
    */
   parts_per_plate: number;
   /**
+   * Tool Count
+   */
+  tool_count: number | null;
+  /**
+   * Tools
+   */
+  tools: Array<PrintFileTool>;
+  /**
    * Notes
    */
   notes: string;
@@ -2919,6 +3002,38 @@ export type PrintFilePublic = {
    * Uploaded At
    */
   uploaded_at: string;
+};
+
+/**
+ * PrintFileTool
+ *
+ * Slicer values of one tool in a multi-tool print file.
+ */
+export type PrintFileTool = {
+  /**
+   * Index
+   */
+  index: number;
+  /**
+   * Filament Type
+   */
+  filament_type: string | null;
+  /**
+   * Color Hex
+   */
+  color_hex: string | null;
+  /**
+   * Used Mm
+   */
+  used_mm: number | null;
+  /**
+   * Used G
+   */
+  used_g: number | null;
+  /**
+   * Nozzle Diameter
+   */
+  nozzle_diameter: number | null;
 };
 
 /**
@@ -3000,13 +3115,13 @@ export type PrintJobPublic = {
    */
   filament_used_mm: number | null;
   /**
-   * Spoolman Spool Id
+   * Filament Usage
    */
-  spoolman_spool_id: number | null;
+  filament_usage: Array<FilamentUsage>;
   /**
-   * Spoolman Reported Mm
+   * Usage Recorded At
    */
-  spoolman_reported_mm: number | null;
+  usage_recorded_at: string | null;
   /**
    * Started At
    */
@@ -3063,6 +3178,12 @@ export type PrinterCreate = {
    * Group
    */
   group?: string | null;
+  /**
+   * Tool Count
+   *
+   * Tools (extruders), e.g. 8 for Prusa INDX
+   */
+  tool_count?: number;
   /**
    * Provider Parms
    *
@@ -3228,9 +3349,21 @@ export type PrinterOverview = {
    */
   loaded_color: string | null;
   /**
-   * Spoolman Spool Id
+   * Spool Provider
    */
-  spoolman_spool_id: number | null;
+  spool_provider: string | null;
+  /**
+   * Spool Id
+   */
+  spool_id: number | null;
+  /**
+   * Tool Count
+   */
+  tool_count: number;
+  /**
+   * Tools
+   */
+  tools: Array<ToolSlot>;
   /**
    * Connection
    */
@@ -3336,6 +3469,12 @@ export type PrinterPublic = {
    */
   group: string | null;
   /**
+   * Tool Count
+   *
+   * Tools (extruders), e.g. 8 for Prusa INDX
+   */
+  tool_count: number;
+  /**
    * Provider Settings
    */
   provider_settings: {
@@ -3390,9 +3529,17 @@ export type PrinterPublic = {
    */
   loaded_color: string | null;
   /**
-   * Spoolman Spool Id
+   * Spool Provider
    */
-  spoolman_spool_id: number | null;
+  spool_provider: string | null;
+  /**
+   * Spool Id
+   */
+  spool_id: number | null;
+  /**
+   * Tools
+   */
+  tools: Array<ToolSlot>;
   /**
    * Created At
    */
@@ -3431,6 +3578,12 @@ export type PrinterUpdate = {
    * Group
    */
   group?: string | null;
+  /**
+   * Tool Count
+   *
+   * Omitted/null keeps the tool count
+   */
+  tool_count?: number | null;
   /**
    * Merge Provider Parms
    */
@@ -3734,6 +3887,8 @@ export type ProjectsPublic = {
    */
   count: number;
 };
+
+export type ProviderName = 'spoolman' | 'filaman';
 
 /**
  * RestoreCounts
@@ -4222,6 +4377,14 @@ export type Spool = {
    * Location
    */
   location: string | null;
+  /**
+   * Diameter Mm
+   */
+  diameter_mm: number | null;
+  /**
+   * Density
+   */
+  density: number | null;
 };
 
 /**
@@ -4232,28 +4395,10 @@ export type SpoolInput = {
    * Spool Id
    */
   spool_id: number | null;
-};
-
-/**
- * SpoolmanStatus
- */
-export type SpoolmanStatus = {
   /**
-   * Enabled
+   * Tool
    */
-  enabled: boolean;
-  /**
-   * Reachable
-   */
-  reachable: boolean;
-  /**
-   * Version
-   */
-  version: string | null;
-  /**
-   * Error
-   */
-  error: string | null;
+  tool?: number;
 };
 
 /**
@@ -4304,6 +4449,34 @@ export type TokenPublic = {
    * Expires In
    */
   expires_in: number;
+};
+
+/**
+ * ToolSlot
+ *
+ * Loaded filament and inventory spool of one tool (T0, T1, ...).
+ */
+export type ToolSlot = {
+  /**
+   * Index
+   */
+  index: number;
+  /**
+   * Material
+   */
+  material: string | null;
+  /**
+   * Color
+   */
+  color: string | null;
+  /**
+   * Spool Provider
+   */
+  spool_provider: string | null;
+  /**
+   * Spool Id
+   */
+  spool_id: number | null;
 };
 
 /**
@@ -8895,14 +9068,14 @@ export type printFilesDownloadResponses = {
   200: unknown;
 };
 
-export type spoolmanReadStatusData = {
+export type spoolInventoryReadStatusData = {
   body?: never;
   path?: never;
   query?: never;
-  url: '/api/v1/spoolman/status';
+  url: '/api/v1/spool-inventory/status';
 };
 
-export type spoolmanReadStatusErrors = {
+export type spoolInventoryReadStatusErrors = {
   /**
    * Unauthorized
    */
@@ -8921,25 +9094,25 @@ export type spoolmanReadStatusErrors = {
   502: ErrorResponse;
 };
 
-export type spoolmanReadStatusError = spoolmanReadStatusErrors[keyof spoolmanReadStatusErrors];
+export type spoolInventoryReadStatusError = spoolInventoryReadStatusErrors[keyof spoolInventoryReadStatusErrors];
 
-export type spoolmanReadStatusResponses = {
+export type spoolInventoryReadStatusResponses = {
   /**
    * Successful Response
    */
-  200: SpoolmanStatus;
+  200: InventoryStatus;
 };
 
-export type spoolmanReadStatusResponse = spoolmanReadStatusResponses[keyof spoolmanReadStatusResponses];
+export type spoolInventoryReadStatusResponse = spoolInventoryReadStatusResponses[keyof spoolInventoryReadStatusResponses];
 
-export type spoolmanReadSpoolsData = {
+export type spoolInventoryReadSpoolsData = {
   body?: never;
   path?: never;
   query?: never;
-  url: '/api/v1/spoolman/spools';
+  url: '/api/v1/spool-inventory/spools';
 };
 
-export type spoolmanReadSpoolsErrors = {
+export type spoolInventoryReadSpoolsErrors = {
   /**
    * Unauthorized
    */
@@ -8958,27 +9131,27 @@ export type spoolmanReadSpoolsErrors = {
   502: ErrorResponse;
 };
 
-export type spoolmanReadSpoolsError = spoolmanReadSpoolsErrors[keyof spoolmanReadSpoolsErrors];
+export type spoolInventoryReadSpoolsError = spoolInventoryReadSpoolsErrors[keyof spoolInventoryReadSpoolsErrors];
 
-export type spoolmanReadSpoolsResponses = {
+export type spoolInventoryReadSpoolsResponses = {
   /**
-   * Response Spoolman-Read Spools
+   * Response Spool-Inventory-Read Spools
    *
    * Successful Response
    */
   200: Array<Spool>;
 };
 
-export type spoolmanReadSpoolsResponse = spoolmanReadSpoolsResponses[keyof spoolmanReadSpoolsResponses];
+export type spoolInventoryReadSpoolsResponse = spoolInventoryReadSpoolsResponses[keyof spoolInventoryReadSpoolsResponses];
 
-export type spoolmanImportLibraryData = {
+export type spoolInventoryImportLibraryData = {
   body?: never;
   path?: never;
   query?: never;
-  url: '/api/v1/spoolman/import-filaments';
+  url: '/api/v1/spool-inventory/import-filaments';
 };
 
-export type spoolmanImportLibraryErrors = {
+export type spoolInventoryImportLibraryErrors = {
   /**
    * Unauthorized
    */
@@ -8997,16 +9170,16 @@ export type spoolmanImportLibraryErrors = {
   502: ErrorResponse;
 };
 
-export type spoolmanImportLibraryError = spoolmanImportLibraryErrors[keyof spoolmanImportLibraryErrors];
+export type spoolInventoryImportLibraryError = spoolInventoryImportLibraryErrors[keyof spoolInventoryImportLibraryErrors];
 
-export type spoolmanImportLibraryResponses = {
+export type spoolInventoryImportLibraryResponses = {
   /**
    * Successful Response
    */
   200: ImportCounts;
 };
 
-export type spoolmanImportLibraryResponse = spoolmanImportLibraryResponses[keyof spoolmanImportLibraryResponses];
+export type spoolInventoryImportLibraryResponse = spoolInventoryImportLibraryResponses[keyof spoolInventoryImportLibraryResponses];
 
 export type productionListProjectsData = {
   body?: never;

@@ -10,6 +10,7 @@ import {
 } from "@tanstack/react-router"
 import { EllipsisVertical, ExternalLink, RefreshCw } from "lucide-react"
 import { Fragment, type ReactNode, useRef, useState } from "react"
+import { ADMIN_PATHS } from "@/components/Admin/sections"
 import { Footer } from "@/components/Common/Footer"
 import { IconButton } from "@/components/Common/IconButton"
 import AppSidebar from "@/components/Sidebar/AppSidebar"
@@ -152,6 +153,8 @@ function Layout() {
   const maximized = selectedApp?.embedded && selectedApp.frame_maximized
   if (selectedApp)
     crumbs.push({ label: selectedApp.name, path: location.pathname })
+  if (ADMIN_PATHS.includes(location.pathname))
+    crumbs.unshift({ label: "Administration", path: "/administration" })
   const tab = typeof search.tab === "string" ? search.tab : ""
   const tabLabel = tabLabels[location.pathname]?.[tab]
   if (tabLabel) crumbs.push({ label: tabLabel, path: location.pathname })
@@ -216,6 +219,10 @@ function Layout() {
                         <BreadcrumbItem>
                           {index === crumbs.length - 1 ? (
                             <BreadcrumbPage>{crumb.label}</BreadcrumbPage>
+                          ) : crumb.path === "/administration" ? (
+                            <BreadcrumbLink asChild>
+                              <Link to="/administration">{crumb.label}</Link>
+                            </BreadcrumbLink>
                           ) : crumb.path === "/applications" ? (
                             <BreadcrumbLink asChild>
                               <Link

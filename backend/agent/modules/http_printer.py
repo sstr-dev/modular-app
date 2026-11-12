@@ -9,6 +9,7 @@ are `<plugin>.info` (identity), `<plugin>.status` (state) and
 import asyncio
 import math
 import uuid
+from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from typing import Any
 
@@ -47,7 +48,7 @@ class PrintFileRequest(StrictModel):
     url: str = Field(max_length=4096)
     sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     filename: str = Field(
-        min_length=1, max_length=255, pattern=r"^[^/\\\x00-\x1f]+\.gcode$"
+        min_length=1, max_length=255, pattern=r"^[^/\\\x00-\x1f]+\.b?gcode$"
     )
     start: bool = True
 
@@ -70,6 +71,8 @@ def positive(value: Any) -> float | None:
 class HttpPrinterModule:
     plugin = "printer"
     parameters_model = HttpParameters
+    # Print file types the printer accepts.
+    file_extensions: tuple[str, ...] = (".gcode",)
 
     def __init__(self, context: ModuleContext, options: dict):
         self.context = context
@@ -102,6 +105,18 @@ class HttpPrinterModule:
             return await client.request(
                 method, self.url(path), headers=headers, **kwargs
             )
+
+    async def stream(self, path: str, *, timeout: float = 60) -> AsyncIterator[bytes]:
+        """Response body in chunks; closing the iterator ends the download."""
+        async with httpx.AsyncClient(
+            timeout=timeout, follow_redirects=False, trust_env=False, auth=self.auth()
+        ) as client:
+            async with client.stream(
+                "GET", self.url(path), headers=self.headers()
+            ) as response:
+                response.raise_for_status()
+                async for chunk in response.aiter_bytes():
+                    yield chunk
 
     async def get_json(self, path: str, *, allow: tuple[int, ...] = ()) -> Any:
         response = await self.request("GET", path)
@@ -178,6 +193,8 @@ class HttpPrinterModule:
         transfers = self.context.transfers
         if transfers is None:
             raise ValueError("File transfers are unavailable")
+        if not request.filename.lower().endswith(self.file_extensions):
+            raise ValueError(f"{self.plugin} does not accept this file type")
         transfer = transfers.start_download(
             request.url, sha256=request.sha256, timeout_seconds=FILE_DOWNLOAD_SECONDS
         )

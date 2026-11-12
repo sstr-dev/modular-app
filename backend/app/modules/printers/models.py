@@ -47,8 +47,16 @@ class Printer(ORMModel, table=True):
     # Names from the filament library; kept as text so deleting entries is safe.
     loaded_material: str | None = Field(default=None, max_length=64)
     loaded_color: str | None = Field(default=None, max_length=64)
-    # Spoolman spool that receives this printer's filament usage.
-    spoolman_spool_id: int | None = None
+    # Tools (extruders); 1 for single-nozzle printers, e.g. 8 for a Prusa INDX.
+    tool_count: int = Field(default=1, ge=1, le=16)
+    # Inventory spool (Spoolman or FilaMan) that receives tool 0's usage.
+    spool_provider: str | None = Field(default=None, max_length=32)
+    spool_id: int | None = None
+    # Tools 1..n-1 keyed by index: material, color, spool_provider, spool_id.
+    # Tool 0 uses the columns above, so single-tool printers are unchanged.
+    tool_slots: dict = Field(
+        default_factory=dict, sa_column=Column(JSON, nullable=False, default=dict)
+    )
     created_at: datetime = Field(
         default_factory=get_datetime_utc,
         sa_column=Column(DateTime(timezone=True), nullable=False),
@@ -57,6 +65,59 @@ class Printer(ORMModel, table=True):
         default_factory=get_datetime_utc,
         sa_column=Column(DateTime(timezone=True), nullable=False),
     )
+
+    @property
+    def tools(self) -> list[dict]:
+        """Every tool's loaded filament and spool; index = slicer tool (T0..)."""
+        result = [
+            {
+                "index": 0,
+                "material": self.loaded_material,
+                "color": self.loaded_color,
+                "spool_provider": self.spool_provider,
+                "spool_id": self.spool_id,
+            }
+        ]
+        slots = self.tool_slots or {}
+        for index in range(1, max(1, self.tool_count)):
+            slot = slots.get(str(index)) or {}
+            result.append(
+                {
+                    "index": index,
+                    "material": slot.get("material"),
+                    "color": slot.get("color"),
+                    "spool_provider": slot.get("spool_provider"),
+                    "spool_id": slot.get("spool_id"),
+                }
+            )
+        return result
+
+    def set_tool(self, index: int, **changes) -> None:
+        """Update one tool; keys: material, color, spool_provider, spool_id."""
+        if not 0 <= index < self.tool_count:
+            raise ValueError("Unknown tool")
+        if index == 0:
+            for key, value in changes.items():
+                column = {"material": "loaded_material", "color": "loaded_color"}
+                setattr(self, column.get(key, key), value)
+            return
+        slots = dict(self.tool_slots or {})
+        slot = {**slots.get(str(index), {}), **changes}
+        slot = {key: value for key, value in slot.items() if value is not None}
+        if slot:
+            slots[str(index)] = slot
+        else:
+            slots.pop(str(index), None)
+        # Reassign so SQLAlchemy detects the JSON change.
+        self.tool_slots = slots
+
+    def trim_tools(self) -> None:
+        """Drop assignments of tools beyond tool_count."""
+        self.tool_slots = {
+            key: value
+            for key, value in (self.tool_slots or {}).items()
+            if key.isdigit() and 0 < int(key) < self.tool_count
+        }
 
 
 class PrintJob(ORMModel, table=True):
@@ -80,9 +141,17 @@ class PrintJob(ORMModel, table=True):
     print_duration: float | None = None
     estimated_duration: float | None = None
     filament_used_mm: float | None = None
-    # Usage written to Spoolman for this print (prevents double booking).
-    spoolman_spool_id: int | None = None
-    spoolman_reported_mm: float | None = None
+    # Slicer metadata reported by the agent from the printed file (e.g. .bgcode
+    # on PrusaLink): gcode.GcodeMetadata fields, used when no print file matches.
+    file_metadata: dict | None = Field(default=None, sa_column=Column(JSON))
+    # Per-tool usage assigned when the print closed, see inventory.FilamentUsage.
+    filament_usage: list = Field(
+        default_factory=list, sa_column=Column(JSON, nullable=False, default=list)
+    )
+    # Set once usage was evaluated; prevents double booking in the inventory.
+    usage_recorded_at: datetime | None = Field(
+        default=None, sa_column=Column(DateTime(timezone=True))
+    )
     started_at: datetime = Field(
         sa_column=Column(DateTime(timezone=True), nullable=False)
     )
@@ -161,6 +230,11 @@ class PrintFile(ORMModel, table=True):
     layer_height: float | None = None
     nozzle_diameter: float | None = None
     parts_per_plate: int = 1
+    # Tools the file was sliced for and per-tool usage (gcode.ToolUsage dicts).
+    tool_count: int | None = None
+    tools: list = Field(
+        default_factory=list, sa_column=Column(JSON, nullable=False, default=list)
+    )
     notes: str = Field(default="", sa_column=Column(Text, nullable=False))
     uploaded_by: str | None = Field(default=None, max_length=255)
     uploaded_at: datetime = Field(

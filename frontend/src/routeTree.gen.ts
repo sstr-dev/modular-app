@@ -16,6 +16,7 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as LayoutIndexRouteImport } from './routes/_layout/index'
 import { Route as LayoutAdminRouteImport } from './routes/_layout/admin'
+import { Route as LayoutAdministrationRouteImport } from './routes/_layout/administration'
 import { Route as LayoutAgentsRouteImport } from './routes/_layout/agents'
 import { Route as LayoutApiDocsRouteImport } from './routes/_layout/api-docs'
 import { Route as LayoutAppSettingsRouteImport } from './routes/_layout/app-settings'
@@ -72,6 +73,11 @@ const LayoutIndexRoute = LayoutIndexRouteImport.update({
 const LayoutAdminRoute = LayoutAdminRouteImport.update({
   id: '/admin',
   path: '/admin',
+  getParentRoute: () => LayoutRoute,
+} as any)
+const LayoutAdministrationRoute = LayoutAdministrationRouteImport.update({
+  id: '/administration',
+  path: '/administration',
   getParentRoute: () => LayoutRoute,
 } as any)
 const LayoutAgentsRoute = LayoutAgentsRouteImport.update({
@@ -198,6 +204,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
   '/admin': typeof LayoutAdminRoute
+  '/administration': typeof LayoutAdministrationRoute
   '/agents': typeof LayoutAgentsRoute
   '/api-docs': typeof LayoutApiDocsRoute
   '/app-settings': typeof LayoutAppSettingsRoute
@@ -228,6 +235,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
   '/admin': typeof LayoutAdminRoute
+  '/administration': typeof LayoutAdministrationRoute
   '/agents': typeof LayoutAgentsRoute
   '/api-docs': typeof LayoutApiDocsRoute
   '/app-settings': typeof LayoutAppSettingsRoute
@@ -261,6 +269,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
   '/_layout/admin': typeof LayoutAdminRoute
+  '/_layout/administration': typeof LayoutAdministrationRoute
   '/_layout/agents': typeof LayoutAgentsRoute
   '/_layout/api-docs': typeof LayoutApiDocsRoute
   '/_layout/app-settings': typeof LayoutAppSettingsRoute
@@ -295,6 +304,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/signup'
     | '/admin'
+    | '/administration'
     | '/agents'
     | '/api-docs'
     | '/app-settings'
@@ -325,6 +335,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/signup'
     | '/admin'
+    | '/administration'
     | '/agents'
     | '/api-docs'
     | '/app-settings'
@@ -357,6 +368,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/signup'
     | '/_layout/admin'
+    | '/_layout/administration'
     | '/_layout/agents'
     | '/_layout/api-docs'
     | '/_layout/app-settings'
@@ -440,6 +452,13 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin'
       preLoaderRoute: typeof LayoutAdminRouteImport
+      parentRoute: typeof LayoutRoute
+    }
+    '/_layout/administration': {
+      id: '/_layout/administration'
+      path: '/administration'
+      fullPath: '/administration'
+      preLoaderRoute: typeof LayoutAdministrationRouteImport
       parentRoute: typeof LayoutRoute
     }
     '/_layout/agents': {
@@ -608,6 +627,7 @@ declare module '@tanstack/react-router' {
 
 interface LayoutRouteChildren {
   LayoutAdminRoute: typeof LayoutAdminRoute
+  LayoutAdministrationRoute: typeof LayoutAdministrationRoute
   LayoutAgentsRoute: typeof LayoutAgentsRoute
   LayoutApiDocsRoute: typeof LayoutApiDocsRoute
   LayoutAppSettingsRoute: typeof LayoutAppSettingsRoute
@@ -636,6 +656,7 @@ interface LayoutRouteChildren {
 
 const LayoutRouteChildren: LayoutRouteChildren = {
   LayoutAdminRoute: LayoutAdminRoute,
+  LayoutAdministrationRoute: LayoutAdministrationRoute,
   LayoutAgentsRoute: LayoutAgentsRoute,
   LayoutApiDocsRoute: LayoutApiDocsRoute,
   LayoutAppSettingsRoute: LayoutAppSettingsRoute,

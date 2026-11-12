@@ -20,7 +20,8 @@ from app.modules.plugins.config import get_settings as get_plugin_settings
 from app.modules.plugins.registry import INSTALLED_PLUGINS
 from app.modules.plugins.router import dynamic_routes
 from app.modules.plugins.service import PluginManager
-from app.modules.printers.spoolman import SpoolmanReporter
+from app.modules.printers.config import get_settings as get_printer_settings
+from app.modules.printers.inventory.usage import UsageRecorder
 from app.modules.printers.tracking import PrintTracker
 from app.modules.production.runner import ProductionRunner
 
@@ -50,6 +51,9 @@ def custom_generate_unique_id(route: APIRoute) -> str:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    # Fail at startup, not on every printer request, when printer settings are
+    # inconsistent (e.g. SPOOLMAN_URL and FILAMAN_URL without SPOOL_INVENTORY).
+    get_printer_settings()
     async with database_scope(get_database_settings()) as session_factory:
         app.state.module_session_factory = session_factory
         logger.info("Backend started")
@@ -95,7 +99,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         manager.job_rules = job_rules.bind
         event_examples = register_event_handlers(manager.events)
         print_tracker = PrintTracker(manager.events, session_factory)
-        spoolman_reporter = SpoolmanReporter(manager.events, session_factory)
+        usage_recorder = UsageRecorder(manager.events, session_factory)
         production_runner = ProductionRunner(manager.events, session_factory)
         app.state.production_runner = production_runner
         session_factory.configure(info={"event_bus": manager.events})
@@ -110,7 +114,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             finally:
                 job_rules.close()
                 print_tracker.close()
-                spoolman_reporter.close()
+                usage_recorder.close()
                 await production_runner.close()
                 del app.state.production_runner
                 del app.state.job_rules

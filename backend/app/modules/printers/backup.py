@@ -54,7 +54,10 @@ PRINTER_FIELDS = (
     "decommission_note",
     "loaded_material",
     "loaded_color",
-    "spoolman_spool_id",
+    "tool_count",
+    "tool_slots",
+    "spool_provider",
+    "spool_id",
 )
 
 router = APIRouter(
@@ -114,6 +117,32 @@ async def export_backup(session: AsyncSession, credentials: bool) -> Backup:
     )
 
 
+def upgrade_record(key: str, raw: dict) -> dict:
+    """Map fields of older backups (single Spoolman spool) to the current model."""
+    raw = dict(raw)
+    if key == "printers" and "spoolman_spool_id" in raw:
+        spool_id = raw.pop("spoolman_spool_id")
+        raw.setdefault("spool_id", spool_id)
+        raw.setdefault("spool_provider", "spoolman" if spool_id is not None else None)
+    if key == "print_jobs" and (
+        "spoolman_spool_id" in raw or "spoolman_reported_mm" in raw
+    ):
+        spool_id = raw.pop("spoolman_spool_id", None)
+        reported = raw.pop("spoolman_reported_mm", None)
+        if reported is not None and "filament_usage" not in raw:
+            raw["filament_usage"] = [
+                {
+                    "tool": 0,
+                    "used_mm": reported,
+                    "spool_provider": "spoolman",
+                    "spool_id": spool_id,
+                    "reported": True,
+                }
+            ]
+            raw.setdefault("usage_recorded_at", raw.get("finished_at"))
+    return raw
+
+
 async def restore_backup(
     session: AsyncSession, backup: Backup, overwrite: bool
 ) -> RestoreResult:
@@ -122,6 +151,7 @@ async def restore_backup(
     for key, model in TABLES.items():
         counts = result.setdefault(key, RestoreCounts())
         for raw in getattr(backup, key):
+            raw = upgrade_record(key, raw)
             try:
                 record = model.model_validate(raw)
             except ValueError as exc:
@@ -140,7 +170,11 @@ async def restore_backup(
                 fields = (
                     PRINTER_FIELDS
                     if model is Printer
-                    else [name for name in raw if name != "id"]
+                    else [
+                        name
+                        for name in raw
+                        if name != "id" and name in model.model_fields
+                    ]
                 )
                 for name in fields:
                     if name in raw:

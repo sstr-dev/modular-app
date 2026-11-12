@@ -1,11 +1,19 @@
-"""PrusaLink REST driver, API v1 (MK4/MK3.9/XL/Mini/Core One firmware)."""
+"""PrusaLink REST driver, API v1 (MK4/MK3.9/XL/Mini/Core One firmware).
 
-from typing import Literal
+PrusaLink reports only the active hotend, no tool index and no per-tool data.
+For `.bgcode` prints the driver reads the file's metadata blocks from the
+printer once per job (`file_metadata`), so the backend knows the slicer's usage
+per tool (e.g. Prusa INDX) even for prints not sent by the app.
+"""
+
+import asyncio
+from typing import Any, Literal
 from urllib.parse import quote
 
 import httpx2 as httpx
 from pydantic import SecretStr
 
+from agent.bgcode import read_metadata
 from agent.modules.http_printer import (
     HttpParameters,
     HttpPrinterConfig,
@@ -25,6 +33,8 @@ STATES = {
     "STOPPED": "cancelled",
     "ERROR": "error",
 }
+# Reading .bgcode metadata (incl. thumbnails) over the printer's slow HTTP server.
+METADATA_SECONDS = 120
 
 
 class PrusaLinkParameters(HttpParameters):
@@ -42,6 +52,47 @@ class PrusaLinkConfig(HttpPrinterConfig):
 class PrusaLinkModule(HttpPrinterModule):
     plugin = "prusalink"
     parameters_model = PrusaLinkParameters
+    file_extensions = (".gcode", ".bgcode")
+
+    def __init__(self, context, options: dict):
+        super().__init__(context, options)
+        # Metadata of the current job's .bgcode file, loaded once per job.
+        self.metadata_key: tuple[Any, str] | None = None
+        self.metadata: dict[str, str] | None = None
+        self.metadata_task: asyncio.Task | None = None
+
+    def _file_metadata(self, job: dict) -> dict[str, str] | None:
+        """Cached metadata of the job's file; starts loading it in the background."""
+        file = job.get("file") or {}
+        path = (file.get("refs") or {}).get("download")
+        name = str(file.get("display_name") or file.get("name") or "").lower()
+        if (
+            not isinstance(path, str)
+            or not path.startswith("/")
+            or not (name.endswith(".bgcode") or path.lower().endswith(".bgc"))
+        ):
+            return None
+        key = (job.get("id"), path)
+        if key != self.metadata_key:
+            if self.metadata_task is not None:
+                self.metadata_task.cancel()
+            self.metadata_key, self.metadata = key, None
+            self.metadata_task = asyncio.create_task(self._load_metadata(path))
+        return self.metadata or None
+
+    async def _load_metadata(self, path: str) -> None:
+        chunks = self.stream(quote(path))
+        try:
+            self.metadata = await asyncio.wait_for(
+                read_metadata(chunks), METADATA_SECONDS
+            )
+        except (httpx.HTTPError, OSError, TimeoutError, ValueError) as exc:
+            self.context.logger.warning(
+                "prusalink file metadata unavailable (%s)", type(exc).__name__
+            )
+            self.metadata = {}
+        finally:
+            await chunks.aclose()
 
     def auth(self):
         if self.parameters.username and self.parameters.password:
@@ -98,6 +149,7 @@ class PrusaLinkModule(HttpPrinterModule):
             if elapsed is not None and left is not None
             else None,
             temperatures=temperatures,
+            file_metadata=self._file_metadata(job) if job else None,
         )
 
     async def _job_id(self) -> int:

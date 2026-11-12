@@ -4,7 +4,8 @@ import { Controller, useForm } from "react-hook-form"
 import { z } from "zod"
 import { ProductionService, type ProjectDetail } from "@/client"
 import { CheckboxField, TextField } from "@/components/Common/FormFields"
-import { useFilamentLibrary } from "@/components/Printers/Filament"
+import { SearchableSelect } from "@/components/Common/SearchableSelect"
+import { Swatch, useFilamentLibrary } from "@/components/Printers/Filament"
 import { GROUPS_LIST_ID, GroupSuggestions } from "@/components/Printers/Groups"
 import { Button } from "@/components/ui/button"
 import {
@@ -154,38 +155,52 @@ export function ProjectDialog({
                 control={form.control}
                 name="filament_type"
                 render={({ field }) => (
-                  <NativeSelect
+                  <SearchableSelect
                     id="project-material"
                     value={field.value}
-                    onChange={(event) => {
-                      field.onChange(event.target.value)
-                      form.setValue("filament_color", "")
+                    onValueChange={(next) => {
+                      field.onChange(next)
+                      form.setValue("filament_color", "", {
+                        shouldDirty: true,
+                      })
                     }}
-                  >
-                    <option value="">Any material</option>
-                    {library.data?.types.map((item) => (
-                      <option key={item.id} value={item.name}>
-                        {item.name}
-                      </option>
-                    ))}
-                  </NativeSelect>
+                    options={[
+                      { value: "", label: "Any material" },
+                      ...(library.data?.types ?? []).map((item) => ({
+                        value: item.name,
+                        label: item.name,
+                      })),
+                    ]}
+                    searchPlaceholder="Search materials…"
+                    emptyMessage="No matching material."
+                  />
                 )}
               />
             </div>
             <div className="space-y-2">
               <Label htmlFor="project-color">Required color</Label>
-              <NativeSelect
-                id="project-color"
-                disabled={!material || !colors.length}
-                {...form.register("filament_color")}
-              >
-                <option value="">Any color</option>
-                {colors.map((item) => (
-                  <option key={item.id} value={item.name}>
-                    {item.name}
-                  </option>
-                ))}
-              </NativeSelect>
+              <Controller
+                control={form.control}
+                name="filament_color"
+                render={({ field }) => (
+                  <SearchableSelect
+                    id="project-color"
+                    value={field.value}
+                    disabled={!material || !colors.length}
+                    onValueChange={field.onChange}
+                    options={[
+                      { value: "", label: "Any color" },
+                      ...colors.map((item) => ({
+                        value: item.name,
+                        label: item.name,
+                        icon: <Swatch hex={item.hex_color} />,
+                      })),
+                    ]}
+                    searchPlaceholder="Search colors…"
+                    emptyMessage="No matching color."
+                  />
+                )}
+              />
             </div>
           </div>
           <CheckboxField

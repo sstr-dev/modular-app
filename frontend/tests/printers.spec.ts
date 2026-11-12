@@ -42,6 +42,13 @@ async function mockPrinters(
           permissions: [],
         },
       })
+    if (url.pathname.endsWith("/printer-dashboard/groups"))
+      return route.fulfill({
+        json: [
+          { name: "Lab", printers: 1, active: 1 },
+          { name: "Shop", printers: 0, active: 0 },
+        ],
+      })
     if (!url.pathname.includes("/printers"))
       return route.fulfill({ json: { data: [], count: 0 } })
     if (request.method() === "GET") {
@@ -119,9 +126,19 @@ test("create edit filter and delete", async ({ page }) => {
   expect(api.writes[1]).toMatchObject({ version: 1, name: "Renamed" })
   expect(api.writes[1]).not.toHaveProperty("provider_parms")
   expect(api.writes[1]).not.toHaveProperty("detected_version")
-  await page.getByLabel("Filter by group").fill("Missing")
+  // Searchable group filter: type to narrow the list, then pick a group.
+  await page.getByRole("combobox", { name: "Filter by group" }).click()
+  await page.getByPlaceholder("Search groups…").fill("sho")
+  await expect(page.getByRole("option")).toHaveText([
+    "Shop0 active / 0 printers",
+  ])
+  await page.getByRole("option", { name: /Shop/ }).click()
   await expect(page.getByText("No printers found.")).toBeVisible()
-  await page.getByLabel("Filter by group").fill("Lab")
+  await page.getByRole("combobox", { name: "Filter by group" }).click()
+  await page.getByRole("option", { name: /^Lab/ }).click()
+  await expect(
+    page.getByRole("combobox", { name: "Filter by group" }),
+  ).toHaveText("Lab")
   await page.getByRole("button", { name: "Delete", exact: true }).click()
   await page.getByRole("button", { name: "Cancel", exact: true }).click()
   await expect(

@@ -11,9 +11,16 @@ permissions. An API key acts with its user's permissions. Personal settings and
 API keys are under **Settings**; administrative key management is under
 **Admin → API Keys**.
 
+All administration areas are reached through one sidebar entry,
+**Administration** (`/administration`): a page of cards grouped into Access,
+Printers and System, showing only the areas your permissions allow. The entry
+stays highlighted on those pages, and their breadcrumb links back to it. In
+this guide, **Admin → …** refers to a card on that page.
+
 | Area | Address | Purpose / access |
 | --- | --- | --- |
 | Dashboard | `/` | Available apps and notes |
+| Administration | `/administration` | Cards for all administration areas you may open |
 | Apps | `/applications` | Browse with `apps:read`; protected launches also require app launch permission |
 | Notes | `/notes` | Read with `notes:read`, edit with `notes:write` |
 | Settings | `/settings` | Your profile, password, and API keys |

@@ -23,6 +23,7 @@ ALIASES = {
     "host": "url",
     "type": "provider",
     "variant": "provider_variant",
+    "tools": "tool_count",
 }
 
 
@@ -99,6 +100,7 @@ def to_printer(values: dict[str, str]) -> PrinterCreate:
         model=values.get("model") or None,
         group=values.get("group") or None,
         notes=values.get("notes", ""),
+        tool_count=values.get("tool_count") or 1,  # type: ignore[arg-type]
         provider_parms=parms,
     )
 

@@ -18,7 +18,7 @@ from app.modules.plugins import router as plugins
 from app.modules.plugins.registry import INSTALLED_PLUGINS
 from app.modules.printers import backup as printer_backup
 from app.modules.printers import dashboard as printer_dashboard
-from app.modules.printers import filaments, spoolman
+from app.modules.printers import filaments
 from app.modules.printers import files as print_files
 from app.modules.printers import fleet as printer_fleet
 from app.modules.printers import (
@@ -26,6 +26,7 @@ from app.modules.printers import (
 )
 from app.modules.printers import operations as printer_operations
 from app.modules.printers import router as printers
+from app.modules.printers.inventory import router as spool_inventory
 from app.modules.production import router as production
 from app.modules.rbac import router as rbac
 from app.modules.users import router as users
@@ -50,7 +51,7 @@ api_router.include_router(printer_fleet.router)
 api_router.include_router(filaments.router)
 api_router.include_router(printer_backup.router)
 api_router.include_router(print_files.router)
-api_router.include_router(spoolman.router)
+api_router.include_router(spool_inventory.router)
 api_router.include_router(production.router)
 api_router.include_router(printer_operations.router)
 api_router.include_router(rpc.router)

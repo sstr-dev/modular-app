@@ -1,21 +1,21 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Download, RefreshCw } from "lucide-react"
 import { useState } from "react"
-import { PrintersService, type Spool, SpoolmanService } from "@/client"
+import { PrintersService, type Spool, SpoolInventoryService } from "@/client"
 import {
   filamentsReadLibraryQueryKey,
   printersListLogQueryKey,
   printersListPrintersQueryKey,
-  spoolmanReadSpoolsOptions,
-  spoolmanReadStatusOptions,
+  spoolInventoryReadSpoolsOptions,
+  spoolInventoryReadStatusOptions,
 } from "@/client/@tanstack/react-query.gen"
 import { EmptyState } from "@/components/Common/EmptyState"
 import { QueryState } from "@/components/Common/QueryState"
+import { SearchableSelect } from "@/components/Common/SearchableSelect"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { LoadingButton } from "@/components/ui/loading-button"
-import { NativeSelect } from "@/components/ui/native-select"
 import {
   Table,
   TableBody,
@@ -28,13 +28,20 @@ import useAuth from "@/hooks/useAuth"
 import useCustomToast from "@/hooks/useCustomToast"
 import { allOf, invalidate } from "@/lib/queryKeys"
 import { handleError } from "@/utils"
-import { Swatch } from "./Filament"
+import { printerTool, Swatch } from "./Filament"
 import type { Printer } from "./PrinterDetails"
 
-export function useSpoolmanStatus() {
+/** Display names of inventory providers stored with spool assignments. */
+export const INVENTORY_LABELS: Record<string, string> = {
+  spoolman: "Spoolman",
+  filaman: "FilaMan",
+}
+
+/** Configured inventory (Spoolman or FilaMan) and whether it is reachable. */
+export function useInventoryStatus() {
   const { can } = useAuth()
   return useQuery({
-    ...spoolmanReadStatusOptions(),
+    ...spoolInventoryReadStatusOptions(),
     enabled: can("printers:read"),
     staleTime: 60_000,
   })
@@ -42,33 +49,41 @@ export function useSpoolmanStatus() {
 
 function useSpools(enabled: boolean) {
   return useQuery({
-    ...spoolmanReadSpoolsOptions(),
+    ...spoolInventoryReadSpoolsOptions(),
     enabled,
     staleTime: 30_000,
   })
 }
 
-const spoolLabel = (spool: Spool) =>
+/** "PLA · Prusament · 640 g left · Shelf A" */
+const spoolDetails = (spool: Spool) =>
   [
-    `#${spool.id} ${spool.name}`,
     spool.material,
     spool.vendor,
     spool.remaining_weight != null
       ? `${Math.round(spool.remaining_weight)} g left`
       : null,
+    spool.location,
   ]
     .filter(Boolean)
     .join(" · ")
 
-/** Spoolman status, spool list and library import (filament library page). */
-export function SpoolmanPanel() {
+const spoolLabel = (spool: Spool) =>
+  [`#${spool.id} ${spool.name}`, spoolDetails(spool)]
+    .filter(Boolean)
+    .join(" · ")
+
+/** Inventory status, spool list and library import (filament library page). */
+export function SpoolInventoryPanel() {
   const cache = useQueryClient()
   const { showSuccessToast, showErrorToast } = useCustomToast()
-  const status = useSpoolmanStatus()
+  const status = useInventoryStatus()
   const ready = !!status.data?.reachable
   const spools = useSpools(ready)
+  const label = status.data?.label ?? "Spool inventory"
   const importLibrary = useMutation({
-    mutationFn: async () => (await SpoolmanService.importLibrary()).data,
+    mutationFn: async () =>
+      (await SpoolInventoryService.inventoryImportLibrary()).data,
     onSuccess: (counts) => {
       showSuccessToast(
         `Imported ${counts.types_created} materials and ${counts.colors_created} colors`,
@@ -81,10 +96,10 @@ export function SpoolmanPanel() {
   })
   if (!status.data?.enabled) return null
   return (
-    <section className="space-y-4" aria-label="Spoolman">
+    <section className="space-y-4" aria-label={label}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <h2 className="font-semibold">Spoolman</h2>
+          <h2 className="font-semibold">{label}</h2>
           <Badge variant={ready ? "success" : "danger"}>
             {ready
               ? `Connected${status.data.version ? ` · ${status.data.version}` : ""}`
@@ -123,7 +138,7 @@ export function SpoolmanPanel() {
             error={spools.isError}
             loadingMessage="Loading spools…"
             skeleton="table"
-            errorMessage="Unable to load spools from Spoolman."
+            errorMessage={`Unable to load spools from ${label}.`}
             onRetry={() => void spools.refetch()}
           />
           {spools.data?.length === 0 && (
@@ -165,8 +180,9 @@ export function SpoolmanPanel() {
             </Table>
           )}
           <p className="text-xs text-muted-foreground">
-            Assign a spool to a printer in its Material tab. Filament used by
-            each recorded print is then deducted from that spool in Spoolman.
+            Assign spools to printer tools in the printer's Material tab.
+            Filament used by each recorded print is then booked per tool to the
+            assigned spool in {label}.
           </p>
         </>
       )}
@@ -174,25 +190,30 @@ export function SpoolmanPanel() {
   )
 }
 
-/** Spool assignment on the printer page; read-only without printers:operate. */
-export function PrinterSpool({
+/** Spool assignment of one tool; read-only without printers:operate. */
+export function ToolSpool({
   printer,
-  assigned,
+  tool = 0,
 }: {
   printer: Printer
-  assigned: number | null
+  tool?: number
 }) {
   const { can } = useAuth()
   const cache = useQueryClient()
   const { showSuccessToast, showErrorToast } = useCustomToast()
-  const status = useSpoolmanStatus()
+  const status = useInventoryStatus()
   const spools = useSpools(!!status.data?.reachable)
+  const saved = printerTool(printer, tool)
+  // Assignments from a previously used inventory are shown but not offered.
+  const sameProvider =
+    !saved.spool_provider || saved.spool_provider === status.data?.provider
+  const assigned = sameProvider ? (saved.spool_id ?? null) : null
   const [value, setValue] = useState(assigned ? String(assigned) : "")
   const save = useMutation({
     mutationFn: () =>
       PrintersService.setSpool({
         path: { printer_id: printer.id },
-        body: { spool_id: value ? Number(value) : null },
+        body: { tool, spool_id: value ? Number(value) : null },
       }),
     onSuccess: () => {
       showSuccessToast(value ? "Spool assigned" : "Spool removed")
@@ -205,19 +226,22 @@ export function PrinterSpool({
     onError: handleError.bind(showErrorToast),
   })
   if (!status.data?.enabled) return null
+  const label = status.data.label ?? "inventory"
   const current = spools.data?.find((spool) => spool.id === assigned)
+  const id = `tool-spool-${tool}`
   return (
-    <section className="space-y-3" aria-label="Spoolman spool">
-      <h3 className="font-medium">Spoolman spool</h3>
-      <p className="text-sm text-muted-foreground">
-        Filament used by recorded prints is deducted from this spool.
-        {printer.provider === "moonraker" &&
-          " Leave empty if Moonraker already reports usage to Spoolman itself."}
-      </p>
+    <div className="space-y-2">
       {!status.data.reachable && (
         <p className="text-sm text-muted-foreground">
-          Spoolman is unreachable
+          {label} is unreachable
           {status.data.error ? `: ${status.data.error}` : ""}.
+        </p>
+      )}
+      {!sameProvider && saved.spool_id != null && (
+        <p className="text-sm text-muted-foreground">
+          Assigned{" "}
+          {INVENTORY_LABELS[saved.spool_provider ?? ""] ?? saved.spool_provider}{" "}
+          spool #{saved.spool_id} is not used while {label} is active.
         </p>
       )}
       {can("printers:operate") ? (
@@ -228,26 +252,36 @@ export function PrinterSpool({
             save.mutate()
           }}
         >
-          <div className="space-y-2">
-            <Label htmlFor="printer-spool">Spool</Label>
-            <NativeSelect
-              id="printer-spool"
+          <div className="w-full max-w-md min-w-0 space-y-2">
+            <Label htmlFor={id}>{label} spool</Label>
+            <SearchableSelect
+              id={id}
               value={value}
               disabled={!spools.data}
-              onChange={(event) => setValue(event.target.value)}
-            >
-              <option value="">No spool</option>
-              {spools.data?.map((spool) => (
-                <option key={spool.id} value={spool.id}>
-                  {spoolLabel(spool)}
-                </option>
-              ))}
-              {assigned && !current && (
-                <option value={assigned}>
-                  #{assigned} (not in active spools)
-                </option>
-              )}
-            </NativeSelect>
+              onValueChange={setValue}
+              options={[
+                { value: "", label: "No spool" },
+                ...(spools.data ?? []).map((spool) => ({
+                  value: String(spool.id),
+                  label: `#${spool.id} ${spool.name}`,
+                  description: spoolDetails(spool),
+                  icon: <Swatch hex={spool.color_hex} />,
+                  keywords: [spool.location ?? "", spool.color_hex ?? ""],
+                })),
+                ...(assigned && !current
+                  ? [
+                      {
+                        value: String(assigned),
+                        label: `#${assigned}`,
+                        description: "Not in active spools",
+                      },
+                    ]
+                  : []),
+              ]}
+              placeholder={spools.data ? "No spool" : "Loading spools…"}
+              searchPlaceholder="Search spools by number, name, material, vendor…"
+              emptyMessage="No matching spool."
+            />
           </div>
           <LoadingButton
             type="submit"
@@ -259,6 +293,7 @@ export function PrinterSpool({
         </form>
       ) : (
         <p className="text-sm">
+          <span className="text-muted-foreground">{label} spool: </span>
           {current
             ? spoolLabel(current)
             : assigned
@@ -266,6 +301,6 @@ export function PrinterSpool({
               : "No spool"}
         </p>
       )}
-    </section>
+    </div>
   )
 }

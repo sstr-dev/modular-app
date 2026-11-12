@@ -7,6 +7,7 @@ import {
   printFilesListFilesOptions,
 } from "@/client/@tanstack/react-query.gen"
 import { WarningNotice } from "@/components/Common/Notice"
+import { SearchableSelect } from "@/components/Common/SearchableSelect"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -19,7 +20,6 @@ import {
 } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
 import { LoadingButton } from "@/components/ui/loading-button"
-import { NativeSelect } from "@/components/ui/native-select"
 import useCustomToast from "@/hooks/useCustomToast"
 import { allOf, invalidate } from "@/lib/queryKeys"
 import { handleError } from "@/utils"
@@ -137,44 +137,53 @@ export function SendToPrinterDialog({
           {!fixedPrinter && (
             <div className="space-y-2">
               <Label htmlFor="send-printer">Printer</Label>
-              <NativeSelect
+              <SearchableSelect
                 id="send-printer"
                 value={printerId}
-                onChange={(event) => setPrinterId(event.target.value)}
-              >
-                <option value="">Choose a printer…</option>
-                {printers.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
-                    {item.model ? ` (${item.model})` : ""}
-                  </option>
-                ))}
-              </NativeSelect>
+                onValueChange={setPrinterId}
+                options={printers.map((item) => ({
+                  value: item.id,
+                  label: item.name,
+                  description:
+                    [item.model, item.group].filter(Boolean).join(" · ") ||
+                    undefined,
+                }))}
+                placeholder="Choose a printer…"
+                searchPlaceholder="Search printers by name, model, group…"
+                emptyMessage="No matching printer."
+              />
             </div>
           )}
           {!fixedFile && (
             <div className="space-y-2">
               <Label htmlFor="send-file">Print file</Label>
-              <NativeSelect
+              <SearchableSelect
                 id="send-file"
                 value={fileId}
-                disabled={files.isPending}
-                onChange={(event) => setFileId(event.target.value)}
-              >
-                <option value="">
-                  {files.data?.count === 0
+                disabled={files.isPending || files.data?.count === 0}
+                onValueChange={setFileId}
+                options={(files.data?.data ?? []).map((item) => ({
+                  value: item.id,
+                  label: item.filename,
+                  description:
+                    [
+                      item.printer_model,
+                      item.filament_type,
+                      item.estimated_seconds
+                        ? formatDuration(item.estimated_seconds)
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ") || undefined,
+                }))}
+                placeholder={
+                  files.data?.count === 0
                     ? "No print files uploaded"
-                    : "Choose a file…"}
-                </option>
-                {files.data?.data.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.filename}
-                    {item.estimated_seconds
-                      ? ` · ${formatDuration(item.estimated_seconds)}`
-                      : ""}
-                  </option>
-                ))}
-              </NativeSelect>
+                    : "Choose a file…"
+                }
+                searchPlaceholder="Search files by name, model, material…"
+                emptyMessage="No matching file."
+              />
             </div>
           )}
           <div className="flex items-center gap-2">

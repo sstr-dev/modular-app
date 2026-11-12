@@ -2,8 +2,9 @@
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 
 from app.core.config import ModuleSettings
 
@@ -18,15 +19,44 @@ class PrinterSettings(ModuleSettings):
     # Spoolman base URL, e.g. http://spoolman:7912; unset disables the integration.
     SPOOLMAN_URL: str | None = None
     SPOOLMAN_TIMEOUT_SECONDS: float = Field(default=10, gt=0, le=120)
+    # FilaMan base URL, e.g. http://filaman:8000, and a user API key
+    # (Profile -> API keys; needs spool read and consumption permissions).
+    FILAMAN_URL: str | None = None
+    FILAMAN_API_KEY: SecretStr | None = None
+    FILAMAN_TIMEOUT_SECONDS: float = Field(default=10, gt=0, le=120)
+    # Spool inventory receiving filament usage. Unset picks the only configured
+    # one; required when both SPOOLMAN_URL and FILAMAN_URL are set.
+    SPOOL_INVENTORY: Literal["spoolman", "filaman"] | None = None
     # How long a send-to-printer request waits for the agent.
     PRINT_SEND_TIMEOUT_SECONDS: int = Field(default=300, ge=10, le=3600)
 
-    @field_validator("PRINT_FILES_PUBLIC_URL", "SPOOLMAN_URL")
+    @field_validator("PRINT_FILES_PUBLIC_URL", "SPOOLMAN_URL", "FILAMAN_URL")
     @classmethod
     def http_url(cls, value: str | None) -> str | None:
         if value and not value.startswith(("http://", "https://")):
             raise ValueError("Use an HTTP(S) URL")
         return value.rstrip("/") if value else value
+
+    @model_validator(mode="after")
+    def inventory_choice(self):
+        if self.SPOOL_INVENTORY is None and self.SPOOLMAN_URL and self.FILAMAN_URL:
+            raise ValueError(
+                "Set SPOOL_INVENTORY when both SPOOLMAN_URL and FILAMAN_URL are set"
+            )
+        if self.FILAMAN_URL and not self.FILAMAN_API_KEY:
+            raise ValueError("FILAMAN_URL requires FILAMAN_API_KEY")
+        return self
+
+    @property
+    def spool_inventory(self) -> str | None:
+        """Active inventory provider, or None when no inventory is configured."""
+        if self.SPOOL_INVENTORY == "spoolman":
+            return "spoolman" if self.SPOOLMAN_URL else None
+        if self.SPOOL_INVENTORY == "filaman":
+            return "filaman" if self.FILAMAN_URL else None
+        if self.SPOOLMAN_URL:
+            return "spoolman"
+        return "filaman" if self.FILAMAN_URL else None
 
 
 @lru_cache

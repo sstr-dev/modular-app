@@ -14,6 +14,7 @@ import { EmptyState } from "@/components/Common/EmptyState"
 import { IconButton } from "@/components/Common/IconButton"
 import { Pager } from "@/components/Common/Pager"
 import { QueryState } from "@/components/Common/QueryState"
+import { SearchableSelect } from "@/components/Common/SearchableSelect"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -27,7 +28,6 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { LoadingButton } from "@/components/ui/loading-button"
-import { NativeSelect } from "@/components/ui/native-select"
 import useAuth from "@/hooks/useAuth"
 import useCustomToast from "@/hooks/useCustomToast"
 import { formatTimestamp, handleError } from "@/utils"
@@ -279,19 +279,21 @@ export function DispatchPartDialog({
         >
           <div className="space-y-2">
             <Label htmlFor="dispatch-printer">Printer</Label>
-            <NativeSelect
+            <SearchableSelect
               id="dispatch-printer"
               value={printerId}
-              onChange={(event) => setPrinterId(event.target.value)}
-            >
-              <option value="">Choose a printer…</option>
-              {available?.map((printer) => (
-                <option key={printer.id} value={printer.id}>
-                  {printer.name}
-                  {printer.model ? ` (${printer.model})` : ""} · {printer.state}
-                </option>
-              ))}
-            </NativeSelect>
+              onValueChange={setPrinterId}
+              options={(available ?? []).map((printer) => ({
+                value: printer.id,
+                label: printer.name,
+                description: [printer.model, printer.group, printer.state]
+                  .filter(Boolean)
+                  .join(" · "),
+              }))}
+              placeholder="Choose a printer…"
+              searchPlaceholder="Search printers by name, model, group, state…"
+              emptyMessage="No matching printer."
+            />
           </div>
           <DialogFooter>
             <Button

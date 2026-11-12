@@ -91,6 +91,8 @@ async def update_printer(
     values = body.model_dump(
         exclude={"version", "provider_parms", "merge_provider_parms"}
     )
+    if values.get("tool_count") is None:
+        values.pop("tool_count", None)
     if body.provider_parms is not None:
         if body.merge_provider_parms and body.provider == printer.provider:
 
@@ -119,6 +121,8 @@ async def update_printer(
     if updated is None:
         raise DomainError(status_code=409, detail="Printer version conflict")
     await session.refresh(updated)
+    updated.trim_tools()
+    session.add(updated)
     await refresh_assignments(session, updated)
     await commit(session)
     await session.refresh(updated)
@@ -516,9 +520,12 @@ async def set_loaded_filament(
     material: str | None,
     color: str | None,
     actor: str | None,
+    tool: int = 0,
 ) -> Printer:
-    """Record what is loaded; values must exist in the filament library."""
+    """Record what is loaded in a tool; values must exist in the filament library."""
     printer = await get_printer(session, printer_id)
+    if tool >= printer.tool_count:
+        raise DomainError(status_code=422, detail="Unknown tool")
     material = material.strip() if material and material.strip() else None
     color = color.strip() if color and color.strip() else None
     if color and not material:
@@ -544,10 +551,11 @@ async def set_loaded_filament(
             raise DomainError(
                 status_code=422, detail="Unknown color for this filament type"
             )
-    printer.loaded_material = material
-    printer.loaded_color = color
+    printer.set_tool(tool, material=material, color=color)
     session.add(printer)
     label = " ".join(value for value in (material, color) if value) or "cleared"
+    if printer.tool_count > 1:
+        label = f"T{tool} {label}"
     await record_operation(session, printer, "material", actor, label)
     await session.refresh(printer)
     await notify_dashboard()

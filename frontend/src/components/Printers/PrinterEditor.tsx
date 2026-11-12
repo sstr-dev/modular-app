@@ -253,6 +253,16 @@ export function PrinterEditor({
             )}
             <TextField
               form={form}
+              name="toolCount"
+              label="Tools"
+              type="number"
+              min={1}
+              max={16}
+              inputMode="numeric"
+              description="Extruders or tool heads, e.g. 8 for a Prusa INDX. Filament and inventory spools are assigned per tool."
+            />
+            <TextField
+              form={form}
               name="notes"
               label="Notes"
               multiline

@@ -13,7 +13,12 @@ import {
   WifiOff,
 } from "lucide-react"
 import { useState } from "react"
-import { type Dashboard, type PrinterOverview, PrintersService } from "@/client"
+import {
+  type Dashboard,
+  type FilamentUsage,
+  type PrinterOverview,
+  PrintersService,
+} from "@/client"
 import {
   printersListLogOptions,
   printersListLogQueryKey,
@@ -45,8 +50,19 @@ import useCustomToast from "@/hooks/useCustomToast"
 import { allOf } from "@/lib/queryKeys"
 import { getRpcClient } from "@/lib/rpc"
 import { formatTimestamp, handleError } from "@/utils"
-import { LoadedFilament, LoadedFilamentEditor, MaterialUnits } from "./Filament"
-import { PrinterSpool } from "./Spoolman"
+import {
+  colorHex,
+  LoadedFilamentEditor,
+  MaterialUnits,
+  printerTool,
+  Swatch,
+  useFilamentLibrary,
+} from "./Filament"
+import {
+  INVENTORY_LABELS,
+  ToolSpool,
+  useInventoryStatus,
+} from "./SpoolInventory"
 export type Printer = PrinterOverview
 export type Overview = Dashboard
 
@@ -157,7 +173,6 @@ export function PrinterDetails({
   printer: Printer
   userId: string
 }) {
-  const { can } = useAuth()
   const remainingSeconds =
     ["printing", "paused"].includes(printer.state) &&
     printer.estimated_duration != null &&
@@ -335,21 +350,7 @@ export function PrinterDetails({
         </div>
       </TabsContent>
       <TabsContent value="material" className="space-y-6">
-        <section className="space-y-3" aria-label="Loaded filament">
-          <h3 className="font-medium">Loaded filament</h3>
-          <p className="text-sm text-muted-foreground">
-            Recorded by operators from the filament library; not reported by the
-            printer.
-          </p>
-          {can("printers:operate") ? (
-            <LoadedFilamentEditor
-              key={`${printer.loaded_material}:${printer.loaded_color}`}
-              printer={printer}
-            />
-          ) : (
-            <LoadedFilament printer={printer} />
-          )}
-        </section>
+        <PrinterTools printer={printer} />
         <PrinterFields
           values={{
             "Active tool": printer.active_tool,
@@ -360,11 +361,6 @@ export function PrinterDetails({
                 ? null
                 : `${(printer.filament_used_mm / 1000).toFixed(2)} m`,
           }}
-        />
-        <PrinterSpool
-          key={printer.spoolman_spool_id ?? "none"}
-          printer={printer}
-          assigned={printer.spoolman_spool_id}
         />
         <MaterialUnits printer={printer} />
       </TabsContent>
@@ -414,6 +410,113 @@ function PrinterFields({
   )
 }
 
+/** Tool index from a reported active tool ("extruder" = 0, "extruder2" = 2). */
+const activeToolIndex = (name: string | null | undefined) => {
+  const match = /^extruder(\d*)$/.exec(name ?? "")
+  return match ? Number(match[1] || 0) : null
+}
+
+/** Loaded filament and inventory spool per tool (one card per tool on multi-tool printers). */
+function PrinterTools({ printer }: { printer: Printer }) {
+  const { can } = useAuth()
+  const library = useFilamentLibrary()
+  const inventory = useInventoryStatus()
+  const count = printer.tool_count ?? 1
+  const multi = count > 1
+  const active = activeToolIndex(printer.active_tool)
+  const tools = Array.from({ length: count }, (_, index) =>
+    printerTool(printer, index),
+  )
+  return (
+    <section className="space-y-3" aria-label="Loaded filament">
+      <h3 className="font-medium">
+        {multi ? `Tools (${count})` : "Loaded filament"}
+      </h3>
+      <p className="text-sm text-muted-foreground">
+        Recorded by operators from the filament library; not reported by the
+        printer.
+        {multi &&
+          " Tool numbers match the slicer (T0 is the first tool). Usage per tool comes from the uploaded print file with the same name; tools remapped on the printer are not detected."}
+        {inventory.data?.enabled &&
+          ` Filament used by recorded prints is booked to each tool's ${inventory.data.label} spool.`}
+        {printer.provider === "moonraker" &&
+          inventory.data?.provider === "spoolman" &&
+          " Leave the spool empty if Moonraker already reports usage to Spoolman itself."}
+      </p>
+      <div className={multi ? "grid gap-4 xl:grid-cols-2" : "space-y-4"}>
+        {tools.map((tool) => (
+          <div
+            key={tool.index}
+            className={multi ? "space-y-3 rounded-md border p-4" : "space-y-4"}
+          >
+            {multi && (
+              <div className="flex items-center gap-2">
+                <span className="font-mono font-medium">T{tool.index}</span>
+                {active === tool.index && <Badge variant="info">Active</Badge>}
+              </div>
+            )}
+            {can("printers:operate") ? (
+              <LoadedFilamentEditor
+                // Remount when the saved filament changes; prefixed so it never
+                // equals the sibling spool key (both are "null:null" when unset).
+                key={`filament:${tool.material}:${tool.color}`}
+                printer={printer}
+                tool={tool.index}
+              />
+            ) : (
+              <p className="inline-flex items-center gap-1.5 text-sm">
+                <Swatch
+                  hex={colorHex(library.data, tool.material, tool.color)}
+                />
+                {[tool.material, tool.color].filter(Boolean).join(" · ") ||
+                  "No filament recorded"}
+              </p>
+            )}
+            <ToolSpool
+              key={`spool:${tool.spool_provider}:${tool.spool_id}`}
+              printer={printer}
+              tool={tool.index}
+            />
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+/** Per-tool usage of a recorded print and where it was booked. */
+function UsageLines({ usage }: { usage: FilamentUsage[] }) {
+  const tools = usage.length > 1 || usage.some((entry) => entry.tool > 0)
+  return (
+    <ul className="text-xs text-muted-foreground">
+      {usage.map((entry) => (
+        <li key={entry.tool}>
+          {[
+            tools ? `T${entry.tool}` : null,
+            entry.material,
+            entry.used_g != null
+              ? `${entry.used_g.toFixed(1)} g`
+              : entry.used_mm != null
+                ? `${(entry.used_mm / 1000).toFixed(2)} m`
+                : null,
+            entry.spool_id != null
+              ? `${INVENTORY_LABELS[entry.spool_provider ?? ""] ?? entry.spool_provider} #${entry.spool_id}`
+              : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+          {entry.error && (
+            <span className="text-destructive" title={entry.error}>
+              {" "}
+              (not booked)
+            </span>
+          )}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 type JobRow = {
   id: string
   filename: string
@@ -423,7 +526,7 @@ type JobRow = {
   print_duration: number | null
   total_duration?: number | null
   filament_used_mm: number | null
-  spoolman_spool_id?: number | null
+  filament_usage?: FilamentUsage[]
 }
 type JobHistory = {
   skip: number
@@ -482,10 +585,8 @@ function JobsTable({ jobs }: { jobs: JobRow[] }) {
               {job.filament_used_mm == null
                 ? "—"
                 : `${(job.filament_used_mm / 1000).toFixed(2)} m`}
-              {job.spoolman_spool_id != null && (
-                <div className="text-xs text-muted-foreground">
-                  Spoolman #{job.spoolman_spool_id}
-                </div>
+              {!!job.filament_usage?.length && (
+                <UsageLines usage={job.filament_usage} />
               )}
             </TableCell>
           </TableRow>
@@ -551,6 +652,7 @@ const logKinds: Record<string, string> = {
   command: "Command",
   material: "Filament",
   spoolman: "Spoolman",
+  spool: "Spool",
   production: "Production",
 }
 

@@ -60,7 +60,8 @@ async def import_printers(
     """Create printers from CSV (UTF-8, `,` `;` or tab separated, header row).
 
     Columns: name (required), provider (default moonraker), url, api_key,
-    username, password, storage, provider_variant, model, group, notes.
+    username, password, storage, provider_variant, model, group, notes,
+    tool_count (alias tools, default 1).
     `ip`/`host` are accepted for url, `type` for provider. Existing names are
     skipped. dry_run (default) validates without saving.
     """

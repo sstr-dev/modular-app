@@ -12,7 +12,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from app.core.dependencies import SessionDep
 from app.core.exceptions import DomainError
 from app.core.schemas import ErrorResponse, Message
-from app.modules.printers import importer, print_files, service, spoolman
+from app.modules.printers import importer, print_files, service
+from app.modules.printers.inventory import router as inventory
 from app.modules.printers.schemas import (
     LoadedFilamentInput,
     PrinterGroup,
@@ -133,7 +134,7 @@ async def set_material(
     """Set or clear the loaded filament (names from the filament library)."""
     return await domain_call(
         service.set_loaded_filament(
-            session, printer_id, body.material, body.color, user.email
+            session, printer_id, body.material, body.color, user.email, body.tool
         )
     )
 
@@ -166,11 +167,13 @@ async def send_file(
 @router.put("/{printer_id}/spool", response_model=PrinterPublic)
 async def set_spool(
     printer_id: uuid.UUID,
-    body: spoolman.SpoolInput,
+    body: inventory.SpoolInput,
     session: SessionDep,
     user: Operator,
 ) -> Any:
-    """Assign the Spoolman spool that receives this printer's filament usage."""
+    """Assign the inventory spool (Spoolman/FilaMan) that receives a tool's usage."""
     return await domain_call(
-        spoolman.assign_spool(session, printer_id, body.spool_id, user.email)
+        inventory.assign_spool(
+            session, printer_id, body.spool_id, user.email, body.tool
+        )
     )

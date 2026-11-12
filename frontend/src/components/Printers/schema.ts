@@ -37,6 +37,8 @@ export type PrinterFormValues = {
   model: string
   group: string
   notes: string
+  /** Number of tools (extruders), e.g. "8" for a Prusa INDX. */
+  toolCount: number
   provider: string
   provider_variant: string
   /** Send connection settings at all (always on for new printers). */
@@ -65,6 +67,7 @@ export function toFormValues(printer?: PrinterPublic): PrinterFormValues {
     model: printer?.model ?? "",
     group: printer?.group ?? "",
     notes: printer?.notes ?? "",
+    toolCount: printer?.tool_count ?? 1,
     provider: printer?.provider ?? "moonraker",
     provider_variant: printer ? (printer.provider_variant ?? "") : "default",
     replaceConnection: !printer || !!settings?.url,
@@ -147,6 +150,12 @@ export function printerSchema(printer?: PrinterPublic) {
       model: z.string().max(256),
       group: z.string().max(128),
       notes: z.string().max(10000),
+      // TextField type="number" registers with valueAsNumber (NaN when empty).
+      toolCount: z
+        .number({ error: "Enter the number of tools." })
+        .int("Enter a whole number.")
+        .min(1, "Use 1 to 16 tools.")
+        .max(16, "Use 1 to 16 tools."),
       provider: z.string().min(1),
       provider_variant: z.string().max(128),
       replaceConnection: z.boolean(),
@@ -250,6 +259,7 @@ export function toCreatePayload(values: PrinterFormValues): PrinterCreate {
     model: values.model || null,
     group: values.group || null,
     notes: values.notes,
+    tool_count: values.toolCount,
     ...(parameters !== undefined ? { provider_parms: parameters } : {}),
   }
 }

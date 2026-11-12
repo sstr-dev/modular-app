@@ -2,33 +2,18 @@ import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import {
   AppWindow,
-  Blocks,
-  Bot,
-  Briefcase,
   CalendarClock,
-  Database,
   Factory,
-  FileCode,
   Files,
-  Fingerprint,
   Gauge,
-  KeyRound,
   LayoutDashboard,
   Package,
   Printer,
-  PrinterCheck,
-  Puzzle,
-  ScrollText,
-  Server,
-  Settings,
-  Shield,
   ShieldCheck,
-  Spool,
   StickyNote,
-  Users,
 } from "lucide-react"
 import { pluginsReadPluginMenuOptions } from "@/client/@tanstack/react-query.gen"
-
+import { ADMIN_PATHS, useAdminSections } from "@/components/Admin/sections"
 import { SidebarAppearance } from "@/components/Common/Appearance"
 import { LogoMark } from "@/components/Common/Logo"
 import {
@@ -62,7 +47,7 @@ export function AppSidebar() {
     // The plugins page invalidates this on change; poll slowly for changes made elsewhere.
     refetchInterval: 60000,
   })
-  const superuser = !!currentUser?.is_superuser
+  const adminSections = useAdminSections()
 
   const items: Item[] = [...baseItems]
   if (can("notes:read"))
@@ -100,57 +85,16 @@ export function AppSidebar() {
       { icon: CalendarClock, title: "Schedule", path: "/schedule" },
     )
 
-  const accessItems: Item[] = []
-  if (superuser)
-    accessItems.push({
-      icon: Users,
-      title: "Users",
-      path: "/admin",
-      search: { tab: "users" },
-    })
-  if (can("admin:rbac_manage"))
-    accessItems.push(
-      {
-        icon: Shield,
-        title: "Roles",
-        path: "/admin",
-        search: { tab: "roles" },
-      },
-      {
-        icon: ShieldCheck,
-        title: "Permissions",
-        path: "/admin",
-        search: { tab: "permissions" },
-      },
-    )
-  if (can("oidc:read"))
-    accessItems.push({ icon: Fingerprint, title: "OIDC / SSO", path: "/oidc" })
-  if (can("api_keys:manage"))
-    accessItems.push({ icon: KeyRound, title: "API Keys", path: "/keys" })
-
-  const systemItems: Item[] = []
-  if (superuser)
-    systemItems.push({
-      icon: Settings,
-      title: "App settings",
-      path: "/app-settings",
-    })
-  if (can("apps:read") && can("apps:manage"))
-    systemItems.push({ icon: Blocks, title: "App management", path: "/apps" })
-  if (superuser)
-    systemItems.push(
-      { icon: Puzzle, title: "Plugins", path: "/plugins" },
-      { icon: Server, title: "Workers", path: "/workers" },
-      { icon: Bot, title: "Agents", path: "/agents" },
-      { icon: Briefcase, title: "Jobs", path: "/jobs" },
-      { icon: PrinterCheck, title: "Printer management", path: "/printers" },
-      { icon: Spool, title: "Filament library", path: "/filaments" },
-      { icon: Database, title: "Datastore", path: "/datastore" },
-    )
-  if (can("audit:read"))
-    systemItems.push({ icon: ScrollText, title: "Logs", path: "/logs" })
-  if (superuser)
-    systemItems.push({ icon: FileCode, title: "API Docs", path: "/api-docs" })
+  const adminItems: Item[] = adminSections.length
+    ? [
+        {
+          icon: ShieldCheck,
+          title: "Administration",
+          path: "/administration",
+          activePaths: ADMIN_PATHS,
+        },
+      ]
+    : []
 
   return (
     <Sidebar collapsible="icon">
@@ -178,8 +122,7 @@ export function AppSidebar() {
         {printerItems.length > 0 && (
           <Main label="Printers" items={printerItems} />
         )}
-        {accessItems.length > 0 && <Main label="Access" items={accessItems} />}
-        {systemItems.length > 0 && <Main label="System" items={systemItems} />}
+        {adminItems.length > 0 && <Main items={adminItems} />}
       </SidebarContent>
       <SidebarFooter>
         <SidebarAppearance />

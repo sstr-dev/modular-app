@@ -19,11 +19,13 @@ from app.core.exceptions import DomainError
 from app.modules.auth.config import get_settings as get_auth_settings
 from app.modules.printers import service
 from app.modules.printers.config import get_settings
-from app.modules.printers.gcode import HEAD_BYTES, TAIL_BYTES, parse_metadata
+from app.modules.printers.gcode import parse_file
 from app.modules.printers.models import PrintFile
 from app.modules.printers.schemas import PrintFileUpdate
 
-EXTENSIONS = (".gcode",)
+EXTENSIONS = (".gcode", ".bgcode")
+# Providers whose agent driver accepts binary G-code.
+BGCODE_PROVIDERS = frozenset({"prusalink"})
 DOWNLOAD_TOKEN_SECONDS = 15 * 60
 
 
@@ -31,41 +33,36 @@ def file_path(item: PrintFile) -> Path:
     return get_settings().PRINT_FILES_DIR / f"{item.id}.gcode"
 
 
-def store_upload(
-    source: BinaryIO, identity: uuid.UUID
-) -> tuple[int, str, bytes, bytes]:
-    """Stream to a temporary file, enforcing the size limit; returns size, hash, head, tail."""
+def store_upload(source: BinaryIO, identity: uuid.UUID) -> tuple[int, str]:
+    """Stream to a temporary file, enforcing the size limit; returns size and hash."""
     settings = get_settings()
     directory = settings.PRINT_FILES_DIR
     directory.mkdir(parents=True, exist_ok=True)
     temporary = directory / f"{identity}.part"
-    digest, size, head = hashlib.sha256(), 0, b""
+    digest, size = hashlib.sha256(), 0
     try:
         with temporary.open("wb") as target:
             while chunk := source.read(1024 * 1024):
                 size += len(chunk)
                 if size > settings.PRINT_FILE_MAX_BYTES:
                     raise DomainError(status_code=413, detail="Print file is too large")
-                if len(head) < HEAD_BYTES:
-                    head += chunk[: HEAD_BYTES - len(head)]
                 digest.update(chunk)
                 target.write(chunk)
         if size == 0:
             raise DomainError(status_code=422, detail="Print file is empty")
-        with temporary.open("rb") as handle:
-            handle.seek(max(0, size - TAIL_BYTES))
-            tail = handle.read()
         os.replace(temporary, directory / f"{identity}.gcode")
     except BaseException:
         temporary.unlink(missing_ok=True)
         raise
-    return size, digest.hexdigest(), head, tail
+    return size, digest.hexdigest()
 
 
 def safe_filename(name: str | None) -> str:
     name = Path(name or "").name.strip()
     if not name.lower().endswith(EXTENSIONS):
-        raise DomainError(status_code=422, detail="Only .gcode files are supported")
+        raise DomainError(
+            status_code=422, detail="Only .gcode and .bgcode files are supported"
+        )
     if len(name) > 255 or any(ord(char) < 32 for char in name):
         raise DomainError(status_code=422, detail="Invalid file name")
     return name
@@ -76,8 +73,13 @@ async def create_file(
 ) -> PrintFile:
     filename = safe_filename(name)
     identity = uuid.uuid4()
-    size, sha256, head, tail = await asyncio.to_thread(store_upload, source, identity)
-    metadata = parse_metadata(head, tail, filename).as_dict()
+    size, sha256 = await asyncio.to_thread(store_upload, source, identity)
+    path = get_settings().PRINT_FILES_DIR / f"{identity}.gcode"
+    try:
+        metadata = (await asyncio.to_thread(parse_file, path, filename)).as_dict()
+    except BaseException:
+        path.unlink(missing_ok=True)
+        raise
     parts = metadata.pop("parts_per_plate") or 1
     item = PrintFile(
         id=identity,
@@ -202,6 +204,15 @@ async def send_file(
     """Have the printer's agent download the file and upload it to the printer."""
     async with factory() as session:
         item = await get_file(session, file_id)
+        printer = await service.get_printer(session, printer_id)
+        if (
+            item.filename.lower().endswith(".bgcode")
+            and printer.provider not in BGCODE_PROVIDERS
+        ):
+            raise DomainError(
+                status_code=422,
+                detail="Binary G-code (.bgcode) can only be sent to PrusaLink printers",
+            )
         url = download_url(base_url, item)
         payload = {
             "url": url,

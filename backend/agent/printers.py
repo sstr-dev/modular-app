@@ -106,6 +106,15 @@ class PrinterState(PrinterEnvelope):
         default_factory=list, max_length=16
     )
     temperatures: list[PrinterTemperature] = Field(default_factory=list, max_length=100)
+    # Raw slicer metadata of the printed file (e.g. read from .bgcode on the
+    # printer) for prints not sent by the app; interpreted by the backend.
+    file_metadata: (
+        dict[
+            Annotated[str, Field(min_length=1, max_length=64)],
+            Annotated[str, Field(max_length=2048)],
+        ]
+        | None
+    ) = Field(default=None, max_length=32)
 
 
 class PrinterConnection(PrinterEnvelope):

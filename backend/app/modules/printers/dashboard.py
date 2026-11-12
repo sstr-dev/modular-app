@@ -19,6 +19,7 @@ from app.modules.agents.store import communication_store
 from app.modules.auth.dependencies import CurrentUser
 from app.modules.printers.materials import color_hex, material_name
 from app.modules.printers.models import Printer
+from app.modules.printers.schemas import ToolSlot
 from app.modules.printers.service import list_printers
 from app.modules.printers.wire import (
     PrinterConnection,
@@ -64,7 +65,10 @@ class PrinterOverview(BaseModel):
     is_held: bool = False
     loaded_material: str | None = None
     loaded_color: str | None = None
-    spoolman_spool_id: int | None = None
+    spool_provider: str | None = None
+    spool_id: int | None = None
+    tool_count: int = 1
+    tools: list[ToolSlot] = Field(default_factory=list)
     connection: Literal["unknown", "online", "offline", "stale"] = "unknown"
     state: str = "unknown"
     message: str | None = None
@@ -242,7 +246,10 @@ async def overview(
                     "is_held",
                     "loaded_material",
                     "loaded_color",
-                    "spoolman_spool_id",
+                    "spool_provider",
+                    "spool_id",
+                    "tool_count",
+                    "tools",
                 )
             }
         )

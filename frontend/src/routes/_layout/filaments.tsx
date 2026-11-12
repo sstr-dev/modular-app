@@ -10,7 +10,7 @@ import { IconButton } from "@/components/Common/IconButton"
 import { PageHeader } from "@/components/Common/PageHeader"
 import { QueryState } from "@/components/Common/QueryState"
 import { Swatch, useFilamentLibrary } from "@/components/Printers/Filament"
-import { SpoolmanPanel } from "@/components/Printers/Spoolman"
+import { SpoolInventoryPanel } from "@/components/Printers/SpoolInventory"
 import { cardVariants } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -167,7 +167,7 @@ function Filaments() {
           </section>
         ))}
       </div>
-      <SpoolmanPanel />
+      <SpoolInventoryPanel />
     </div>
   )
 }

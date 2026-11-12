@@ -117,6 +117,8 @@ test("user opens printer overview and details without management access", async 
           data: [printer],
         },
       })
+    if (path.endsWith("/printer-dashboard/groups"))
+      return route.fulfill({ json: [] })
     return route.fulfill({ json: { data: [], count: 0 } })
   })
   await page.goto("/printer-dashboard")
@@ -215,6 +217,8 @@ for (const permissions of [[], ["printers:read"]]) {
           },
         })
       }
+      if (path.endsWith("/printer-dashboard/groups"))
+        return route.fulfill({ json: [] })
       return route.fulfill({ json: { data: [], count: 0 } })
     })
     await page.goto("/printer-dashboard")

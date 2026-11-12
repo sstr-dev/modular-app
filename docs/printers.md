@@ -42,7 +42,8 @@ for connection settings, captured events and logging.
 needs a header row and `name`; optional columns are `provider` (default
 `moonraker`; alias `type`), `url` (aliases `ip`, `host`; `http://` is added when
 missing), `api_key`, `username`, `password`, `storage`, `provider_variant`,
-`model`, `group` and `notes`. Comma, semicolon and tab separators are detected;
+`model`, `group`, `notes` and `tool_count` (alias `tools`, default 1). Comma,
+semicolon and tab separators are detected;
 the file must be UTF-8 (max 1 MiB, 1000 rows). **Check file** shows per row
 whether it will be created, already exists (names compare case-insensitively)
 or is invalid; nothing is saved until **Import**. Assign agents afterwards.
@@ -75,8 +76,10 @@ inventory remains visible without live data. Live readings are not durable histo
 ## Tool and material details
 
 Active tool identifies the printer's extruder. Filament usage is the job total in
-millimetres, without per-tool or per-spool accounting. Custom Moonraker object
-subscriptions must include `toolhead: [extruder]` to report tool changes.
+millimetres as reported by the printer; per-tool usage of recorded prints is
+described under [Spool inventory](#spool-inventory-spoolman-or-filaman).
+Custom Moonraker object subscriptions must include `toolhead: [extruder]` to
+report tool changes.
 
 Creality variants expose connected Nexus/CFS material slots and current/last slot
 selection. Per slot, the *Material* tab shows the material (RFID code translated
@@ -138,19 +141,60 @@ plus `moonraker.pause`, `moonraker.resume` and/or `moonraker.cancel` in the
 instance's `allowed_actions`. Existing allowlists are not expanded automatically,
 and the agent must be updated to advertise these actions.
 
-## Spoolman
+## Spool inventory (Spoolman or FilaMan)
 
-With `SPOOLMAN_URL` set (e.g. `http://spoolman:7912`), the filament library page
-shows Spoolman's status and active spools, and superusers can **Import materials
-and colors** from Spoolman filaments into the library (existing entries are kept).
+One spool inventory can be connected: [Spoolman](https://github.com/Donkie/Spoolman)
+(`SPOOLMAN_URL`, e.g. `http://spoolman:7912`) or
+[FilaMan](https://github.com/Fire-Devils/filaman-system) (`FILAMAN_URL`, e.g.
+`http://filaman:8000`, plus `FILAMAN_API_KEY`, a user API key from FilaMan's
+profile with spool read and consumption permissions). With both URLs set,
+`SPOOL_INVENTORY` (`spoolman`/`filaman`) selects one; otherwise startup fails.
+The filament library page shows the inventory's status and active spools, and
+superusers can **Import materials and colors** from its filaments into the
+library (existing entries are kept).
 
-Operators assign a spool to a printer in its *Material* tab. When the print
-tracker closes a print (completed, failed or cancelled), the filament length the
-printer reported for it is written to that spool (`PUT /api/v1/spool/{id}/use`)
-exactly once; recorded prints show the spool. Failures are noted in the printer
-log, and printing is never affected. Do not assign a spool when Moonraker already
-reports usage to Spoolman itself, or usage is counted twice. Usage is per printer,
-not per CFS slot.
+Operators assign a spool to each printer tool in the printer's *Material* tab.
+When the print tracker closes a print (completed, failed or cancelled), usage is
+evaluated once per print and booked per tool:
+
+- **Source:** the slicer's usage per tool, from the printed `.bgcode` file's
+  metadata reported by the PrusaLink agent, otherwise from the uploaded
+  [print file](#print-files) with the same file name. A length measured by the printer
+  (Moonraker) scales it; otherwise completed prints count fully and others by
+  progress. Without a print file, a measured length goes to tool 0 of
+  single-tool printers; multi-tool printers then log that the split is unknown.
+- **Booking:** Spoolman receives lengths (`PUT /api/v1/spool/{id}/use`). FilaMan
+  books grams (`POST /api/v1/spools/{id}/consumptions`); lengths are converted
+  with the spool's filament diameter and density, and without them nothing is
+  booked.
+- Recorded prints list each tool's amount and spool. Failed bookings are marked
+  and noted in the printer log; they are not retried, so nothing is counted
+  twice. Printing is never affected.
+
+Assignments remember their inventory; after switching inventories they are kept
+but ignored until reassigned. Do not assign a spool when Moonraker already reports
+usage to Spoolman itself, or usage is counted twice. Usage is per tool, not per
+CFS slot. FilaMan's Spoolman-compatible API is read-only and therefore not used.
+
+## Multi-tool printers (Prusa INDX, XL)
+
+Set **Tools** in the printer settings (1–16; e.g. 8 for a Prusa Core One INDX).
+The *Material* tab then shows one card per tool (T0 … T7) with loaded filament
+and inventory spool; the dashboard lists the loaded tools. Tool numbers match
+the slicer's tools. Production dispatch accepts a printer when any tool holds
+the project's material and color.
+
+PrusaLink's local API reports only the active hotend's temperature, no tool
+index and no per-tool data (per-tool data is only sent to Prusa Connect).
+For `.bgcode` prints, including prints started on the printer or from
+PrusaSlicer, the agent reads the file's metadata blocks from the printer once
+per job (`GET /usb/<file>`, stopping before the G-code, so only metadata and
+thumbnails are transferred) and reports them with the printer state. Plain
+`.gcode` keeps its statistics at the end of the file and is not read; for those,
+send the print from **Print files** so the file is known. `.bgcode` files can be
+sent only to PrusaLink printers. Tools remapped on the printer at print
+start (Prusa tool mapping) are not visible to the application. Moonraker printers
+report the active tool (`extruder`, `extruder1`, …), shown as *Active* on the card.
 
 ## Fleet overview
 
@@ -165,7 +209,7 @@ hides the filters. Prints not recorded by the application are not counted.
 ## Filament library
 
 Superusers maintain materials and colors (with optional hex swatch) under
-**System → Filament library**. Operators (`printers:operate`) record the loaded
+**Administration → Filament library**. Operators (`printers:operate`) record the loaded
 filament in a printer's *Material* tab; values must exist in the library and the
 change is logged (`printers.material_changed`). Printers store names, so deleting
 a library entry does not change printers until their filament is edited again.
@@ -174,11 +218,15 @@ This is manual bookkeeping, separate from material slots reported by the printer
 ## Print files
 
 **Print files** (`printers:read`; upload, edit, delete and send with
-`printers:operate`) stores sliced `.gcode` files in `PRINT_FILES_DIR` (default
-`../data/print-files`, limit `PRINT_FILE_MAX_BYTES`). On upload, slicer comments
-from PrusaSlicer, OrcaSlicer/Bambu Studio and Cura provide printer model,
-material, estimated time, filament and layer height. A file name starting with
-`12x ` sets 12 parts per plate. Missing values can be edited.
+`printers:operate`) stores sliced `.gcode` and Prusa binary `.bgcode` files in
+`PRINT_FILES_DIR` (default `../data/print-files`, limit `PRINT_FILE_MAX_BYTES`).
+On upload, slicer comments from PrusaSlicer, OrcaSlicer/Bambu Studio and Cura (or
+the `.bgcode` metadata blocks) provide printer model, material, estimated time,
+filament and layer height. Multi-tool files also record material, color and
+usage per tool (`tools`); totals are the sum over all tools. Compressed `.bgcode`
+metadata must use Deflate (PrusaSlicer's default); Heatshrink metadata is
+skipped. A file name starting with `12x ` sets 12 parts per plate. Missing
+values can be edited.
 
 **Send** (from the file list or *Print file…* on a printer) asks the printer's
 agent to download the file and upload it to Moonraker, optionally starting the
@@ -222,15 +270,15 @@ credentials need their API keys re-entered.
 | `/api/v1/printer-dashboard/{id}/log` | `GET` printer log (`printers:details`), `POST {note}` (`printers:operate`) |
 | `/api/v1/printer-dashboard/{id}/operations/{hold,release,decommission,recommission}` | Operational state, optional `{note}` (`printers:operate`) |
 | `/api/v1/printer-dashboard/{id}/control/{pause,resume,cancel}` | Print control via the agent (`printers:operate`) |
-| `/api/v1/printer-dashboard/{id}/material` | `PUT {material, color}` loaded filament (`printers:operate`) |
+| `/api/v1/printer-dashboard/{id}/material` | `PUT {material, color, tool}` loaded filament of a tool, default 0 (`printers:operate`) |
 | `/api/v1/printers/import` | `POST` CSV (`multipart`, field `file`), `dry_run` default true; superusers |
 | `/api/v1/printer-dashboard/groups` | Groups in use with printer and active counts (`printers:read`) |
 | `/api/v1/printer-dashboard/summary` | Fleet summary; `group`, `period_hours` (`printers:read`) |
 | `/api/v1/print-files/` | Print file library; upload (`multipart`, field `file`), `PATCH`, `DELETE`, `/{id}/download` |
 | `/api/v1/printer-dashboard/{id}/print` | `POST {file_id, start}` send a print file (`printers:operate`) |
 | `/api/v1/printer-backup/` | `GET` backup (`include_credentials`), `POST /restore` (`overwrite`); superusers |
-| `/api/v1/spoolman/status`, `/spools`, `/import-filaments` | Spoolman status and spools (`printers:read`); library import for superusers |
-| `/api/v1/printer-dashboard/{id}/spool` | `PUT {spool_id}` assign a Spoolman spool (`printers:operate`) |
+| `/api/v1/spool-inventory/status`, `/spools`, `/import-filaments` | Spoolman/FilaMan status and spools (`printers:read`); library import for superusers |
+| `/api/v1/printer-dashboard/{id}/spool` | `PUT {spool_id, tool}` assign an inventory spool to a tool, default 0 (`printers:operate`) |
 | `/api/v1/filaments/` | Filament library (`printers:read`); `types`/`colors` create/delete for superusers |
 | `/api/v1/rpc/ws` | Shared authenticated JSON-RPC connection for live updates and history |
 

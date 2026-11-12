@@ -419,13 +419,19 @@ def choose_file(files: list[PrintFile], printer: Printer) -> PrintFile | None:
 
 
 def filament_matches(project: Project, printer: Printer) -> bool:
-    if project.filament_type and normalized(project.filament_type) != normalized(
-        printer.loaded_material
-    ):
-        return False
-    return not project.filament_color or normalized(
-        project.filament_color
-    ) == normalized(printer.loaded_color)
+    """Whether any tool holds the project's material (and color)."""
+    if not project.filament_type and not project.filament_color:
+        return True
+    for tool in printer.tools:
+        if project.filament_type and normalized(project.filament_type) != normalized(
+            tool["material"]
+        ):
+            continue
+        if not project.filament_color or normalized(
+            project.filament_color
+        ) == normalized(tool["color"]):
+            return True
+    return False
 
 
 async def dispatch(

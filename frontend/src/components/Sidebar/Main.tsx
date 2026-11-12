@@ -25,6 +25,8 @@ export type Item = {
   title: string
   path?: string
   search?: Record<string, string>
+  /** Further paths that mark this item active (e.g. pages below it). */
+  activePaths?: string[]
   items?: {
     icon?: LucideIcon
     title: string
@@ -63,6 +65,7 @@ export function Main({ items, label }: MainProps) {
           {items.map((item) => {
             const isActive =
               matches(item.path, item.search) ||
+              item.activePaths?.includes(currentPath) === true ||
               item.items?.some(isChildActive) === true
             const hasChildren = !!item.items?.length
             const groupKey = `${item.path ?? item.title}:${JSON.stringify(item.search ?? {})}`

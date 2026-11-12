@@ -19,6 +19,7 @@ from app.core import domain_events
 from app.core.database import commit
 from app.core.event_bus import EventBus, EventScope
 from app.modules.agents import events as agent_events
+from app.modules.printers.gcode import metadata_from_values
 from app.modules.printers.models import Printer, PrintJob
 from app.modules.printers.wire import PrinterMessage, PrinterState
 
@@ -47,6 +48,21 @@ def _update(job: PrintJob, state: PrinterState, observed: datetime) -> None:
             setattr(job, name, value)
     if state.filament_used_mm is not None:
         job.filament_used_mm = state.filament_used_mm
+    if state.file_metadata and job.file_metadata is None:
+        metadata = metadata_from_values(state.file_metadata, job.filename)
+        job.file_metadata = {
+            key: getattr(metadata, key)
+            for key in (
+                "slicer",
+                "printer_model",
+                "filament_type",
+                "estimated_seconds",
+                "filament_used_mm",
+                "filament_used_g",
+                "tool_count",
+                "tools",
+            )
+        }
 
 
 def _close(job: PrintJob, outcome: str, observed: datetime) -> Transition:
@@ -107,7 +123,9 @@ async def record_state(
             )
             job.state = state.state
             _update(job, state, observed)
-        elif observed - _aware(job.last_observed_at) >= PROGRESS_WRITE_INTERVAL:
+        elif observed - _aware(job.last_observed_at) >= PROGRESS_WRITE_INTERVAL or (
+            state.file_metadata and job.file_metadata is None
+        ):
             _update(job, state, observed)
     elif job is not None and state.state in FINISHED:
         _update(job, state, observed)
