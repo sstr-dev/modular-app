@@ -968,6 +968,12 @@ export type Backup = {
     [key: string]: unknown;
   }>;
   /**
+   * Filament Profiles
+   */
+  filament_profiles?: Array<{
+    [key: string]: unknown;
+  }>;
+  /**
    * Printers
    */
   printers?: Array<{
@@ -1011,6 +1017,16 @@ export type Body_apps_upload_application = {
    * Archive
    */
   archive: Blob | File;
+};
+
+/**
+ * Body_filaments-read_openprinttag
+ */
+export type Body_filaments_read_openprinttag = {
+  /**
+   * File
+   */
+  file: Blob | File;
 };
 
 /**
@@ -1751,6 +1767,136 @@ export type FilamentLibrary = {
 };
 
 /**
+ * FilamentProfilePublic
+ */
+export type FilamentProfilePublic = {
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Manufacturer
+   */
+  manufacturer: string | null;
+  /**
+   * Material
+   */
+  material: string;
+  /**
+   * Color Name
+   */
+  color_name: string | null;
+  /**
+   * Color Hex
+   */
+  color_hex: string | null;
+  /**
+   * Sku
+   */
+  sku: string | null;
+  /**
+   * Diameter Mm
+   */
+  diameter_mm: number;
+  /**
+   * Density
+   */
+  density: number | null;
+  /**
+   * Nozzle Temp Min
+   */
+  nozzle_temp_min: number | null;
+  /**
+   * Nozzle Temp Max
+   */
+  nozzle_temp_max: number | null;
+  /**
+   * Bed Temp Min
+   */
+  bed_temp_min: number | null;
+  /**
+   * Bed Temp Max
+   */
+  bed_temp_max: number | null;
+  /**
+   * Chamber Temp
+   */
+  chamber_temp: number | null;
+  /**
+   * Fan Min Percent
+   */
+  fan_min_percent: number | null;
+  /**
+   * Fan Max Percent
+   */
+  fan_max_percent: number | null;
+  /**
+   * Drying Temp
+   */
+  drying_temp: number | null;
+  /**
+   * Drying Hours
+   */
+  drying_hours: number | null;
+  /**
+   * Max Volumetric Speed
+   */
+  max_volumetric_speed: number | null;
+  /**
+   * Flow Ratio
+   */
+  flow_ratio: number | null;
+  /**
+   * Pressure Advance
+   */
+  pressure_advance: number | null;
+  /**
+   * Filament Weight G
+   */
+  filament_weight_g: number | null;
+  /**
+   * Spool Weight G
+   */
+  spool_weight_g: number | null;
+  /**
+   * Price Per Kg
+   */
+  price_per_kg: number | null;
+  /**
+   * Notes
+   */
+  notes: string;
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Provider
+   */
+  provider: string | null;
+  /**
+   * External Id
+   */
+  external_id: string | null;
+  /**
+   * Updated At
+   */
+  updated_at: string;
+  /**
+   * Synced At
+   */
+  synced_at: string | null;
+  /**
+   * Synced Fields
+   */
+  synced_fields: Array<string>;
+  /**
+   * Locked Fields
+   */
+  locked_fields: Array<string>;
+};
+
+/**
  * FilamentTypeCosts
  *
  * Null uses the default price, the material's typical density or the
@@ -1841,6 +1987,10 @@ export type FilamentUsage = {
    * Spool Id
    */
   spool_id: number | null;
+  /**
+   * Profile Id
+   */
+  profile_id: string | null;
   /**
    * Reported
    */
@@ -2277,6 +2427,10 @@ export type LoadedFilamentInput = {
    * Color
    */
   color?: string | null;
+  /**
+   * Profile Id
+   */
+  profile_id?: string | null;
 };
 
 /**
@@ -2415,6 +2569,79 @@ export type NewPassword = {
    * New Password
    */
   new_password: string;
+};
+
+/**
+ * NfcReader
+ */
+export type NfcReader = {
+  /**
+   * Instance Id
+   */
+  instance_id: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Agent Id
+   */
+  agent_id: string;
+  /**
+   * Agent Name
+   */
+  agent_name: string;
+  /**
+   * Online
+   */
+  online: boolean;
+  /**
+   * Can Read
+   */
+  can_read: boolean;
+  /**
+   * Can Write
+   */
+  can_write: boolean;
+  /**
+   * Problem
+   */
+  problem: string | null;
+};
+
+/**
+ * NfcTag
+ */
+export type NfcTag = {
+  /**
+   * Uid
+   */
+  uid: string;
+  /**
+   * Reader
+   */
+  reader: string | null;
+  /**
+   * Memory Bytes
+   */
+  memory_bytes: number;
+  /**
+   * Capacity
+   */
+  capacity: number;
+  /**
+   * Blank
+   */
+  blank: boolean;
+  reading: TagReading | null;
+  /**
+   * Format Error
+   */
+  format_error: string | null;
+  /**
+   * Written Blocks
+   */
+  written_blocks: Array<number> | null;
 };
 
 /**
@@ -4407,6 +4634,232 @@ export type PrivateUserCreate = {
 };
 
 /**
+ * ProfileList
+ */
+export type ProfileList = {
+  /**
+   * Provider
+   */
+  provider: string | null;
+  /**
+   * Label
+   */
+  label: string | null;
+  /**
+   * Profiles
+   */
+  profiles: Array<FilamentProfilePublic>;
+};
+
+/**
+ * ProfileUpdate
+ *
+ * Changed fields only; omitted fields stay as they are.
+ */
+export type ProfileUpdate = {
+  /**
+   * Name
+   */
+  name?: string | null;
+  /**
+   * Manufacturer
+   */
+  manufacturer?: string | null;
+  /**
+   * Material
+   */
+  material?: string | null;
+  /**
+   * Color Name
+   */
+  color_name?: string | null;
+  /**
+   * Color Hex
+   */
+  color_hex?: string | null;
+  /**
+   * Sku
+   */
+  sku?: string | null;
+  /**
+   * Diameter Mm
+   */
+  diameter_mm?: number | null;
+  /**
+   * Density
+   */
+  density?: number | null;
+  /**
+   * Nozzle Temp Min
+   */
+  nozzle_temp_min?: number | null;
+  /**
+   * Nozzle Temp Max
+   */
+  nozzle_temp_max?: number | null;
+  /**
+   * Bed Temp Min
+   */
+  bed_temp_min?: number | null;
+  /**
+   * Bed Temp Max
+   */
+  bed_temp_max?: number | null;
+  /**
+   * Chamber Temp
+   */
+  chamber_temp?: number | null;
+  /**
+   * Fan Min Percent
+   */
+  fan_min_percent?: number | null;
+  /**
+   * Fan Max Percent
+   */
+  fan_max_percent?: number | null;
+  /**
+   * Drying Temp
+   */
+  drying_temp?: number | null;
+  /**
+   * Drying Hours
+   */
+  drying_hours?: number | null;
+  /**
+   * Max Volumetric Speed
+   */
+  max_volumetric_speed?: number | null;
+  /**
+   * Flow Ratio
+   */
+  flow_ratio?: number | null;
+  /**
+   * Pressure Advance
+   */
+  pressure_advance?: number | null;
+  /**
+   * Filament Weight G
+   */
+  filament_weight_g?: number | null;
+  /**
+   * Spool Weight G
+   */
+  spool_weight_g?: number | null;
+  /**
+   * Price Per Kg
+   */
+  price_per_kg?: number | null;
+  /**
+   * Notes
+   */
+  notes?: string | null;
+};
+
+/**
+ * ProfileValues
+ *
+ * Editable profile fields; null means unknown.
+ */
+export type ProfileValues = {
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Manufacturer
+   */
+  manufacturer?: string | null;
+  /**
+   * Material
+   */
+  material: string;
+  /**
+   * Color Name
+   */
+  color_name?: string | null;
+  /**
+   * Color Hex
+   */
+  color_hex?: string | null;
+  /**
+   * Sku
+   */
+  sku?: string | null;
+  /**
+   * Diameter Mm
+   */
+  diameter_mm?: number;
+  /**
+   * Density
+   */
+  density?: number | null;
+  /**
+   * Nozzle Temp Min
+   */
+  nozzle_temp_min?: number | null;
+  /**
+   * Nozzle Temp Max
+   */
+  nozzle_temp_max?: number | null;
+  /**
+   * Bed Temp Min
+   */
+  bed_temp_min?: number | null;
+  /**
+   * Bed Temp Max
+   */
+  bed_temp_max?: number | null;
+  /**
+   * Chamber Temp
+   */
+  chamber_temp?: number | null;
+  /**
+   * Fan Min Percent
+   */
+  fan_min_percent?: number | null;
+  /**
+   * Fan Max Percent
+   */
+  fan_max_percent?: number | null;
+  /**
+   * Drying Temp
+   */
+  drying_temp?: number | null;
+  /**
+   * Drying Hours
+   */
+  drying_hours?: number | null;
+  /**
+   * Max Volumetric Speed
+   */
+  max_volumetric_speed?: number | null;
+  /**
+   * Flow Ratio
+   */
+  flow_ratio?: number | null;
+  /**
+   * Pressure Advance
+   */
+  pressure_advance?: number | null;
+  /**
+   * Filament Weight G
+   */
+  filament_weight_g?: number | null;
+  /**
+   * Spool Weight G
+   */
+  spool_weight_g?: number | null;
+  /**
+   * Price Per Kg
+   */
+  price_per_kg?: number | null;
+  /**
+   * Notes
+   */
+  notes?: string;
+};
+
+/**
  * ProjectCreate
  */
 export type ProjectCreate = {
@@ -5300,6 +5753,14 @@ export type Spool = {
    */
   id: number;
   /**
+   * Filament Id
+   */
+  filament_id: string | null;
+  /**
+   * Profile Id
+   */
+  profile_id: string | null;
+  /**
    * Name
    */
   name: string;
@@ -5406,6 +5867,134 @@ export type StorageStatus = {
 };
 
 /**
+ * SyncResult
+ */
+export type SyncResult = {
+  /**
+   * Created
+   */
+  created: number;
+  /**
+   * Updated
+   */
+  updated: number;
+  /**
+   * Removed
+   */
+  removed: number;
+};
+
+/**
+ * TagPreview
+ */
+export type TagPreview = {
+  /**
+   * Capacity
+   */
+  capacity: number;
+  /**
+   * Main
+   */
+  main: {
+    [key: string]: JsonValue;
+  };
+  /**
+   * Main Bytes
+   */
+  main_bytes: number;
+  /**
+   * Main Room
+   */
+  main_room: number;
+  /**
+   * Material Uuid
+   */
+  material_uuid: string | null;
+  /**
+   * Missing
+   */
+  missing: Array<string>;
+};
+
+/**
+ * TagReading
+ */
+export type TagReading = {
+  /**
+   * Capacity
+   */
+  capacity: number;
+  /**
+   * Regions
+   */
+  regions: {
+    [key: string]: TagRegion;
+  };
+  /**
+   * Main
+   */
+  main: {
+    [key: string]: JsonValue;
+  };
+  /**
+   * Aux
+   */
+  aux: {
+    [key: string]: JsonValue;
+  } | null;
+  /**
+   * Unknown
+   */
+  unknown: {
+    [key: string]: {
+      [key: string]: JsonValue;
+    };
+  };
+  /**
+   * Uris
+   */
+  uris: Array<string>;
+  /**
+   * Uuids
+   */
+  uuids: {
+    [key: string]: string;
+  };
+  /**
+   * Remaining Weight G
+   */
+  remaining_weight_g: number | null;
+  /**
+   * Profile Id
+   */
+  profile_id: string | null;
+  /**
+   * Suggested Profile
+   */
+  suggested_profile: {
+    [key: string]: JsonValue;
+  };
+};
+
+/**
+ * TagRegion
+ */
+export type TagRegion = {
+  /**
+   * Offset
+   */
+  offset: number;
+  /**
+   * Size
+   */
+  size: number;
+  /**
+   * Used
+   */
+  used: number;
+};
+
+/**
  * Temperature
  */
 export type Temperature = {
@@ -5481,6 +6070,10 @@ export type ToolSlot = {
    * Spool Id
    */
   spool_id: number | null;
+  /**
+   * Profile Id
+   */
+  profile_id: string | null;
 };
 
 /**
@@ -6051,6 +6644,24 @@ export type WorkersPublic = {
    * Retention Seconds
    */
   retention_seconds: number;
+};
+
+/**
+ * WriteRequest
+ */
+export type WriteRequest = {
+  /**
+   * Profile Id
+   */
+  profile_id: string;
+  /**
+   * Expect Uid
+   */
+  expect_uid?: string | null;
+  /**
+   * Overwrite
+   */
+  overwrite?: boolean;
 };
 
 /**
@@ -9964,6 +10575,547 @@ export type filamentsDeleteColorResponses = {
 };
 
 export type filamentsDeleteColorResponse = filamentsDeleteColorResponses[keyof filamentsDeleteColorResponses];
+
+export type filamentsReadFilamentProfilesData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/filament-profiles';
+};
+
+export type filamentsReadFilamentProfilesErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Unprocessable Content
+   */
+  422: ErrorResponse;
+  /**
+   * Bad Gateway
+   */
+  502: ErrorResponse;
+};
+
+export type filamentsReadFilamentProfilesError = filamentsReadFilamentProfilesErrors[keyof filamentsReadFilamentProfilesErrors];
+
+export type filamentsReadFilamentProfilesResponses = {
+  /**
+   * Successful Response
+   */
+  200: ProfileList;
+};
+
+export type filamentsReadFilamentProfilesResponse = filamentsReadFilamentProfilesResponses[keyof filamentsReadFilamentProfilesResponses];
+
+export type filamentsCreateFilamentProfileData = {
+  body: ProfileValues;
+  path?: never;
+  query?: never;
+  url: '/api/v1/filament-profiles';
+};
+
+export type filamentsCreateFilamentProfileErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Unprocessable Content
+   */
+  422: ErrorResponse;
+  /**
+   * Bad Gateway
+   */
+  502: ErrorResponse;
+};
+
+export type filamentsCreateFilamentProfileError = filamentsCreateFilamentProfileErrors[keyof filamentsCreateFilamentProfileErrors];
+
+export type filamentsCreateFilamentProfileResponses = {
+  /**
+   * Successful Response
+   */
+  201: FilamentProfilePublic;
+};
+
+export type filamentsCreateFilamentProfileResponse = filamentsCreateFilamentProfileResponses[keyof filamentsCreateFilamentProfileResponses];
+
+export type filamentsDeleteFilamentProfileData = {
+  body?: never;
+  path: {
+    /**
+     * Profile Id
+     */
+    profile_id: string;
+  };
+  query?: never;
+  url: '/api/v1/filament-profiles/{profile_id}';
+};
+
+export type filamentsDeleteFilamentProfileErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Unprocessable Content
+   */
+  422: ErrorResponse;
+  /**
+   * Bad Gateway
+   */
+  502: ErrorResponse;
+};
+
+export type filamentsDeleteFilamentProfileError = filamentsDeleteFilamentProfileErrors[keyof filamentsDeleteFilamentProfileErrors];
+
+export type filamentsDeleteFilamentProfileResponses = {
+  /**
+   * Successful Response
+   */
+  204: void;
+};
+
+export type filamentsDeleteFilamentProfileResponse = filamentsDeleteFilamentProfileResponses[keyof filamentsDeleteFilamentProfileResponses];
+
+export type filamentsUpdateFilamentProfileData = {
+  body: ProfileUpdate;
+  path: {
+    /**
+     * Profile Id
+     */
+    profile_id: string;
+  };
+  query?: never;
+  url: '/api/v1/filament-profiles/{profile_id}';
+};
+
+export type filamentsUpdateFilamentProfileErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Unprocessable Content
+   */
+  422: ErrorResponse;
+  /**
+   * Bad Gateway
+   */
+  502: ErrorResponse;
+};
+
+export type filamentsUpdateFilamentProfileError = filamentsUpdateFilamentProfileErrors[keyof filamentsUpdateFilamentProfileErrors];
+
+export type filamentsUpdateFilamentProfileResponses = {
+  /**
+   * Successful Response
+   */
+  200: FilamentProfilePublic;
+};
+
+export type filamentsUpdateFilamentProfileResponse = filamentsUpdateFilamentProfileResponses[keyof filamentsUpdateFilamentProfileResponses];
+
+export type filamentsSyncFilamentProfilesData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/filament-profiles/sync';
+};
+
+export type filamentsSyncFilamentProfilesErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Unprocessable Content
+   */
+  422: ErrorResponse;
+  /**
+   * Bad Gateway
+   */
+  502: ErrorResponse;
+};
+
+export type filamentsSyncFilamentProfilesError = filamentsSyncFilamentProfilesErrors[keyof filamentsSyncFilamentProfilesErrors];
+
+export type filamentsSyncFilamentProfilesResponses = {
+  /**
+   * Successful Response
+   */
+  200: SyncResult;
+};
+
+export type filamentsSyncFilamentProfilesResponse = filamentsSyncFilamentProfilesResponses[keyof filamentsSyncFilamentProfilesResponses];
+
+export type filamentsPreviewOpenprinttagData = {
+  body?: never;
+  path: {
+    /**
+     * Profile Id
+     */
+    profile_id: string;
+  };
+  query?: {
+    /**
+     * Capacity
+     *
+     * Usable tag bytes incl. capability container (ICODE SLIX2: 312)
+     */
+    capacity?: number;
+  };
+  url: '/api/v1/filament-profiles/{profile_id}/openprinttag';
+};
+
+export type filamentsPreviewOpenprinttagErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Unprocessable Content
+   */
+  422: ErrorResponse;
+};
+
+export type filamentsPreviewOpenprinttagError = filamentsPreviewOpenprinttagErrors[keyof filamentsPreviewOpenprinttagErrors];
+
+export type filamentsPreviewOpenprinttagResponses = {
+  /**
+   * Successful Response
+   */
+  200: TagPreview;
+};
+
+export type filamentsPreviewOpenprinttagResponse = filamentsPreviewOpenprinttagResponses[keyof filamentsPreviewOpenprinttagResponses];
+
+export type filamentsDownloadOpenprinttagData = {
+  body?: never;
+  path: {
+    /**
+     * Profile Id
+     */
+    profile_id: string;
+  };
+  query?: {
+    /**
+     * Capacity
+     *
+     * Usable tag bytes incl. capability container (ICODE SLIX2: 312)
+     */
+    capacity?: number;
+  };
+  url: '/api/v1/filament-profiles/{profile_id}/openprinttag.bin';
+};
+
+export type filamentsDownloadOpenprinttagErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Unprocessable Content
+   */
+  422: ErrorResponse;
+};
+
+export type filamentsDownloadOpenprinttagError = filamentsDownloadOpenprinttagErrors[keyof filamentsDownloadOpenprinttagErrors];
+
+export type filamentsDownloadOpenprinttagResponses = {
+  /**
+   * Successful Response
+   */
+  200: Blob | File;
+};
+
+export type filamentsDownloadOpenprinttagResponse = filamentsDownloadOpenprinttagResponses[keyof filamentsDownloadOpenprinttagResponses];
+
+export type filamentsReadOpenprinttagData = {
+  body: Body_filaments_read_openprinttag;
+  path?: never;
+  query?: never;
+  url: '/api/v1/filament-profiles/openprinttag/read';
+};
+
+export type filamentsReadOpenprinttagErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Unprocessable Content
+   */
+  422: ErrorResponse;
+};
+
+export type filamentsReadOpenprinttagError = filamentsReadOpenprinttagErrors[keyof filamentsReadOpenprinttagErrors];
+
+export type filamentsReadOpenprinttagResponses = {
+  /**
+   * Successful Response
+   */
+  200: TagReading;
+};
+
+export type filamentsReadOpenprinttagResponse = filamentsReadOpenprinttagResponses[keyof filamentsReadOpenprinttagResponses];
+
+export type nfcReadersData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/nfc/readers';
+};
+
+export type nfcReadersErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Unprocessable Content
+   */
+  422: ErrorResponse;
+  /**
+   * Bad Gateway
+   */
+  502: ErrorResponse;
+  /**
+   * Service Unavailable
+   */
+  503: ErrorResponse;
+  /**
+   * Gateway Timeout
+   */
+  504: ErrorResponse;
+};
+
+export type nfcReadersError = nfcReadersErrors[keyof nfcReadersErrors];
+
+export type nfcReadersResponses = {
+  /**
+   * Response Nfc-Readers
+   *
+   * Successful Response
+   */
+  200: Array<NfcReader>;
+};
+
+export type nfcReadersResponse = nfcReadersResponses[keyof nfcReadersResponses];
+
+export type nfcReadData = {
+  body?: never;
+  path: {
+    /**
+     * Instance Id
+     */
+    instance_id: string;
+  };
+  query?: never;
+  url: '/api/v1/nfc/{instance_id}/read';
+};
+
+export type nfcReadErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Unprocessable Content
+   */
+  422: ErrorResponse;
+  /**
+   * Bad Gateway
+   */
+  502: ErrorResponse;
+  /**
+   * Service Unavailable
+   */
+  503: ErrorResponse;
+  /**
+   * Gateway Timeout
+   */
+  504: ErrorResponse;
+};
+
+export type nfcReadError = nfcReadErrors[keyof nfcReadErrors];
+
+export type nfcReadResponses = {
+  /**
+   * Successful Response
+   */
+  200: NfcTag;
+};
+
+export type nfcReadResponse = nfcReadResponses[keyof nfcReadResponses];
+
+export type nfcWriteData = {
+  body: WriteRequest;
+  path: {
+    /**
+     * Instance Id
+     */
+    instance_id: string;
+  };
+  query?: never;
+  url: '/api/v1/nfc/{instance_id}/write';
+};
+
+export type nfcWriteErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Unprocessable Content
+   */
+  422: ErrorResponse;
+  /**
+   * Bad Gateway
+   */
+  502: ErrorResponse;
+  /**
+   * Service Unavailable
+   */
+  503: ErrorResponse;
+  /**
+   * Gateway Timeout
+   */
+  504: ErrorResponse;
+};
+
+export type nfcWriteError = nfcWriteErrors[keyof nfcWriteErrors];
+
+export type nfcWriteResponses = {
+  /**
+   * Successful Response
+   */
+  200: NfcTag;
+};
+
+export type nfcWriteResponse = nfcWriteResponses[keyof nfcWriteResponses];
 
 export type printersDownloadBackupData = {
   body?: never;

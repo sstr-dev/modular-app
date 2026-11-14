@@ -29,6 +29,7 @@ dependencies = [
     "websockets>=14,<17",  # agent runtime and Moonraker socket
     "kombu>=5.6,<6",  # Celery broker errors and event monitor
     "boto3>=1.35,<2",
+    "cbor2>=5.6,<6",
 ]
 
 

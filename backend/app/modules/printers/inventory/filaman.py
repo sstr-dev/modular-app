@@ -80,8 +80,10 @@ def to_spool(raw: dict, locations: dict[int, str] | None = None) -> Spool:
         or f"Spool {raw['id']}"
     )
     remaining = metrics.get("effective_remaining_weight_g")
+    filament_id = raw.get("filament_id") or filament.get("id")
     return Spool(
         id=raw["id"],
+        filament_id=str(filament_id) if filament_id is not None else None,
         name=str(name)[:256],
         vendor=manufacturer.get("name"),
         material=filament.get("material_type"),
@@ -160,3 +162,129 @@ async def use(
         f"/spools/{spool_id}/consumptions",
         json={"delta_weight_g": round(weight, 2), "note": note[:500]},
     )
+
+
+# Filament profile fields stored in FilaMan; manufacturer and colors are
+# relations there and are changed in FilaMan.
+PROFILE_FIELDS = frozenset(
+    {
+        "name",
+        "manufacturer",
+        "material",
+        "color_name",
+        "color_hex",
+        "sku",
+        "diameter_mm",
+        "density",
+        "nozzle_temp_min",
+        "nozzle_temp_max",
+        "bed_temp_min",
+        "bed_temp_max",
+        "chamber_temp",
+        "fan_min_percent",
+        "fan_max_percent",
+        "drying_temp",
+        "drying_hours",
+        "max_volumetric_speed",
+        "flow_ratio",
+        "pressure_advance",
+        "filament_weight_g",
+        "spool_weight_g",
+        "price_per_kg",
+    }
+)
+PROFILE_LOCKED = frozenset({"manufacturer", "color_name", "color_hex"})
+# Profile field -> FilaMan filament field (1:1 copies).
+_PLAIN = {
+    "name": "designation",
+    "material": "material_type",
+    "sku": "manufacturer_sku",
+    "diameter_mm": "diameter_mm",
+    "density": "density_g_cm3",
+    "chamber_temp": "chamber_temp_c",
+    "drying_temp": "drying_temp_c",
+    "drying_hours": "drying_time_hours",
+    "max_volumetric_speed": "max_volumetric_speed_mm3_s",
+    "flow_ratio": "flow_ratio",
+    "pressure_advance": "pressure_advance_k",
+    "filament_weight_g": "raw_material_weight_g",
+    "spool_weight_g": "default_spool_weight_g",
+}
+# Profile min/max pairs -> FilaMan range objects {"min": .., "max": ..}.
+_RANGES = {
+    "extruder_temp_range_c": ("nozzle_temp_min", "nozzle_temp_max"),
+    "bed_temp_range_c": ("bed_temp_min", "bed_temp_max"),
+    "cooling_fan_range_percent": ("fan_min_percent", "fan_max_percent"),
+}
+
+
+def _number(value: Any) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    return float(value)
+
+
+def to_profile(raw: dict[str, Any]) -> dict[str, Any]:
+    color_name, hex_value = _color(raw)
+    values: dict[str, Any] = {
+        "manufacturer": (raw.get("manufacturer") or {}).get("name"),
+        "color_name": color_name,
+        "color_hex": hex_value,
+    }
+    for field, source in _PLAIN.items():
+        value = raw.get(source)
+        values[field] = (
+            value if field in ("name", "material", "sku") else _number(value)
+        )
+    for source, (low, high) in _RANGES.items():
+        bounds = raw.get(source)
+        if not isinstance(bounds, dict):
+            bounds = {}
+        values[low] = _number(bounds.get("min"))
+        values[high] = _number(bounds.get("max"))
+    # FilaMan stores the price per spool.
+    price, weight = _number(raw.get("price")), values["filament_weight_g"]
+    values["price_per_kg"] = (
+        round(price * 1000 / weight, 2) if price is not None and weight else None
+    )
+    return values
+
+
+async def profiles() -> list[tuple[str, dict[str, Any]]]:
+    return [
+        (str(item["id"]), to_profile(item))
+        for item in await pages("/filaments")
+        if "id" in item
+    ]
+
+
+def profile_patch(changes: dict[str, Any], merged: dict[str, Any]) -> dict[str, Any]:
+    body: dict[str, Any] = {
+        _PLAIN[field]: value for field, value in changes.items() if field in _PLAIN
+    }
+    for target, (low, high) in _RANGES.items():
+        if low in changes or high in changes:
+            body[target] = {"min": merged[low], "max": merged[high]}
+    if "price_per_kg" in changes or (
+        "filament_weight_g" in changes and merged["price_per_kg"] is not None
+    ):
+        weight = merged["filament_weight_g"]
+        if merged["price_per_kg"] is not None and not weight:
+            raise DomainError(
+                status_code=422,
+                detail="FilaMan stores the price per spool: set the filament weight",
+            )
+        body["price"] = (
+            None
+            if merged["price_per_kg"] is None
+            else round(merged["price_per_kg"] * weight / 1000, 2)
+        )
+    return body
+
+
+async def update_profile(
+    external_id: str, changes: dict[str, Any], merged: dict[str, Any]
+) -> None:
+    body = profile_patch(changes, merged)
+    if body:
+        await request("PATCH", f"/filaments/{int(external_id)}", json=body)

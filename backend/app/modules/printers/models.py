@@ -18,6 +18,13 @@ from app.core.datetime import get_datetime_utc
 from app.core.models import ORMModel
 
 
+def _uuid(value: object) -> uuid.UUID | None:
+    try:
+        return uuid.UUID(str(value)) if value else None
+    except ValueError:
+        return None
+
+
 class Printer(ORMModel, table=True):
     __tablename__ = "printer"
 
@@ -53,7 +60,11 @@ class Printer(ORMModel, table=True):
     # Inventory spool (Spoolman or FilaMan) that receives tool 0's usage.
     spool_provider: str | None = Field(default=None, max_length=32)
     spool_id: int | None = None
-    # Tools 1..n-1 keyed by index: material, color, spool_provider, spool_id.
+    # Filament profile of tool 0 (FilamentProfile.id, no foreign key: synced
+    # profiles come and go); set with the spool or chosen directly.
+    profile_id: uuid.UUID | None = Field(default=None, sa_column=Column(Uuid()))
+    # Tools 1..n-1 keyed by index: material, color, spool_provider, spool_id,
+    # profile_id (string).
     # Tool 0 uses the columns above, so single-tool printers are unchanged.
     tool_slots: dict = Field(
         default_factory=dict, sa_column=Column(JSON, nullable=False, default=dict)
@@ -84,6 +95,7 @@ class Printer(ORMModel, table=True):
                 "color": self.loaded_color,
                 "spool_provider": self.spool_provider,
                 "spool_id": self.spool_id,
+                "profile_id": self.profile_id,
             }
         ]
         slots = self.tool_slots or {}
@@ -96,14 +108,18 @@ class Printer(ORMModel, table=True):
                     "color": slot.get("color"),
                     "spool_provider": slot.get("spool_provider"),
                     "spool_id": slot.get("spool_id"),
+                    "profile_id": _uuid(slot.get("profile_id")),
                 }
             )
         return result
 
     def set_tool(self, index: int, **changes) -> None:
-        """Update one tool; keys: material, color, spool_provider, spool_id."""
+        """Update one tool; keys: material, color, spool_provider, spool_id,
+        profile_id."""
         if not 0 <= index < self.tool_count:
             raise ValueError("Unknown tool")
+        if index != 0 and changes.get("profile_id") is not None:
+            changes["profile_id"] = str(changes["profile_id"])
         if index == 0:
             for key, value in changes.items():
                 column = {"material": "loaded_material", "color": "loaded_color"}
@@ -256,6 +272,59 @@ class PrinterCostSettings(ORMModel, table=True):
     # Depreciation and maintenance per print hour.
     hourly_rate: float = Field(default=0.0, ge=0)
     filament_diameter_mm: float = Field(default=1.75, gt=0)
+
+
+class FilamentProfile(ORMModel, table=True):
+    """Filament product with print settings (temperatures, drying, tuning).
+
+    Local profiles have no provider. With FilaMan or Spoolman configured, synced
+    profiles cache the provider's filament (`provider`, `external_id`); fields
+    the provider stores are written back there, the others stay local.
+    """
+
+    __tablename__ = "filament_profile"
+    __table_args__ = (
+        UniqueConstraint(
+            "provider", "external_id", name="uq_filament_profile_provider_external"
+        ),
+    )
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    provider: str | None = Field(default=None, max_length=32)
+    external_id: str | None = Field(default=None, max_length=64)
+    name: str = Field(max_length=128)
+    manufacturer: str | None = Field(default=None, max_length=128)
+    # Library material name (FilamentType.name), e.g. PLA.
+    material: str = Field(max_length=64, index=True)
+    color_name: str | None = Field(default=None, max_length=64)
+    color_hex: str | None = Field(default=None, max_length=7)
+    sku: str | None = Field(default=None, max_length=128)
+    diameter_mm: float = Field(default=1.75, gt=0)
+    density: float | None = Field(default=None, gt=0)
+    nozzle_temp_min: float | None = None
+    nozzle_temp_max: float | None = None
+    bed_temp_min: float | None = None
+    bed_temp_max: float | None = None
+    chamber_temp: float | None = None
+    fan_min_percent: float | None = None
+    fan_max_percent: float | None = None
+    drying_temp: float | None = None
+    drying_hours: float | None = None
+    max_volumetric_speed: float | None = None
+    flow_ratio: float | None = None
+    pressure_advance: float | None = None
+    # Net filament per spool and empty spool, in grams.
+    filament_weight_g: float | None = None
+    spool_weight_g: float | None = None
+    price_per_kg: float | None = None
+    notes: str = Field(default="", sa_column=Column(Text, nullable=False))
+    updated_at: datetime = Field(
+        default_factory=get_datetime_utc,
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+    )
+    synced_at: datetime | None = Field(
+        default=None, sa_column=Column(DateTime(timezone=True))
+    )
 
 
 class FilamentColor(ORMModel, table=True):

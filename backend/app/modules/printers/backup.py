@@ -36,6 +36,7 @@ from app.modules.printers.agent_config import refresh_assignments
 from app.modules.printers.config import get_settings
 from app.modules.printers.models import (
     FilamentColor,
+    FilamentProfile,
     FilamentType,
     Printer,
     PrinterCostSettings,
@@ -53,6 +54,7 @@ TABLES: dict[str, type] = {
     "cost_settings": PrinterCostSettings,
     "filament_types": FilamentType,
     "filament_colors": FilamentColor,
+    "filament_profiles": FilamentProfile,
     "printers": Printer,
     "print_jobs": PrintJob,
     "printer_log": PrinterLogEntry,
@@ -75,6 +77,7 @@ PRINTER_FIELDS = (
     "tool_slots",
     "spool_provider",
     "spool_id",
+    "profile_id",
     "power_watts",
     "hourly_rate",
     "energy_meter",
@@ -97,6 +100,7 @@ class Backup(BaseModel):
     cost_settings: list[dict[str, Any]] = Field(default_factory=list)
     filament_types: list[dict[str, Any]] = Field(default_factory=list)
     filament_colors: list[dict[str, Any]] = Field(default_factory=list)
+    filament_profiles: list[dict[str, Any]] = Field(default_factory=list)
     printers: list[dict[str, Any]] = Field(default_factory=list)
     print_jobs: list[dict[str, Any]] = Field(default_factory=list)
     printer_log: list[dict[str, Any]] = Field(default_factory=list)

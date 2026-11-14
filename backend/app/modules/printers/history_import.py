@@ -136,7 +136,7 @@ async def import_history(
                 usage_recorded_at=now,
             )
             job.filament_usage = [
-                entry.model_dump()
+                entry.model_dump(mode="json")
                 for entry in plan_usage(
                     job, printer, await find_file(session, job.filename)
                 )

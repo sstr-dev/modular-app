@@ -1,6 +1,7 @@
 """Provider-neutral spool inventory types and HTTP helper."""
 
 import math
+import uuid
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -34,6 +35,10 @@ class InventoryStatus(BaseModel):
 class Spool(BaseModel):
     model_config = STRICT_RESPONSE_SCHEMA
     id: int
+    # The inventory's filament of this spool; matches FilamentProfile.external_id.
+    filament_id: str | None = None
+    # Synced filament profile of that filament (set by the API).
+    profile_id: uuid.UUID | None = None
     name: str
     vendor: str | None = None
     material: str | None = None

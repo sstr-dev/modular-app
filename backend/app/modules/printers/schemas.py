@@ -61,6 +61,7 @@ class ToolSlot(Schema):
     color: str | None = None
     spool_provider: str | None = None
     spool_id: int | None = None
+    profile_id: uuid.UUID | None = None
 
 
 class PrinterPublic(PrinterFields):
@@ -290,6 +291,8 @@ class LoadedFilamentInput(Schema):
     tool: int = Field(default=0, ge=0, lt=16)
     material: str | None = Field(default=None, max_length=64)
     color: str | None = Field(default=None, max_length=64)
+    # Omitted keeps the tool's filament profile; null clears it.
+    profile_id: uuid.UUID | None = None
 
 
 class PrintFileTool(Schema):

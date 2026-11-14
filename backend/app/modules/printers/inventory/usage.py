@@ -52,6 +52,8 @@ class FilamentUsage(BaseModel):
     used_g: float | None = None
     spool_provider: str | None = None
     spool_id: int | None = None
+    # Filament profile of the tool at print end; prices the material cost.
+    profile_id: uuid.UUID | None = None
     reported: bool = False
     error: str | None = None
 
@@ -124,9 +126,33 @@ def plan_usage(
                 used_g=round(used_g * factor, 2) if used_g else None,
                 spool_provider=slot.get("spool_provider"),
                 spool_id=slot.get("spool_id"),
+                profile_id=slot.get("profile_id"),
             )
         )
     return result
+
+
+async def _link_profiles(
+    session: AsyncSession, provider: str | None, usage: list[FilamentUsage]
+) -> None:
+    """Profiles for spools assigned before profiles existed (one lookup each)."""
+    from app.modules.printers.profiles import profile_for_filament
+
+    for entry in usage:
+        if (
+            entry.profile_id is not None
+            or not provider
+            or entry.spool_provider != provider
+            or entry.spool_id is None
+        ):
+            continue
+        try:
+            spool = await inventory.PROVIDERS[provider].get_spool(entry.spool_id)
+        except DomainError:
+            continue
+        profile = await profile_for_filament(session, provider, spool.filament_id)
+        if profile is not None:
+            entry.profile_id = profile.id
 
 
 async def find_file(session: AsyncSession, filename: str) -> PrintFile | None:
@@ -160,6 +186,7 @@ async def record_usage(
         return None
     usage = plan_usage(job, printer, await find_file(session, job.filename))
     provider = await inventory.active()
+    await _link_profiles(session, provider, usage)
     for entry in usage:
         if not provider or entry.spool_provider != provider or entry.spool_id is None:
             continue
@@ -210,7 +237,7 @@ async def record_usage(
                 "files to split usage by tool)",
             )
         )
-    job.filament_usage = [entry.model_dump() for entry in usage]
+    job.filament_usage = [entry.model_dump(mode="json") for entry in usage]
     job.usage_recorded_at = get_datetime_utc()
     # Measured energy first so the cost snapshot uses it.
     await energy.measure_job(session, job, printer)

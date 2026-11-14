@@ -11,7 +11,7 @@ from app.core.datetime import get_datetime_utc
 from app.core.event_bus import EventBus
 from app.core.exceptions import DomainError
 from app.modules.printers import inventory
-from app.modules.printers.config import PrinterSettings, get_settings
+from app.modules.printers.config import PrinterSettings
 from app.modules.printers.inventory import base, filaman, spoolman, usage
 from app.modules.printers.models import (
     FilamentColor,
@@ -24,120 +24,9 @@ from app.modules.printers.models import (
 from app.modules.printers.settings import InventoryConfig
 from app.modules.rbac.models import Permission, UserPermission
 from app.modules.users.models import User
+from tests.modules.printers.inventory_data import FILAMAN_FILAMENT, FILAMAN_SPOOL
 
 pytestmark = pytest.mark.anyio
-
-FILAMENTS = [
-    {"id": 1, "name": "Galaxy Black", "material": "PLA", "color_hex": "1a1a1a"},
-    {"id": 2, "name": "Signal Red", "material": "PETG", "color_hex": "FF0000"},
-    {"id": 3, "name": "No material"},
-]
-SPOOLS = {
-    7: {
-        "id": 7,
-        "filament": {
-            "name": "Galaxy Black",
-            "material": "PLA",
-            "color_hex": "1a1a1a",
-            "vendor": {"name": "Prusament"},
-            "weight": 1000,
-            "diameter": 1.75,
-            "density": 1.24,
-        },
-        "remaining_weight": 640.5,
-        "location": "Shelf A",
-    },
-    8: {"id": 8, "filament": {"name": "Signal Red", "material": "PETG"}},
-}
-FILAMAN_FILAMENT = {
-    "id": 3,
-    "designation": "Prusament PLA",
-    "material_type": "PLA",
-    "diameter_mm": 1.75,
-    "density_g_cm3": 1.24,
-    "raw_material_weight_g": 1000,
-    "manufacturer": {"id": 1, "name": "Prusa"},
-    "colors": [
-        {
-            "id": 1,
-            "position": 0,
-            "display_name_override": None,
-            "color": {"id": 4, "name": "Galaxy Black", "hex_code": "#1A1A1A"},
-        }
-    ],
-}
-FILAMAN_SPOOL = {
-    "id": 21,
-    "filament_id": 3,
-    "location_id": 2,
-    "remaining_weight_g": 800,
-    "metrics": {"effective_remaining_weight_g": 790.5},
-    "filament": FILAMAN_FILAMENT,
-}
-
-
-class FakeServer:
-    def __init__(self, routes: dict, label: str):
-        self.routes = routes
-        self.label = label
-        self.calls = []
-        self.fail = False
-
-    async def __call__(self, method, path, **kwargs):
-        self.calls.append((method, path, kwargs))
-        if self.fail:
-            raise base.InventoryError(f"{self.label} is unreachable (ConnectError)")
-        if (method, path) not in self.routes:
-            raise DomainError(status_code=404, detail=f"Not found in {self.label}")
-        return self.routes[(method, path)]
-
-    def writes(self):
-        return [call for call in self.calls if call[0] in ("PUT", "POST")]
-
-
-@pytest.fixture
-def settings(monkeypatch):
-    current = get_settings()
-    for name in ("SPOOLMAN_URL", "FILAMAN_URL", "FILAMAN_API_KEY", "SPOOL_INVENTORY"):
-        monkeypatch.setattr(current, name, None)
-    return current
-
-
-@pytest.fixture
-def fake(monkeypatch, settings):
-    monkeypatch.setattr(settings, "SPOOLMAN_URL", "http://spoolman:7912")
-    server = FakeServer(
-        {
-            ("GET", "/info"): {"version": "0.22.1"},
-            ("GET", "/spool"): [SPOOLS[7], {"no": "id"}],
-            ("GET", "/spool/7"): SPOOLS[7],
-            ("GET", "/spool/8"): SPOOLS[8],
-            ("GET", "/filament"): FILAMENTS,
-            ("PUT", "/spool/7/use"): SPOOLS[7],
-            ("PUT", "/spool/8/use"): SPOOLS[8],
-        },
-        "Spoolman",
-    )
-    monkeypatch.setattr(spoolman, "request", server)
-    return server
-
-
-@pytest.fixture
-def fake_filaman(monkeypatch, settings):
-    monkeypatch.setattr(settings, "FILAMAN_URL", "http://filaman:8000")
-    page = {"page": 1, "page_size": 200, "total": 1}
-    server = FakeServer(
-        {
-            ("GET", "/spools"): {**page, "items": [FILAMAN_SPOOL]},
-            ("GET", "/spools/21"): FILAMAN_SPOOL,
-            ("GET", "/locations"): {**page, "items": [{"id": 2, "name": "Dry box"}]},
-            ("GET", "/filaments"): {**page, "items": [FILAMAN_FILAMENT]},
-            ("POST", "/spools/21/consumptions"): {"id": 1},
-        },
-        "FilaMan",
-    )
-    monkeypatch.setattr(filaman, "request", server)
-    return server
 
 
 async def grant(db, *keys):
@@ -239,6 +128,8 @@ async def test_status_spools_and_library_import(
     assert spools == [
         {
             "id": 7,
+            "filament_id": None,
+            "profile_id": None,
             "name": "Galaxy Black",
             "vendor": "Prusament",
             "material": "PLA",
@@ -316,6 +207,7 @@ async def test_single_tool_usage_is_booked_once(
             "color": None,
             "spool_provider": "spoolman",
             "spool_id": 7,
+            "profile_id": None,
         }
     ]
     assert (
@@ -348,6 +240,7 @@ async def test_single_tool_usage_is_booked_once(
             "used_g": None,
             "spool_provider": "spoolman",
             "spool_id": 7,
+            "profile_id": None,
             "reported": True,
             "error": None,
         }
@@ -495,6 +388,8 @@ async def test_filaman_spools_import_and_consumption(
     assert spools == [
         {
             "id": 21,
+            "filament_id": "3",
+            "profile_id": None,
             "name": "Prusament PLA Galaxy Black",
             "vendor": "Prusa",
             "material": "PLA",

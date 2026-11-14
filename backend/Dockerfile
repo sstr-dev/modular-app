@@ -2,7 +2,8 @@
 # Build from the repository root (uv and bun workspaces live there):
 #   docker build -f backend/Dockerfile --target api .
 # api, worker, beat and migrate share every layer (one venv, stored once per
-# host); agent gets its own small venv (dependency group "agent").
+# host); agent gets its own small venv (dependency group "agent"), agent-nfc
+# adds the PC/SC library for NFC readers.
 
 FROM docker.io/oven/bun:1 AS frontend-build
 WORKDIR /app
@@ -66,6 +67,17 @@ COPY backend/agent ./agent
 USER app
 VOLUME ["/app/backend/.agent"]
 CMD ["python", "-m", "agent.main"]
+
+
+# Agent with NFC reader support (module `nfc`): adds the PC/SC client library.
+# The reader stays on the host's pcscd; mount its socket:
+#   -v /run/pcscd:/run/pcscd
+FROM agent AS agent-nfc
+USER root
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libpcsclite1 \
+    && rm -rf /var/lib/apt/lists/*
+USER app
 
 
 FROM base AS runtime

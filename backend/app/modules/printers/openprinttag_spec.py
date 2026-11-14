@@ -1,0 +1,240 @@
+"""OpenPrintTag field and enum definitions (data only).
+
+Generated from the machine-readable data of the OpenPrintTag specification
+(https://github.com/OpenPrintTag/openprinttag-specification, data/*.yaml).
+
+Copyright 2025 PRUSA RESEARCH A.S. Licensed under the MIT license:
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
+of the Software, and to permit persons to whom the Software is furnished to do
+so, subject to the following conditions: The above copyright notice and this
+permission notice shall be included in all copies or substantial portions of
+the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
+
+Deprecated keys are omitted; unknown keys are preserved by the codec.
+"""
+
+from typing import NamedTuple
+
+MIME_TYPE = "application/vnd.openprinttag"
+
+
+class FieldDef(NamedTuple):
+    key: int
+    name: str
+    # int, number, string, bytes, uuid, enum, enum_array, timestamp,
+    # color_rgba, color_lab
+    type: str
+    max_length: int | None = None
+    # None (common), "fff", "sla" or "user_data"
+    category: str | None = None
+
+
+META_FIELDS: tuple[FieldDef, ...] = (
+    FieldDef(0, "main_region_offset", "int", None, None),
+    FieldDef(1, "main_region_size", "int", None, None),
+    FieldDef(2, "aux_region_offset", "int", None, None),
+    FieldDef(3, "aux_region_size", "int", None, None),
+)
+
+MAIN_FIELDS: tuple[FieldDef, ...] = (
+    FieldDef(0, "instance_uuid", "uuid", None, None),
+    FieldDef(1, "package_uuid", "uuid", None, None),
+    FieldDef(2, "material_uuid", "uuid", None, None),
+    FieldDef(3, "brand_uuid", "uuid", None, None),
+    FieldDef(4, "gtin", "int", None, None),
+    FieldDef(5, "brand_specific_instance_id", "string", 16, None),
+    FieldDef(6, "brand_specific_package_id", "string", 16, None),
+    FieldDef(7, "brand_specific_material_id", "string", 16, None),
+    FieldDef(8, "material_class", "enum", None, None),
+    FieldDef(9, "material_type", "enum", None, "fff"),
+    FieldDef(10, "material_name", "string", 63, None),
+    FieldDef(52, "material_abbreviation", "string", 7, None),
+    FieldDef(11, "brand_name", "string", 31, None),
+    FieldDef(13, "write_protection", "enum", None, None),
+    FieldDef(14, "manufactured_date", "timestamp", None, None),
+    FieldDef(55, "country_of_origin", "string", 2, None),
+    FieldDef(15, "expiration_date", "timestamp", None, None),
+    FieldDef(16, "nominal_netto_full_weight", "number", None, None),
+    FieldDef(17, "actual_netto_full_weight", "number", None, None),
+    FieldDef(53, "nominal_full_length", "number", None, "fff"),
+    FieldDef(54, "actual_full_length", "number", None, "fff"),
+    FieldDef(18, "empty_container_weight", "number", None, None),
+    FieldDef(19, "primary_color", "color_rgba", None, None),
+    FieldDef(59, "primary_color_lab", "color_lab", None, None),
+    FieldDef(60, "primary_color_ral", "string", 16, None),
+    FieldDef(20, "secondary_color_0", "color_rgba", None, None),
+    FieldDef(21, "secondary_color_1", "color_rgba", None, None),
+    FieldDef(22, "secondary_color_2", "color_rgba", None, None),
+    FieldDef(23, "secondary_color_3", "color_rgba", None, None),
+    FieldDef(24, "secondary_color_4", "color_rgba", None, None),
+    FieldDef(27, "transmission_distance", "number", None, None),
+    FieldDef(28, "tags", "enum_array", 16, None),
+    FieldDef(56, "certifications", "enum_array", 8, None),
+    FieldDef(29, "density", "number", None, None),
+    FieldDef(30, "filament_diameter", "number", None, "fff"),
+    FieldDef(31, "hardness_shore_a", "int", None, None),
+    FieldDef(32, "hardness_shore_d", "int", None, None),
+    FieldDef(33, "min_nozzle_diameter", "number", None, "fff"),
+    FieldDef(34, "min_print_temperature", "int", None, "fff"),
+    FieldDef(35, "max_print_temperature", "int", None, "fff"),
+    FieldDef(36, "preheat_temperature", "int", None, "fff"),
+    FieldDef(37, "min_bed_temperature", "int", None, "fff"),
+    FieldDef(38, "max_bed_temperature", "int", None, "fff"),
+    FieldDef(39, "min_chamber_temperature", "int", None, "fff"),
+    FieldDef(40, "max_chamber_temperature", "int", None, "fff"),
+    FieldDef(41, "chamber_temperature", "int", None, "fff"),
+    FieldDef(42, "container_width", "int", None, "fff"),
+    FieldDef(43, "container_outer_diameter", "int", None, "fff"),
+    FieldDef(44, "container_inner_diameter", "int", None, "fff"),
+    FieldDef(45, "container_hole_diameter", "int", None, "fff"),
+    FieldDef(46, "viscosity_18c", "number", None, "sla"),
+    FieldDef(47, "viscosity_25c", "number", None, "sla"),
+    FieldDef(48, "viscosity_40c", "number", None, "sla"),
+    FieldDef(49, "viscosity_60c", "number", None, "sla"),
+    FieldDef(50, "container_volumetric_capacity", "number", None, "sla"),
+    FieldDef(51, "cure_wavelength", "int", None, "sla"),
+    FieldDef(57, "drying_temperature", "int", None, "fff"),
+    FieldDef(58, "drying_time", "int", None, "fff"),
+)
+
+AUX_FIELDS: tuple[FieldDef, ...] = (
+    FieldDef(0, "consumed_weight", "number", None, None),
+    FieldDef(1, "workgroup", "string", 8, None),
+    FieldDef(2, "general_purpose_range_user", "string", 8, None),
+    FieldDef(3, "last_stir_time", "timestamp", None, "sla"),
+    FieldDef(4, "storage_location", "string", 8, None),
+    FieldDef(5, "purchase_time", "timestamp", None, "user_data"),
+    FieldDef(6, "purchase_price", "number", None, "user_data"),
+    FieldDef(7, "purchase_currency", "string", 3, "user_data"),
+)
+
+# Enum items: key -> name (material types by abbreviation).
+ENUMS: dict[str, dict[int, str]] = {
+    "material_class": {0: "FFF", 1: "SLA"},
+    "write_protection": {0: "no", 1: "irreversible", 2: "protect_page_unlockable"},
+    "material_type": {
+        0: "PLA",
+        1: "PETG",
+        2: "TPU",
+        3: "ABS",
+        4: "ASA",
+        5: "PC",
+        6: "PCTG",
+        7: "PP",
+        8: "PA6",
+        9: "PA11",
+        10: "PA12",
+        11: "PA66",
+        12: "CPE",
+        13: "TPE",
+        14: "HIPS",
+        15: "PHA",
+        16: "PET",
+        17: "PEI",
+        18: "PBT",
+        19: "PVB",
+        20: "PVA",
+        21: "PEKK",
+        22: "PEEK",
+        23: "BVOH",
+        24: "TPC",
+        25: "PPS",
+        26: "PPSU",
+        27: "PVC",
+        28: "PEBA",
+        29: "PVDF",
+        30: "PPA",
+        31: "PCL",
+        32: "PES",
+        33: "PMMA",
+        34: "POM",
+        35: "PPE",
+        36: "PS",
+        37: "PSU",
+        38: "TPI",
+        39: "SBS",
+        40: "OBC",
+        41: "EVA",
+        42: "PA612",
+    },
+    "tags": {
+        0: "filtration_recommended",
+        1: "biocompatible",
+        2: "antibacterial",
+        3: "air_filtering",
+        4: "abrasive",
+        5: "foaming",
+        6: "self_extinguishing",
+        7: "paramagnetic",
+        8: "radiation_shielding",
+        9: "high_temperature",
+        10: "esd_safe",
+        11: "conductive",
+        12: "blend",
+        13: "water_soluble",
+        14: "ipa_soluble",
+        15: "limonene_soluble",
+        16: "matte",
+        17: "silk",
+        19: "translucent",
+        20: "transparent",
+        21: "iridescent",
+        22: "pearlescent",
+        23: "glitter",
+        24: "glow_in_the_dark",
+        25: "neon",
+        26: "illuminescent_color_change",
+        27: "temperature_color_change",
+        28: "gradual_color_change",
+        29: "coextruded",
+        30: "contains_carbon",
+        31: "contains_carbon_fiber",
+        32: "contains_carbon_nano_tubes",
+        33: "contains_glass",
+        34: "contains_glass_fiber",
+        35: "contains_kevlar",
+        36: "contains_stone",
+        37: "contains_magnetite",
+        38: "contains_organic_material",
+        39: "contains_cork",
+        40: "contains_wax",
+        41: "contains_wood",
+        42: "contains_bamboo",
+        43: "contains_pine",
+        44: "contains_ceramic",
+        45: "contains_boron_carbide",
+        46: "contains_metal",
+        47: "contains_bronze",
+        48: "contains_iron",
+        49: "contains_steel",
+        50: "contains_silver",
+        51: "contains_copper",
+        52: "contains_aluminium",
+        53: "contains_brass",
+        54: "contains_tungsten",
+        55: "imitates_wood",
+        56: "imitates_metal",
+        57: "imitates_marble",
+        58: "imitates_stone",
+        59: "lithophane",
+        60: "recycled",
+        61: "home_compostable",
+        62: "industrially_compostable",
+        63: "bio_based",
+        64: "low_outgassing",
+        65: "without_pigments",
+        66: "contains_algae",
+        67: "castable",
+        68: "contains_ptfe",
+        69: "limited_edition",
+        70: "emi_shielding",
+        71: "high_speed",
+        72: "contains_graphene",
+        73: "uv_resistant",
+        74: "acetone_soluble",
+    },
+    "certifications": {0: "ul_2818", 1: "ul_94_v0", 2: "ul_2904"},
+}

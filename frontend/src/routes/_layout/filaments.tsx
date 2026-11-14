@@ -16,6 +16,7 @@ import { IconButton } from "@/components/Common/IconButton"
 import { PageHeader } from "@/components/Common/PageHeader"
 import { QueryState } from "@/components/Common/QueryState"
 import { Swatch, useFilamentLibrary } from "@/components/Printers/Filament"
+import { FilamentProfiles } from "@/components/Printers/FilamentProfiles"
 import { SpoolInventoryPanel } from "@/components/Printers/SpoolInventory"
 import { cardVariants } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -73,7 +74,7 @@ function Filaments() {
     <div className="space-y-6">
       <PageHeader
         title="Filament library"
-        description="Materials and colors operators can record as loaded on a printer."
+        description="Materials and colors operators can record as loaded on a printer, and filament profiles with print settings."
         actions={
           <CsvExportButton
             name="filaments"
@@ -183,6 +184,7 @@ function Filaments() {
           </section>
         ))}
       </div>
+      <FilamentProfiles />
       <SpoolInventoryPanel />
     </div>
   )

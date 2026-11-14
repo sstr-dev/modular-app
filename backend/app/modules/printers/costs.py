@@ -1,8 +1,9 @@
 """Print cost calculation: material, energy and machine time.
 
-- Material: grams per tool times the material's price per kg (filament library,
-  else the default price). Lengths are converted with the filament diameter
-  and the material's density.
+- Material: grams per tool times the price per kg of the tool's filament
+  profile, else of the material (filament library), else the default price.
+  Lengths are converted with the profile's diameter and density, else the
+  default diameter and the material's density.
 - Energy: the print's measured energy (`PrintJob.energy_kwh`, e.g. from a smart
   plug), else the printer's average power draw times the print duration.
 - Machine: print hours times the printer's hourly rate (depreciation,
@@ -39,6 +40,7 @@ from app.modules.auth.dependencies import get_current_active_superuser
 from app.modules.printers import energy
 from app.modules.printers.energy import EnergyMeter
 from app.modules.printers.models import (
+    FilamentProfile,
     FilamentType,
     Printer,
     PrinterCostSettings,
@@ -87,20 +89,47 @@ class PrintCost(BaseModel):
 
 
 @dataclass
+class Usage:
+    """One tool's filament: material name, amounts and filament profile."""
+
+    material: str | None
+    used_g: Any = None
+    used_mm: Any = None
+    profile_id: uuid.UUID | str | None = None
+
+
+@dataclass
 class CostContext:
     settings: PrinterCostSettings
     materials: dict[str, FilamentType] = field(default_factory=dict)
+    profiles: dict[uuid.UUID, FilamentProfile] = field(default_factory=dict)
 
     def _material(self, name: str | None) -> FilamentType | None:
         return self.materials.get(name.strip().lower()) if name else None
 
-    def price_per_kg(self, material: str | None) -> float:
+    def profile(self, profile_id: uuid.UUID | str | None) -> FilamentProfile | None:
+        if not profile_id:
+            return None
+        try:
+            return self.profiles.get(uuid.UUID(str(profile_id)))
+        except ValueError:
+            return None
+
+    def price_per_kg(
+        self, material: str | None, profile: FilamentProfile | None = None
+    ) -> float:
+        if profile is not None and profile.price_per_kg is not None:
+            return profile.price_per_kg
         item = self._material(material)
         if item is not None and item.price_per_kg is not None:
             return item.price_per_kg
         return self.settings.filament_price_per_kg
 
-    def density(self, material: str | None) -> float:
+    def density(
+        self, material: str | None, profile: FilamentProfile | None = None
+    ) -> float:
+        if profile is not None and profile.density:
+            return profile.density
         item = self._material(material)
         if item is not None and item.density:
             return item.density
@@ -110,14 +139,23 @@ class CostContext:
         )
 
     def grams(
-        self, material: str | None, used_g: object, used_mm: object
+        self,
+        material: str | None,
+        used_g: object,
+        used_mm: object,
+        profile: FilamentProfile | None = None,
     ) -> float | None:
         if isinstance(used_g, int | float) and used_g > 0:
             return float(used_g)
         if not isinstance(used_mm, int | float) or used_mm <= 0:
             return None
-        radius_cm = self.settings.filament_diameter_mm / 20
-        return math.pi * radius_cm**2 * (used_mm / 10) * self.density(material)
+        diameter = (
+            profile.diameter_mm
+            if profile is not None and profile.diameter_mm
+            else self.settings.filament_diameter_mm
+        )
+        radius_cm = diameter / 20
+        return math.pi * radius_cm**2 * (used_mm / 10) * self.density(material, profile)
 
 
 def _positive(value: object) -> bool:
@@ -130,9 +168,11 @@ async def load_settings(session: AsyncSession) -> PrinterCostSettings:
 
 async def load_context(session: AsyncSession) -> CostContext:
     types = (await session.exec(select(FilamentType))).all()
+    profiles = (await session.exec(select(FilamentProfile))).all()
     return CostContext(
         settings=await load_settings(session),
         materials={item.name.lower(): item for item in types},
+        profiles={item.id: item for item in profiles},
     )
 
 
@@ -140,23 +180,24 @@ def calculate(
     ctx: CostContext,
     *,
     seconds: float | None,
-    usage: list[tuple[str | None, Any, Any]],
+    usage: list[Usage],
     power_watts: float | None,
     hourly_rate: float | None,
     measured_kwh: float | None = None,
 ) -> PrintCost:
-    """Cost from duration and per-tool usage `(material, used_g, used_mm)`."""
+    """Cost from duration and per-tool usage."""
     settings = ctx.settings
     hours = max(0.0, seconds or 0.0) / 3600
     grams_total = material_cost = 0.0
     weighed = False
-    for material, used_g, used_mm in usage:
-        grams = ctx.grams(material, used_g, used_mm)
+    for entry in usage:
+        profile = ctx.profile(entry.profile_id)
+        grams = ctx.grams(entry.material, entry.used_g, entry.used_mm, profile)
         if grams is None:
             continue
         weighed = True
         grams_total += grams
-        material_cost += grams / 1000 * ctx.price_per_kg(material)
+        material_cost += grams / 1000 * ctx.price_per_kg(entry.material, profile)
     watts = settings.power_watts if power_watts is None else power_watts
     kwh: float | None
     source: Literal["measured", "estimated"] | None
@@ -192,13 +233,25 @@ def job_cost(ctx: CostContext, job: PrintJob, printer: Printer) -> PrintCost:
     if seconds is None and job.finished_at is not None:
         seconds = (_aware(job.finished_at) - _aware(job.started_at)).total_seconds()
     usage = [
-        (entry.get("material"), entry.get("used_g"), entry.get("used_mm"))
+        Usage(
+            entry.get("material"),
+            entry.get("used_g"),
+            entry.get("used_mm"),
+            entry.get("profile_id"),
+        )
         for entry in job.filament_usage or []
         if isinstance(entry, dict)
     ]
     if not usage and _positive(job.filament_used_mm):
         # Measured total without a per-tool split (multi-tool without file).
-        usage = [(printer.loaded_material, None, job.filament_used_mm)]
+        usage = [
+            Usage(
+                printer.loaded_material,
+                None,
+                job.filament_used_mm,
+                printer.profile_id,
+            )
+        ]
     cost = calculate(
         ctx,
         seconds=seconds,
@@ -217,11 +270,18 @@ def file_estimate(
     """Expected cost of printing a file once (one plate); None without data."""
     from app.modules.printers.inventory.usage import planned_tools
 
+    # With a printer, its tools' profiles price the matching slicer tools.
+    profiles = (
+        {tool["index"]: tool.get("profile_id") for tool in printer.tools}
+        if printer
+        else {}
+    )
     usage = [
-        (
+        Usage(
             tool.get("filament_type") or item.filament_type,
             tool.get("used_g"),
             tool.get("used_mm"),
+            profiles.get(tool.get("index")),
         )
         for tool in planned_tools(item)
     ]

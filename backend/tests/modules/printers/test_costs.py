@@ -56,7 +56,7 @@ def test_calculate_material_energy_machine():
     cost = costs.calculate(
         ctx,
         seconds=2 * 3600,
-        usage=[("PLA", 50, None), ("PETG", 100, None)],
+        usage=[costs.Usage("PLA", 50), costs.Usage("PETG", 100)],
         power_watts=None,
         hourly_rate=None,
     )

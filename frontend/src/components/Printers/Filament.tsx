@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
 import { type FilamentLibrary, PrintersService } from "@/client"
 import {
+  filamentsReadFilamentProfilesOptions,
   filamentsReadLibraryOptions,
   printersListLogQueryKey,
   printersListPrintersQueryKey,
@@ -33,6 +34,16 @@ export function useFilamentLibrary() {
  * Ids of low-stock spools in the active inventory, with its provider; empty
  * without a reachable Spoolman/FilaMan.
  */
+/** Filament profiles (local or synced from the inventory). */
+export function useFilamentProfiles() {
+  const { can } = useAuth()
+  return useQuery({
+    ...filamentsReadFilamentProfilesOptions(),
+    enabled: can("printers:read"),
+    staleTime: 60_000,
+  })
+}
+
 export function useLowSpools() {
   const { can } = useAuth()
   const status = useQuery({
@@ -89,6 +100,10 @@ export function printerTool(printer: Printer, index: number) {
       color: index === 0 ? printer.loaded_color : null,
       spool_provider: index === 0 ? printer.spool_provider : null,
       spool_id: index === 0 ? printer.spool_id : null,
+      profile_id:
+        index === 0 && "profile_id" in printer
+          ? ((printer.profile_id as string | null | undefined) ?? null)
+          : null,
     }
   )
 }
@@ -143,11 +158,13 @@ export function LoadedFilamentEditor({
   tool?: number
 }) {
   const library = useFilamentLibrary()
+  const profiles = useFilamentProfiles()
   const cache = useQueryClient()
   const { showSuccessToast, showErrorToast } = useCustomToast()
   const saved = printerTool(printer, tool)
   const [material, setMaterial] = useState(saved.material ?? "")
   const [color, setColor] = useState(saved.color ?? "")
+  const [profileId, setProfileId] = useState(saved.profile_id ?? "")
   const type = library.data?.types.find((item) => item.name === material)
   const colors =
     library.data?.colors.filter((item) => item.type_id === type?.id) ?? []
@@ -155,7 +172,12 @@ export function LoadedFilamentEditor({
     mutationFn: () =>
       PrintersService.setMaterial({
         path: { printer_id: printer.id },
-        body: { tool, material: material || null, color: color || null },
+        body: {
+          tool,
+          material: material || null,
+          color: color || null,
+          profile_id: profileId || null,
+        },
       }),
     onSuccess: () => {
       showSuccessToast("Loaded filament saved")
@@ -168,7 +190,30 @@ export function LoadedFilamentEditor({
     onError: handleError.bind(showErrorToast),
   })
   const unchanged =
-    material === (saved.material ?? "") && color === (saved.color ?? "")
+    material === (saved.material ?? "") &&
+    color === (saved.color ?? "") &&
+    profileId === (saved.profile_id ?? "")
+  const profileList = profiles.data?.profiles ?? []
+  const savedMissing =
+    !!saved.profile_id &&
+    !profileList.some((profile) => profile.id === saved.profile_id)
+  // Choosing a profile fills material and color when the library has them.
+  const chooseProfile = (id: string) => {
+    setProfileId(id)
+    const profile = profileList.find((item) => item.id === id)
+    const kind = library.data?.types.find(
+      (item) => item.name.toLowerCase() === profile?.material.toLowerCase(),
+    )
+    if (!profile || !kind) return
+    setMaterial(kind.name)
+    const match = library.data?.colors.find(
+      (item) =>
+        item.type_id === kind.id &&
+        !!profile.color_name &&
+        item.name.toLowerCase() === profile.color_name.toLowerCase(),
+    )
+    setColor(match?.name ?? "")
+  }
   if (library.data && !library.data.types.length)
     return (
       <p className="text-sm text-muted-foreground">
@@ -224,6 +269,36 @@ export function LoadedFilamentEditor({
           emptyMessage="No matching color."
         />
       </div>
+      {(profileList.length > 0 || saved.profile_id) && (
+        <div className="w-64 space-y-2">
+          <Label htmlFor={`loaded-profile-${tool}`}>Filament profile</Label>
+          <SearchableSelect
+            id={`loaded-profile-${tool}`}
+            value={profileId}
+            onValueChange={chooseProfile}
+            options={[
+              { value: "", label: "None" },
+              ...(savedMissing && saved.profile_id
+                ? [{ value: saved.profile_id, label: "Removed profile" }]
+                : []),
+              ...profileList.map((profile) => ({
+                value: profile.id,
+                label: profile.name,
+                description: [
+                  profile.manufacturer,
+                  profile.material,
+                  profile.color_name,
+                ]
+                  .filter(Boolean)
+                  .join(" · "),
+                icon: <Swatch hex={profile.color_hex ?? null} />,
+              })),
+            ]}
+            searchPlaceholder="Search profiles…"
+            emptyMessage="No matching profile."
+          />
+        </div>
+      )}
       <LoadingButton
         type="submit"
         loading={save.isPending}

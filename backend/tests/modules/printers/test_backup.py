@@ -4,6 +4,7 @@ from sqlmodel import select
 from app.core.datetime import get_datetime_utc
 from app.modules.printers.models import (
     FilamentColor,
+    FilamentProfile,
     FilamentType,
     Printer,
     PrinterLogEntry,
@@ -41,6 +42,7 @@ async def test_backup_export_and_additive_restore(
             ),
             PrinterLogEntry(printer_id=printer.id, kind="note", note="hello"),
             SpoolThreshold(provider="spoolman", spool_id=7, low_stock_g=300),
+            FilamentProfile(name="Galaxy Black", material="PLA", drying_temp=50),
         ]
     )
     await db.commit()
@@ -71,6 +73,7 @@ async def test_backup_export_and_additive_restore(
 
     # Restore into an empty printer domain recreates everything.
     for model in (
+        FilamentProfile,
         SpoolThreshold,
         PrinterLogEntry,
         PrintJob,
@@ -89,6 +92,7 @@ async def test_backup_export_and_additive_restore(
         "cost_settings": 0,
         "filament_types": 1,
         "filament_colors": 1,
+        "filament_profiles": 1,
         "printers": 1,
         "print_jobs": 1,
         "printer_log": 1,

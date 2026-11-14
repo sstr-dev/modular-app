@@ -16,6 +16,8 @@ from agent.modules.moonraker import (
     MoonrakerConfig,
     MoonrakerModule,
 )
+from agent.modules.nfc import ACTIONS as NFC_ACTIONS
+from agent.modules.nfc import NfcConfig, NfcModule
 from agent.modules.octoprint import OctoPrintConfig, OctoPrintModule
 from agent.modules.prusalink import PrusaLinkConfig, PrusaLinkModule
 from agent.modules.system import SystemConfig, SystemModule
@@ -46,6 +48,7 @@ def builtin_modules() -> dict[str, ModuleDefinition]:
         "prusalink": ModuleDefinition(
             PrusaLinkConfig, http_actions("prusalink"), PrusaLinkModule
         ),
+        "nfc": ModuleDefinition(NfcConfig, NFC_ACTIONS, NfcModule),
         "system": ModuleDefinition(
             SystemConfig, frozenset({"system.ping", "system.info"}), SystemModule
         ),

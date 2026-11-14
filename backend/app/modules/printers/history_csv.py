@@ -188,7 +188,7 @@ async def import_history_csv(
             ]
         else:
             usage = plan_usage(job, printer, await find_file(session, job.filename))
-        job.filament_usage = [entry.model_dump() for entry in usage]
+        job.filament_usage = [entry.model_dump(mode="json") for entry in usage]
         job.cost = costs.job_cost(context, job, printer).model_dump(mode="json")
         session.add(job)
     result.created = len(new)

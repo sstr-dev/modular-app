@@ -21,13 +21,15 @@ from app.modules.printers import costs as printer_costs
 from app.modules.printers import dashboard as printer_dashboard
 from app.modules.printers import energy as printer_energy
 from app.modules.printers import export as printer_export
-from app.modules.printers import filaments
+from app.modules.printers import filaments, profile_tags
 from app.modules.printers import files as print_files
 from app.modules.printers import fleet as printer_fleet
 from app.modules.printers import (
     live as printer_live,  # noqa: F401 -- registers RPC methods
 )
+from app.modules.printers import nfc as printer_nfc
 from app.modules.printers import operations as printer_operations
+from app.modules.printers import profiles as filament_profiles
 from app.modules.printers import router as printers
 from app.modules.printers.inventory import router as spool_inventory
 from app.modules.production import router as production
@@ -52,6 +54,9 @@ api_router.include_router(printers.router)
 api_router.include_router(printer_dashboard.router)
 api_router.include_router(printer_fleet.router)
 api_router.include_router(filaments.router)
+api_router.include_router(filament_profiles.router)
+api_router.include_router(profile_tags.router)
+api_router.include_router(printer_nfc.router)
 api_router.include_router(printer_backup.router)
 api_router.include_router(printer_costs.router)
 api_router.include_router(printer_energy.router)

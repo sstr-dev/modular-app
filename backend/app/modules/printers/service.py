@@ -2,6 +2,7 @@ import asyncio
 import uuid
 from contextlib import suppress
 from datetime import UTC, datetime
+from typing import Any, Literal
 
 from pydantic import ValidationError
 from redis.exceptions import RedisError
@@ -20,6 +21,7 @@ from app.modules.agents.store import communication_store
 from app.modules.printers.agent_config import refresh_assignments
 from app.modules.printers.models import (
     FilamentColor,
+    FilamentProfile,
     FilamentType,
     Printer,
     PrinterLogEntry,
@@ -228,6 +230,30 @@ async def run_command(
         topic = f"{printer.provider}.{action}"
         agent = await session.get(Agent, target[1])
         device_id = target[4]
+    result = await agent_call(
+        agent,
+        device_id,
+        topic,
+        payload,
+        purpose,
+        failure,
+        timeout,
+        offline="Printer agent is offline",
+    )
+    return result, target
+
+
+async def agent_call(
+    agent: Agent,
+    device_id: uuid.UUID | None,
+    topic: str,
+    payload: dict,
+    purpose: str,
+    failure: str,
+    timeout: int = 8,
+    offline: str = "Agent is offline",
+) -> dict | None:
+    """Queue a command for a connected agent and wait for its result."""
     async with communication_store() as store:
         presence = (await store.presence([agent.id]))[0]
         try:
@@ -241,7 +267,7 @@ async def run_command(
         except KeyError, TypeError, ValueError:
             fresh = False
         if not fresh or presence.get("session_id") != str(agent.session_id):
-            raise DomainError(status_code=503, detail="Printer agent is offline")
+            raise DomainError(status_code=503, detail=offline)
         command = CommandInput(
             topic=topic, device_id=device_id, payload=payload, expires_in=timeout
         )
@@ -265,7 +291,7 @@ async def run_command(
                 status_code=504,
                 detail=f"{purpose[:1].upper()}{purpose[1:]} request timed out; retry",
             ) from None
-    return row.get("result"), target
+    return row.get("result")
 
 
 async def load_history(
@@ -656,8 +682,12 @@ async def set_loaded_filament(
     color: str | None,
     actor: str | None,
     tool: int = 0,
+    profile_id: uuid.UUID | None | Literal["keep"] = "keep",
 ) -> Printer:
-    """Record what is loaded in a tool; values must exist in the filament library."""
+    """Record what is loaded in a tool; values must exist in the filament library.
+
+    `profile_id` sets or clears the tool's filament profile; "keep" leaves it.
+    """
     printer = await get_printer(session, printer_id)
     if tool >= printer.tool_count:
         raise DomainError(status_code=422, detail="Unknown tool")
@@ -686,9 +716,19 @@ async def set_loaded_filament(
             raise DomainError(
                 status_code=422, detail="Unknown color for this filament type"
             )
-    printer.set_tool(tool, material=material, color=color)
+    changes: dict[str, Any] = {"material": material, "color": color}
+    profile = None
+    if profile_id != "keep":
+        if profile_id is not None:
+            profile = await session.get(FilamentProfile, profile_id)
+            if profile is None:
+                raise DomainError(status_code=422, detail="Unknown filament profile")
+        changes["profile_id"] = profile_id
+    printer.set_tool(tool, **changes)
     session.add(printer)
     label = " ".join(value for value in (material, color) if value) or "cleared"
+    if profile is not None:
+        label += f" (profile {profile.name})"
     if printer.tool_count > 1:
         label = f"T{tool} {label}"
     await record_operation(session, printer, "material", actor, label)

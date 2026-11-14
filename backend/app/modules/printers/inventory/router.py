@@ -84,12 +84,21 @@ async def assign_spool(
         raise DomainError(status_code=404, detail="Printer not found")
     if tool >= printer.tool_count:
         raise DomainError(status_code=422, detail="Unknown tool")
-    provider, label = None, "none"
+    from app.modules.printers.profiles import profile_for_filament
+
+    provider, label, profile = None, "none", None
     if spool_id is not None:
         provider = await inventory.active()
         spool = await (await inventory.client()).get_spool(spool_id)
         label = f"{LABELS[provider]} #{spool.id} {spool.name}"  # type: ignore[index]
-    printer.set_tool(tool, spool_provider=provider, spool_id=spool_id)
+        profile = await profile_for_filament(session, provider, spool.filament_id)
+    # The tool's profile follows the spool's filament (none until synced).
+    printer.set_tool(
+        tool,
+        spool_provider=provider,
+        spool_id=spool_id,
+        profile_id=profile.id if profile else None,
+    )
     session.add(printer)
     prefix = f"T{tool} " if printer.tool_count > 1 else ""
     session.add(
@@ -136,9 +145,12 @@ async def read_spools(session: SessionDep) -> Any:
     """Active (not archived) spools; `low_stock` marks spools at their threshold."""
 
     async def spools():
+        from app.modules.printers.profiles import link_spools
+
         provider = await inventory.active()
+        listed = await (await inventory.client()).list_spools()
         return await stock.mark(
-            session, provider, await (await inventory.client()).list_spools()
+            session, provider, await link_spools(session, provider, listed)
         )
 
     return await domain_call(spools())

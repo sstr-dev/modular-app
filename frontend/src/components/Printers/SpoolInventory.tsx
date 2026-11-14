@@ -29,7 +29,7 @@ import useAuth from "@/hooks/useAuth"
 import useCustomToast from "@/hooks/useCustomToast"
 import { allOf, invalidate } from "@/lib/queryKeys"
 import { handleError } from "@/utils"
-import { printerTool, Swatch } from "./Filament"
+import { printerTool, Swatch, useFilamentProfiles } from "./Filament"
 import type { Printer } from "./PrinterDetails"
 
 /** Display names of inventory providers stored with spool assignments. */
@@ -81,6 +81,13 @@ export function SpoolInventoryPanel() {
   const status = useInventoryStatus()
   const ready = !!status.data?.reachable
   const spools = useSpools(ready)
+  const profiles = useFilamentProfiles()
+  const profileNames = new Map(
+    (profiles.data?.profiles ?? []).map((profile) => [
+      profile.id,
+      profile.name,
+    ]),
+  )
   const label = status.data?.label ?? "Spool inventory"
   const importLibrary = useMutation({
     mutationFn: async () =>
@@ -157,6 +164,9 @@ export function SpoolInventoryPanel() {
                     Low at (g)
                   </TableHead>
                   <TableHead>Location</TableHead>
+                  <TableHead title="Synced filament profile of the spool's filament">
+                    Profile
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -186,6 +196,16 @@ export function SpoolInventoryPanel() {
                       <SpoolThreshold spool={spool} />
                     </TableCell>
                     <TableCell>{spool.location ?? "—"}</TableCell>
+                    <TableCell>
+                      {profileNames.get(spool.profile_id ?? "") ?? (
+                        <span
+                          className="text-muted-foreground"
+                          title="Sync the filament profiles to link this spool"
+                        >
+                          —
+                        </span>
+                      )}
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>

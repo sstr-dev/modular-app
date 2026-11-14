@@ -191,6 +191,7 @@ and `compose.app.yml`: `bash scripts/build.sh --compose-file compose.app.yml all
 | `beat` | `app.workers.beat` | Exactly one |
 | `migrate` | `scripts/prestart.sh` | Migrations and initial data before api/worker start |
 | `agent` | `agent.main` | Own small venv (dependency group `agent`); volume `/app/backend/.agent`; Compose profile `agent` |
+| `agent-nfc` | `agent.main` | `agent` plus the PC/SC library for NFC readers (module `nfc`); mount the host's `/run/pcscd`; Compose profile `agent-nfc` |
 
 api, worker, beat and migrate share one image layer set, so extra targets cost no
 space on a host. All state lives in the `/app/data` volume. Compose overrides the

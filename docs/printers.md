@@ -239,6 +239,86 @@ change is logged (`printers.material_changed`). Printers store names, so deletin
 a library entry does not change printers until their filament is edited again.
 This is manual bookkeeping, separate from material slots reported by the printer.
 
+### Filament profiles
+
+**Filament profiles** on the same page hold print settings per filament product:
+manufacturer, material, color, diameter, density, nozzle/bed/chamber
+temperatures, fan range, drying, max volumetric speed, flow ratio, pressure
+advance, spool weights and price per kg (`/api/v1/filament-profiles`; read with
+`printers:read`, changes by superusers). They are the basis for NFC tags and
+slicer presets.
+
+- **Without a spool inventory** profiles are local and created in the app.
+- **With FilaMan or Spoolman** the inventory leads: *Sync* caches its filaments
+  as profiles (filaments deleted there are removed), new filaments are created
+  there. Editing a field the inventory stores writes it there first; fields it
+  does not store (e.g. drying or pressure advance with Spoolman, notes) are kept
+  locally and survive syncs. Manufacturer and color are relations in FilaMan
+  (manufacturer in Spoolman) and are changed there. Both store the price per
+  spool, so the price per kg needs the filament weight. Spoolman stores one
+  temperature each, mapped to the upper bound.
+
+**Profiles on printers and in costs.** Each printer tool has a filament
+profile. With an inventory it follows the assigned spool: the spool's filament
+selects its synced profile (sync first; spools assigned before syncing are
+linked when their next print is recorded). Without an inventory, or to
+override, choose it in the printer's *Material* tab next to material and color.
+Each recorded print stores the tool's profile in its filament usage, and the
+cost uses the profile's price per kg, density and diameter, falling back to the
+material's values and the cost defaults. The spool list shows each spool's
+profile.
+
+### OpenPrintTag (NFC)
+
+Profiles can be written to and read from [OpenPrintTag](https://specs.openprinttag.org)
+NFC-V tags (ICODE SLIX2). The app produces and reads tag images; writing and
+reading the physical tag is done with an NFC tool for now.
+
+- **Tag** (NFC icon on a profile) shows the standard fields of the profile, the
+  space used and missing recommended values, and downloads the tag image
+  (`.bin`, from the capability container; SLIX2 312 bytes by default). Fan,
+  flow ratio, pressure advance and price are not part of the specification and
+  are not written. The main section holds brand, material type and name (incl.
+  color), color, density, diameter, temperatures, drying, weights and article
+  number; an empty auxiliary region is reserved for printers' usage data.
+- **Read tag dump** accepts a binary image, a hex dump or a Flipper NFC file and
+  shows all fields, usage data (remaining weight), links and unknown keys. The
+  matching profile is found by the tag's material UUID, which the
+  specification derives from brand and material name, so a profile with the
+  same manufacturer, name and color as the manufacturer's tag matches it.
+  Without an inventory, a profile can be created from the tag.
+
+API: `GET /filament-profiles/{id}/openprinttag[.bin]?capacity=`,
+`POST /filament-profiles/openprinttag/read` (`printers:read`).
+
+#### NFC reader on an agent
+
+A PC/SC reader next to an agent (tested target: HID OMNIKEY 5422) reads and
+writes tags directly. On Linux the agent needs the `pcscd` service (packages
+`pcsclite`, `ccid`); no Python package is required. The module is optional: it only starts
+for a configured `nfc` instance and loads the PC/SC library on first use. In
+containers use the `agent-nfc` image and mount the host's `/run/pcscd` (the
+reader stays on the host's pcscd; with a polkit-enabled pcscd, e.g. on Arch,
+rootful containers may need a polkit rule). Add an instance to the
+agent configuration:
+
+```json
+{"id": "<uuid>", "name": "Omnikey", "plugin": "nfc",
+ "allowed_actions": ["nfc.read", "nfc.write"],
+ "config": {"reader": "", "poll_interval": 0.5}}
+```
+
+`reader` is part of the reader name (empty picks the first contactless reader,
+e.g. `5422CL`); `poll_interval` reports placed/removed tags as `nfc.tag` events
+(0 disables). **Read tag** in the filament library decodes the tag on the
+reader; **Write to tag** in a profile's tag dialog (`printers:operate`) writes
+the profile. Writing reads the tag first, asks before replacing existing data,
+uses the tag's memory minus 8 bytes as capacity (SLIX2: 312 bytes), writes only
+changed blocks bound to the UID just read, verifies each block and is recorded
+in the audit log. Tags smaller than 64 bytes (e.g. ICODE SLIX-L) are refused.
+API: `GET /nfc/readers`, `POST /nfc/{instance_id}/read`,
+`POST /nfc/{instance_id}/write`.
+
 ## Print files
 
 **Print files** (`printers:read`; upload, edit, delete and send with

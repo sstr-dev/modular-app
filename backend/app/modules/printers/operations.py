@@ -249,7 +249,13 @@ async def set_material(
     """Set or clear the loaded filament (names from the filament library)."""
     return await domain_call(
         service.set_loaded_filament(
-            session, printer_id, body.material, body.color, user.email, body.tool
+            session,
+            printer_id,
+            body.material,
+            body.color,
+            user.email,
+            body.tool,
+            body.profile_id if "profile_id" in body.model_fields_set else "keep",
         )
     )
 

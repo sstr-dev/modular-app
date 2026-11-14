@@ -1,6 +1,7 @@
 # Application containers built from backend/Dockerfile (one image, one target
 # per role). Build: scripts/build.sh --compose-file compose.app.yml [SERVICE|all]
 #        agent: scripts/build.sh --compose-file compose.app.yml --profile agent agent
+#        agent with NFC: ... --profile agent-nfc agent-nfc
 # Run:   docker compose -f compose.app.yml up -d
 # Settings come from .env; URLs to Valkey/Postgres must use the service names
 # (see x-app-environment). The agent usually runs next to the printers instead.
@@ -86,7 +87,21 @@ services:
       - agent-data:/app/backend/.agent
     restart: unless-stopped
 
+  # Agent with an NFC reader on this host (module `nfc`); uses the host's pcscd.
+  agent-nfc:
+    profiles: ["agent-nfc"]
+    build: { <<: *build, target: agent-nfc }
+    image: modular-app:agent-nfc
+    env_file:
+      - path: backend/agent/.env
+        required: false
+    volumes:
+      - agent-nfc-data:/app/backend/.agent
+      - /run/pcscd:/run/pcscd
+    restart: unless-stopped
+
 volumes:
   app-data:
   valkey-data:
   agent-data:
+  agent-nfc-data:
