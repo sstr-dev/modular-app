@@ -121,6 +121,22 @@ Each transition publishes a `printers.print_*` [domain event](events.md), so
 `printers.print_completed` or `printers.print_failed`, optionally filtered by
 `group` or `printer_name`.
 
+**Print history → Import CSV** (superusers) adds finished prints, e.g. from
+OctoPrint or PrusaLink, which keep no job history, or from another tool. Columns:
+`printer` (name) or `printer_id`, `filename` and `started_at` (required);
+optional `finished_at`, `state` (`completed`, `failed`, `cancelled`,
+`interrupted`; default `completed`), `print_hours` or `print_duration`
+(seconds), `filament_mm`, `material_g`, `material`, `energy_kwh`, `message` and
+`id`. Times are ISO 8601; without an offset UTC is assumed. The print history
+CSV export can be imported as is. Rows matching a recorded print (same `id`, or
+same printer, file name and start within two minutes) are skipped. Costs are
+calculated; filament is never booked to the spool inventory. **Check file**
+previews every row before **Import** (max 1 MiB, 10 000 rows).
+
+When a printer drops out during a print (no connection for five minutes while
+printing or paused), `printers.offline` can be sent as a notification; going
+offline while idle is not reported.
+
 ## Operating printers
 
 Users with `printers:operate` (roles `user` and `admin`; superusers always) see
@@ -175,6 +191,14 @@ Assignments remember their inventory; after switching inventories they are kept
 but ignored until reassigned. Do not assign a spool when Moonraker already reports
 usage to Spoolman itself, or usage is counted twice. Usage is per tool, not per
 CFS slot. FilaMan's Spoolman-compatible API is read-only and therefore not used.
+
+**Low stock:** a spool is marked *Low* (spool list, dashboard cards) once its
+remaining weight reaches its threshold, and `printers.spool_low` is sent once
+when a booked print takes it there. The threshold is, in this order: the spool's
+own value (*Low at* in the spool list, operators; empty inherits), the material's
+value in the filament library, or *Low-stock threshold* in the spool inventory
+settings (default 100 g). 0 disables the warning. Own values are stored per
+inventory and spool id and included in the printer backup.
 
 ## Multi-tool printers (Prusa INDX, XL)
 

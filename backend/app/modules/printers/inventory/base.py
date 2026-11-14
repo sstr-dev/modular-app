@@ -46,6 +46,9 @@ class Spool(BaseModel):
     density: float | None = None
     # Remaining weight at or below the low-stock threshold (set by the API).
     low_stock: bool = False
+    # Effective threshold in grams and this spool's own value, if any.
+    threshold_g: float | None = None
+    low_stock_g: float | None = None
 
 
 @dataclass

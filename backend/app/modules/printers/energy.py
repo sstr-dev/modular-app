@@ -147,6 +147,16 @@ class HomeAssistant:
         data = await self.get("/api/config")
         return data if isinstance(data, dict) else {}
 
+    async def notify_services(self) -> list[str]:
+        """Names of the notify services (`notify.<name>`), sorted."""
+        data = await self.get("/api/services")
+        for item in data or []:
+            if isinstance(item, dict) and item.get("domain") == "notify":
+                services = item.get("services")
+                if isinstance(services, dict):
+                    return sorted(str(name) for name in services)
+        return []
+
     async def states(self) -> list[dict[str, Any]]:
         data = await self.get("/api/states")
         return [item for item in data or [] if isinstance(item, dict)]

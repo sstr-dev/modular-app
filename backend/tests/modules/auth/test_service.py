@@ -88,7 +88,7 @@ async def test_password_reset_token_round_trip():
 async def test_password_reset_rejects_invalid_tokens(kind):
     from datetime import UTC, datetime, timedelta
 
-    from jose import jwt
+    import jwt
 
     from app.modules.auth.config import get_settings
 
@@ -99,7 +99,7 @@ async def test_password_reset_rejects_invalid_tokens(kind):
     }
     token = jwt.encode(
         claims,
-        "wrong-key" if kind == "wrong_key" else key,
+        {"wrong_key": "w" * 64, "wrong_algorithm": key * 2}.get(kind, key),
         algorithm="HS384" if kind == "wrong_algorithm" else "HS256",
     )
     assert (

@@ -4,9 +4,9 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
+import jwt
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import APIKeyHeader, OAuth2PasswordBearer
-from jose import JWTError, jwt
 from pydantic import ValidationError
 from sqlmodel import col, or_, select, update
 
@@ -72,11 +72,11 @@ async def get_current_user(
                 token,
                 get_settings().SECRET_KEY.get_secret_value(),
                 algorithms=[security.ALGORITHM],
-                options={"require_exp": True, "require_sub": True},
+                options={"require": ["exp", "sub"]},
             )
             token_data = TokenPayload(**payload)
             user_id = uuid.UUID(token_data.sub or "")
-        except JWTError, ValidationError, ValueError, TypeError:
+        except jwt.PyJWTError, ValidationError, ValueError, TypeError:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Could not validate credentials",

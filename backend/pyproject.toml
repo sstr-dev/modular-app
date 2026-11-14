@@ -17,13 +17,17 @@ dependencies = [
     "aiosqlite>=0.21,<1",
     "pydantic-settings<3.0.0,>=2.4",
     "sentry-sdk[fastapi]>=2.70.0,<3.0.0",
-    "python-jose[cryptography]>=3.5.0,<4.0.0",
+    "pyjwt>=2.10,<3",
     "pwdlib[argon2,bcrypt]>=0.3.1",
     "redis>=5.2,<7",
     "celery[redis]>=5.6,<6",
     "sqlalchemy[asyncio]>=2.0,<3",
     "python-json-logger>=2.0.0",
     "authlib>=1.3.0,<2.0.0",
+    # Imported directly (previously only transitive):
+    "cryptography>=44",  # Fernet in app/core/encryption.py
+    "websockets>=14,<17",  # agent runtime and Moonraker socket
+    "kombu>=5.6,<6",  # Celery broker errors and event monitor
 ]
 
 
@@ -34,7 +38,7 @@ dev = [
     "ty>=0.0.25",
     "ruff<1.0.0,>=0.16.0",
     "coverage<8.0.0,>=7.4.3",
-    "pytest-asyncio>=1,<2",
+    "anyio>=4.6",  # pytest plugin for async tests (anyio_backend fixture)
     "pytest-cov>=4,<5",
 ]
 

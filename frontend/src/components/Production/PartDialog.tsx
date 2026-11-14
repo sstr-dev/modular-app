@@ -5,9 +5,10 @@ import { z } from "zod"
 import { type PartPublic, ProductionService } from "@/client"
 import { printFilesListFilesOptions } from "@/client/@tanstack/react-query.gen"
 import { TextField } from "@/components/Common/FormFields"
+import { MultiSearchableSelect } from "@/components/Common/MultiSearchableSelect"
 import { formatDuration } from "@/components/Printers/SendToPrinterDialog"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
+
 import {
   Dialog,
   DialogContent,
@@ -113,8 +114,8 @@ export function PartDialog({
               />
             )}
           </div>
-          <fieldset className="space-y-2">
-            <legend className="text-sm font-medium">Print files</legend>
+          <div className="space-y-2">
+            <Label htmlFor="part-files">Print files</Label>
             {files.data?.count === 0 && (
               <p className="text-sm text-muted-foreground">
                 No print files uploaded yet. Upload them under Print files.
@@ -124,42 +125,28 @@ export function PartDialog({
               control={form.control}
               name="file_ids"
               render={({ field }) => (
-                <div className="max-h-56 space-y-2 overflow-y-auto rounded-md border p-2">
-                  {files.data?.data.map((file) => (
-                    <div key={file.id} className="flex items-center gap-2">
-                      <Checkbox
-                        id={`part-file-${file.id}`}
-                        checked={field.value.includes(file.id)}
-                        onCheckedChange={(checked) =>
-                          field.onChange(
-                            checked === true
-                              ? [...field.value, file.id]
-                              : field.value.filter((id) => id !== file.id),
-                          )
-                        }
-                      />
-                      <Label
-                        htmlFor={`part-file-${file.id}`}
-                        className="flex-col items-start gap-0 font-normal"
-                      >
-                        <span>{file.filename}</span>
-                        <span className="text-xs text-muted-foreground">
-                          {[
-                            file.printer_model ?? "Any printer",
-                            file.filament_type,
-                            `${file.parts_per_plate} per plate`,
-                            formatDuration(file.estimated_seconds),
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </span>
-                      </Label>
-                    </div>
-                  ))}
-                </div>
+                <MultiSearchableSelect
+                  id="part-files"
+                  values={field.value}
+                  onValuesChange={field.onChange}
+                  placeholder="Select print files…"
+                  searchPlaceholder="Search files…"
+                  options={(files.data?.data ?? []).map((file) => ({
+                    value: file.id,
+                    label: file.filename,
+                    description: [
+                      file.printer_model ?? "Any printer",
+                      file.filament_type,
+                      `${file.parts_per_plate} per plate`,
+                      formatDuration(file.estimated_seconds),
+                    ]
+                      .filter(Boolean)
+                      .join(" · "),
+                  }))}
+                />
               )}
             />
-          </fieldset>
+          </div>
           <DialogFooter>
             <Button
               type="button"

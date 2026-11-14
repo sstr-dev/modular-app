@@ -14,6 +14,7 @@ import { QueryState } from "@/components/Common/QueryState"
 import { SearchableSelect } from "@/components/Common/SearchableSelect"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { LoadingButton } from "@/components/ui/loading-button"
 import {
@@ -152,6 +153,9 @@ export function SpoolInventoryPanel() {
                   <TableHead>Material</TableHead>
                   <TableHead>Vendor</TableHead>
                   <TableHead>Remaining</TableHead>
+                  <TableHead title="Low-stock threshold in grams; empty uses the material or default value">
+                    Low at (g)
+                  </TableHead>
                   <TableHead>Location</TableHead>
                 </TableRow>
               </TableHeader>
@@ -178,6 +182,9 @@ export function SpoolInventoryPanel() {
                         </Badge>
                       )}
                     </TableCell>
+                    <TableCell>
+                      <SpoolThreshold spool={spool} />
+                    </TableCell>
                     <TableCell>{spool.location ?? "—"}</TableCell>
                   </TableRow>
                 ))}
@@ -192,6 +199,58 @@ export function SpoolInventoryPanel() {
         </>
       )}
     </section>
+  )
+}
+
+/**
+ * The spool's own low-stock threshold; placeholder shows the inherited one.
+ * Saved on blur or Enter; empty returns to the material/default threshold.
+ */
+function SpoolThreshold({ spool }: { spool: Spool }) {
+  const { can } = useAuth()
+  const cache = useQueryClient()
+  const { showErrorToast } = useCustomToast()
+  const saved = spool.low_stock_g?.toString() ?? ""
+  const [value, setValue] = useState(saved)
+  const save = useMutation({
+    mutationFn: (low_stock_g: number | null) =>
+      SpoolInventoryService.inventorySetSpoolThreshold({
+        path: { spool_id: spool.id },
+        body: { low_stock_g },
+      }),
+    onSuccess: () =>
+      cache.invalidateQueries({
+        queryKey: spoolInventoryReadSpoolsOptions().queryKey,
+      }),
+    onError: (error: Error) => {
+      setValue(saved)
+      handleError.call(showErrorToast, error)
+    },
+  })
+  const inherited =
+    spool.threshold_g != null ? String(Math.round(spool.threshold_g)) : ""
+  if (!can("printers:operate")) return <span>{saved || inherited || "—"}</span>
+  const commit = () => {
+    const next = value.trim()
+    if (next === saved) return
+    save.mutate(next === "" ? null : Number(next))
+  }
+  return (
+    <Input
+      aria-label={`Low-stock threshold of spool ${spool.id}`}
+      className="h-8 w-24"
+      type="number"
+      min={0}
+      step={10}
+      placeholder={inherited}
+      disabled={save.isPending}
+      value={value}
+      onChange={(event) => setValue(event.target.value)}
+      onBlur={commit}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") commit()
+      }}
+    />
   )
 }
 

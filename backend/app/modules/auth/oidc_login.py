@@ -1,5 +1,6 @@
 """Authorization-code OIDC login with PKCE and browser-bound, single-use handoff."""
 
+import base64
 import hashlib
 import hmac
 import json
@@ -10,11 +11,11 @@ from datetime import UTC, datetime, timedelta
 from urllib.parse import urlsplit
 
 import httpx2
+import jwt
 from authlib.integrations.base_client import OAuthError
 from authlib.integrations.httpx_client import AsyncOAuth2Client
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse
-from jose import JWTError, jwt
 from pydantic import BaseModel, EmailStr, Field, HttpUrl, TypeAdapter
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import col, delete, select, update
@@ -50,7 +51,7 @@ FAILURES = (
     ValueError,
     TypeError,
     KeyError,
-    JWTError,
+    jwt.PyJWTError,
     httpx2.HTTPError,
     OAuthError,
     IntegrityError,
@@ -198,6 +199,20 @@ def oauth_client(
     )
 
 
+def check_at_hash(claims: dict, access_token: object, algorithm: str) -> None:
+    """OIDC Core 3.1.3.6: `at_hash` is the left half of the access token's hash."""
+    if "at_hash" not in claims:
+        return
+    if not isinstance(access_token, str) or not access_token:
+        raise ValueError("Access token missing for at_hash")
+    digest = hashlib.new("sha" + algorithm[2:], access_token.encode("ascii")).digest()
+    expected = base64.urlsafe_b64encode(digest[: len(digest) // 2]).rstrip(b"=")
+    if not isinstance(claims["at_hash"], str) or not hmac.compare_digest(
+        claims["at_hash"].encode(), expected
+    ):
+        raise ValueError("Access token hash mismatch")
+
+
 async def verified_claims(
     provider: OIDCSettings, metadata: dict, token: dict, nonce: str
 ) -> dict:
@@ -232,20 +247,14 @@ async def verified_claims(
             raise ValueError("Signing key is missing or ambiguous")
         claims = jwt.decode(
             encoded,
-            keys[0],
+            jwt.PyJWK(keys[0], algorithm=algorithm).key,
             algorithms=[algorithm],
             audience=provider.client_id,
             issuer=metadata["issuer"],
-            access_token=token.get("access_token"),
-            options={
-                "require_exp": True,
-                "require_iat": True,
-                "require_iss": True,
-                "require_sub": True,
-                "require_aud": True,
-                "leeway": 30,
-            },
+            leeway=30,
+            options={"require": ["exp", "iat", "iss", "sub", "aud"]},
         )
+        check_at_hash(claims, token.get("access_token"), algorithm)
         if not isinstance(claims.get("nonce"), str) or not secrets.compare_digest(
             claims["nonce"].encode(), nonce.encode()
         ):

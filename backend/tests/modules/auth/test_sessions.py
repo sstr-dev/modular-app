@@ -2,8 +2,8 @@ import hashlib
 import uuid
 from datetime import UTC, datetime, timedelta
 
+import jwt
 import pytest
-from jose import jwt
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import select
 
@@ -28,7 +28,7 @@ async def test_login_creates_session_and_logout_revokes(
     user = (await db.exec(select(User).where(User.email == TEST_USER_EMAIL))).one()
     assert user.last_login_at is not None
     token = headers["Authorization"].split()[1]
-    claims = jwt.get_unverified_claims(token)
+    claims = jwt.decode(token, options={"verify_signature": False})
     row = await db.get(UserSession, uuid.UUID(claims["sid"]))
     assert row.user_id == user.id
     assert row.token_hash == hashlib.sha256(token.encode()).hexdigest()
@@ -71,7 +71,7 @@ async def test_revoke_only_owned_session(
 )
 async def test_invalid_session_rejected(client, db, normal_user_token_headers, change):
     token = normal_user_token_headers["Authorization"].split()[1]
-    claims = jwt.get_unverified_claims(token)
+    claims = jwt.decode(token, options={"verify_signature": False})
     row = await db.get(UserSession, uuid.UUID(claims["sid"]))
     if change == "expired":
         row.expires_at = datetime.now(UTC) - timedelta(seconds=1)
@@ -104,7 +104,10 @@ async def test_invalid_session_rejected(client, db, normal_user_token_headers, c
 
 async def test_last_used_updates(client, db, normal_user_token_headers):
     token = normal_user_token_headers["Authorization"].split()[1]
-    row = await db.get(UserSession, uuid.UUID(jwt.get_unverified_claims(token)["sid"]))
+    row = await db.get(
+        UserSession,
+        uuid.UUID(jwt.decode(token, options={"verify_signature": False})["sid"]),
+    )
     old = datetime.now(UTC) - timedelta(minutes=5)
     row.last_used_at = old
     await db.commit()
@@ -139,7 +142,9 @@ async def test_passwordless_identity_session_and_cascade(client, db):
         json={"current_password": TEST_PASSWORD, "new_password": "different-password"},
     )
     assert response.status_code == 400
-    session_id = uuid.UUID(jwt.get_unverified_claims(token)["sid"])
+    session_id = uuid.UUID(
+        jwt.decode(token, options={"verify_signature": False})["sid"]
+    )
     identity_id = identity.id
     await db.delete(user)
     await db.commit()

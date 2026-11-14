@@ -1,9 +1,10 @@
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import { History } from "lucide-react"
 import { useState } from "react"
 import { PrintersService } from "@/client"
 import { CsvExportButton } from "@/components/Common/CsvExportButton"
+import { CsvImport } from "@/components/Common/CsvImport"
 import { EmptyState } from "@/components/Common/EmptyState"
 import { PageHeader } from "@/components/Common/PageHeader"
 import { Pager } from "@/components/Common/Pager"
@@ -84,7 +85,8 @@ const dayStart = (value: string, nextDay = false) => {
 }
 
 function PrintJobs() {
-  const { can } = useAuth()
+  const { can, user } = useAuth()
+  const cache = useQueryClient()
   const allowed = can("printers:read") && can("printers:details")
   const [page, setPage] = useState(0)
   const [printer, setPrinter] = useState("")
@@ -142,24 +144,56 @@ function PrintJobs() {
         title="Print history"
         description="Recorded prints of all printers with filament, energy and cost."
         actions={
-          <CsvExportButton
-            name="print-jobs"
-            fetch={async () =>
-              (
-                await PrintersService.exportPrintJobs({
-                  query: {
-                    ...(printer ? { printer_id: printer } : {}),
-                    ...(group ? { group } : {}),
-                    ...(state ? { state: state as State } : {}),
-                    ...(search ? { search } : {}),
-                    ...(since ? { since: dayStart(since) } : {}),
-                    ...(until ? { until: dayStart(until, true) } : {}),
-                  },
-                  responseType: "blob",
-                })
-              ).data
-            }
-          />
+          <div className="flex flex-wrap gap-2">
+            {user?.is_superuser && (
+              <CsvImport
+                title="Import prints from CSV"
+                noun="prints"
+                description={
+                  <>
+                    Header row with <code>printer</code> (name),{" "}
+                    <code>filename</code> and <code>started_at</code>; optional{" "}
+                    <code>finished_at</code>, <code>state</code> (completed,
+                    failed, cancelled), <code>print_hours</code>,{" "}
+                    <code>filament_mm</code>, <code>material_g</code>,{" "}
+                    <code>material</code>, <code>energy_kwh</code>. Times in ISO
+                    format (without offset: UTC). This page&apos;s CSV export
+                    can be imported as is. Prints already recorded are skipped;
+                    filament is not booked to the spool inventory.
+                  </>
+                }
+                upload={async (file, dryRun) =>
+                  (
+                    await PrintersService.importHistoryCsv({
+                      body: { file },
+                      query: { dry_run: dryRun },
+                    })
+                  ).data
+                }
+                onImported={() =>
+                  void cache.invalidateQueries({ queryKey: ["print-jobs"] })
+                }
+              />
+            )}
+            <CsvExportButton
+              name="print-jobs"
+              fetch={async () =>
+                (
+                  await PrintersService.exportPrintJobs({
+                    query: {
+                      ...(printer ? { printer_id: printer } : {}),
+                      ...(group ? { group } : {}),
+                      ...(state ? { state: state as State } : {}),
+                      ...(search ? { search } : {}),
+                      ...(since ? { since: dayStart(since) } : {}),
+                      ...(until ? { until: dayStart(until, true) } : {}),
+                    },
+                    responseType: "blob",
+                  })
+                ).data
+              }
+            />
+          </div>
         }
       />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">

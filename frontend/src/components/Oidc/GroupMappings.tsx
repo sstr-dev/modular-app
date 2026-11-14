@@ -3,10 +3,10 @@ import { Controller, type UseFormReturn, useFieldArray } from "react-hook-form"
 import type { OIDCRole } from "@/client"
 import { TextField } from "@/components/Common/FormFields"
 import { IconButton } from "@/components/Common/IconButton"
+import { MultiSearchableSelect } from "@/components/Common/MultiSearchableSelect"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
+
 import { FieldError } from "@/components/ui/field"
-import { Label } from "@/components/ui/label"
 import type { OidcFormValues } from "./schema"
 
 /** External groups and the local roles each one grants. */
@@ -49,33 +49,21 @@ export function GroupMappings({
             control={form.control}
             name={`groups.${index}.roles`}
             render={({ field, fieldState }) => (
-              <fieldset
-                className="space-y-2"
-                aria-label={`Roles for group ${index + 1}`}
-              >
-                <div className="flex flex-wrap gap-4">
-                  {roles.map((role) => {
-                    const id = `${row.id}-${role.key}`
-                    return (
-                      <div key={role.key} className="flex items-center gap-2">
-                        <Checkbox
-                          id={id}
-                          checked={field.value.includes(role.key)}
-                          onCheckedChange={(checked) =>
-                            field.onChange(
-                              checked === true
-                                ? [...field.value, role.key]
-                                : field.value.filter((key) => key !== role.key),
-                            )
-                          }
-                        />
-                        <Label htmlFor={id}>{role.name}</Label>
-                      </div>
-                    )
-                  })}
-                </div>
+              <div className="space-y-2">
+                <MultiSearchableSelect
+                  aria-label={`Roles for group ${index + 1}`}
+                  aria-invalid={!!fieldState.error}
+                  values={field.value}
+                  onValuesChange={field.onChange}
+                  placeholder="Select roles…"
+                  searchPlaceholder="Search roles…"
+                  options={roles.map((role) => ({
+                    value: role.key,
+                    label: role.name,
+                  }))}
+                />
                 <FieldError errors={[fieldState.error]} />
-              </fieldset>
+              </div>
             )}
           />
         </div>

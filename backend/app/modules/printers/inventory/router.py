@@ -136,9 +136,34 @@ async def read_spools(session: SessionDep) -> Any:
     """Active (not archived) spools; `low_stock` marks spools at their threshold."""
 
     async def spools():
-        return await stock.mark(session, await (await inventory.client()).list_spools())
+        provider = await inventory.active()
+        return await stock.mark(
+            session, provider, await (await inventory.client()).list_spools()
+        )
 
     return await domain_call(spools())
+
+
+class SpoolThresholdUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    # None uses the material's or the default threshold again; 0 disables.
+    low_stock_g: float | None = Field(default=None, ge=0, le=100_000)
+
+
+@router.put(
+    "/spools/{spool_id}/low-stock",
+    status_code=204,
+    dependencies=[Depends(require_permission("printers:operate"))],
+)
+async def set_spool_threshold(
+    spool_id: int, body: SpoolThresholdUpdate, session: SessionDep
+) -> None:
+    """Set or clear a spool's own low-stock threshold (grams)."""
+    provider = await inventory.active()
+    if provider is None:
+        raise HTTPException(status_code=409, detail="No spool inventory is configured")
+    await stock.set_threshold(session, provider, spool_id, body.low_stock_g)
+    await commit(session)
 
 
 @router.post(

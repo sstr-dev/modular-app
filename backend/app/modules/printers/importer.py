@@ -51,7 +51,12 @@ def _url(value: str) -> str:
     return value if "://" in value else f"http://{value}"
 
 
-def parse_rows(content: bytes) -> list[tuple[int, dict[str, str]]]:
+def parse_rows(
+    content: bytes,
+    required: str = "name",
+    aliases: dict[str, str] = ALIASES,
+    max_rows: int = MAX_ROWS,
+) -> list[tuple[int, dict[str, str]]]:
     if len(content) > MAX_BYTES:
         raise DomainError(status_code=413, detail="CSV file is too large (max 1 MiB)")
     try:
@@ -66,16 +71,16 @@ def parse_rows(content: bytes) -> list[tuple[int, dict[str, str]]]:
     if not reader.fieldnames:
         raise DomainError(status_code=422, detail="CSV has no header row")
     header = {
-        name: ALIASES.get(name.strip().lower(), name.strip().lower())
+        name: aliases.get(name.strip().lower(), name.strip().lower())
         for name in reader.fieldnames
         if name
     }
-    if "name" not in header.values():
-        raise DomainError(status_code=422, detail="CSV needs a 'name' column")
+    if required not in header.values():
+        raise DomainError(status_code=422, detail=f"CSV needs a '{required}' column")
     rows = []
     for number, raw in enumerate(reader, start=2):
-        if len(rows) >= MAX_ROWS:
-            raise DomainError(status_code=422, detail=f"At most {MAX_ROWS} rows")
+        if len(rows) >= max_rows:
+            raise DomainError(status_code=422, detail=f"At most {max_rows} rows")
         values = {
             header[key]: (value or "").strip()
             for key, value in raw.items()

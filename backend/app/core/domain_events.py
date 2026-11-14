@@ -149,6 +149,7 @@ PRINTER_OPERATION_EVENTS = (
     "printers.command_sent",
     "printers.material_changed",
     "printers.powered_off",
+    "printers.offline",
 )
 
 EVENTS = {

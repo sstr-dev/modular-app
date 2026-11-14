@@ -11,6 +11,7 @@ import {
 } from "@/client"
 import { settingsListSectionsQueryKey } from "@/client/@tanstack/react-query.gen"
 import { Disclosure } from "@/components/Common/Disclosure"
+import { MultiSearchableSelect } from "@/components/Common/MultiSearchableSelect"
 import { ErrorNotice } from "@/components/Common/Notice"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -80,6 +81,9 @@ function payload(
   }
   return { values: result, secrets: secretValues }
 }
+
+/** Up to this many options are shown as checkboxes, more as a dropdown. */
+const CHECKBOX_LIMIT = 6
 
 export function ModuleSettingsForm({ section }: { section: SettingsSection }) {
   const cache = useQueryClient()
@@ -322,6 +326,44 @@ function FieldInput({
     )
   }
 
+  // Long option lists get a searchable dropdown instead of checkboxes.
+  if (
+    field.kind === "multiselect" &&
+    (field.options?.length ?? 0) > CHECKBOX_LIMIT
+  )
+    return (
+      <div className="space-y-2">
+        {label}
+        <MultiSearchableSelect
+          id={id}
+          disabled={isLocked}
+          values={value ? value.split(",") : []}
+          onValuesChange={(next) => onChange(next.join(","))}
+          options={field.options ?? []}
+        />
+        {help}
+      </div>
+    )
+
+  // Comma-separated text with values to pick from (e.g. Home Assistant).
+  if (field.kind === "text" && field.suggestions)
+    return (
+      <div className="space-y-2">
+        {label}
+        <MultiSearchableSelect
+          id={id}
+          disabled={isLocked}
+          allowCustom
+          values={splitList(value)}
+          onValuesChange={(next) => onChange(next.join(", "))}
+          options={field.suggestions}
+          placeholder="Select or type a name…"
+          searchPlaceholder="Search or add…"
+        />
+        {help}
+      </div>
+    )
+
   if (field.kind === "multiselect") {
     const selected = new Set(value ? value.split(",") : [])
     return (
@@ -398,3 +440,9 @@ function FieldInput({
     </div>
   )
 }
+
+const splitList = (value: string) =>
+  value
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean)

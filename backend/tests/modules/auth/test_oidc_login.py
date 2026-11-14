@@ -5,9 +5,9 @@ from types import SimpleNamespace
 from urllib.parse import parse_qs, urlsplit
 
 import httpx2
+import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
-from jose import jwt
 from sqlmodel import select
 
 from app.modules.app_settings.models import AppSettings
@@ -236,6 +236,7 @@ async def test_full_login_and_single_use_handoff(client, db, provider_network):
         {"email_verified": "true"},
         {"groups": "team"},
         {"sub": ""},
+        {"at_hash": "wrong"},
     ],
 )
 async def test_invalid_tokens_never_create_user(client, db, provider_network, claims):
@@ -245,6 +246,31 @@ async def test_invalid_tokens_never_create_user(client, db, provider_network, cl
     assert "error=oidc_failed" in response.headers["location"]
     assert not (await db.exec(select(OAuthIdentity))).all()
     assert not (await db.exec(select(OIDCLoginTicket))).all()
+
+
+def at_hash(access_token: str) -> str:
+    digest = __import__("hashlib").sha256(access_token.encode()).digest()
+    return base64.urlsafe_b64encode(digest[:16]).rstrip(b"=").decode()
+
+
+async def test_matching_at_hash_is_accepted(client, db, provider_network):
+    provider_network["claims"] = {"at_hash": at_hash("provider-access")}
+    _, params = await begin(client, provider_network)
+    handoff(await finish_callback(client, params))
+    assert (await db.exec(select(OAuthIdentity))).one()
+
+
+def test_check_at_hash():
+    flow.check_at_hash({}, None, "RS256")
+    flow.check_at_hash({"at_hash": at_hash("token")}, "token", "RS256")
+    for claims, token, algorithm in (
+        ({"at_hash": at_hash("token")}, "other", "RS256"),
+        ({"at_hash": at_hash("token")}, None, "RS256"),
+        ({"at_hash": at_hash("token")}, "token", "RS384"),
+        ({"at_hash": 1}, "token", "RS256"),
+    ):
+        with pytest.raises(ValueError):
+            flow.check_at_hash(claims, token, algorithm)
 
 
 async def test_signature_and_discovery_mismatch(client, db, provider_network):

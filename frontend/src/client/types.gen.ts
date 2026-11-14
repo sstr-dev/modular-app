@@ -992,6 +992,12 @@ export type Backup = {
     [key: string]: unknown;
   }>;
   /**
+   * Spool Thresholds
+   */
+  spool_thresholds?: Array<{
+    [key: string]: unknown;
+  }>;
+  /**
    * Missing Files
    */
   missing_files?: Array<string>;
@@ -1051,6 +1057,16 @@ export type Body_plugins_install_plugin = {
  * Body_print_files-upload_file
  */
 export type Body_print_files_upload_file = {
+  /**
+   * File
+   */
+  file: Blob | File;
+};
+
+/**
+ * Body_printers-import_history_csv
+ */
+export type Body_printers_import_history_csv = {
   /**
    * File
    */
@@ -5195,6 +5211,10 @@ export type SettingField = {
    * Group
    */
   group: string | null;
+  /**
+   * Suggestions
+   */
+  suggestions: Array<FieldOption> | null;
 };
 
 /**
@@ -5283,6 +5303,14 @@ export type Spool = {
    * Low Stock
    */
   low_stock: boolean;
+  /**
+   * Threshold G
+   */
+  threshold_g: number | null;
+  /**
+   * Low Stock G
+   */
+  low_stock_g: number | null;
 };
 
 /**
@@ -5297,6 +5325,16 @@ export type SpoolInput = {
    * Tool
    */
   tool?: number;
+};
+
+/**
+ * SpoolThresholdUpdate
+ */
+export type SpoolThresholdUpdate = {
+  /**
+   * Low Stock G
+   */
+  low_stock_g?: number | null;
 };
 
 /**
@@ -9282,6 +9320,52 @@ export type printersImportPrintersResponses = {
 
 export type printersImportPrintersResponse = printersImportPrintersResponses[keyof printersImportPrintersResponses];
 
+export type printersImportHistoryCsvData = {
+  body: Body_printers_import_history_csv;
+  path?: never;
+  query?: {
+    /**
+     * Dry Run
+     */
+    dry_run?: boolean;
+  };
+  url: '/api/v1/printers/import-history';
+};
+
+export type printersImportHistoryCsvErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type printersImportHistoryCsvError = printersImportHistoryCsvErrors[keyof printersImportHistoryCsvErrors];
+
+export type printersImportHistoryCsvResponses = {
+  /**
+   * Successful Response
+   */
+  200: ImportResult;
+};
+
+export type printersImportHistoryCsvResponse = printersImportHistoryCsvResponses[keyof printersImportHistoryCsvResponses];
+
 export type printersDeletePrinterData = {
   body?: never;
   path: {
@@ -10812,6 +10896,52 @@ export type spoolInventoryReadSpoolsResponses = {
 };
 
 export type spoolInventoryReadSpoolsResponse = spoolInventoryReadSpoolsResponses[keyof spoolInventoryReadSpoolsResponses];
+
+export type spoolInventorySetSpoolThresholdData = {
+  body: SpoolThresholdUpdate;
+  path: {
+    /**
+     * Spool Id
+     */
+    spool_id: number;
+  };
+  query?: never;
+  url: '/api/v1/spool-inventory/spools/{spool_id}/low-stock';
+};
+
+export type spoolInventorySetSpoolThresholdErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+  /**
+   * Bad Gateway
+   */
+  502: ErrorResponse;
+};
+
+export type spoolInventorySetSpoolThresholdError = spoolInventorySetSpoolThresholdErrors[keyof spoolInventorySetSpoolThresholdErrors];
+
+export type spoolInventorySetSpoolThresholdResponses = {
+  /**
+   * Successful Response
+   */
+  204: void;
+};
+
+export type spoolInventorySetSpoolThresholdResponse = spoolInventorySetSpoolThresholdResponses[keyof spoolInventorySetSpoolThresholdResponses];
 
 export type spoolInventoryImportLibraryData = {
   body?: never;

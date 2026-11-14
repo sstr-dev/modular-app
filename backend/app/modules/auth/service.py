@@ -5,7 +5,7 @@ from asyncio import to_thread as run_in_threadpool
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from jose import JWTError, jwt
+import jwt
 from sqlmodel import col, select, update
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -70,7 +70,7 @@ def verify_password_reset_token(token: str) -> str | None:
             algorithms=[security.ALGORITHM],
         )
         return str(decoded_token["sub"])
-    except JWTError:
+    except jwt.PyJWTError:
         return None
 
 

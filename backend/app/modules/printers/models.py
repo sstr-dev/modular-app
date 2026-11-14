@@ -186,6 +186,20 @@ class PrintJob(ORMModel, table=True):
     )
 
 
+class SpoolThreshold(ORMModel, table=True):
+    """Low-stock threshold of one inventory spool (overrides its material)."""
+
+    __tablename__ = "spool_threshold"
+
+    provider: str = Field(max_length=32, primary_key=True)
+    spool_id: int = Field(primary_key=True)
+    low_stock_g: float = Field(ge=0)
+    updated_at: datetime = Field(
+        default_factory=get_datetime_utc,
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+    )
+
+
 class PrinterLogEntry(ORMModel, table=True):
     """Operator notes and operational actions per printer."""
 

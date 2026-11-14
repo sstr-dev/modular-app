@@ -20,6 +20,7 @@ from typing import Annotated, Any, BinaryIO, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import inspect as sa_inspect
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 from starlette.background import BackgroundTask
@@ -41,6 +42,7 @@ from app.modules.printers.models import (
     PrinterLogEntry,
     PrintFile,
     PrintJob,
+    SpoolThreshold,
 )
 from app.modules.printers.schemas import PrinterPublic
 from app.modules.printers.service import notify_dashboard
@@ -55,6 +57,7 @@ TABLES: dict[str, type] = {
     "print_jobs": PrintJob,
     "printer_log": PrinterLogEntry,
     "print_files": PrintFile,
+    "spool_thresholds": SpoolThreshold,
 }
 # Fields restored on overwrite of an existing printer (no connection settings).
 PRINTER_FIELDS = (
@@ -98,6 +101,7 @@ class Backup(BaseModel):
     print_jobs: list[dict[str, Any]] = Field(default_factory=list)
     printer_log: list[dict[str, Any]] = Field(default_factory=list)
     print_files: list[dict[str, Any]] = Field(default_factory=list)
+    spool_thresholds: list[dict[str, Any]] = Field(default_factory=list)
     # Archive only: referenced contents that were not in storage at export.
     missing_files: list[str] = Field(default_factory=list)
 
@@ -167,6 +171,14 @@ def upgrade_record(key: str, raw: dict) -> dict:
     return raw
 
 
+def _identity(record: Any) -> Any:
+    """Primary key value(s) for `session.get` (composite keys as a tuple)."""
+    names = [column.name for column in sa_inspect(type(record)).primary_key]
+    if len(names) == 1:
+        return getattr(record, names[0])
+    return tuple(getattr(record, name) for name in names)
+
+
 async def restore_backup(
     session: AsyncSession, backup: Backup, overwrite: bool
 ) -> RestoreResult:
@@ -182,7 +194,7 @@ async def restore_backup(
                 raise HTTPException(
                     status_code=422, detail=f"Invalid entry in {key}"
                 ) from exc
-            existing = await session.get(model, record.id)
+            existing = await session.get(model, _identity(record))
             if existing is None:
                 if model is Printer:
                     record.version = 1

@@ -80,6 +80,7 @@ async def test_sections_store_values_and_encrypted_secrets(
         "source": "default",
         "env_name": "HOMEASSISTANT_URL",
         "group": None,
+        "suggestions": None,
     }
     assert ha["token"]["kind"] == "secret"
     assert ha["timeout_seconds"]["maximum"] == 120
@@ -324,3 +325,47 @@ async def test_mail_settings_from_the_database(
     )
     assert response.json()["ok"] is True
     assert sent[0]["config"].smtp_host == "smtp.example.com"
+
+
+@pytest.mark.usefixtures("encryption_key", "no_ha_env")
+async def test_home_assistant_notify_suggestions(
+    client, superuser_token_headers, monkeypatch
+):
+    async def targets():
+        body = (await client.get(URL, headers=superuser_token_headers)).json()
+        return fields(by_key(body)["notifications"])["homeassistant_targets"]
+
+    # Without Home Assistant there is nothing to pick from.
+    assert (await targets())["suggestions"] is None
+    await client.put(
+        f"{URL}/homeassistant",
+        headers=superuser_token_headers,
+        json={"values": {"url": "http://ha:8123"}, "secrets": {"token": "t"}},
+    )
+
+    async def fake_request(_label, _method, url, **_kwargs):
+        assert url == "http://ha:8123/api/services"
+        return [
+            {"domain": "light", "services": {"turn_on": {}}},
+            {
+                "domain": "notify",
+                "services": {
+                    "mobile_app_pixel": {},
+                    "notify": {},
+                    "send_message": {},
+                    "alexa_media": {},
+                },
+            },
+        ]
+
+    monkeypatch.setattr(energy, "request_json", fake_request)
+    assert [item["value"] for item in (await targets())["suggestions"]] == [
+        "alexa_media",
+        "mobile_app_pixel",
+    ]
+
+    async def unreachable(*_args, **_kwargs):
+        raise OSError("down")
+
+    monkeypatch.setattr(energy, "request_json", unreachable)
+    assert (await targets())["suggestions"] is None

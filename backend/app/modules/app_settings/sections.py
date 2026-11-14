@@ -14,6 +14,7 @@ per process for a few seconds, so other processes pick up changes shortly
 after they are saved; the saving process sees them immediately.
 """
 
+import asyncio
 import logging
 import time
 from collections.abc import Awaitable, Callable
@@ -44,6 +45,7 @@ SECTION_MODULES = (
     "app.modules.printers.settings",
 )
 CACHE_SECONDS = 10.0
+SUGGESTIONS_TIMEOUT = 5.0
 
 FieldKind = Literal[
     "text",
@@ -76,6 +78,11 @@ class Section[M: BaseModel]:
     check: Callable[[M], None] | None = None
     # Connection test with the saved values; returns a message or raises DomainError.
     test: Callable[[M, str], Awaitable[str]] | None = None
+    # Values to pick from for comma-separated text fields, loaded when the
+    # section is shown (e.g. from an external service); errors are ignored.
+    suggestions: (
+        Callable[[M, AsyncSession], Awaitable[dict[str, list[FieldOption]]]] | None
+    ) = None
 
 
 _sections: dict[str, Section[Any]] = {}
@@ -238,6 +245,8 @@ class SettingField(BaseModel):
     source: Source
     env_name: str | None = None
     group: str | None = None
+    # Text fields holding a comma-separated list: values to pick from, or null.
+    suggestions: list[FieldOption] | None = None
 
 
 class SettingsSection(BaseModel):
@@ -312,6 +321,22 @@ def _describe(info: FieldInfo) -> tuple[FieldKind, bool, list[FieldOption] | Non
     return "text", nullable, None
 
 
+async def _suggestions(
+    section: Section[Any], effective: Any, session: AsyncSession
+) -> dict[str, list[FieldOption]]:
+    if section.suggestions is None:
+        return {}
+    try:
+        return await asyncio.wait_for(
+            section.suggestions(effective, session), SUGGESTIONS_TIMEOUT
+        )
+    except Exception as exc:  # unreachable service: the field stays free text
+        logger.info(
+            "Suggestions for %s unavailable (%s)", section.key, type(exc).__name__
+        )
+        return {}
+
+
 async def view(section: Section[Any], session: AsyncSession) -> SettingsSection:
     row = await session.get(ModuleSetting, section.key)
     values = dict(row.values) if row else {}
@@ -320,6 +345,7 @@ async def view(section: Section[Any], session: AsyncSession) -> SettingsSection:
     dumped = effective.model_dump(mode="json")
     env = env_overrides(section)
     secrets = secret_fields(section.model)
+    suggestions = await _suggestions(section, effective, session)
     fields = []
     for name, info in section.model.model_fields.items():
         kind, nullable, options = _describe(info)
@@ -346,6 +372,7 @@ async def view(section: Section[Any], session: AsyncSession) -> SettingsSection:
                 source=source,
                 env_name=section.env_names.get(name),
                 group=section.groups.get(name),
+                suggestions=suggestions.get(name),
             )
         )
     return SettingsSection(

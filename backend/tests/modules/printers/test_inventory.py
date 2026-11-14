@@ -249,8 +249,30 @@ async def test_status_spools_and_library_import(
             "diameter_mm": 1.75,
             "density": 1.24,
             "low_stock": False,
+            "threshold_g": 100.0,
+            "low_stock_g": None,
         }
     ]
+    # Own threshold needs printers:operate.
+    own = f"{url}/spools/7/low-stock"
+    assert (
+        await client.put(own, headers=headers, json={"low_stock_g": 700})
+    ).status_code == 403
+    assert (
+        await client.put(
+            own, headers=superuser_token_headers, json={"low_stock_g": 700}
+        )
+    ).status_code == 204
+    spool = (await client.get(f"{url}/spools", headers=headers)).json()[0]
+    assert (spool["low_stock"], spool["threshold_g"], spool["low_stock_g"]) == (
+        True,
+        700,
+        700,
+    )
+    await client.put(own, headers=superuser_token_headers, json={"low_stock_g": None})
+    assert (await client.get(f"{url}/spools", headers=headers)).json()[0][
+        "low_stock_g"
+    ] is None
     assert (
         await client.post(f"{url}/import-filaments", headers=headers)
     ).status_code == 403
@@ -483,6 +505,8 @@ async def test_filaman_spools_import_and_consumption(
             "diameter_mm": 1.75,
             "density": 1.24,
             "low_stock": False,
+            "threshold_g": 100.0,
+            "low_stock_g": None,
         }
     ]
     imported = await client.post(f"{url}/import-filaments", headers=headers)

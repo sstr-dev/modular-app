@@ -23,10 +23,28 @@ async def test_thresholds_and_marking(db):
     db.add(FilamentType(name="PETG", low_stock_g=250))
     await db.commit()
     marked = await stock.mark(
-        db, [spool(90), spool(150), spool(200, "PETG"), spool(None)]
+        db, "spoolman", [spool(90), spool(150), spool(200, "PETG"), spool(None)]
     )
     # Default threshold 100 g; PETG overrides it with 250 g.
     assert [item.low_stock for item in marked] == [True, False, True, False]
+    assert [item.threshold_g for item in marked] == [100, 100, 250, 100]
+    # The spool's own threshold wins over material and default, per provider.
+    await stock.set_threshold(db, "spoolman", 7, 500)
+    await db.commit()
+    own = await stock.mark(db, "spoolman", [spool(400), spool(400, "PETG")])
+    assert [(item.low_stock, item.low_stock_g) for item in own] == [
+        (True, 500),
+        (True, 500),
+    ]
+    other = await stock.mark(db, "filaman", [spool(400)])
+    assert other[0].low_stock is False and other[0].low_stock_g is None
+    # 0 disables the warning; None clears the own value.
+    await stock.set_threshold(db, "spoolman", 7, 0)
+    await db.commit()
+    assert not (await stock.mark(db, "spoolman", [spool(5)]))[0].low_stock
+    await stock.set_threshold(db, "spoolman", 7, None)
+    await db.commit()
+    assert (await stock.mark(db, "spoolman", [spool(5)]))[0].low_stock
 
 
 async def test_low_stock_is_reported_once_when_crossed(db, monkeypatch):

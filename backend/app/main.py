@@ -25,6 +25,7 @@ from app.modules.plugins.service import PluginManager
 from app.modules.printers.auto_power import AutoPowerOff
 from app.modules.printers.config import get_settings as get_printer_settings
 from app.modules.printers.inventory.usage import UsageRecorder
+from app.modules.printers.offline_watch import OfflineWatch
 from app.modules.printers.print_files import migrate_legacy_files
 from app.modules.printers.tracking import PrintTracker
 from app.modules.production.runner import ProductionRunner
@@ -119,6 +120,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         usage_recorder = UsageRecorder(manager.events, session_factory)
         notifier = NotificationDispatcher(manager.events, session_factory)
         auto_power = AutoPowerOff(session_factory)
+        offline_watch = OfflineWatch(session_factory)
         production_runner = ProductionRunner(manager.events, session_factory)
         app.state.production_runner = production_runner
         session_factory.configure(info={"event_bus": manager.events})
@@ -127,6 +129,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             await emit_lifecycle(manager.events, "app.started", "fastapi", app)
             production_runner.start()
             auto_power.start()
+            offline_watch.start()
             yield
         finally:
             try:
@@ -137,6 +140,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 usage_recorder.close()
                 await notifier.close()
                 await auto_power.close()
+                await offline_watch.close()
                 await production_runner.close()
                 del app.state.production_runner
                 del app.state.job_rules

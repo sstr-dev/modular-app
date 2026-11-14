@@ -24,7 +24,7 @@ from app.modules.notifications.settings import (
 logger = logging.getLogger(__name__)
 
 EVENTS: tuple[str, ...] = get_args(NotifyEvent)
-URGENT = {"printers.print_failed", "production.dispatch_failed"}
+URGENT = {"printers.print_failed", "printers.offline", "production.dispatch_failed"}
 
 
 def _duration(seconds: float | None) -> str | None:
@@ -74,6 +74,7 @@ def notice_for(event: str, data: Any) -> channels.Notice:
         return channels.Notice(
             title=f"{data.printer_name}: {label.lower()}",
             message=data.note or label,
+            urgent=event in URGENT,
         )
     return channels.Notice(title=label, message=label)
 

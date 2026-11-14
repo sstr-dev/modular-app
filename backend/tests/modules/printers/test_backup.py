@@ -8,6 +8,7 @@ from app.modules.printers.models import (
     Printer,
     PrinterLogEntry,
     PrintJob,
+    SpoolThreshold,
 )
 
 pytestmark = pytest.mark.anyio
@@ -39,6 +40,7 @@ async def test_backup_export_and_additive_restore(
                 last_observed_at=now,
             ),
             PrinterLogEntry(printer_id=printer.id, kind="note", note="hello"),
+            SpoolThreshold(provider="spoolman", spool_id=7, low_stock_g=300),
         ]
     )
     await db.commit()
@@ -60,6 +62,7 @@ async def test_backup_export_and_additive_restore(
 
     # Existing records are skipped by default.
     again = await client.post(BASE + "/restore", headers=headers, json=backup)
+    assert again.json()["tables"]["spool_thresholds"]["skipped"] == 1
     assert again.json()["tables"]["printers"] == {
         "created": 0,
         "updated": 0,
@@ -67,7 +70,14 @@ async def test_backup_export_and_additive_restore(
     }
 
     # Restore into an empty printer domain recreates everything.
-    for model in (PrinterLogEntry, PrintJob, Printer, FilamentColor, FilamentType):
+    for model in (
+        SpoolThreshold,
+        PrinterLogEntry,
+        PrintJob,
+        Printer,
+        FilamentColor,
+        FilamentType,
+    ):
         for row in (await db.exec(select(model))).all():
             await db.delete(row)
     await db.commit()
@@ -83,6 +93,7 @@ async def test_backup_export_and_additive_restore(
         "print_jobs": 1,
         "printer_log": 1,
         "print_files": 0,
+        "spool_thresholds": 1,
     }
     db.expire_all()
     stored = (await db.exec(select(Printer))).one()
@@ -98,6 +109,7 @@ async def test_backup_export_and_additive_restore(
     db.expire_all()
     stored = (await db.exec(select(Printer))).one()
     assert stored.name == "Renamed"
+    assert (await db.get(SpoolThreshold, ("spoolman", 7))).low_stock_g == 300
     assert stored.provider_parms["url"] == "http://alpha:7125"
 
     bad = dict(backup, format="other")

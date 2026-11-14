@@ -21,6 +21,7 @@ NotifyEvent = Literal[
     "printers.print_paused",
     "printers.spool_low",
     "printers.powered_off",
+    "printers.offline",
     "production.awaiting_confirmation",
     "production.dispatch_failed",
     "production.project_completed",
@@ -32,6 +33,7 @@ EVENT_LABELS: dict[str, str] = {
     "printers.print_paused": "Print paused",
     "printers.spool_low": "Spool low",
     "printers.powered_off": "Printer switched off automatically",
+    "printers.offline": "Printer offline during a print",
     "production.awaiting_confirmation": "Plate awaiting confirmation",
     "production.dispatch_failed": "Dispatch failed",
     "production.project_completed": "Project completed",
@@ -104,7 +106,8 @@ class NotificationConfig(BaseModel):
     homeassistant_targets: str | None = Field(
         default=None,
         title="Home Assistant notify services",
-        description="Comma-separated, e.g. mobile_app_pixel_8; uses the Home "
+        description="Pick from the services Home Assistant reports, or enter "
+        "names comma-separated (e.g. mobile_app_pixel_8); uses the Home "
         "Assistant connection.",
     )
 
@@ -187,6 +190,25 @@ async def _test(config: NotificationConfig, user_email: str) -> str:
     return summary
 
 
+async def _suggestions(
+    _config: NotificationConfig, session: AsyncSession
+) -> dict[str, list[sections.FieldOption]]:
+    """Notify services of the configured Home Assistant."""
+    from app.modules.printers.energy import client
+
+    ha = await client(session)
+    if ha is None:
+        return {}
+    return {
+        "homeassistant_targets": [
+            sections.FieldOption(value=name, label=name)
+            for name in await ha.notify_services()
+            # Built-in services that are not a device.
+            if name not in ("notify", "send_message", "persistent_notification")
+        ]
+    }
+
+
 MAIL = sections.register(
     sections.Section(
         key="notifications",
@@ -230,6 +252,7 @@ MAIL = sections.register(
         },
         check=_check,
         test=_test,
+        suggestions=_suggestions,
     )
 )
 
