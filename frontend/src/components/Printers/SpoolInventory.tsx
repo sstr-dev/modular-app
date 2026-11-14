@@ -61,7 +61,7 @@ const spoolDetails = (spool: Spool) =>
     spool.material,
     spool.vendor,
     spool.remaining_weight != null
-      ? `${Math.round(spool.remaining_weight)} g left`
+      ? `${Math.round(spool.remaining_weight)} g left${spool.low_stock ? " (low)" : ""}`
       : null,
     spool.location,
   ]
@@ -172,6 +172,11 @@ export function SpoolInventoryPanel() {
                       {spool.initial_weight
                         ? ` / ${Math.round(spool.initial_weight)} g`
                         : ""}
+                      {spool.low_stock && (
+                        <Badge variant="warning" className="ml-2">
+                          Low
+                        </Badge>
+                      )}
                     </TableCell>
                     <TableCell>{spool.location ?? "—"}</TableCell>
                   </TableRow>

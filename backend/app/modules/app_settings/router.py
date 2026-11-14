@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from app.core.database import commit
 from app.core.dependencies import SessionDep
 from app.core.exceptions import DomainError
+from app.modules.app_settings import sections
 from app.modules.app_settings.models import AppSettings
 from app.modules.app_settings.schemas import AppSettingsValues
 from app.modules.app_settings.service import read_settings
@@ -45,3 +46,41 @@ async def update_settings(body: AppSettingsValues, session: SessionDep, user: Ad
     except DomainError as exc:
         raise HTTPException(exc.status_code, exc.detail) from exc
     return settings
+
+
+@router.get("/sections", response_model=list[sections.SettingsSection])
+async def list_sections(session: SessionDep, _user: Admin):
+    """Module settings for the settings page tabs."""
+    return [await sections.view(section, session) for section in sections.sections()]
+
+
+@router.put("/sections/{key}", response_model=sections.SettingsSection)
+async def update_section(
+    key: str, body: sections.SectionUpdate, session: SessionDep, user: Admin
+):
+    try:
+        section = sections.get_section(key)
+        changed = await sections.update(session, section, body, user.email)
+        session.add(
+            AuditLog(
+                username=user.email,
+                action="module_settings.updated",
+                message=f"{section.label} settings updated"
+                + (f": {', '.join(changed)}" if changed else ""),
+            )
+        )
+        await commit(session)
+    except DomainError as exc:
+        raise HTTPException(exc.status_code, exc.detail) from exc
+    finally:
+        sections.invalidate(key)
+    return await sections.view(section, session)
+
+
+@router.post("/sections/{key}/test", response_model=sections.SectionTestResult)
+async def test_section(key: str, session: SessionDep, user: Admin):
+    """Test the saved settings, e.g. the connection to an external service."""
+    try:
+        return await sections.run_test(sections.get_section(key), session, user.email)
+    except DomainError as exc:
+        raise HTTPException(exc.status_code, exc.detail) from exc

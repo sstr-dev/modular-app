@@ -10,6 +10,7 @@ import { WarningNotice } from "@/components/Common/Notice"
 import { PageHeader } from "@/components/Common/PageHeader"
 import { QueryState } from "@/components/Common/QueryState"
 import { statusVariant } from "@/components/Common/StatusBadge"
+import { FleetHistory } from "@/components/Printers/FleetHistory"
 import { GroupSelect } from "@/components/Printers/Groups"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -238,6 +239,7 @@ function Fleet() {
               ? ` ${data.stats.cancelled} cancelled prints are excluded from the success rate.`
               : ""}
           </p>
+          {!fullscreen && <FleetHistory group={group} />}
         </>
       )}
     </div>

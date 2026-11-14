@@ -20,6 +20,7 @@ from app.modules.printers import backup as printer_backup
 from app.modules.printers import costs as printer_costs
 from app.modules.printers import dashboard as printer_dashboard
 from app.modules.printers import energy as printer_energy
+from app.modules.printers import export as printer_export
 from app.modules.printers import filaments
 from app.modules.printers import files as print_files
 from app.modules.printers import fleet as printer_fleet
@@ -55,6 +56,7 @@ api_router.include_router(printer_backup.router)
 api_router.include_router(printer_costs.router)
 api_router.include_router(printer_energy.router)
 api_router.include_router(printer_energy.live_router)
+api_router.include_router(printer_export.router)
 api_router.include_router(print_files.router)
 api_router.include_router(spool_inventory.router)
 api_router.include_router(production.router)

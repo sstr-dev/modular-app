@@ -5,10 +5,12 @@ import { useState } from "react"
 import {
   FilamentsService,
   type FilamentTypePublic,
+  PrintersService,
   UsersService,
 } from "@/client"
 import { filamentsReadLibraryQueryKey } from "@/client/@tanstack/react-query.gen"
 import { useConfirm } from "@/components/Common/ConfirmProvider"
+import { CsvExportButton } from "@/components/Common/CsvExportButton"
 import { EmptyState } from "@/components/Common/EmptyState"
 import { IconButton } from "@/components/Common/IconButton"
 import { PageHeader } from "@/components/Common/PageHeader"
@@ -72,6 +74,15 @@ function Filaments() {
       <PageHeader
         title="Filament library"
         description="Materials and colors operators can record as loaded on a printer."
+        actions={
+          <CsvExportButton
+            name="filaments"
+            fetch={async () =>
+              (await PrintersService.exportFilaments({ responseType: "blob" }))
+                .data
+            }
+          />
+        }
       />
       <form
         className="flex max-w-md items-end gap-2"
@@ -177,26 +188,32 @@ function Filaments() {
   )
 }
 
-/** Price per kg and density for cost calculation; blank uses the defaults. */
+const optionalNumber = (value: string) =>
+  value.trim() === "" ? null : Number(value)
+
+/** Price, density and low-stock threshold; blank uses the defaults. */
 function MaterialCosts({ type }: { type: FilamentTypePublic }) {
   const initial = {
     price: type.price_per_kg?.toString() ?? "",
     density: type.density?.toString() ?? "",
+    lowStock: type.low_stock_g?.toString() ?? "",
   }
   const [values, setValues] = useState(initial)
   const changed =
-    values.price !== initial.price || values.density !== initial.density
+    values.price !== initial.price ||
+    values.density !== initial.density ||
+    values.lowStock !== initial.lowStock
   const save = useLibraryMutation(
     () =>
       FilamentsService.updateTypeCosts({
         path: { type_id: type.id },
         body: {
-          price_per_kg:
-            values.price.trim() === "" ? null : Number(values.price),
-          density: values.density.trim() === "" ? null : Number(values.density),
+          price_per_kg: optionalNumber(values.price),
+          density: optionalNumber(values.density),
+          low_stock_g: optionalNumber(values.lowStock),
         },
       }),
-    `${type.name} prices saved`,
+    `${type.name} saved`,
   )
   return (
     <form
@@ -231,6 +248,25 @@ function MaterialCosts({ type }: { type: FilamentTypePublic }) {
           value={values.density}
           onChange={(event) =>
             setValues({ ...values, density: event.target.value })
+          }
+        />
+      </div>
+      <div className="flex-1 space-y-2">
+        <Label
+          htmlFor={`low-stock-${type.id}`}
+          title="Warn when a spool of this material drops to this weight; blank uses the inventory setting"
+        >
+          Low stock (g)
+        </Label>
+        <Input
+          id={`low-stock-${type.id}`}
+          type="number"
+          min={0}
+          step="10"
+          placeholder="Default"
+          value={values.lowStock}
+          onChange={(event) =>
+            setValues({ ...values, lowStock: event.target.value })
           }
         />
       </div>

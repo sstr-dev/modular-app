@@ -1,8 +1,12 @@
 """Persisted application settings, distinct from process/environment configuration."""
 
-from sqlalchemy import CheckConstraint
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import JSON, CheckConstraint, Column, DateTime
 from sqlmodel import Field
 
+from app.core.datetime import get_datetime_utc
 from app.core.models import ORMModel
 
 
@@ -23,3 +27,26 @@ class AppSettings(ORMModel, table=True):
     registration_enabled: bool = True
     auth_mode: str = Field(default="required", max_length=16)
     password_login_enabled: bool = True
+
+
+class ModuleSetting(ORMModel, table=True):
+    """Settings of one module section, edited in the UI.
+
+    `values` holds plain fields, `secrets` Fernet tokens (DB_ENC_KEY) per field.
+    Each section validates its row with its own schema, so new fields need no
+    migration. Environment variables take precedence over stored values.
+    """
+
+    __tablename__ = "module_settings"
+    module: str = Field(primary_key=True, max_length=64)
+    values: dict[str, Any] = Field(
+        default_factory=dict, sa_column=Column(JSON, nullable=False)
+    )
+    secrets: dict[str, str] = Field(
+        default_factory=dict, sa_column=Column(JSON, nullable=False)
+    )
+    updated_at: datetime = Field(
+        default_factory=get_datetime_utc,
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+    )
+    updated_by: str | None = Field(default=None, max_length=255)

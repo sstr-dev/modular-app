@@ -93,6 +93,18 @@ class PrinterOperation(PrinterEvent):
     note: str | None = None
 
 
+class SpoolLow(PrinterEvent):
+    """A spool assigned to a printer tool dropped to its low-stock threshold."""
+
+    provider: str
+    spool_id: int
+    spool_name: str
+    material: str | None = None
+    tool: int = 0
+    remaining_g: float
+    threshold_g: float
+
+
 class ProductionEvent(DomainEvent):
     """Production progress; printer and dispatch fields are set where relevant."""
 
@@ -136,6 +148,7 @@ PRINTER_OPERATION_EVENTS = (
     "printers.note_added",
     "printers.command_sent",
     "printers.material_changed",
+    "printers.powered_off",
 )
 
 EVENTS = {
@@ -149,6 +162,7 @@ EVENTS = {
     **dict.fromkeys(PRINT_EVENTS, PrintEvent),
     **dict.fromkeys(PRINTER_OPERATION_EVENTS, PrinterOperation),
     **dict.fromkeys(PRODUCTION_EVENTS, ProductionEvent),
+    "printers.spool_low": SpoolLow,
 }
 
 

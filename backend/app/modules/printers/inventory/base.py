@@ -44,6 +44,8 @@ class Spool(BaseModel):
     # Used to convert lengths to weights for inventories that book grams.
     diameter_mm: float | None = None
     density: float | None = None
+    # Remaining weight at or below the low-stock threshold (set by the API).
+    low_stock: bool = False
 
 
 @dataclass

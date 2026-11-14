@@ -21,6 +21,7 @@ from app.modules.printers.models import (
     PrintFile,
     PrintJob,
 )
+from app.modules.printers.settings import InventoryConfig
 from app.modules.rbac.models import Permission, UserPermission
 from app.modules.users.models import User
 
@@ -185,28 +186,38 @@ def job_for(printer: Printer, filename: str, **values) -> PrintJob:
 async def test_disabled_without_configuration():
     assert (await inventory.status()).enabled is False
     with pytest.raises(DomainError, match="No spool inventory"):
-        inventory.client()
+        await inventory.client()
 
 
 def test_inventory_selection():
-    def settings(**values):
-        defaults = {"SPOOLMAN_URL": None, "FILAMAN_URL": None, "FILAMAN_API_KEY": None}
-        return PrinterSettings(_env_file=None, **{**defaults, **values})
+    def config(**values):
+        return InventoryConfig(**values)
 
-    assert settings(SPOOLMAN_URL="http://s").spool_inventory == "spoolman"
-    only_filaman = settings(FILAMAN_URL="http://f", FILAMAN_API_KEY="k")
-    assert only_filaman.spool_inventory == "filaman"
-    with pytest.raises(ValueError, match="SPOOL_INVENTORY"):
-        settings(SPOOLMAN_URL="http://s", FILAMAN_URL="http://f", FILAMAN_API_KEY="k")
-    both = settings(
-        SPOOLMAN_URL="http://s",
-        FILAMAN_URL="http://f",
-        FILAMAN_API_KEY="k",
-        SPOOL_INVENTORY="filaman",
+    assert config(spoolman_url="http://s").active == "spoolman"
+    only_filaman = config(filaman_url="http://f", filaman_api_key="k")
+    assert only_filaman.active == "filaman"
+    # FilaMan needs its API key; both without a choice is ambiguous.
+    assert config(filaman_url="http://f").active is None
+    assert (
+        config(
+            spoolman_url="http://s", filaman_url="http://f", filaman_api_key="k"
+        ).active
+        is None
     )
-    assert both.spool_inventory == "filaman"
-    with pytest.raises(ValueError, match="FILAMAN_API_KEY"):
-        settings(FILAMAN_URL="http://f")
+    both = config(
+        spoolman_url="http://s",
+        filaman_url="http://f",
+        filaman_api_key="k",
+        provider="filaman",
+    )
+    assert both.active == "filaman"
+    with pytest.raises(ValueError, match="SPOOL_INVENTORY"):
+        PrinterSettings(
+            _env_file=None,
+            SPOOLMAN_URL="http://s",
+            FILAMAN_URL="http://f",
+            FILAMAN_API_KEY="k",
+        )
 
 
 async def test_status_spools_and_library_import(
@@ -237,6 +248,7 @@ async def test_status_spools_and_library_import(
             "location": "Shelf A",
             "diameter_mm": 1.75,
             "density": 1.24,
+            "low_stock": False,
         }
     ]
     assert (
@@ -470,6 +482,7 @@ async def test_filaman_spools_import_and_consumption(
             "location": "Dry box",
             "diameter_mm": 1.75,
             "density": 1.24,
+            "low_stock": False,
         }
     ]
     imported = await client.post(f"{url}/import-filaments", headers=headers)

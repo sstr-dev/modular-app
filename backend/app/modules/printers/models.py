@@ -134,6 +134,12 @@ class PrintJob(ORMModel, table=True):
     __tablename__ = "print_job"
     __table_args__ = (
         Index("ix_print_job_printer_started", "printer_id", "started_at"),
+        Index(
+            "uq_print_job_printer_source",
+            "printer_id",
+            "source_job_id",
+            unique=True,
+        ),
     )
 
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
@@ -144,6 +150,9 @@ class PrintJob(ORMModel, table=True):
     )
     filename: str = Field(default="", max_length=1024)
     state: str = Field(max_length=32)
+    # Job ID in the printer's own history (e.g. Moonraker), set when imported
+    # from it or matched to it; prevents importing a print twice.
+    source_job_id: str | None = Field(default=None, max_length=128)
     message: str | None = Field(default=None, max_length=4096)
     progress: float | None = None
     print_duration: float | None = None
@@ -211,6 +220,9 @@ class FilamentType(ORMModel, table=True):
     price_per_kg: float | None = Field(default=None, ge=0)
     # g/cm³ to convert lengths to weights; None uses a material default.
     density: float | None = Field(default=None, gt=0)
+    # Low-stock warning threshold in grams for spools of this material; None
+    # uses the inventory setting.
+    low_stock_g: float | None = Field(default=None, ge=0)
 
 
 class PrinterCostSettings(ORMModel, table=True):

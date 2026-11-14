@@ -2,8 +2,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import { Factory, Play, Plus } from "lucide-react"
 import { useState } from "react"
-import { ProductionService } from "@/client"
+import { PrintersService, ProductionService } from "@/client"
 import { productionListProjectsOptions } from "@/client/@tanstack/react-query.gen"
+import { CsvExportButton } from "@/components/Common/CsvExportButton"
 import { EmptyState } from "@/components/Common/EmptyState"
 import { PageHeader } from "@/components/Common/PageHeader"
 import { QueryState } from "@/components/Common/QueryState"
@@ -67,20 +68,29 @@ function Projects() {
         title="Projects"
         description="Production runs: parts with target quantities, printed plate by plate with operator sign-off."
         actions={
-          can("printers:operate") && (
-            <div className="flex flex-wrap gap-2">
-              <LoadingButton
-                variant="outline"
-                loading={run.isPending}
-                onClick={() => run.mutate()}
-              >
-                <Play /> Dispatch now
-              </LoadingButton>
-              <Button onClick={() => setCreating(true)}>
-                <Plus /> New project
-              </Button>
-            </div>
-          )
+          <div className="flex flex-wrap gap-2">
+            <CsvExportButton
+              name="projects"
+              fetch={async () =>
+                (await PrintersService.exportProjects({ responseType: "blob" }))
+                  .data
+              }
+            />
+            {can("printers:operate") && (
+              <>
+                <LoadingButton
+                  variant="outline"
+                  loading={run.isPending}
+                  onClick={() => run.mutate()}
+                >
+                  <Play /> Dispatch now
+                </LoadingButton>
+                <Button onClick={() => setCreating(true)}>
+                  <Plus /> New project
+                </Button>
+              </>
+            )}
+          </div>
         }
       />
       <div className="max-w-xs space-y-2">

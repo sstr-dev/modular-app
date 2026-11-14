@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   Activity,
+  Download,
   FileText,
   History,
   Info,
@@ -24,6 +25,7 @@ import {
   printersListLogOptions,
   printersListLogQueryKey,
   printersListPrintJobsOptions,
+  printersListPrintJobsQueryKey,
 } from "@/client/@tanstack/react-query.gen"
 import { Disclosure } from "@/components/Common/Disclosure"
 import { EmptyState } from "@/components/Common/EmptyState"
@@ -667,6 +669,7 @@ const logKinds: Record<string, string> = {
   spoolman: "Spoolman",
   spool: "Spool",
   production: "Production",
+  power_off: "Power off",
 }
 
 function PrinterLog({ printerId }: { printerId: string }) {
@@ -785,6 +788,29 @@ function PrinterHistoryTab({
   userId: string
 }) {
   const [page, setPage] = useState(0)
+  const { can } = useAuth()
+  const cache = useQueryClient()
+  const { showSuccessToast, showErrorToast } = useCustomToast()
+  const importHistory = useMutation({
+    mutationFn: async () =>
+      (
+        await PrintersService.importHistory({
+          path: { printer_id: printerId },
+          timeout: 300_000,
+        })
+      ).data,
+    onSuccess: (result) => {
+      showSuccessToast(
+        `Imported ${result.imported} prints, linked ${result.matched} recorded` +
+          (result.existing ? `, ${result.existing} already imported` : "") +
+          (result.truncated ? ". Older history remains; import again." : ""),
+      )
+      void cache.invalidateQueries({
+        queryKey: allOf(printersListPrintJobsQueryKey),
+      })
+    },
+    onError: handleError.bind(showErrorToast),
+  })
   const history = useQuery({
     queryKey: ["printer-history", userId, printerId, page],
     queryFn: () =>
@@ -807,19 +833,33 @@ function PrinterHistoryTab({
     >
       <div className="flex items-center justify-between gap-2">
         <h3 className="font-medium">Printer history</h3>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={history.isFetching}
-          onClick={() => void history.refetch()}
-        >
-          {history.isFetching ? (
-            <LoaderCircle className="animate-spin" />
-          ) : (
-            <RefreshCw />
+        <div className="flex flex-wrap gap-2">
+          {can("printers:operate") && (
+            <LoadingButton
+              variant="outline"
+              size="sm"
+              loading={importHistory.isPending}
+              title="Store this history as recorded prints (with costs, without booking spools)"
+              onClick={() => importHistory.mutate()}
+            >
+              <Download />
+              Import to recorded prints
+            </LoadingButton>
           )}
-          Refresh history
-        </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={history.isFetching}
+            onClick={() => void history.refetch()}
+          >
+            {history.isFetching ? (
+              <LoaderCircle className="animate-spin" />
+            ) : (
+              <RefreshCw />
+            )}
+            Refresh history
+          </Button>
+        </div>
       </div>
       {history.isFetching && (
         <p

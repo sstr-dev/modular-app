@@ -1,14 +1,18 @@
 import logging
 from asyncio import to_thread as run_in_threadpool
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import emails
 from jinja2 import Template
 from pydantic.networks import EmailStr
 
+from app.core.exceptions import DomainError
 from app.modules.notifications.config import get_settings
 from app.modules.notifications.schemas import EmailData
+
+if TYPE_CHECKING:
+    from app.modules.notifications.settings import MailConfig
 
 # email, webhook?
 
@@ -22,25 +26,30 @@ def render_email_template(*, template_name: str, context: dict[str, Any]) -> str
     return html_content
 
 
-def send_email(*, email_to: str, subject: str = "", html_content: str = "") -> None:
-    assert get_settings().emails_enabled, (
-        "no provided configuration for email variables"
-    )
-    assert get_settings().EMAILS_FROM_EMAIL
+def send_email(
+    *,
+    email_to: str,
+    subject: str = "",
+    html_content: str = "",
+    config: MailConfig,
+) -> None:
+    """Send synchronously; resolve `config` with settings.mail_config first."""
+    if not config.enabled or not config.from_email:
+        raise DomainError(status_code=503, detail="Email delivery is not configured")
     message = emails.message.Message(
         subject=subject,
         html=html_content,
-        mail_from=(get_settings().EMAILS_FROM_NAME, get_settings().EMAILS_FROM_EMAIL),
+        mail_from=(config.from_name or get_settings().PROJECT_NAME, config.from_email),
     )
-    smtp_options = {"host": get_settings().SMTP_HOST, "port": get_settings().SMTP_PORT}
-    if get_settings().SMTP_TLS:
+    smtp_options: dict[str, Any] = {"host": config.smtp_host, "port": config.smtp_port}
+    if config.smtp_tls:
         smtp_options["tls"] = True
-    elif get_settings().SMTP_SSL:
+    elif config.smtp_ssl:
         smtp_options["ssl"] = True
-    if get_settings().SMTP_USER:
-        smtp_options["user"] = get_settings().SMTP_USER
-    if get_settings().SMTP_PASSWORD:
-        smtp_options["password"] = get_settings().SMTP_PASSWORD.get_secret_value()
+    if config.smtp_user:
+        smtp_options["user"] = config.smtp_user
+    if config.smtp_password:
+        smtp_options["password"] = config.smtp_password.get_secret_value()
     response = message.send(to=email_to, smtp=smtp_options)
     logger.info(f"send email result: {response}")
 
@@ -99,11 +108,15 @@ async def handle_test_email(*, email_to: EmailStr) -> dict[str, Any]:
     """
     Send a test email to the specified address. Requires an active superuser.
     """
+    from app.modules.notifications.settings import mail_config
+
+    config = await mail_config()
     email_data = await run_in_threadpool(generate_test_email, email_to=email_to)
     await run_in_threadpool(
         send_email,
         email_to=email_to,
         subject=email_data.subject,
         html_content=email_data.html_content,
+        config=config,
     )
     return {"message": "Test email sent"}

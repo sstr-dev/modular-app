@@ -20,10 +20,8 @@ import { LoadingButton } from "@/components/ui/loading-button"
 import useCustomToast from "@/hooks/useCustomToast"
 import { handleError } from "@/utils"
 
-const save = (data: unknown, name: string) => {
-  const url = URL.createObjectURL(
-    new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
-  )
+const save = (data: Blob, name: string) => {
+  const url = URL.createObjectURL(data)
   const link = document.createElement("a")
   link.href = url
   link.download = name
@@ -39,12 +37,13 @@ export function PrinterBackup({ onRestored }: { onRestored: () => void }) {
   const download = useMutation({
     mutationFn: async (credentials: boolean) =>
       (
-        await PrintersService.downloadBackup({
+        await PrintersService.downloadArchive({
           query: { include_credentials: credentials },
+          responseType: "blob",
         })
-      ).data,
+      ).data as Blob,
     onSuccess: (data) => {
-      save(data, `printers-${data.exported_at.slice(0, 10)}.json`)
+      save(data, `printers-${new Date().toISOString().slice(0, 10)}.zip`)
       showSuccessToast("Backup downloaded")
     },
     onError: handleError.bind(showErrorToast),
@@ -58,7 +57,7 @@ export function PrinterBackup({ onRestored }: { onRestored: () => void }) {
           const credentials = await confirm({
             title: "Include printer credentials?",
             description:
-              "With credentials, the file contains printer API keys in plain text. Without them, restored printers need their keys re-entered.",
+              "The backup is a ZIP with all records and print file contents. With credentials, it contains printer API keys in plain text; without them, restored printers need their keys re-entered.",
             confirmLabel: "Include credentials",
             cancelLabel: "Without credentials",
           })
@@ -92,11 +91,17 @@ function RestoreDialog({
 }) {
   const { showSuccessToast, showErrorToast } = useCustomToast()
   const [backup, setBackup] = useState<Backup | null>(null)
+  const [archive, setArchive] = useState<File | null>(null)
   const [error, setError] = useState("")
   const [overwrite, setOverwrite] = useState(false)
   const restore = useMutation({
     mutationFn: () =>
-      PrintersService.uploadBackup({ body: backup!, query: { overwrite } }),
+      archive
+        ? PrintersService.uploadArchive({
+            body: { file: archive },
+            query: { overwrite },
+          })
+        : PrintersService.uploadBackup({ body: backup!, query: { overwrite } }),
     onSuccess: ({ data }) => {
       const totals = Object.values(data.tables).reduce(
         (sum, item) => ({
@@ -107,7 +112,13 @@ function RestoreDialog({
         { created: 0, updated: 0, skipped: 0 },
       )
       showSuccessToast(
-        `Restored: ${totals.created} created, ${totals.updated} updated, ${totals.skipped} skipped`,
+        `Restored: ${totals.created} created, ${totals.updated} updated, ${totals.skipped} skipped` +
+          (data.files
+            ? `; files: ${data.files.created} stored, ${data.files.skipped} present`
+            : "") +
+          (data.missing_files
+            ? `; ${data.missing_files} print files without content`
+            : ""),
       )
       onRestored()
     },
@@ -129,7 +140,8 @@ function RestoreDialog({
           <DialogDescription>
             Missing printers, prints, log entries, filaments and print file
             records are created. Connection settings of existing printers are
-            never changed. Print file contents are not part of the backup.
+            never changed. ZIP backups also restore print file contents; JSON
+            backups contain records only.
           </DialogDescription>
         </DialogHeader>
         <form
@@ -144,12 +156,17 @@ function RestoreDialog({
             <Input
               id="backup-file"
               type="file"
-              accept="application/json,.json"
+              accept="application/zip,.zip,application/json,.json"
               onChange={async (event) => {
                 setBackup(null)
+                setArchive(null)
                 setError("")
                 const file = event.target.files?.[0]
                 if (!file) return
+                if (file.name.toLowerCase().endsWith(".zip")) {
+                  setArchive(file)
+                  return
+                }
                 try {
                   const data = JSON.parse(await file.text())
                   if (data?.format !== "modular-app.printers")
@@ -171,6 +188,12 @@ function RestoreDialog({
               {backup.print_jobs?.length ?? 0} prints, exported{" "}
               {new Date(backup.exported_at).toLocaleString()}
               {backup.includes_credentials ? ", with credentials" : ""}.
+            </p>
+          )}
+          {archive && (
+            <p className="text-sm text-muted-foreground">
+              Archive {archive.name} ({(archive.size / 1024 / 1024).toFixed(1)}{" "}
+              MB) with records and print file contents.
             </p>
           )}
           {error && <ErrorNotice>{error}</ErrorNotice>}
@@ -196,7 +219,7 @@ function RestoreDialog({
             <LoadingButton
               type="submit"
               loading={restore.isPending}
-              disabled={!backup}
+              disabled={!backup && !archive}
             >
               Restore
             </LoadingButton>

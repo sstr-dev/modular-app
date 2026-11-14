@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from app.core.dependencies import SessionDep
 from app.core.exceptions import DomainError
 from app.core.schemas import ErrorResponse, Message
-from app.modules.printers import importer, print_files, service
+from app.modules.printers import history_import, importer, print_files, service
 from app.modules.printers.inventory import router as inventory
 from app.modules.printers.schemas import (
     LoadedFilamentInput,
@@ -27,6 +27,7 @@ from app.modules.printers.schemas import (
     PrintJobsPublic,
     SendFileInput,
 )
+from app.modules.printers.wire import PrinterSpeedRequest, PrinterTemperatureRequest
 from app.modules.rbac.dependencies import require_permission
 from app.modules.users.models import User
 
@@ -155,6 +156,87 @@ async def control(
         )
     )
     return Message(message=f"Printer {action} sent")
+
+
+@router.post("/{printer_id}/home", response_model=Message)
+async def home(printer_id: uuid.UUID, request: Request, user: Operator) -> Message:
+    """Home all axes (not while printing). Requires <provider>.home."""
+    await domain_call(
+        service.send_motion(
+            request.app.state.module_session_factory,
+            printer_id,
+            "home",
+            {},
+            "Home axes",
+            user.email,
+        )
+    )
+    return Message(message="Homing sent")
+
+
+@router.post("/{printer_id}/temperature", response_model=Message)
+async def set_temperature(
+    printer_id: uuid.UUID,
+    body: PrinterTemperatureRequest,
+    request: Request,
+    user: Operator,
+) -> Message:
+    """Set the nozzle (per tool) or bed target; 0 turns the heater off.
+
+    Requires <provider>.temperature.
+    """
+    heater = "Bed" if body.heater == "bed" else f"Nozzle T{body.tool}"
+    await domain_call(
+        service.send_motion(
+            request.app.state.module_session_factory,
+            printer_id,
+            "temperature",
+            body.model_dump(),
+            f"{heater} target {body.target:g} °C",
+            user.email,
+        )
+    )
+    return Message(message=f"{heater} target set")
+
+
+@router.post("/{printer_id}/speed", response_model=Message)
+async def set_speed(
+    printer_id: uuid.UUID,
+    body: PrinterSpeedRequest,
+    request: Request,
+    user: Operator,
+) -> Message:
+    """Set the print speed factor in percent. Requires <provider>.speed."""
+    await domain_call(
+        service.send_motion(
+            request.app.state.module_session_factory,
+            printer_id,
+            "speed",
+            body.model_dump(),
+            f"Speed {body.percent} %",
+            user.email,
+        )
+    )
+    return Message(message="Speed set")
+
+
+@router.post(
+    "/{printer_id}/history/import", response_model=history_import.HistoryImportResult
+)
+async def import_history(
+    printer_id: uuid.UUID, request: Request, user: Operator
+) -> history_import.HistoryImportResult:
+    """Store the printer's own job history (Moonraker) as recorded prints.
+
+    Already recorded prints are linked, not duplicated; imported prints are
+    not booked to the spool inventory. Requires <provider>.history in the agent
+    instance's allowed_actions.
+    """
+    return await domain_call(
+        history_import.import_history(
+            request.app.state.module_session_factory, printer_id, user.email
+        )
+    )
 
 
 @router.put("/{printer_id}/material", response_model=PrinterPublic)

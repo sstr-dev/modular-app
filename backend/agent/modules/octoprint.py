@@ -7,6 +7,7 @@ from agent.modules.http_printer import (
     number,
     positive,
 )
+from agent.printers import PrinterTemperatureRequest
 
 
 class OctoPrintConfig(HttpPrinterConfig):
@@ -15,6 +16,9 @@ class OctoPrintConfig(HttpPrinterConfig):
 
 class OctoPrintModule(HttpPrinterModule):
     plugin = "octoprint"
+    motion_actions = frozenset(
+        {"octoprint.home", "octoprint.temperature", "octoprint.speed"}
+    )
 
     async def read_identity(self):
         version = await self.get_json("/api/version") or {}
@@ -108,6 +112,36 @@ class OctoPrintModule(HttpPrinterModule):
         )
         response = await self.request("POST", "/api/job", json=body)
         response.raise_for_status()
+
+    async def _command(self, path: str, body: dict) -> None:
+        response = await self.request("POST", path, json=body)
+        response.raise_for_status()
+
+    async def home(self) -> None:
+        await self._command(
+            "/api/printer/printhead", {"command": "home", "axes": ["x", "y", "z"]}
+        )
+
+    async def set_temperature(self, request: PrinterTemperatureRequest) -> None:
+        if request.heater == "bed":
+            await self._command(
+                "/api/printer/bed", {"command": "target", "target": request.target}
+            )
+        else:
+            await self._command(
+                "/api/printer/tool",
+                {
+                    "command": "target",
+                    "targets": {f"tool{request.tool}": request.target},
+                },
+            )
+
+    async def set_speed(self, percent: int) -> None:
+        if not 50 <= percent <= 200:
+            raise ValueError("OctoPrint accepts a speed factor of 50-200 %")
+        await self._command(
+            "/api/printer/printhead", {"command": "feedrate", "factor": percent}
+        )
 
     async def upload(self, filename: str, content: bytes, start: bool) -> dict:
         response = await self.request(

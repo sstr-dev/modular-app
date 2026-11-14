@@ -17,8 +17,8 @@ from app.core.security import (
 )
 from app.modules.audit import service as audit_service
 from app.modules.auth.models import OIDCRoleGrant, OIDCSettings, UserSession
-from app.modules.notifications import config as notifications_config
 from app.modules.notifications import service as notifications_service
+from app.modules.notifications.settings import mail_config
 from app.modules.rbac import models as rbac_models
 from app.modules.rbac import service as rbac_service
 from app.modules.users.config import get_settings
@@ -286,7 +286,8 @@ async def handle_create_user(
             detail="The user with this email already exists in the system.",
         )
     user = await create_user(session=session, user_create=user_in)
-    if notifications_config.get_settings().emails_enabled and user_in.email:
+    config = await mail_config(session)
+    if config.enabled and user_in.email:
         email_data = await run_in_threadpool(
             notifications_service.generate_new_account_email,
             email_to=user_in.email,
@@ -298,6 +299,7 @@ async def handle_create_user(
             email_to=user_in.email,
             subject=email_data.subject,
             html_content=email_data.html_content,
+            config=config,
         )
     await audit_service.write_audit_log(
         session,

@@ -12,6 +12,7 @@ from agent.modules.http_printer import actions as http_actions
 from agent.modules.moonraker import (
     CONTROL_ACTIONS,
     FILE_ACTIONS,
+    MOTION_ACTIONS,
     MoonrakerConfig,
     MoonrakerModule,
 )
@@ -35,11 +36,12 @@ def builtin_modules() -> dict[str, ModuleDefinition]:
             MoonrakerConfig,
             frozenset({"moonraker.info", "moonraker.history"})
             | CONTROL_ACTIONS
-            | FILE_ACTIONS,
+            | FILE_ACTIONS
+            | MOTION_ACTIONS,
             MoonrakerModule,
         ),
         "octoprint": ModuleDefinition(
-            OctoPrintConfig, http_actions("octoprint"), OctoPrintModule
+            OctoPrintConfig, http_actions("octoprint", motion=True), OctoPrintModule
         ),
         "prusalink": ModuleDefinition(
             PrusaLinkConfig, http_actions("prusalink"), PrusaLinkModule

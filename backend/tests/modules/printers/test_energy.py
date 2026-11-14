@@ -22,6 +22,7 @@ START = datetime(2026, 11, 14, 8, 0, tzinfo=UTC)
 END = START + timedelta(hours=2)
 ENERGY = "sensor.k1c_plug_energy"
 POWER = "sensor.k1c_plug_power"
+SWITCH = "switch.k1c_plug"
 
 
 def at(minutes: float) -> str:
@@ -69,6 +70,7 @@ STATES = [
         "attributes": {"unit_of_measurement": "W", "friendly_name": "K1C plug power"},
     },
     {"entity_id": "light.kitchen", "state": "on", "attributes": {}},
+    {"entity_id": SWITCH, "state": "on", "attributes": {"friendly_name": "K1C plug"}},
 ]
 
 
@@ -79,10 +81,14 @@ def ha(monkeypatch):
     monkeypatch.setattr(settings, "HOMEASSISTANT_TOKEN", SecretStr("token"))
     calls = []
 
-    async def request_json(_label, _method, url, *, timeout, headers, params=None):
+    async def request_json(
+        _label, method, url, *, timeout, headers, params=None, json=None
+    ):
         assert headers == {"Authorization": "Bearer token"} and timeout > 0
         path = url.removeprefix("http://ha:8123")
-        calls.append((path, params))
+        calls.append((path, json if method == "POST" else params))
+        if method == "POST" and path.startswith("/api/services/"):
+            return []
         if path == "/api/config":
             return {"version": "2026.11.1"}
         if path == "/api/states":
@@ -104,6 +110,20 @@ def ha(monkeypatch):
     return calls
 
 
+def live(monkeypatch, *views):
+    """Live dashboard views: (printer_id, connection, state)."""
+    from types import SimpleNamespace
+
+    async def fake(_session, printer_id=None):
+        return [
+            SimpleNamespace(id=item, connection=connection, state=state)
+            for item, connection, state in views
+            if printer_id is None or item == printer_id
+        ]
+
+    monkeypatch.setattr(energy, "_live_views", fake)
+
+
 def test_meter_delta_power_integral_and_validation():
     readings = energy.samples(HISTORY[ENERGY], START)
     assert readings[0] == (START, 12.10)
@@ -119,7 +139,7 @@ def test_meter_delta_power_integral_and_validation():
 
 
 async def test_measure_prefers_energy_and_falls_back_to_power(ha):
-    client = energy.client()
+    client = await energy.client()
     meter = energy.EnergyMeter(energy_entity=ENERGY, power_entity=POWER)
     result = await energy.measure(client, meter, START, END)
     assert (result.kwh, result.method) == (pytest.approx(0.25), "energy")
@@ -199,6 +219,7 @@ async def test_energy_api(client, superuser_token_headers, db):
     assert [(item["entity_id"], item["kind"]) for item in sensors] == [
         (ENERGY, "energy"),
         (POWER, "power"),
+        (SWITCH, "switch"),
     ]
 
     printer = Printer(name="K1C", provider="moonraker")
@@ -284,6 +305,7 @@ async def test_live_energy_of_running_print(
         )
     )
     await db.commit()
+    live(monkeypatch, (printer_id, "online", "printing"))
     url = "/api/v1/printer-dashboard/energy"
     data = (await client.get(url, headers=normal_user_token_headers)).json()
     assert len(data) == 1
@@ -297,3 +319,85 @@ async def test_live_energy_of_running_print(
     # Cached: a second dashboard does not query Home Assistant again.
     await client.get(url, headers=normal_user_token_headers)
     assert sum("/history/" in path for path, _ in ha) == history_calls
+
+
+async def test_switch_power_and_offline_printers(
+    ha, client, normal_user_token_headers, db, monkeypatch
+):
+    from tests.modules.printers.test_inventory import grant
+
+    headers = normal_user_token_headers
+    await grant(db, "printers:read")
+    printer = Printer(
+        name="K1C",
+        provider="moonraker",
+        energy_meter={"power_entity": POWER, "switch_entity": SWITCH},
+    )
+    offline = Printer(
+        name="Ender", provider="moonraker", energy_meter={"switch_entity": SWITCH}
+    )
+    plain = Printer(name="Mini", provider="prusalink")
+    db.add_all([printer, offline, plain])
+    await db.commit()
+    printer_id, offline_id, plain_id = printer.id, offline.id, plain.id
+    live(monkeypatch, (printer_id, "online", "idle"), (offline_id, "offline", "idle"))
+
+    data = {
+        item["printer_id"]: item
+        for item in (
+            await client.get("/api/v1/printer-dashboard/energy", headers=headers)
+        ).json()
+    }
+    online_item, offline_item = data[str(printer_id)], data[str(offline_id)]
+    assert (online_item["switch_state"], online_item["power_w"]) == ("on", 250)
+    assert online_item["switchable"] and online_item["printer_online"]
+    # Offline printers are not queried at all.
+    assert offline_item["printer_online"] is False
+    assert offline_item["switchable"] and offline_item["switch_state"] is None
+    assert len(ha) == 2
+
+    url = f"/api/v1/printer-dashboard/{printer_id}/power/off"
+    assert (await client.post(url, headers=headers)).status_code == 403
+    await grant(db, "printers:operate")
+    job = PrintJob(
+        printer_id=printer_id,
+        filename="part.gcode",
+        state="printing",
+        started_at=START,
+        last_observed_at=START,
+    )
+    db.add(job)
+    await db.commit()
+    blocked = await client.post(url, headers=headers)
+    assert blocked.status_code == 409 and "printing" in blocked.json()["detail"]
+    job.finished_at = END
+    job.state = "completed"
+    db.add(job)
+    await db.commit()
+    # Live state alone also blocks (print not recorded yet).
+    live(monkeypatch, (printer_id, "online", "paused"))
+    assert (await client.post(url, headers=headers)).status_code == 409
+    live(monkeypatch, (printer_id, "online", "idle"))
+    switched = await client.post(url, headers=headers)
+    assert switched.status_code == 200
+    assert ha[-1] == ("/api/services/switch/turn_off", {"entity_id": SWITCH})
+    on = await client.post(
+        f"/api/v1/printer-dashboard/{offline_id}/power/on", headers=headers
+    )
+    assert on.status_code == 200
+    assert ha[-1] == ("/api/services/switch/turn_on", {"entity_id": SWITCH})
+    notes = [
+        (entry.kind, entry.note) for entry in (await db.exec(select(PrinterLogEntry)))
+    ]
+    assert ("command", f"Power off ({SWITCH})") in notes
+    missing = await client.post(
+        f"/api/v1/printer-dashboard/{plain_id}/power/on", headers=headers
+    )
+    assert missing.status_code == 409
+
+
+def test_switch_entity_validation():
+    assert energy.EnergyMeter(switch_entity="switch.plug").switch_entity
+    assert energy.EnergyMeter(switch_entity="input_boolean.plug").switch_entity
+    with pytest.raises(ValidationError):
+        energy.EnergyMeter(switch_entity="sensor.plug")

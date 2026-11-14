@@ -1,6 +1,7 @@
 import { useMutation } from "@tanstack/react-query"
 import { useState } from "react"
 import { JobsService, type RulePublic, type SchedulePublic } from "@/client"
+import { Disclosure } from "@/components/Common/Disclosure"
 import { JsonEditor, parseJson } from "@/components/Common/JsonEditor"
 import { ErrorNotice } from "@/components/Common/Notice"
 import { Button } from "@/components/ui/button"
@@ -81,6 +82,14 @@ export function JobEditor({
   const [enabled, setEnabled] = useState(initial?.enabled ?? true)
   const [dirty, setDirty] = useState(false)
   const [error, setError] = useState("")
+  // Advanced fields start open when they differ from the defaults.
+  const [advancedChanged] = useState(
+    () =>
+      (mode === "rule" && Object.keys(rule?.conditions ?? {}).length > 0) ||
+      Object.keys(schedule?.payload?.data ?? {}).length > 0 ||
+      (initial?.max_attempts ?? 3) !== 3,
+  )
+  const heading = "text-sm font-semibold"
   const { showSuccessToast, showErrorToast } = useCustomToast()
   const { confirmDiscard } = useUnsavedChanges(dirty)
   const buildConfiguration = () => {
@@ -222,180 +231,224 @@ export function JobEditor({
             save.mutate()
           }}
         >
-          <fieldset disabled={save.isPending} className="space-y-4">
+          <fieldset disabled={save.isPending} className="space-y-6">
             {mode !== "job" && (
-              <>
-                <Label htmlFor="rule-name">Name</Label>
-                <Input
-                  id="rule-name"
-                  value={name}
-                  required
-                  maxLength={200}
-                  onChange={(e) => setName(e.target.value)}
-                />
-              </>
+              <section className="space-y-3" aria-labelledby="job-when">
+                <h3 id="job-when" className={heading}>
+                  {mode === "rule" ? "Trigger" : "Schedule"}
+                </h3>
+                <div className="space-y-2">
+                  <Label htmlFor="rule-name">Name</Label>
+                  <Input
+                    id="rule-name"
+                    value={name}
+                    required
+                    maxLength={200}
+                    onChange={(e) => setName(e.target.value)}
+                  />
+                </div>
+                {mode === "rule" && (
+                  <div className="space-y-2">
+                    <Label htmlFor="rule-event">Event</Label>
+                    <NativeSelect
+                      id="rule-event"
+                      value={event}
+                      required
+                      onChange={(e) => setEvent(e.target.value)}
+                    >
+                      {[
+                        ...new Set([...events, ...(rule ? [rule.event] : [])]),
+                      ].map((item) => (
+                        <option key={item}>{item}</option>
+                      ))}
+                    </NativeSelect>
+                  </div>
+                )}
+                {mode === "schedule" && (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-2">
+                      <Label htmlFor="schedule-interval">
+                        Interval (seconds)
+                      </Label>
+                      <Input
+                        id="schedule-interval"
+                        type="number"
+                        min={60}
+                        max={31536000}
+                        required
+                        value={interval}
+                        onChange={(e) => setInterval(Number(e.target.value))}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="schedule-next">
+                        Next run (local time)
+                      </Label>
+                      <Input
+                        id="schedule-next"
+                        type="datetime-local"
+                        required
+                        value={nextRun}
+                        onChange={(e) => setNextRun(e.target.value)}
+                      />
+                    </div>
+                    <p className="text-sm text-muted-foreground sm:col-span-2">
+                      86400 seconds = daily. Missed intervals produce one run;
+                      active jobs never overlap.
+                    </p>
+                  </div>
+                )}
+                <Label className="flex items-center gap-2">
+                  <Checkbox
+                    checked={enabled}
+                    onCheckedChange={(checked) => setEnabled(checked === true)}
+                  />
+                  Enabled
+                </Label>
+              </section>
             )}
-            {mode === "rule" && (
-              <>
-                <Label htmlFor="rule-event">Event</Label>
+            <section className="space-y-3" aria-labelledby="job-action">
+              <h3 id="job-action" className={heading}>
+                Action
+              </h3>
+              <div className="space-y-2">
+                <Label htmlFor="job-handler">Handler</Label>
                 <NativeSelect
-                  id="rule-event"
-                  value={event}
+                  id="job-handler"
+                  value={handler}
                   required
-                  onChange={(e) => setEvent(e.target.value)}
+                  onChange={(e) => setHandler(e.target.value)}
                 >
-                  {[...new Set([...events, ...(rule ? [rule.event] : [])])].map(
-                    (item) => (
-                      <option key={item}>{item}</option>
-                    ),
-                  )}
+                  {[
+                    ...new Set([
+                      ...handlers,
+                      ...(initial ? [initial.handler] : []),
+                    ]),
+                  ].map((item) => (
+                    <option key={item}>{item}</option>
+                  ))}
                 </NativeSelect>
-              </>
-            )}
-            {mode === "schedule" && (
-              <>
-                <Label htmlFor="schedule-interval">Interval (seconds)</Label>
-                <Input
-                  id="schedule-interval"
-                  type="number"
-                  min={60}
-                  max={31536000}
-                  required
-                  value={interval}
-                  onChange={(e) => setInterval(Number(e.target.value))}
-                />
-                <p className="text-sm text-muted-foreground">
-                  86400 seconds = daily. Missed intervals produce one run;
-                  active jobs never overlap.
-                </p>
-                <Label htmlFor="schedule-next">Next run (local time)</Label>
-                <Input
-                  id="schedule-next"
-                  type="datetime-local"
-                  required
-                  value={nextRun}
-                  onChange={(e) => setNextRun(e.target.value)}
-                />
-                <Label className="flex items-center gap-2">
-                  <Checkbox
-                    checked={enabled}
-                    onCheckedChange={(checked) => setEnabled(checked === true)}
+              </div>
+              {handler === "webhook" ? (
+                <div className="space-y-2">
+                  <Label htmlFor="webhook-url">Webhook URL</Label>
+                  <Input
+                    id="webhook-url"
+                    type="url"
+                    value={url}
+                    required
+                    placeholder="https://example.com/webhook"
+                    onChange={(e) => setUrl(e.target.value)}
                   />
-                  Enabled
-                </Label>
-              </>
-            )}
-            <Label htmlFor="job-handler">Handler</Label>
-            <NativeSelect
-              id="job-handler"
-              value={handler}
-              required
-              onChange={(e) => setHandler(e.target.value)}
-            >
-              {[
-                ...new Set([
-                  ...handlers,
-                  ...(initial ? [initial.handler] : []),
-                ]),
-              ].map((item) => (
-                <option key={item}>{item}</option>
-              ))}
-            </NativeSelect>
-            {handler === "webhook" ? (
-              <>
-                <Label htmlFor="webhook-url">Webhook URL</Label>
-                <Input
-                  id="webhook-url"
-                  type="url"
-                  value={url}
-                  required
-                  placeholder="https://example.com/webhook"
-                  onChange={(e) => setUrl(e.target.value)}
-                />
-              </>
-            ) : handler === "maintenance.cleanup" ? (
-              <>
-                <p className="text-sm text-muted-foreground">
-                  Deletes expired completed jobs only. Pending and running jobs
-                  are retained.
-                </p>
-                <Label htmlFor="cleanup-success">
-                  Keep successful jobs (days)
-                </Label>
-                <Input
-                  id="cleanup-success"
-                  type="number"
-                  min={1}
-                  max={3650}
-                  required
-                  value={successDays}
-                  onChange={(e) => setSuccessDays(Number(e.target.value))}
-                />
-                <Label htmlFor="cleanup-failed">Keep failed jobs (days)</Label>
-                <Input
-                  id="cleanup-failed"
-                  type="number"
-                  min={1}
-                  max={3650}
-                  required
-                  value={failedDays}
-                  onChange={(e) => setFailedDays(Number(e.target.value))}
-                />
-                <Label htmlFor="cleanup-batch">Maximum deletions per run</Label>
-                <Input
-                  id="cleanup-batch"
-                  type="number"
-                  min={1}
-                  max={10000}
-                  required
-                  value={batchSize}
-                  onChange={(e) => setBatchSize(Number(e.target.value))}
-                />
-              </>
-            ) : (
-              <JsonEditor
-                id="job-config"
-                label="Configuration"
-                value={config}
-                onChange={(e) => setConfig(e.target.value)}
-              />
-            )}
-            {mode === "rule" ? (
-              <>
+                </div>
+              ) : handler === "maintenance.cleanup" ? (
+                <>
+                  <p className="text-sm text-muted-foreground">
+                    Deletes expired completed jobs only. Pending and running
+                    jobs are retained.
+                  </p>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    {(
+                      [
+                        [
+                          "cleanup-success",
+                          "Keep successful jobs (days)",
+                          successDays,
+                          setSuccessDays,
+                          3650,
+                        ],
+                        [
+                          "cleanup-failed",
+                          "Keep failed jobs (days)",
+                          failedDays,
+                          setFailedDays,
+                          3650,
+                        ],
+                        [
+                          "cleanup-batch",
+                          "Maximum deletions per run",
+                          batchSize,
+                          setBatchSize,
+                          10000,
+                        ],
+                      ] as const
+                    ).map(([id, label, value, setValue, max]) => (
+                      <div key={id} className="space-y-2">
+                        <Label htmlFor={id}>{label}</Label>
+                        <Input
+                          id={id}
+                          type="number"
+                          min={1}
+                          max={max}
+                          required
+                          value={value}
+                          onChange={(e) => setValue(Number(e.target.value))}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </>
+              ) : (
                 <JsonEditor
-                  id="rule-conditions"
-                  label="Conditions"
-                  help="Exact matches on event data fields. All conditions must match; {} matches every occurrence."
-                  value={conditions}
-                  onChange={(e) => setConditions(e.target.value)}
+                  id="job-config"
+                  label="Configuration"
+                  value={config}
+                  onChange={(e) => setConfig(e.target.value)}
                 />
-                <Label className="flex items-center gap-2">
-                  <Checkbox
-                    checked={enabled}
-                    onCheckedChange={(checked) => setEnabled(checked === true)}
+              )}
+            </section>
+            <Disclosure
+              bordered
+              defaultOpen={advancedChanged}
+              summary={
+                <span className="flex flex-1 items-center justify-between gap-2">
+                  <span className="font-medium">Advanced</span>
+                  <span className="text-xs font-normal text-muted-foreground">
+                    {[
+                      mode === "rule" ? "conditions" : null,
+                      mode !== "rule" && handler !== "maintenance.cleanup"
+                        ? "data"
+                        : null,
+                      "attempts",
+                    ]
+                      .filter(Boolean)
+                      .join(", ")}
+                  </span>
+                </span>
+              }
+            >
+              <div className="space-y-4 px-3 pb-3">
+                {mode === "rule" ? (
+                  <JsonEditor
+                    id="rule-conditions"
+                    label="Conditions"
+                    help="Exact matches on event data fields. All conditions must match; {} matches every occurrence."
+                    value={conditions}
+                    onChange={(e) => setConditions(e.target.value)}
                   />
-                  Enabled
-                </Label>
-              </>
-            ) : handler === "maintenance.cleanup" ? null : (
-              <JsonEditor
-                id="job-data"
-                label="Data"
-                help="JSON object sent to the handler."
-                value={data}
-                onChange={(e) => setData(e.target.value)}
-              />
-            )}
-            <Label htmlFor="job-attempts">Maximum attempts</Label>
-            <Input
-              id="job-attempts"
-              type="number"
-              min={1}
-              max={10}
-              required
-              value={attempts}
-              onChange={(e) => setAttempts(Number(e.target.value))}
-            />
+                ) : handler === "maintenance.cleanup" ? null : (
+                  <JsonEditor
+                    id="job-data"
+                    label="Data"
+                    help="JSON object sent to the handler."
+                    value={data}
+                    onChange={(e) => setData(e.target.value)}
+                  />
+                )}
+                <div className="space-y-2">
+                  <Label htmlFor="job-attempts">Maximum attempts</Label>
+                  <Input
+                    id="job-attempts"
+                    type="number"
+                    min={1}
+                    max={10}
+                    required
+                    value={attempts}
+                    onChange={(e) => setAttempts(Number(e.target.value))}
+                  />
+                </div>
+              </div>
+            </Disclosure>
             {error && <ErrorNotice>{error}</ErrorNotice>}
             <div className="flex justify-end gap-2">
               <Button type="button" variant="outline" onClick={close}>

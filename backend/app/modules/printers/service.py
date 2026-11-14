@@ -145,10 +145,11 @@ async def delete_printer(session: AsyncSession, printer_id: uuid.UUID) -> None:
 
 
 CONTROL_ACTIONS = ("pause", "resume", "cancel")
+MOTION_ACTIONS = ("home", "temperature", "speed")
 # Commands each provider's agent module implements; topics are <provider>.<action>.
 PROVIDER_ACTIONS = {
-    "moonraker": {"history", "print_file", *CONTROL_ACTIONS},
-    "octoprint": {"print_file", *CONTROL_ACTIONS},
+    "moonraker": {"history", "print_file", *CONTROL_ACTIONS, *MOTION_ACTIONS},
+    "octoprint": {"print_file", *CONTROL_ACTIONS, *MOTION_ACTIONS},
     "prusalink": {"print_file", *CONTROL_ACTIONS},
 }
 
@@ -323,6 +324,43 @@ async def send_control(
         )
 
 
+async def send_motion(
+    factory,
+    printer_id: uuid.UUID,
+    action: str,
+    payload: dict,
+    note: str,
+    actor: str | None,
+) -> None:
+    """Home, set a heater target or the speed factor through the agent.
+
+    Homing is refused while a print is open or the printer reports printing.
+    """
+    if action not in MOTION_ACTIONS:
+        raise DomainError(status_code=422, detail="Unsupported printer action")
+    if action == "home":
+        from app.modules.printers.energy import printing
+
+        async with factory() as session:
+            if await printing(session, await get_printer(session, printer_id)):
+                raise DomainError(
+                    status_code=409, detail="Homing is not possible while printing"
+                )
+    await run_command(
+        factory,
+        printer_id,
+        action,
+        payload,
+        "printer control",
+        f"Printer rejected {action}; check its state and connection",
+        timeout=15,
+    )
+    async with factory() as session:
+        await record_operation(
+            session, await get_printer(session, printer_id), "command", actor, note
+        )
+
+
 # Operational state and log -------------------------------------------------
 
 OPERATIONS = {
@@ -336,6 +374,7 @@ LOG_EVENTS = {
     "note": "printers.note_added",
     "command": "printers.command_sent",
     "material": "printers.material_changed",
+    "power_off": "printers.powered_off",
 }
 
 
@@ -433,6 +472,41 @@ async def list_print_jobs(
     )
 
 
+async def filtered_jobs(
+    session: AsyncSession,
+    *,
+    printer_id: uuid.UUID | None = None,
+    group: str | None = None,
+    state: str | None = None,
+    search: str | None = None,
+    since: datetime | None = None,
+    until: datetime | None = None,
+) -> list[tuple[PrintJob, str]]:
+    """Recorded prints with their printer name, newest first."""
+    query = select(PrintJob, Printer.name).join(
+        Printer, col(Printer.id) == col(PrintJob.printer_id)
+    )
+    if printer_id is not None:
+        query = query.where(PrintJob.printer_id == printer_id)
+    if group:
+        query = query.where(Printer.group == group)
+    if state:
+        query = query.where(PrintJob.state == state)
+    if search:
+        query = query.where(func.lower(PrintJob.filename).like(f"%{search.lower()}%"))
+    if since is not None:
+        query = query.where(col(PrintJob.started_at) >= since)
+    if until is not None:
+        query = query.where(col(PrintJob.started_at) < until)
+    return list(
+        (
+            await session.exec(
+                query.order_by(col(PrintJob.started_at).desc(), col(PrintJob.id))
+            )
+        ).all()
+    )
+
+
 async def list_all_jobs(
     session: AsyncSession,
     skip: int,
@@ -450,26 +524,15 @@ async def list_all_jobs(
     Totals cover every matching print (not only the page); costs and energy
     come from the stored cost snapshots.
     """
-    query = select(PrintJob, Printer.name).join(
-        Printer, col(Printer.id) == col(PrintJob.printer_id)
+    rows = await filtered_jobs(
+        session,
+        printer_id=printer_id,
+        group=group,
+        state=state,
+        search=search,
+        since=since,
+        until=until,
     )
-    if printer_id is not None:
-        query = query.where(PrintJob.printer_id == printer_id)
-    if group:
-        query = query.where(Printer.group == group)
-    if state:
-        query = query.where(PrintJob.state == state)
-    if search:
-        query = query.where(func.lower(PrintJob.filename).like(f"%{search.lower()}%"))
-    if since is not None:
-        query = query.where(col(PrintJob.started_at) >= since)
-    if until is not None:
-        query = query.where(col(PrintJob.started_at) < until)
-    rows = (
-        await session.exec(
-            query.order_by(col(PrintJob.started_at).desc(), col(PrintJob.id))
-        )
-    ).all()
     totals: dict = {
         "prints": len(rows),
         "completed": 0,

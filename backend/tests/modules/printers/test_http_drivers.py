@@ -48,11 +48,14 @@ class FakeHttp:
 
 def test_actions_are_advertised():
     modules = builtin_modules()
-    for plugin in ("octoprint", "prusalink"):
-        assert {
-            f"{plugin}.{name}"
-            for name in ("info", "pause", "resume", "cancel", "print_file")
-        } == modules[plugin].actions
+    base = ("info", "pause", "resume", "cancel", "print_file")
+    assert {f"prusalink.{name}" for name in base} == modules["prusalink"].actions
+    assert {
+        f"octoprint.{name}" for name in (*base, "home", "temperature", "speed")
+    } == modules["octoprint"].actions
+    assert {"moonraker.home", "moonraker.temperature", "moonraker.speed"} <= modules[
+        "moonraker"
+    ].actions
 
 
 async def test_octoprint_state_mapping_and_commands():

@@ -12,7 +12,8 @@ print can be missing from the reading.
 
 The meter configuration lives on the printer (`Printer.energy_meter`), apart
 from the agent configuration: agents do not need it and changing it must not
-bump the printer version. Home Assistant's URL and token are process settings.
+bump the printer version. Home Assistant's URL and token come from the settings
+page (printers/settings.py) or the environment.
 """
 
 import asyncio
@@ -22,7 +23,7 @@ import re
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Annotated, Any, Literal
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -32,9 +33,8 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.dependencies import SessionDep
 from app.core.exceptions import DomainError
-from app.core.schemas import STRICT_RESPONSE_SCHEMA, ErrorResponse
+from app.core.schemas import STRICT_RESPONSE_SCHEMA, ErrorResponse, Message
 from app.modules.auth.dependencies import get_current_active_superuser
-from app.modules.printers.config import get_settings
 from app.modules.printers.inventory.base import request_json
 from app.modules.printers.models import (
     Printer,
@@ -43,27 +43,47 @@ from app.modules.printers.models import (
     PrintJob,
 )
 from app.modules.rbac.dependencies import require_permission
+from app.modules.users.models import User
 
 logger = logging.getLogger(__name__)
+if TYPE_CHECKING:
+    from app.modules.printers.settings import HomeAssistantConfig
+
 LABEL = "Home Assistant"
 ENTITY = r"^[a-z_]+\.[a-z0-9_]+$"
+# Entities that can switch the plug, called with <domain>.turn_on/turn_off.
+SWITCH_ENTITY = r"^(switch|input_boolean)\.[a-z0-9_]+$"
 # Factors to kWh and W.
 ENERGY_UNITS = {"wh": 0.001, "kwh": 1.0, "mwh": 1000.0}
 POWER_UNITS = {"w": 1.0, "kw": 1000.0}
 
 
 class EnergyMeter(BaseModel):
-    """Entities of the printer's smart plug; the energy meter is preferred."""
+    """Entities of the printer's smart plug; the energy meter is preferred.
+
+    `switch_entity` turns the plug on and off (manually, never while printing);
+    a plug may be configured for switching only.
+    """
 
     model_config = ConfigDict(extra="forbid", **STRICT_RESPONSE_SCHEMA)
     source: Literal["homeassistant"] = "homeassistant"
     energy_entity: str | None = Field(default=None, max_length=255, pattern=ENTITY)
     power_entity: str | None = Field(default=None, max_length=255, pattern=ENTITY)
+    switch_entity: str | None = Field(
+        default=None, max_length=255, pattern=SWITCH_ENTITY
+    )
+    # Switch off after a completed print once every hotend is below
+    # `auto_off_below_c`, at the earliest `auto_off_delay_minutes` after it.
+    auto_off: bool = False
+    auto_off_below_c: float = Field(default=50, ge=20, le=150)
+    auto_off_delay_minutes: int = Field(default=5, ge=0, le=240)
 
     @model_validator(mode="after")
     def some_entity(self) -> EnergyMeter:
-        if not self.energy_entity and not self.power_entity:
-            raise ValueError("Set an energy or a power entity")
+        if not (self.energy_entity or self.power_entity or self.switch_entity):
+            raise ValueError("Set an energy, power or switch entity")
+        if self.auto_off and not self.switch_entity:
+            raise ValueError("Automatic switch-off needs a switch entity")
         return self
 
 
@@ -84,6 +104,32 @@ class HomeAssistant:
         self.base = url
         self.headers = {"Authorization": f"Bearer {token}"}
         self.timeout = timeout
+
+    async def call_service(self, domain: str, service: str, entity: str) -> None:
+        await request_json(
+            LABEL,
+            "POST",
+            f"{self.base}/api/services/{domain}/{service}",
+            timeout=self.timeout,
+            headers=self.headers,
+            json={"entity_id": entity},
+        )
+
+    async def notify(
+        self, target: str, title: str, message: str, url: str | None = None
+    ) -> None:
+        """Send through a notify service, e.g. notify.mobile_app_<device>."""
+        body: dict[str, Any] = {"title": title, "message": message}
+        if url:
+            body["data"] = {"url": url, "clickAction": url}
+        await request_json(
+            LABEL,
+            "POST",
+            f"{self.base}/api/services/notify/{target}",
+            timeout=self.timeout,
+            headers=self.headers,
+            json=body,
+        )
 
     async def get(self, path: str, **params: str) -> Any:
         return await request_json(
@@ -123,15 +169,18 @@ class HomeAssistant:
         return [item for item in data[0] if isinstance(item, dict)]
 
 
-def client() -> HomeAssistant | None:
-    settings = get_settings()
-    if not settings.HOMEASSISTANT_URL or not settings.HOMEASSISTANT_TOKEN:
+def client_for(config: HomeAssistantConfig) -> HomeAssistant | None:
+    if not config.url or not config.token:
         return None
     return HomeAssistant(
-        settings.HOMEASSISTANT_URL,
-        settings.HOMEASSISTANT_TOKEN.get_secret_value(),
-        settings.HOMEASSISTANT_TIMEOUT_SECONDS,
+        config.url, config.token.get_secret_value(), config.timeout_seconds
     )
+
+
+async def client(session: AsyncSession | None = None) -> HomeAssistant | None:
+    from app.modules.printers.settings import home_assistant_config
+
+    return client_for(await home_assistant_config(session))
 
 
 # Calculation --------------------------------------------------------------
@@ -242,7 +291,7 @@ async def measure_job(session: AsyncSession, job: PrintJob, printer: Printer) ->
     Returns whether a value was set. Never raises, so usage booking and cost
     calculation continue with the estimate.
     """
-    meter, ha = meter_of(printer), client()
+    meter, ha = meter_of(printer), await client(session)
     if job.energy_kwh is not None or job.finished_at is None or not meter or not ha:
         return False
     try:
@@ -293,7 +342,7 @@ class EnergySensor(BaseModel):
     model_config = STRICT_RESPONSE_SCHEMA
     entity_id: str
     name: str
-    kind: Literal["energy", "power"]
+    kind: Literal["energy", "power", "switch"]
     unit: str | None = None
     state: str | None = None
 
@@ -308,14 +357,16 @@ class EnergyReading(BaseModel):
     power_state: str | None = None
 
 
-def _required() -> HomeAssistant:
-    ha = client()
+async def _required() -> HomeAssistant:
+    ha = await client()
     if ha is None:
         raise HTTPException(status_code=409, detail="Home Assistant is not configured")
     return ha
 
 
-def _kind(state: dict[str, Any]) -> Literal["energy", "power"] | None:
+def _kind(state: dict[str, Any]) -> Literal["energy", "power", "switch"] | None:
+    if re.match(SWITCH_ENTITY, str(state.get("entity_id") or "")):
+        return "switch"
     attributes = state.get("attributes") or {}
     device_class = attributes.get("device_class")
     unit = str(attributes.get("unit_of_measurement") or "").lower()
@@ -328,7 +379,7 @@ def _kind(state: dict[str, Any]) -> Literal["energy", "power"] | None:
 
 @router.get("/status", response_model=EnergyStatus)
 async def energy_status() -> EnergyStatus:
-    ha = client()
+    ha = await client()
     if ha is None:
         return EnergyStatus(enabled=False)
     try:
@@ -343,8 +394,8 @@ async def energy_status() -> EnergyStatus:
 
 @router.get("/sensors", response_model=list[EnergySensor])
 async def energy_sensors() -> list[EnergySensor]:
-    """Energy and power sensors for choosing a printer's meter."""
-    ha = _required()
+    """Energy and power sensors and switches for choosing a printer's plug."""
+    ha = await _required()
     try:
         states = await ha.states()
     except DomainError as exc:
@@ -378,7 +429,7 @@ async def energy_reading(printer_id: uuid.UUID, session: SessionDep) -> EnergyRe
     if meter is None:
         raise HTTPException(status_code=409, detail="No energy meter configured")
     try:
-        return await current_reading(_required(), meter)
+        return await current_reading(await _required(), meter)
     except DomainError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
 
@@ -428,6 +479,11 @@ class PrinterEnergy(BaseModel):
     job_energy_kwh: float | None = None
     job_energy_cost: float | None = None
     currency: str | None = None
+    # Whether a switch is configured; its state is read for online printers.
+    switchable: bool = False
+    switch_state: Literal["on", "off"] | None = None
+    # Printers that are not online are not queried (no values).
+    printer_online: bool = False
     error: str | None = None
 
 
@@ -447,7 +503,7 @@ async def _start_reading(
 
 
 async def live_energy(session: AsyncSession) -> list[PrinterEnergy]:
-    ha = client()
+    ha = await client(session)
     if ha is None:
         return []
     printers = [
@@ -471,10 +527,20 @@ async def live_energy(session: AsyncSession) -> list[PrinterEnergy]:
     for job_id in [key for key in _job_start if key not in open_ids]:
         del _job_start[job_id]
     settings = await session.get(PrinterCostSettings, 1) or PrinterCostSettings()
+    online = await _online_printers(session)
 
     async def one(printer: Printer, meter: EnergyMeter) -> PrinterEnergy:
-        item = PrinterEnergy(printer_id=printer.id)
+        item = PrinterEnergy(
+            printer_id=printer.id,
+            switchable=bool(meter.switch_entity),
+            printer_online=printer.id in online,
+        )
+        if not item.printer_online:
+            return item
         try:
+            if meter.switch_entity:
+                state = (await ha.state(meter.switch_entity)).get("state")
+                item.switch_state = state if state in ("on", "off") else None
             reading = await current_reading(ha, meter)
             item.power_w, item.meter_kwh = reading.power_w, reading.energy_kwh
             job = jobs.get(printer.id)
@@ -494,6 +560,22 @@ async def live_energy(session: AsyncSession) -> list[PrinterEnergy]:
     return list(await asyncio.gather(*(one(*entry) for entry in printers)))
 
 
+async def _live_views(
+    session: AsyncSession, printer_id: uuid.UUID | None = None
+) -> list[Any]:
+    # Imported here: the dashboard module imports schemas, which import costs.
+    from app.modules.printers.dashboard import overview
+
+    board = await overview(session, 0, 1000, None, printer_id, True)
+    return board.data
+
+
+async def _online_printers(session: AsyncSession) -> set[uuid.UUID]:
+    return {
+        view.id for view in await _live_views(session) if view.connection == "online"
+    }
+
+
 @live_router.get("/energy", response_model=list[PrinterEnergy])
 async def read_live_energy(session: SessionDep) -> Any:
     """Current power of printers with a smart plug and their running print's energy.
@@ -505,3 +587,84 @@ async def read_live_energy(session: SessionDep) -> Any:
     if _live is None or now - _live[0] > LIVE_TTL:
         _live = (now, await live_energy(session))
     return _live[1]
+
+
+async def printing(session: AsyncSession, printer: Printer) -> bool:
+    """An open recorded print or a live printing/paused state."""
+    open_job = (
+        await session.exec(
+            select(PrintJob.id).where(
+                PrintJob.printer_id == printer.id,
+                col(PrintJob.finished_at).is_(None),
+            )
+        )
+    ).first()
+    views = await _live_views(session, printer.id)
+    return open_job is not None or any(
+        view.state in ("printing", "paused") for view in views
+    )
+
+
+async def switch(
+    session: AsyncSession,
+    printer: Printer,
+    action: Literal["on", "off"],
+    actor: str | None,
+    note: str | None = None,
+) -> None:
+    """Switch the plug; off is refused while printing. Logs the action.
+
+    `note` marks automatic switching (log kind power_off, event
+    printers.powered_off); manual switching is logged as a command.
+    """
+    global _live
+    meter = meter_of(printer)
+    if meter is None or not meter.switch_entity:
+        raise DomainError(status_code=409, detail="No switch configured")
+    ha = await client(session)
+    if ha is None:
+        raise DomainError(status_code=409, detail="Home Assistant is not configured")
+    if action == "off" and await printing(session, printer):
+        raise DomainError(
+            status_code=409,
+            detail="The printer is printing; finish or cancel the print first",
+        )
+    domain = meter.switch_entity.split(".", 1)[0]
+    await ha.call_service(domain, f"turn_{action}", meter.switch_entity)
+    _live = None
+    # Imported here like the dashboard (schemas import costs, which import us).
+    from app.modules.printers.service import record_operation
+
+    await record_operation(
+        session,
+        printer,
+        "power_off" if note else "command",
+        actor,
+        note or f"Power {action} ({meter.switch_entity})",
+    )
+
+
+@live_router.post(
+    "/{printer_id}/power/{action}",
+    response_model=Message,
+    responses={409: {"model": ErrorResponse}, 502: {"model": ErrorResponse}},
+)
+async def switch_power(
+    printer_id: uuid.UUID,
+    action: Literal["on", "off"],
+    session: SessionDep,
+    user: Annotated[User, Depends(require_permission("printers:operate"))],
+) -> Message:
+    """Switch the printer's smart plug via Home Assistant.
+
+    Switching off is refused while a print is open or the printer reports
+    printing or paused.
+    """
+    printer = await session.get(Printer, printer_id)
+    if printer is None:
+        raise HTTPException(status_code=404, detail="Printer not found")
+    try:
+        await switch(session, printer, action, user.email)
+    except DomainError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return Message(message=f"Power {action} sent")

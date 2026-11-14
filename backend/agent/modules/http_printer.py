@@ -17,10 +17,17 @@ import httpx2 as httpx
 from pydantic import Field, HttpUrl, SecretStr, field_validator
 
 from agent.modules.base import Emitter, ModuleContext, Payload
-from agent.printers import PrinterConnection, PrinterIdentity, PrinterState
+from agent.printers import (
+    PrinterConnection,
+    PrinterIdentity,
+    PrinterSpeedRequest,
+    PrinterState,
+    PrinterTemperatureRequest,
+)
 from agent.schemas import StrictModel
 
 CONTROL = ("pause", "resume", "cancel")
+MOTION = ("home", "temperature", "speed")
 FILE_DOWNLOAD_SECONDS = 1800
 FILE_UPLOAD_SECONDS = 1800
 
@@ -70,6 +77,8 @@ def positive(value: Any) -> float | None:
 
 class HttpPrinterModule:
     plugin = "printer"
+    # Motion topics this provider implements (home, temperature, speed).
+    motion_actions: frozenset[str] = frozenset()
     parameters_model = HttpParameters
     # Print file types the printer accepts.
     file_extensions: tuple[str, ...] = (".gcode",)
@@ -152,6 +161,15 @@ class HttpPrinterModule:
     async def control(self, action: str) -> None:
         raise NotImplementedError
 
+    async def home(self) -> None:
+        raise NotImplementedError
+
+    async def set_temperature(self, request: PrinterTemperatureRequest) -> None:
+        raise NotImplementedError
+
+    async def set_speed(self, percent: int) -> None:
+        raise NotImplementedError
+
     async def upload(self, filename: str, content: bytes, start: bool) -> dict:
         raise NotImplementedError
 
@@ -215,6 +233,20 @@ class HttpPrinterModule:
                 raise ValueError("Printer control takes no parameters")
             await self.control(action)
             return {"printer_id": self.printer_id, "action": action, "accepted": True}
+        if action in MOTION and f"{self.plugin}.{action}" in self.motion_actions:
+            if action == "home":
+                if payload:
+                    raise ValueError("Homing takes no parameters")
+                await self.home()
+            elif action == "temperature":
+                await self.set_temperature(
+                    PrinterTemperatureRequest.model_validate(payload)
+                )
+            else:
+                await self.set_speed(
+                    PrinterSpeedRequest.model_validate(payload).percent
+                )
+            return {"printer_id": self.printer_id, "action": action, "accepted": True}
         if action == "info" and not payload:
             return await self.read_identity()
         raise ValueError(f"Unsupported {self.plugin} command or parameters")
@@ -228,5 +260,6 @@ class HttpPrinterConfig(StrictModel):
     report_interval: int = Field(default=60, ge=5, le=3600)
 
 
-def actions(plugin: str) -> frozenset[str]:
-    return frozenset(f"{plugin}.{name}" for name in ("info", "print_file", *CONTROL))
+def actions(plugin: str, *, motion: bool = False) -> frozenset[str]:
+    names = ("info", "print_file", *CONTROL, *(MOTION if motion else ()))
+    return frozenset(f"{plugin}.{name}" for name in names)

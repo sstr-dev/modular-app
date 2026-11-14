@@ -6,7 +6,6 @@ without a length, by weight.
 
 from typing import Any
 
-from app.modules.printers.config import get_settings
 from app.modules.printers.inventory.base import (
     InventoryFilament,
     Spool,
@@ -18,12 +17,14 @@ LABEL = "Spoolman"
 
 
 async def request(method: str, path: str, **kwargs) -> Any:
-    settings = get_settings()
+    from app.modules.printers.settings import inventory_config
+
+    config = await inventory_config()
     return await request_json(
         LABEL,
         method,
-        f"{settings.SPOOLMAN_URL}/api/v1{path}",
-        timeout=settings.SPOOLMAN_TIMEOUT_SECONDS,
+        f"{config.spoolman_url}/api/v1{path}",
+        timeout=config.spoolman_timeout_seconds,
         **kwargs,
     )
 

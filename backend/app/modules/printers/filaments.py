@@ -66,12 +66,13 @@ async def create_type(body: FilamentTypeInput, session: SessionDep) -> Any:
 async def update_type_costs(
     type_id: uuid.UUID, body: FilamentTypeCosts, session: SessionDep
 ) -> Any:
-    """Price per kg and density used by cost calculation."""
+    """Price per kg and density for costs; low-stock threshold for spools."""
     item = await session.get(FilamentType, type_id)
     if item is None:
         raise HTTPException(status_code=404, detail="Filament type not found")
     item.price_per_kg = body.price_per_kg
     item.density = body.density
+    item.low_stock_g = body.low_stock_g
     session.add(item)
     await commit(session)
     return item

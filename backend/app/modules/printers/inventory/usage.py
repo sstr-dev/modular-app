@@ -29,6 +29,7 @@ from app.core.event_bus import EventBus, EventScope
 from app.core.exceptions import DomainError
 from app.core.schemas import STRICT_RESPONSE_SCHEMA
 from app.modules.printers import costs, energy, inventory
+from app.modules.printers.inventory import stock
 from app.modules.printers.inventory.base import LABELS
 from app.modules.printers.models import Printer, PrinterLogEntry, PrintFile, PrintJob
 
@@ -158,7 +159,7 @@ async def record_usage(
     if printer is None:
         return None
     usage = plan_usage(job, printer, await find_file(session, job.filename))
-    provider = inventory.active()
+    provider = await inventory.active()
     for entry in usage:
         if not provider or entry.spool_provider != provider or entry.spool_id is None:
             continue
@@ -180,6 +181,20 @@ async def record_usage(
                     f"{LABELS[provider]} spool #{entry.spool_id}: {exc.detail}",
                 )
             )
+            continue
+        try:
+            spool = await inventory.PROVIDERS[provider].get_spool(entry.spool_id)
+            await stock.check_after_use(
+                session,
+                printer,
+                provider,
+                spool,
+                entry.tool,
+                entry.used_mm,
+                entry.used_g,
+            )
+        except DomainError:
+            pass  # the low-stock check must not affect booking
     if (
         not usage
         and printer.tool_count > 1

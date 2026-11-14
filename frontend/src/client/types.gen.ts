@@ -991,6 +991,10 @@ export type Backup = {
   print_files?: Array<{
     [key: string]: unknown;
   }>;
+  /**
+   * Missing Files
+   */
+  missing_files?: Array<string>;
 };
 
 /**
@@ -1057,6 +1061,16 @@ export type Body_print_files_upload_file = {
  * Body_printers-import_printers
  */
 export type Body_printers_import_printers = {
+  /**
+   * File
+   */
+  file: Blob | File;
+};
+
+/**
+ * Body_printers-upload_archive
+ */
+export type Body_printers_upload_archive = {
   /**
    * File
    */
@@ -1442,6 +1456,9 @@ export type DispatchesPublic = {
  * EnergyMeter
  *
  * Entities of the printer's smart plug; the energy meter is preferred.
+ *
+ * `switch_entity` turns the plug on and off (manually, never while printing);
+ * a plug may be configured for switching only.
  */
 export type EnergyMeter_Input = {
   /**
@@ -1456,12 +1473,31 @@ export type EnergyMeter_Input = {
    * Power Entity
    */
   power_entity?: string | null;
+  /**
+   * Switch Entity
+   */
+  switch_entity?: string | null;
+  /**
+   * Auto Off
+   */
+  auto_off?: boolean;
+  /**
+   * Auto Off Below C
+   */
+  auto_off_below_c?: number;
+  /**
+   * Auto Off Delay Minutes
+   */
+  auto_off_delay_minutes?: number;
 };
 
 /**
  * EnergyMeter
  *
  * Entities of the printer's smart plug; the energy meter is preferred.
+ *
+ * `switch_entity` turns the plug on and off (manually, never while printing);
+ * a plug may be configured for switching only.
  */
 export type EnergyMeter_Output = {
   /**
@@ -1476,6 +1512,22 @@ export type EnergyMeter_Output = {
    * Power Entity
    */
   power_entity: string | null;
+  /**
+   * Switch Entity
+   */
+  switch_entity: string | null;
+  /**
+   * Auto Off
+   */
+  auto_off: boolean;
+  /**
+   * Auto Off Below C
+   */
+  auto_off_below_c: number;
+  /**
+   * Auto Off Delay Minutes
+   */
+  auto_off_delay_minutes: number;
 };
 
 /**
@@ -1517,7 +1569,7 @@ export type EnergySensor = {
   /**
    * Kind
    */
-  kind: 'energy' | 'power';
+  kind: 'energy' | 'power' | 'switch';
   /**
    * Unit
    */
@@ -1589,6 +1641,20 @@ export type ErrorResponse = {
 };
 
 /**
+ * FieldOption
+ */
+export type FieldOption = {
+  /**
+   * Value
+   */
+  value: string;
+  /**
+   * Label
+   */
+  label: string;
+};
+
+/**
  * FilamentColorInput
  */
 export type FilamentColorInput = {
@@ -1645,7 +1711,8 @@ export type FilamentLibrary = {
 /**
  * FilamentTypeCosts
  *
- * Null uses the default price or the material's typical density.
+ * Null uses the default price, the material's typical density or the
+ * inventory's low-stock threshold.
  */
 export type FilamentTypeCosts = {
   /**
@@ -1656,6 +1723,10 @@ export type FilamentTypeCosts = {
    * Density
    */
   density?: number | null;
+  /**
+   * Low Stock G
+   */
+  low_stock_g?: number | null;
 };
 
 /**
@@ -1688,6 +1759,10 @@ export type FilamentTypePublic = {
    * Density
    */
   density: number | null;
+  /**
+   * Low Stock G
+   */
+  low_stock_g: number | null;
 };
 
 /**
@@ -1732,6 +1807,60 @@ export type FilamentUsage = {
    * Error
    */
   error: string | null;
+};
+
+/**
+ * FleetMonth
+ */
+export type FleetMonth = {
+  /**
+   * Month
+   */
+  month: string;
+  /**
+   * Prints
+   */
+  prints: number;
+  /**
+   * Completed
+   */
+  completed: number;
+  /**
+   * Failed
+   */
+  failed: number;
+  /**
+   * Cancelled
+   */
+  cancelled: number;
+  /**
+   * Success Rate
+   */
+  success_rate: number | null;
+  /**
+   * Print Hours
+   */
+  print_hours: number;
+  /**
+   * Filament M
+   */
+  filament_m: number;
+  /**
+   * Material G
+   */
+  material_g: number;
+  /**
+   * Energy Kwh
+   */
+  energy_kwh: number;
+  /**
+   * Cost
+   */
+  cost: number;
+  /**
+   * Currency
+   */
+  currency: string | null;
 };
 
 /**
@@ -1863,6 +1992,36 @@ export type HTTPValidationError = {
    * Detail
    */
   detail?: Array<ValidationError>;
+};
+
+/**
+ * HistoryImportResult
+ */
+export type HistoryImportResult = {
+  /**
+   * Imported
+   */
+  imported: number;
+  /**
+   * Matched
+   */
+  matched: number;
+  /**
+   * Existing
+   */
+  existing: number;
+  /**
+   * Skipped
+   */
+  skipped: number;
+  /**
+   * Measured
+   */
+  measured: number;
+  /**
+   * Truncated
+   */
+  truncated: boolean;
 };
 
 /**
@@ -3369,6 +3528,10 @@ export type PrintJobOverview = {
    */
   state: string;
   /**
+   * Source Job Id
+   */
+  source_job_id: string | null;
+  /**
    * Message
    */
   message: string | null;
@@ -3439,6 +3602,10 @@ export type PrintJobPublic = {
    * State
    */
   state: string;
+  /**
+   * Source Job Id
+   */
+  source_job_id: string | null;
   /**
    * Message
    */
@@ -3675,6 +3842,18 @@ export type PrinterEnergy = {
    * Currency
    */
   currency: string | null;
+  /**
+   * Switchable
+   */
+  switchable: boolean;
+  /**
+   * Switch State
+   */
+  switch_state: 'on' | 'off' | null;
+  /**
+   * Printer Online
+   */
+  printer_online: boolean;
   /**
    * Error
    */
@@ -4043,6 +4222,38 @@ export type PrinterPublic = {
    * Updated At
    */
   updated_at: string;
+};
+
+/**
+ * PrinterSpeedRequest
+ *
+ * Print speed factor in percent (M220).
+ */
+export type PrinterSpeedRequest = {
+  /**
+   * Percent
+   */
+  percent: number;
+};
+
+/**
+ * PrinterTemperatureRequest
+ *
+ * Set a heater target; 0 turns the heater off.
+ */
+export type PrinterTemperatureRequest = {
+  /**
+   * Heater
+   */
+  heater: 'nozzle' | 'bed';
+  /**
+   * Tool
+   */
+  tool?: number;
+  /**
+   * Target
+   */
+  target: number;
 };
 
 /**
@@ -4459,6 +4670,11 @@ export type RestoreResult = {
   tables: {
     [key: string]: RestoreCounts;
   };
+  files: RestoreCounts | null;
+  /**
+   * Missing Files
+   */
+  missing_files: number;
 };
 
 /**
@@ -4869,6 +5085,42 @@ export type ScheduleUpdate = {
 };
 
 /**
+ * SectionTestResult
+ */
+export type SectionTestResult = {
+  /**
+   * Ok
+   */
+  ok: boolean;
+  /**
+   * Message
+   */
+  message: string;
+};
+
+/**
+ * SectionUpdate
+ *
+ * Editable values replace the stored ones; omitted fields use defaults.
+ *
+ * Secrets: omitted keeps the stored value, null or "" clears it.
+ */
+export type SectionUpdate = {
+  /**
+   * Values
+   */
+  values?: {
+    [key: string]: JsonValue;
+  };
+  /**
+   * Secrets
+   */
+  secrets?: {
+    [key: string]: string | null;
+  };
+};
+
+/**
  * SendFileInput
  */
 export type SendFileInput = {
@@ -4880,6 +5132,99 @@ export type SendFileInput = {
    * Start
    */
   start?: boolean;
+};
+
+/**
+ * SettingField
+ */
+export type SettingField = {
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Label
+   */
+  label: string;
+  /**
+   * Kind
+   */
+  kind: 'text' | 'url' | 'email' | 'integer' | 'number' | 'boolean' | 'select' | 'multiselect' | 'secret';
+  /**
+   * Description
+   */
+  description: string | null;
+  /**
+   * Nullable
+   */
+  nullable: boolean;
+  /**
+   * Options
+   */
+  options: Array<FieldOption> | null;
+  /**
+   * Minimum
+   */
+  minimum: number | null;
+  /**
+   * Maximum
+   */
+  maximum: number | null;
+  value: JsonValue;
+  /**
+   * Is Set
+   */
+  is_set: boolean;
+  /**
+   * Source
+   */
+  source: 'env' | 'db' | 'default';
+  /**
+   * Env Name
+   */
+  env_name: string | null;
+  /**
+   * Group
+   */
+  group: string | null;
+};
+
+/**
+ * SettingsSection
+ */
+export type SettingsSection = {
+  /**
+   * Key
+   */
+  key: string;
+  /**
+   * Label
+   */
+  label: string;
+  /**
+   * Description
+   */
+  description: string;
+  /**
+   * Fields
+   */
+  fields: Array<SettingField>;
+  /**
+   * Encryption Available
+   */
+  encryption_available: boolean;
+  /**
+   * Testable
+   */
+  testable: boolean;
+  /**
+   * Updated At
+   */
+  updated_at: string | null;
+  /**
+   * Updated By
+   */
+  updated_by: string | null;
 };
 
 /**
@@ -4926,6 +5271,10 @@ export type Spool = {
    * Density
    */
   density: number | null;
+  /**
+   * Low Stock
+   */
+  low_stock: boolean;
 };
 
 /**
@@ -7457,6 +7806,84 @@ export type settingsUpdateSettingsResponses = {
 
 export type settingsUpdateSettingsResponse = settingsUpdateSettingsResponses[keyof settingsUpdateSettingsResponses];
 
+export type settingsListSectionsData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/app-settings/sections';
+};
+
+export type settingsListSectionsResponses = {
+  /**
+   * Response Settings-List Sections
+   *
+   * Successful Response
+   */
+  200: Array<SettingsSection>;
+};
+
+export type settingsListSectionsResponse = settingsListSectionsResponses[keyof settingsListSectionsResponses];
+
+export type settingsUpdateSectionData = {
+  body: SectionUpdate;
+  path: {
+    /**
+     * Key
+     */
+    key: string;
+  };
+  query?: never;
+  url: '/api/v1/app-settings/sections/{key}';
+};
+
+export type settingsUpdateSectionErrors = {
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type settingsUpdateSectionError = settingsUpdateSectionErrors[keyof settingsUpdateSectionErrors];
+
+export type settingsUpdateSectionResponses = {
+  /**
+   * Successful Response
+   */
+  200: SettingsSection;
+};
+
+export type settingsUpdateSectionResponse = settingsUpdateSectionResponses[keyof settingsUpdateSectionResponses];
+
+export type settingsTestSectionData = {
+  body?: never;
+  path: {
+    /**
+     * Key
+     */
+    key: string;
+  };
+  query?: never;
+  url: '/api/v1/app-settings/sections/{key}/test';
+};
+
+export type settingsTestSectionErrors = {
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type settingsTestSectionError = settingsTestSectionErrors[keyof settingsTestSectionErrors];
+
+export type settingsTestSectionResponses = {
+  /**
+   * Successful Response
+   */
+  200: SectionTestResult;
+};
+
+export type settingsTestSectionResponse = settingsTestSectionResponses[keyof settingsTestSectionResponses];
+
 export type datastoreListNamespacesData = {
   body?: never;
   path?: never;
@@ -9069,6 +9496,42 @@ export type printersFleetSummaryResponses = {
 
 export type printersFleetSummaryResponse = printersFleetSummaryResponses[keyof printersFleetSummaryResponses];
 
+export type printersFleetHistoryData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Group
+     */
+    group?: string | null;
+    /**
+     * Months
+     */
+    months?: number;
+  };
+  url: '/api/v1/printer-dashboard/history';
+};
+
+export type printersFleetHistoryErrors = {
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type printersFleetHistoryError = printersFleetHistoryErrors[keyof printersFleetHistoryErrors];
+
+export type printersFleetHistoryResponses = {
+  /**
+   * Response Printers-Fleet History
+   *
+   * Successful Response
+   */
+  200: Array<FleetMonth>;
+};
+
+export type printersFleetHistoryResponse = printersFleetHistoryResponses[keyof printersFleetHistoryResponses];
+
 export type filamentsReadLibraryData = {
   body?: never;
   path?: never;
@@ -9401,6 +9864,80 @@ export type printersUploadBackupResponses = {
 };
 
 export type printersUploadBackupResponse = printersUploadBackupResponses[keyof printersUploadBackupResponses];
+
+export type printersDownloadArchiveData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Include Credentials
+     */
+    include_credentials?: boolean;
+  };
+  url: '/api/v1/printer-backup/archive';
+};
+
+export type printersDownloadArchiveErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type printersDownloadArchiveError = printersDownloadArchiveErrors[keyof printersDownloadArchiveErrors];
+
+export type printersDownloadArchiveResponses = {
+  /**
+   * Successful Response
+   */
+  200: unknown;
+};
+
+export type printersUploadArchiveData = {
+  body: Body_printers_upload_archive;
+  path?: never;
+  query?: {
+    /**
+     * Overwrite
+     */
+    overwrite?: boolean;
+  };
+  url: '/api/v1/printer-backup/archive/restore';
+};
+
+export type printersUploadArchiveErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type printersUploadArchiveError = printersUploadArchiveErrors[keyof printersUploadArchiveErrors];
+
+export type printersUploadArchiveResponses = {
+  /**
+   * Successful Response
+   */
+  200: RestoreResult;
+};
+
+export type printersUploadArchiveResponse = printersUploadArchiveResponses[keyof printersUploadArchiveResponses];
 
 export type printersReadSettingsData = {
   body?: never;
@@ -9751,6 +10288,193 @@ export type printersReadLiveEnergyResponses = {
 };
 
 export type printersReadLiveEnergyResponse = printersReadLiveEnergyResponses[keyof printersReadLiveEnergyResponses];
+
+export type printersSwitchPowerData = {
+  body?: never;
+  path: {
+    /**
+     * Printer Id
+     */
+    printer_id: string;
+    /**
+     * Action
+     */
+    action: 'on' | 'off';
+  };
+  query?: never;
+  url: '/api/v1/printer-dashboard/{printer_id}/power/{action}';
+};
+
+export type printersSwitchPowerErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+  /**
+   * Bad Gateway
+   */
+  502: ErrorResponse;
+};
+
+export type printersSwitchPowerError = printersSwitchPowerErrors[keyof printersSwitchPowerErrors];
+
+export type printersSwitchPowerResponses = {
+  /**
+   * Successful Response
+   */
+  200: Message;
+};
+
+export type printersSwitchPowerResponse = printersSwitchPowerResponses[keyof printersSwitchPowerResponses];
+
+export type printersExportPrintersData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/printer-export/printers.csv';
+};
+
+export type printersExportPrintersErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+};
+
+export type printersExportPrintersError = printersExportPrintersErrors[keyof printersExportPrintersErrors];
+
+export type printersExportPrintersResponses = {
+  /**
+   * CSV file
+   */
+  200: unknown;
+};
+
+export type printersExportFilamentsData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/printer-export/filaments.csv';
+};
+
+export type printersExportFilamentsErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+};
+
+export type printersExportFilamentsError = printersExportFilamentsErrors[keyof printersExportFilamentsErrors];
+
+export type printersExportFilamentsResponses = {
+  /**
+   * CSV file
+   */
+  200: unknown;
+};
+
+export type printersExportPrintJobsData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Printer Id
+     */
+    printer_id?: string | null;
+    /**
+     * Group
+     */
+    group?: string | null;
+    /**
+     * State
+     */
+    state?: 'printing' | 'paused' | 'completed' | 'failed' | 'cancelled' | 'interrupted' | null;
+    /**
+     * Search
+     */
+    search?: string | null;
+    /**
+     * Since
+     */
+    since?: string | null;
+    /**
+     * Until
+     */
+    until?: string | null;
+  };
+  url: '/api/v1/printer-export/print-jobs.csv';
+};
+
+export type printersExportPrintJobsErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type printersExportPrintJobsError = printersExportPrintJobsErrors[keyof printersExportPrintJobsErrors];
+
+export type printersExportPrintJobsResponses = {
+  /**
+   * CSV file
+   */
+  200: unknown;
+};
+
+export type printersExportProjectsData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/printer-export/projects.csv';
+};
+
+export type printersExportProjectsErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+};
+
+export type printersExportProjectsError = printersExportProjectsErrors[keyof printersExportProjectsErrors];
+
+export type printersExportProjectsResponses = {
+  /**
+   * CSV file
+   */
+  200: unknown;
+};
 
 export type printFilesListFilesData = {
   body?: never;
@@ -11143,6 +11867,190 @@ export type printersControlResponses = {
 };
 
 export type printersControlResponse = printersControlResponses[keyof printersControlResponses];
+
+export type printersHomeData = {
+  body?: never;
+  path: {
+    /**
+     * Printer Id
+     */
+    printer_id: string;
+  };
+  query?: never;
+  url: '/api/v1/printer-dashboard/{printer_id}/home';
+};
+
+export type printersHomeErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type printersHomeError = printersHomeErrors[keyof printersHomeErrors];
+
+export type printersHomeResponses = {
+  /**
+   * Successful Response
+   */
+  200: Message;
+};
+
+export type printersHomeResponse = printersHomeResponses[keyof printersHomeResponses];
+
+export type printersSetTemperatureData = {
+  body: PrinterTemperatureRequest;
+  path: {
+    /**
+     * Printer Id
+     */
+    printer_id: string;
+  };
+  query?: never;
+  url: '/api/v1/printer-dashboard/{printer_id}/temperature';
+};
+
+export type printersSetTemperatureErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type printersSetTemperatureError = printersSetTemperatureErrors[keyof printersSetTemperatureErrors];
+
+export type printersSetTemperatureResponses = {
+  /**
+   * Successful Response
+   */
+  200: Message;
+};
+
+export type printersSetTemperatureResponse = printersSetTemperatureResponses[keyof printersSetTemperatureResponses];
+
+export type printersSetSpeedData = {
+  body: PrinterSpeedRequest;
+  path: {
+    /**
+     * Printer Id
+     */
+    printer_id: string;
+  };
+  query?: never;
+  url: '/api/v1/printer-dashboard/{printer_id}/speed';
+};
+
+export type printersSetSpeedErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type printersSetSpeedError = printersSetSpeedErrors[keyof printersSetSpeedErrors];
+
+export type printersSetSpeedResponses = {
+  /**
+   * Successful Response
+   */
+  200: Message;
+};
+
+export type printersSetSpeedResponse = printersSetSpeedResponses[keyof printersSetSpeedResponses];
+
+export type printersImportHistoryData = {
+  body?: never;
+  path: {
+    /**
+     * Printer Id
+     */
+    printer_id: string;
+  };
+  query?: never;
+  url: '/api/v1/printer-dashboard/{printer_id}/history/import';
+};
+
+export type printersImportHistoryErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type printersImportHistoryError = printersImportHistoryErrors[keyof printersImportHistoryErrors];
+
+export type printersImportHistoryResponses = {
+  /**
+   * Successful Response
+   */
+  200: HistoryImportResult;
+};
+
+export type printersImportHistoryResponse = printersImportHistoryResponses[keyof printersImportHistoryResponses];
 
 export type printersSetMaterialData = {
   body: LoadedFilamentInput;

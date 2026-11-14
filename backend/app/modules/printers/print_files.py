@@ -1,10 +1,13 @@
-"""Print file storage, metadata and signed agent download links."""
+"""Print file library, metadata and signed agent download links.
+
+Contents live in the blob store (`app.core.storage`, namespace `print-files`)
+under their SHA-256; identical uploads share one blob.
+"""
 
 import asyncio
 import base64
 import hashlib
 import hmac
-import os
 import time
 import uuid
 from pathlib import Path
@@ -13,6 +16,7 @@ from typing import BinaryIO
 from sqlmodel import col, func, or_, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.core import storage
 from app.core.config import get_app_settings
 from app.core.database import commit
 from app.core.exceptions import DomainError
@@ -23,38 +27,53 @@ from app.modules.printers.gcode import parse_file
 from app.modules.printers.models import PrintFile
 from app.modules.printers.schemas import PrintFileUpdate
 
+NAMESPACE = "print-files"
 EXTENSIONS = (".gcode", ".bgcode")
 # Providers whose agent driver accepts binary G-code.
 BGCODE_PROVIDERS = frozenset({"prusalink"})
 DOWNLOAD_TOKEN_SECONDS = 15 * 60
 
 
-def file_path(item: PrintFile) -> Path:
-    return get_settings().PRINT_FILES_DIR / f"{item.id}.gcode"
+def blob_key(item: PrintFile) -> str:
+    return storage.blob_key(NAMESPACE, item.sha256)
 
 
-def store_upload(source: BinaryIO, identity: uuid.UUID) -> tuple[int, str]:
-    """Stream to a temporary file, enforcing the size limit; returns size and hash."""
-    settings = get_settings()
-    directory = settings.PRINT_FILES_DIR
-    directory.mkdir(parents=True, exist_ok=True)
-    temporary = directory / f"{identity}.part"
-    digest, size = hashlib.sha256(), 0
-    try:
-        with temporary.open("wb") as target:
-            while chunk := source.read(1024 * 1024):
-                size += len(chunk)
-                if size > settings.PRINT_FILE_MAX_BYTES:
-                    raise DomainError(status_code=413, detail="Print file is too large")
-                digest.update(chunk)
-                target.write(chunk)
-        if size == 0:
-            raise DomainError(status_code=422, detail="Print file is empty")
-        os.replace(temporary, directory / f"{identity}.gcode")
-    except BaseException:
-        temporary.unlink(missing_ok=True)
-        raise
-    return size, digest.hexdigest()
+async def referenced(session: AsyncSession, sha256: str) -> bool:
+    return (
+        await session.exec(
+            select(func.count())
+            .select_from(PrintFile)
+            .where(PrintFile.sha256 == sha256)
+        )
+    ).one() > 0
+
+
+async def release(session: AsyncSession, sha256: str) -> None:
+    """Delete the content once no print file uses it (identical uploads share it)."""
+    if not await referenced(session, sha256):
+        await storage.get_store().delete(storage.blob_key(NAMESPACE, sha256))
+
+
+async def migrate_legacy_files(session: AsyncSession) -> int:
+    """Move files from PRINT_FILES_DIR/<id>.gcode (before blob storage) into the store.
+
+    Idempotent; runs at startup. Returns the number of moved files.
+    """
+    legacy = get_settings().PRINT_FILES_DIR
+    if not await asyncio.to_thread(legacy.is_dir):
+        return 0
+    store, moved = storage.get_store(), 0
+    for item in (await session.exec(select(PrintFile))).all():
+        path = legacy / f"{item.id}.gcode"
+        if not await asyncio.to_thread(path.is_file):
+            continue
+        key = blob_key(item)
+        if await store.exists(key):
+            await asyncio.to_thread(path.unlink)
+        else:
+            await store.write(key, path)
+        moved += 1
+    return moved
 
 
 def safe_filename(name: str | None) -> str:
@@ -71,31 +90,33 @@ def safe_filename(name: str | None) -> str:
 async def create_file(
     session: AsyncSession, name: str | None, source: BinaryIO, actor: str | None
 ) -> PrintFile:
+    """Store an upload; identical content is kept once.
+
+    The record is committed before the blob, so a concurrent delete of another
+    record with the same content never removes the blob from under it.
+    """
     filename = safe_filename(name)
-    identity = uuid.uuid4()
-    size, sha256 = await asyncio.to_thread(store_upload, source, identity)
-    path = get_settings().PRINT_FILES_DIR / f"{identity}.gcode"
-    try:
-        metadata = (await asyncio.to_thread(parse_file, path, filename)).as_dict()
-    except BaseException:
-        path.unlink(missing_ok=True)
-        raise
-    parts = metadata.pop("parts_per_plate") or 1
-    item = PrintFile(
-        id=identity,
-        filename=filename,
-        size=size,
-        sha256=sha256,
-        parts_per_plate=parts,
-        uploaded_by=actor,
-        **metadata,
-    )
-    session.add(item)
-    try:
+    async with storage.stage(source, get_settings().PRINT_FILE_MAX_BYTES) as staged:
+        metadata = (
+            await asyncio.to_thread(parse_file, staged.path, filename)
+        ).as_dict()
+        parts = metadata.pop("parts_per_plate") or 1
+        item = PrintFile(
+            filename=filename,
+            size=staged.size,
+            sha256=staged.sha256,
+            parts_per_plate=parts,
+            uploaded_by=actor,
+            **metadata,
+        )
+        session.add(item)
         await commit(session)
-    except BaseException:
-        file_path(item).unlink(missing_ok=True)
-        raise
+        try:
+            await storage.commit(NAMESPACE, staged)
+        except BaseException:
+            await session.delete(item)
+            await commit(session)
+            raise
     await session.refresh(item)
     return item
 
@@ -153,10 +174,10 @@ async def update_file(
 
 async def delete_file(session: AsyncSession, file_id: uuid.UUID) -> None:
     item = await get_file(session, file_id)
-    path = file_path(item)
+    sha256 = item.sha256
     await session.delete(item)
     await commit(session)
-    path.unlink(missing_ok=True)
+    await release(session, sha256)
 
 
 # Signed downloads -------------------------------------------------------------

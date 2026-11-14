@@ -1,26 +1,38 @@
-"""Export and restore printer-domain data as one JSON document (superusers).
+"""Export and restore printer-domain data (superusers).
+
+Two formats: a JSON document with records only, and a ZIP archive with the
+same document (`backup.json`) plus file contents (`files/<namespace>/<sha256>`).
+Restoring an archive verifies each file's hash before storing it.
 
 Restore is additive: missing records are created by ID, existing ones are kept
 unless `overwrite` is set. Connection settings of existing printers are never
-replaced, so agent assignments and printer versions stay valid. Print file
-contents are not part of the backup; restored file records need their files in
-PRINT_FILES_DIR.
+replaced, so agent assignments and printer versions stay valid.
 """
 
+import asyncio
+import re
+import uuid
+import zipfile
 from datetime import datetime
-from typing import Annotated, Any, Literal
+from pathlib import Path
+from typing import Annotated, Any, BinaryIO, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
+from starlette.background import BackgroundTask
 
+from app.core import storage
 from app.core.database import commit
 from app.core.datetime import get_datetime_utc
 from app.core.dependencies import SessionDep
 from app.core.schemas import STRICT_RESPONSE_SCHEMA, ErrorResponse
 from app.modules.auth.dependencies import get_current_active_superuser
+from app.modules.printers import print_files
 from app.modules.printers.agent_config import refresh_assignments
+from app.modules.printers.config import get_settings
 from app.modules.printers.models import (
     FilamentColor,
     FilamentType,
@@ -86,6 +98,8 @@ class Backup(BaseModel):
     print_jobs: list[dict[str, Any]] = Field(default_factory=list)
     printer_log: list[dict[str, Any]] = Field(default_factory=list)
     print_files: list[dict[str, Any]] = Field(default_factory=list)
+    # Archive only: referenced contents that were not in storage at export.
+    missing_files: list[str] = Field(default_factory=list)
 
 
 class RestoreCounts(BaseModel):
@@ -98,6 +112,10 @@ class RestoreCounts(BaseModel):
 class RestoreResult(BaseModel):
     model_config = STRICT_RESPONSE_SCHEMA
     tables: dict[str, RestoreCounts]
+    # Archive restores: stored contents (created) and existing ones (skipped).
+    files: RestoreCounts | None = None
+    # Print files whose content is not in storage after the restore.
+    missing_files: int = 0
 
 
 def export_printer(printer: Printer, credentials: bool) -> dict:
@@ -216,3 +234,138 @@ async def upload_backup(
 ) -> RestoreResult:
     """Create missing records; with overwrite, update existing ones (not connections)."""
     return await restore_backup(session, body, overwrite)
+
+
+# Archive (records and file contents) ---------------------------------------
+
+ARCHIVE_INDEX = "backup.json"
+FILE_ENTRY = re.compile(r"^files/([a-z][a-z0-9-]{0,63})/([0-9a-f]{64})$")
+INDEX_MAX_BYTES = 256 * 1024 * 1024
+
+
+def referenced_files(backup: Backup) -> set[tuple[str, str]]:
+    """(namespace, sha256) of every file content the records reference."""
+    return {
+        (print_files.NAMESPACE, item["sha256"])
+        for item in backup.print_files
+        if isinstance(item.get("sha256"), str)
+        and storage.base.SHA256.match(item["sha256"])
+    }
+
+
+async def missing_contents(backup: Backup) -> list[str]:
+    store = storage.get_store()
+    missing = []
+    for namespace, sha256 in referenced_files(backup):
+        if not await store.exists(storage.blob_key(namespace, sha256)):
+            missing.append(sha256)
+    return sorted(missing)
+
+
+async def build_archive(session: AsyncSession, credentials: bool) -> Path:
+    """ZIP with backup.json and the referenced contents; caller deletes it."""
+    backup = await export_backup(session, credentials)
+    store = storage.get_store()
+    path = storage.base.get_storage_settings().staging_dir / f"{uuid.uuid4()}.zip"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    archive = zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED)
+    try:
+        for namespace, sha256 in sorted(referenced_files(backup)):
+            key = storage.blob_key(namespace, sha256)
+            if not await store.exists(key):
+                backup.missing_files.append(sha256)
+                continue
+            with archive.open(f"files/{namespace}/{sha256}", "w") as target:
+                async for chunk in store.read(key):
+                    await asyncio.to_thread(target.write, chunk)
+        archive.writestr(ARCHIVE_INDEX, backup.model_dump_json(indent=2))
+        archive.close()
+    except BaseException:
+        archive.close()
+        path.unlink(missing_ok=True)
+        raise
+    return path
+
+
+async def restore_archive(
+    session: AsyncSession, source: BinaryIO, overwrite: bool
+) -> RestoreResult:
+    limits = storage.base.get_storage_settings()
+    async with storage.stage(source, limits.STORAGE_MAX_STAGED_BYTES) as staged:
+        try:
+            archive = zipfile.ZipFile(staged.path)
+        except zipfile.BadZipFile as exc:
+            raise HTTPException(status_code=422, detail="Not a ZIP archive") from exc
+        with archive:
+            try:
+                index = archive.getinfo(ARCHIVE_INDEX)
+            except KeyError as exc:
+                raise HTTPException(
+                    status_code=422, detail="Archive has no backup.json"
+                ) from exc
+            if index.file_size > INDEX_MAX_BYTES:
+                raise HTTPException(status_code=413, detail="backup.json is too large")
+            try:
+                backup = Backup.model_validate_json(archive.read(index))
+            except ValueError as exc:
+                raise HTTPException(
+                    status_code=422, detail="Invalid backup.json"
+                ) from exc
+            files = await _restore_contents(archive)
+    result = await restore_backup(session, backup, overwrite)
+    result.files = files
+    result.missing_files = len(await missing_contents(backup))
+    return result
+
+
+async def _restore_contents(archive: zipfile.ZipFile) -> RestoreCounts:
+    """Store archived contents of known namespaces after checking their hash."""
+    counts, store = RestoreCounts(), storage.get_store()
+    limit = get_settings().PRINT_FILE_MAX_BYTES
+    for info in archive.infolist():
+        match = FILE_ENTRY.match(info.filename)
+        if not match or match.group(1) not in storage.NAMESPACES:
+            continue
+        namespace, sha256 = match.groups()
+        if await store.exists(storage.blob_key(namespace, sha256)):
+            counts.skipped += 1
+            continue
+        with archive.open(info) as member:
+            async with storage.stage(member, limit) as content:
+                if content.sha256 != sha256:
+                    raise HTTPException(
+                        status_code=422,
+                        detail=f"Corrupt file in archive: {info.filename}",
+                    )
+                await storage.commit(namespace, content)
+        counts.created += 1
+    return counts
+
+
+@router.get("/archive", response_class=FileResponse)
+async def download_archive(
+    session: SessionDep,
+    include_credentials: Annotated[bool, Query()] = False,
+) -> FileResponse:
+    """ZIP with the JSON backup and print file contents."""
+    path = await build_archive(session, include_credentials)
+    return FileResponse(
+        path,
+        media_type="application/zip",
+        filename=f"printers-{get_datetime_utc():%Y-%m-%d}.zip",
+        content_disposition_type="attachment",
+        background=BackgroundTask(path.unlink, missing_ok=True),
+    )
+
+
+@router.post("/archive/restore", response_model=RestoreResult)
+async def upload_archive(
+    file: UploadFile,
+    session: SessionDep,
+    overwrite: Annotated[bool, Query()] = False,
+) -> RestoreResult:
+    """Restore records and file contents from a backup archive."""
+    try:
+        return await restore_archive(session, file.file, overwrite)
+    finally:
+        await file.close()

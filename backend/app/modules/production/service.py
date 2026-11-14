@@ -182,6 +182,13 @@ async def _parts(
     return result
 
 
+async def parts_with_costs(
+    session: AsyncSession, project_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, list[dict]]:
+    """Part views per project including costs, e.g. for exports."""
+    return await _parts(session, project_ids, with_costs=True)
+
+
 def project_costs(parts: list[dict]) -> dict:
     """Project totals from part costs (parts listed with costs)."""
     if not parts or "estimated_unit_cost" not in parts[0]:

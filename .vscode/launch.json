@@ -5,12 +5,22 @@
 			"name": "Agent (.env)",
 			"type": "debugpy",
 			"request": "launch",
-			"module": "agent.main",
+			"module": "watchfiles",
+			"args": [
+				"--target-type", "function",
+				"--args", " ",
+				"agent.main.cli",
+				"${workspaceFolder}/backend/agent"
+			],
 			"cwd": "${workspaceFolder}/backend",
 			"envFile": "${workspaceFolder}/backend/agent/.env",
+			"env": {
+				"PYTHONPATH": "${workspaceFolder}/backend"
+			},
 			"python": "${workspaceFolder}/.venv/bin/python",
 			"console": "integratedTerminal",
-			"justMyCode": true
+			"justMyCode": true,
+			"subProcess": true
 		},
 		{
 			"name": "Backend: FastAPI",

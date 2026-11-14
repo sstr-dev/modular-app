@@ -9,7 +9,16 @@ from pydantic import Field, SecretStr, field_validator, model_validator
 from app.core.config import ModuleSettings
 
 
+def http_url(value: str | None) -> str | None:
+    if value and not value.startswith(("http://", "https://")):
+        raise ValueError("Use an HTTP(S) URL")
+    return value.rstrip("/") if value else value
+
+
 class PrinterSettings(ModuleSettings):
+    """Process settings; integrations are also editable on the settings page
+    (printers/settings.py), where these variables take precedence."""
+
     # Relative paths resolve against the API working directory (backend/).
     PRINT_FILES_DIR: Path = Path("../data/print-files")
     PRINT_FILE_MAX_BYTES: int = Field(default=512 * 1024 * 1024, ge=1024)
@@ -35,14 +44,9 @@ class PrinterSettings(ModuleSettings):
     # How long a send-to-printer request waits for the agent.
     PRINT_SEND_TIMEOUT_SECONDS: int = Field(default=300, ge=10, le=3600)
 
-    @field_validator(
+    _urls = field_validator(
         "PRINT_FILES_PUBLIC_URL", "SPOOLMAN_URL", "FILAMAN_URL", "HOMEASSISTANT_URL"
-    )
-    @classmethod
-    def http_url(cls, value: str | None) -> str | None:
-        if value and not value.startswith(("http://", "https://")):
-            raise ValueError("Use an HTTP(S) URL")
-        return value.rstrip("/") if value else value
+    )(http_url)
 
     @model_validator(mode="after")
     def inventory_choice(self):
@@ -50,22 +54,7 @@ class PrinterSettings(ModuleSettings):
             raise ValueError(
                 "Set SPOOL_INVENTORY when both SPOOLMAN_URL and FILAMAN_URL are set"
             )
-        if self.FILAMAN_URL and not self.FILAMAN_API_KEY:
-            raise ValueError("FILAMAN_URL requires FILAMAN_API_KEY")
-        if self.HOMEASSISTANT_URL and not self.HOMEASSISTANT_TOKEN:
-            raise ValueError("HOMEASSISTANT_URL requires HOMEASSISTANT_TOKEN")
         return self
-
-    @property
-    def spool_inventory(self) -> str | None:
-        """Active inventory provider, or None when no inventory is configured."""
-        if self.SPOOL_INVENTORY == "spoolman":
-            return "spoolman" if self.SPOOLMAN_URL else None
-        if self.SPOOL_INVENTORY == "filaman":
-            return "filaman" if self.FILAMAN_URL else None
-        if self.SPOOLMAN_URL:
-            return "spoolman"
-        return "filaman" if self.FILAMAN_URL else None
 
 
 @lru_cache

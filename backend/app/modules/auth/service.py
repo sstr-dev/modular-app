@@ -1,4 +1,5 @@
 import hashlib
+import logging
 import uuid
 from asyncio import to_thread as run_in_threadpool
 from datetime import UTC, datetime, timedelta
@@ -18,9 +19,12 @@ from app.modules.auth.models import OAuthIdentity, UserSession
 from app.modules.auth.schemas import NewPassword, UserSessionPublic
 from app.modules.notifications import schemas as notifications_schemas
 from app.modules.notifications import service as notifications_service
+from app.modules.notifications.settings import mail_config
 from app.modules.users import models as users_models
 from app.modules.users import schemas as users_schemas
 from app.modules.users import service as users_service
+
+logger = logging.getLogger(__name__)
 
 DUMMY_HASH = "$argon2id$v=19$m=65536,t=3,p=4$MjQyZWE1MzBjYjJlZTI0Yw$YTU4NGM5ZTZmYjE2NzZlZjY0ZWY3ZGRkY2U2OWFjNjk"
 
@@ -138,6 +142,12 @@ async def handle_recover_password(
     """
     user = await users_service.get_user_by_email(session=session, email=email)
     if user and user.password_login_enabled and user.hashed_password:
+        config = await mail_config(session)
+        if not config.enabled:
+            logger.warning("Password recovery requested, but email is not configured")
+            return {
+                "message": "If that email is registered, we sent a password recovery link"
+            }
         password_reset_token = generate_password_reset_token(email=email)
         email_data = await run_in_threadpool(
             notifications_service.generate_reset_password_email,
@@ -151,6 +161,7 @@ async def handle_recover_password(
             email_to=user.email,
             subject=email_data.subject,
             html_content=email_data.html_content,
+            config=config,
         )
     return {"message": "If that email is registered, we sent a password recovery link"}
 

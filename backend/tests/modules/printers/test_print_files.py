@@ -186,9 +186,14 @@ def test_download_tokens():
 
 
 @pytest.fixture
-def storage(tmp_path, monkeypatch):
-    monkeypatch.setattr(get_settings(), "PRINT_FILES_DIR", tmp_path / "files")
-    return tmp_path / "files"
+def storage(blob_storage, tmp_path, monkeypatch):
+    """Blob store root; the legacy directory is empty."""
+    monkeypatch.setattr(get_settings(), "PRINT_FILES_DIR", tmp_path / "legacy")
+    return blob_storage
+
+
+def blob(root, sha256):
+    return root / "print-files" / sha256[:2] / sha256
 
 
 async def grant(db, *keys):
@@ -222,8 +227,15 @@ async def test_upload_list_edit_download_delete(
     assert item["sha256"] == hashlib.sha256(content).hexdigest()
     assert item["size"] == len(content) and item["parts_per_plate"] == 4
     assert item["printer_model"] == "MK4S" and item["estimated_seconds"] == 4325
-    assert (storage / f"{item['id']}.gcode").read_bytes() == content
-    assert list(storage.glob("*.part")) == []
+    assert blob(storage, item["sha256"]).read_bytes() == content
+    assert list((storage / ".staging").iterdir()) == []
+    # Identical content is stored once and kept until its last record is gone.
+    duplicate = await client.post(BASE + "/", headers=headers, files=upload)
+    assert duplicate.json()["sha256"] == item["sha256"]
+    assert (
+        await client.delete(f"{BASE}/{duplicate.json()['id']}", headers=headers)
+    ).status_code == 200
+    assert blob(storage, item["sha256"]).is_file()
     binary = await client.post(
         BASE + "/",
         headers=headers,
@@ -259,7 +271,7 @@ async def test_upload_list_edit_download_delete(
     assert (
         await client.delete(f"{BASE}/{item['id']}", headers=headers)
     ).status_code == 200
-    assert not (storage / f"{item['id']}.gcode").exists()
+    assert not blob(storage, item["sha256"]).exists()
     assert (await db.exec(select(PrintFile))).all() == []
 
 
@@ -274,7 +286,8 @@ async def test_upload_size_limit(
         files={"file": ("big.gcode", b"G1\n" * 1000, "text/plain")},
     )
     assert response.status_code == 413
-    assert list(storage.iterdir()) == []
+    assert list((storage / ".staging").iterdir()) == []
+    assert not (storage / "print-files").exists()
 
 
 @pytest.mark.usefixtures("storage")
@@ -356,3 +369,18 @@ async def test_agent_print_file(tmp_path):
             },
         )
     assert Path(data).exists() and time.time()
+
+
+async def test_legacy_files_move_into_blob_store(db, storage, tmp_path):
+    content = b"G28\n"
+    sha256 = hashlib.sha256(content).hexdigest()
+    item = PrintFile(filename="old.gcode", size=len(content), sha256=sha256)
+    db.add(item)
+    await db.commit()
+    legacy = tmp_path / "legacy"
+    legacy.mkdir()
+    (legacy / f"{item.id}.gcode").write_bytes(content)
+    assert await print_files.migrate_legacy_files(db) == 1
+    assert blob(storage, sha256).read_bytes() == content
+    assert not (legacy / f"{item.id}.gcode").exists()
+    assert await print_files.migrate_legacy_files(db) == 0

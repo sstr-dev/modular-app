@@ -3,6 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router"
 import { History } from "lucide-react"
 import { useState } from "react"
 import { PrintersService } from "@/client"
+import { CsvExportButton } from "@/components/Common/CsvExportButton"
 import { EmptyState } from "@/components/Common/EmptyState"
 import { PageHeader } from "@/components/Common/PageHeader"
 import { Pager } from "@/components/Common/Pager"
@@ -46,6 +47,34 @@ const duration = (seconds: number | null | undefined) =>
     ? "—"
     : `${Math.floor(seconds / 3600)}h ${Math.floor(seconds / 60) % 60}m`
 
+/** Local date as yyyy-mm-dd. */
+const isoDay = (date: Date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
+
+/** Date ranges (inclusive, local days) for the period select. */
+function periods(today = new Date()): [string, string, string, string][] {
+  const y = today.getFullYear()
+  const m = today.getMonth()
+  const d = today.getDate()
+  const day = (year: number, month: number, date: number) =>
+    isoDay(new Date(year, month, date))
+  return [
+    ["today", "Today", day(y, m, d), day(y, m, d)],
+    ["7d", "Last 7 days", day(y, m, d - 6), day(y, m, d)],
+    ["30d", "Last 30 days", day(y, m, d - 29), day(y, m, d)],
+    ["month", "This month", day(y, m, 1), day(y, m + 1, 0)],
+    ["last-month", "Last month", day(y, m - 1, 1), day(y, m, 0)],
+    [
+      "quarter",
+      "This quarter",
+      day(y, m - (m % 3), 1),
+      day(y, m - (m % 3) + 3, 0),
+    ],
+    ["year", "This year", day(y, 0, 1), day(y, 11, 31)],
+    ["last-year", "Last year", day(y - 1, 0, 1), day(y - 1, 11, 31)],
+  ]
+}
+
 /** Local date (yyyy-mm-dd) as the start of that day in ISO, optionally +1 day. */
 const dayStart = (value: string, nextDay = false) => {
   if (!value) return undefined
@@ -65,6 +94,12 @@ function PrintJobs() {
   const [since, setSince] = useState("")
   const [until, setUntil] = useState("")
   const filters = { printer, group, state, search, since, until }
+  const ranges = periods()
+  const period =
+    !since && !until
+      ? ""
+      : (ranges.find(([, , from, to]) => from === since && to === until)?.[0] ??
+        "custom")
   const reset = <T,>(setter: (value: T) => void) => {
     return (value: T) => {
       setter(value)
@@ -106,9 +141,29 @@ function PrintJobs() {
       <PageHeader
         title="Print history"
         description="Recorded prints of all printers with filament, energy and cost."
+        actions={
+          <CsvExportButton
+            name="print-jobs"
+            fetch={async () =>
+              (
+                await PrintersService.exportPrintJobs({
+                  query: {
+                    ...(printer ? { printer_id: printer } : {}),
+                    ...(group ? { group } : {}),
+                    ...(state ? { state: state as State } : {}),
+                    ...(search ? { search } : {}),
+                    ...(since ? { since: dayStart(since) } : {}),
+                    ...(until ? { until: dayStart(until, true) } : {}),
+                  },
+                  responseType: "blob",
+                })
+              ).data
+            }
+          />
+        }
       />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-        <div className="space-y-2 lg:col-span-2">
+        <div className="space-y-2">
           <Label htmlFor="jobs-printer">Printer</Label>
           <SearchableSelect
             id="jobs-printer"
@@ -145,6 +200,30 @@ function PrintJobs() {
                 {label}
               </option>
             ))}
+          </NativeSelect>
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="jobs-period">Period</Label>
+          <NativeSelect
+            id="jobs-period"
+            value={period}
+            onChange={(event) => {
+              const range = ranges.find(([key]) => key === event.target.value)
+              if (event.target.value === "custom") return
+              setSince(range?.[2] ?? "")
+              setUntil(range?.[3] ?? "")
+              setPage(0)
+            }}
+          >
+            <option value="">All time</option>
+            {ranges.map(([key, label]) => (
+              <option key={key} value={key}>
+                {label}
+              </option>
+            ))}
+            {period === "custom" && (
+              <option value="custom">Custom range</option>
+            )}
           </NativeSelect>
         </div>
         <div className="space-y-2">
@@ -198,7 +277,8 @@ function PrintJobs() {
       {!!totals?.without_cost && (
         <p className="text-xs text-muted-foreground">
           {totals.without_cost} prints have no cost yet and are not included in
-          filament, energy and cost (Printers → Costs → Calculate missing).
+          filament, energy and cost (Printers → Costs &amp; energy → Calculate
+          missing).
         </p>
       )}
       <QueryState

@@ -5,7 +5,9 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
+from starlette.responses import Response
 
+from app.core import storage
 from app.core.dependencies import SessionDep
 from app.core.exceptions import DomainError
 from app.core.schemas import ErrorResponse, Message
@@ -38,16 +40,15 @@ async def domain_call(awaitable):
         raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
 
 
-def file_response(item) -> FileResponse:
-    path = print_files.file_path(item)
-    if not path.is_file():
-        raise HTTPException(status_code=404, detail="Print file content is missing")
-    return FileResponse(
-        path,
-        media_type="text/x-gcode",
-        filename=item.filename,
-        content_disposition_type="attachment",
-    )
+async def file_response(item) -> Response:
+    try:
+        return await storage.blob_response(
+            print_files.blob_key(item), item.filename, "text/x-gcode"
+        )
+    except DomainError as exc:
+        raise HTTPException(
+            status_code=404, detail="Print file content is missing"
+        ) from exc
 
 
 @router.get("/", response_model=PrintFilesPublic)
@@ -103,11 +104,11 @@ async def delete_file(
 
 
 @router.get("/{file_id}/download", response_class=FileResponse)
-async def download(
-    file_id: uuid.UUID, session: SessionDep, _user: Reader
-) -> FileResponse:
+async def download(file_id: uuid.UUID, session: SessionDep, _user: Reader) -> Response:
     """Download for signed-in users."""
-    return file_response(await domain_call(print_files.get_file(session, file_id)))
+    return await file_response(
+        await domain_call(print_files.get_file(session, file_id))
+    )
 
 
 @router.get("/{file_id}/content", response_class=FileResponse, include_in_schema=False)
@@ -115,8 +116,10 @@ async def agent_content(
     file_id: uuid.UUID,
     session: SessionDep,
     token: Annotated[str, Query(max_length=256)],
-) -> FileResponse:
+) -> Response:
     """Download for agents with a short-lived signed token from a send command."""
     if not print_files.verify_token(file_id, token):
         raise HTTPException(status_code=403, detail="Invalid or expired download token")
-    return file_response(await domain_call(print_files.get_file(session, file_id)))
+    return await file_response(
+        await domain_call(print_files.get_file(session, file_id))
+    )

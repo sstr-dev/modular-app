@@ -6,16 +6,19 @@ import {
   oidcListProvidersQueryKey,
   settingsGetSettingsOptions,
   settingsGetSettingsQueryKey,
+  settingsListSectionsOptions,
   settingsPublicInfoQueryKey,
 } from "@/client/@tanstack/react-query.gen"
 import { ErrorNotice } from "@/components/Common/Notice"
 import { PageHeader } from "@/components/Common/PageHeader"
 import { QueryState } from "@/components/Common/QueryState"
+import { ModuleSettingsForm } from "@/components/Settings/ModuleSettings"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { NativeSelect } from "@/components/ui/native-select"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import type { AppSettings } from "@/hooks/useAppSettings"
 import useAuth from "@/hooks/useAuth"
 import { useUnsavedChanges } from "@/hooks/useUnsavedChanges"
@@ -38,22 +41,51 @@ function SettingsPage() {
     refetchOnWindowFocus: false,
     enabled: !!user?.is_superuser,
   })
+  const modules = useQuery({
+    ...settingsListSectionsOptions({ timeout: 10000 }),
+    retry: false,
+    refetchOnWindowFocus: false,
+    enabled: !!user?.is_superuser,
+  })
   return (
     <div className="space-y-6">
       <PageHeader
         title="App settings"
-        description="Application defaults and login options."
+        description="Application defaults, login options and module integrations."
       />
-      <QueryState
-        pending={query.isPending}
-        error={query.isError}
-        loadingMessage="Loading app settings…"
-        errorMessage="Unable to load app settings."
-        onRetry={() => void query.refetch()}
-      />
-      {query.data && (
-        <SettingsForm key={query.dataUpdatedAt} initial={query.data} />
-      )}
+      <Tabs defaultValue="general">
+        <TabsList className="h-auto flex-wrap">
+          <TabsTrigger value="general">General</TabsTrigger>
+          {modules.data?.map((section) => (
+            <TabsTrigger key={section.key} value={section.key}>
+              {section.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        <TabsContent value="general" className="pt-4">
+          <QueryState
+            pending={query.isPending}
+            error={query.isError}
+            loadingMessage="Loading app settings…"
+            errorMessage="Unable to load app settings."
+            onRetry={() => void query.refetch()}
+          />
+          {query.data && (
+            <SettingsForm key={query.dataUpdatedAt} initial={query.data} />
+          )}
+          {modules.isError && (
+            <ErrorNotice>Unable to load module settings.</ErrorNotice>
+          )}
+        </TabsContent>
+        {modules.data?.map((section) => (
+          <TabsContent key={section.key} value={section.key} className="pt-4">
+            <ModuleSettingsForm
+              key={section.updated_at ?? "unsaved"}
+              section={section}
+            />
+          </TabsContent>
+        ))}
+      </Tabs>
     </div>
   )
 }

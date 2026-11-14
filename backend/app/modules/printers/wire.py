@@ -139,6 +139,29 @@ class PrinterHistoryRequest(BaseModel):
     limit: int = Field(default=20, ge=1, le=50)
 
 
+class PrinterTemperatureRequest(BaseModel):
+    """Set a heater target; 0 turns the heater off."""
+
+    model_config = ConfigDict(extra="forbid", strict=True, allow_inf_nan=False)
+    heater: Literal["nozzle", "bed"]
+    tool: int = Field(default=0, ge=0, lt=16)
+    target: float = Field(ge=0, le=350)
+
+    @field_validator("target")
+    @classmethod
+    def bed_limit(cls, value, info):
+        if info.data.get("heater") == "bed" and value > 150:
+            raise ValueError("Bed target must not exceed 150 °C")
+        return value
+
+
+class PrinterSpeedRequest(BaseModel):
+    """Print speed factor in percent (M220)."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+    percent: int = Field(ge=10, le=300)
+
+
 class PrinterJob(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, allow_inf_nan=False)
     id: str = Field(min_length=1, max_length=128)

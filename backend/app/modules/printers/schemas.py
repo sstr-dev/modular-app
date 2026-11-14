@@ -164,6 +164,7 @@ class PrintJobPublic(Schema):
     printer_id: uuid.UUID
     filename: str
     state: str
+    source_job_id: str | None = None
     message: str | None
     progress: float | None
     print_duration: float | None
@@ -244,14 +245,17 @@ class FilamentTypePublic(Schema):
     name: str
     price_per_kg: float | None = None
     density: float | None = None
+    low_stock_g: float | None = None
 
 
 class FilamentTypeCosts(Schema):
-    """Null uses the default price or the material's typical density."""
+    """Null uses the default price, the material's typical density or the
+    inventory's low-stock threshold."""
 
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     price_per_kg: float | None = Field(default=None, ge=0, le=100_000)
     density: float | None = Field(default=None, gt=0, le=20)
+    low_stock_g: float | None = Field(default=None, ge=0, le=100_000)
 
 
 class FilamentColorInput(Schema):

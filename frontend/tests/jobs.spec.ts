@@ -127,6 +127,7 @@ test("create disable delete rule", async ({ page }) => {
   await page.getByRole("button", { name: "New event rule" }).click()
   await page.getByLabel("Name", { exact: true }).fill("New apps")
   await page.getByLabel("Webhook URL").fill("https://example.com/hook")
+  await page.getByRole("button", { name: /^Advanced/ }).click()
   await page.getByLabel("Conditions").fill('{"app_id":"paintport"}')
   await page.getByRole("button", { name: "Save rule" }).click()
   await expect(
@@ -147,6 +148,7 @@ test("validate data before job creation", async ({ page }) => {
   await page.goto("/jobs")
   await page.getByRole("button", { name: "New job", exact: true }).click()
   await page.getByLabel("Webhook URL").fill("https://example.com/hook")
+  await page.getByRole("button", { name: /^Advanced/ }).click()
   await page.getByLabel("Data", { exact: true }).fill("[]")
   await page.getByRole("button", { name: "Create job" }).click()
   await expect(

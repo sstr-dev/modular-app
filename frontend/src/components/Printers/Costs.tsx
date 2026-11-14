@@ -16,6 +16,7 @@ import {
   SearchableSelect,
 } from "@/components/Common/SearchableSelect"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import {
   Dialog,
   DialogContent,
@@ -35,6 +36,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import useCustomToast from "@/hooks/useCustomToast"
 import { handleError } from "@/utils"
 
@@ -87,7 +89,10 @@ export function CostValue({ cost }: { cost: PrintCost | null | undefined }) {
 
 /** Live power of a printer's smart plug and its running print's energy. */
 export function PowerReading({ energy }: { energy?: PrinterEnergy }) {
-  if (!energy) return null
+  // Offline printers are not queried; switch-only plugs have no readings.
+  if (!energy?.printer_online) return null
+  if (energy.power_w == null && energy.meter_kwh == null && !energy.error)
+    return null
   if (energy.error)
     return (
       <span
@@ -130,6 +135,10 @@ type PrinterRow = {
   hourly_rate: string
   energy_entity: string
   power_entity: string
+  switch_entity: string
+  auto_off: boolean
+  auto_off_below_c: string
+  auto_off_delay_minutes: string
 }
 
 /** Prices and per-printer power/hourly rate for cost calculation (superusers). */
@@ -139,7 +148,7 @@ export function PrinterCosts() {
     <>
       <Button variant="outline" onClick={() => setOpen(true)}>
         <Coins />
-        Costs
+        Costs &amp; energy
       </Button>
       {open && <CostsDialog onClose={() => setOpen(false)} />}
     </>
@@ -164,7 +173,7 @@ function CostsDialog({ onClose }: { onClose: () => void }) {
     >
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-4xl">
         <DialogHeader>
-          <DialogTitle>Print costs</DialogTitle>
+          <DialogTitle>Costs &amp; energy</DialogTitle>
           <DialogDescription>
             Each finished print stores its cost: material by weight, energy
             (measured or power × time) and machine time. Changed prices apply to
@@ -219,6 +228,14 @@ function CostsForm({
           hourly_rate: printer.hourly_rate?.toString() ?? "",
           energy_entity: printer.energy_meter?.energy_entity ?? "",
           power_entity: printer.energy_meter?.power_entity ?? "",
+          switch_entity: printer.energy_meter?.switch_entity ?? "",
+          auto_off: printer.energy_meter?.auto_off ?? false,
+          auto_off_below_c: String(
+            printer.energy_meter?.auto_off_below_c ?? 50,
+          ),
+          auto_off_delay_minutes: String(
+            printer.energy_meter?.auto_off_delay_minutes ?? 5,
+          ),
         },
       ]),
     ) as Record<string, PrinterRow>
@@ -251,11 +268,16 @@ function CostsForm({
             power_watts: number(row.power_watts),
             hourly_rate: number(row.hourly_rate),
             energy_meter:
-              row.energy_entity || row.power_entity
+              row.energy_entity || row.power_entity || row.switch_entity
                 ? {
                     source: "homeassistant",
                     energy_entity: row.energy_entity || null,
                     power_entity: row.power_entity || null,
+                    switch_entity: row.switch_entity || null,
+                    auto_off: !!row.switch_entity && row.auto_off,
+                    auto_off_below_c: Number(row.auto_off_below_c) || 50,
+                    auto_off_delay_minutes:
+                      Number(row.auto_off_delay_minutes) || 0,
                   }
                 : null,
           },
@@ -310,65 +332,83 @@ function CostsForm({
         save.mutate()
       }}
     >
-      <div className="grid gap-4 sm:grid-cols-3">
-        {field("currency", "Currency (ISO code)")}
-        {field("energy_price_per_kwh", "Energy price per kWh", "0.001")}
-        {field("filament_price_per_kg", "Default filament price per kg")}
-        {field("power_watts", "Default power draw (W)", "1")}
-        {field("hourly_rate", "Default machine rate per hour")}
-        {field("filament_diameter_mm", "Filament diameter (mm)")}
-      </div>
-      <p className="text-sm text-muted-foreground">
-        Prices per material are set in the filament library. The machine rate
-        covers depreciation and maintenance per print hour.
-      </p>
-      {printers.length > 0 && (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Printer</TableHead>
-              <TableHead>Power draw (W)</TableHead>
-              <TableHead>Machine rate per hour</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {printers.map((printer) => (
-              <TableRow key={printer.id}>
-                <TableCell>{printer.name}</TableCell>
-                {(["power_watts", "hourly_rate"] as const).map((key) => (
-                  <TableCell key={key}>
-                    <Input
-                      type="number"
-                      min={0}
-                      step={key === "power_watts" ? "1" : "0.01"}
-                      aria-label={`${printer.name} ${key === "power_watts" ? "power draw" : "machine rate"}`}
-                      placeholder={`Default (${values[key]})`}
-                      value={rows[printer.id][key]}
-                      onChange={(event) =>
-                        setRows({
-                          ...rows,
-                          [printer.id]: {
-                            ...rows[printer.id],
-                            [key]: event.target.value,
-                          },
-                        })
-                      }
-                    />
-                  </TableCell>
+      <Tabs defaultValue="prices">
+        <TabsList>
+          <TabsTrigger value="prices">Prices</TabsTrigger>
+          <TabsTrigger value="printers">Printers</TabsTrigger>
+          <TabsTrigger value="plugs">Smart plugs</TabsTrigger>
+        </TabsList>
+        <TabsContent value="prices" className="space-y-4 pt-4">
+          <div className="grid gap-4 sm:grid-cols-3">
+            {field("currency", "Currency (ISO code)")}
+            {field("energy_price_per_kwh", "Energy price per kWh", "0.001")}
+            {field("filament_price_per_kg", "Default filament price per kg")}
+            {field("power_watts", "Default power draw (W)", "1")}
+            {field("hourly_rate", "Default machine rate per hour")}
+            {field("filament_diameter_mm", "Filament diameter (mm)")}
+          </div>
+          <p className="text-sm text-muted-foreground">
+            Prices per material are set in the filament library. The machine
+            rate covers depreciation and maintenance per print hour.
+          </p>
+        </TabsContent>
+        <TabsContent value="printers" className="space-y-4 pt-4">
+          <p className="text-sm text-muted-foreground">
+            Average power draw while printing (used without an energy meter) and
+            machine rate per printer; empty uses the defaults.
+          </p>
+          {printers.length === 0 && (
+            <p className="text-sm text-muted-foreground">No printers yet.</p>
+          )}
+          {printers.length > 0 && (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Printer</TableHead>
+                  <TableHead>Power draw (W)</TableHead>
+                  <TableHead>Machine rate per hour</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {printers.map((printer) => (
+                  <TableRow key={printer.id}>
+                    <TableCell>{printer.name}</TableCell>
+                    {(["power_watts", "hourly_rate"] as const).map((key) => (
+                      <TableCell key={key}>
+                        <Input
+                          type="number"
+                          min={0}
+                          step={key === "power_watts" ? "1" : "0.01"}
+                          aria-label={`${printer.name} ${key === "power_watts" ? "power draw" : "machine rate"}`}
+                          placeholder={`Default (${values[key]})`}
+                          value={rows[printer.id][key]}
+                          onChange={(event) =>
+                            setRows({
+                              ...rows,
+                              [printer.id]: {
+                                ...rows[printer.id],
+                                [key]: event.target.value,
+                              },
+                            })
+                          }
+                        />
+                      </TableCell>
+                    ))}
+                  </TableRow>
                 ))}
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
-      {printers.length > 0 && (
-        <EnergyMeters
-          printers={printers}
-          rows={rows}
-          saved={initialRows()}
-          onChange={(id, row) => setRows({ ...rows, [id]: row })}
-        />
-      )}
+              </TableBody>
+            </Table>
+          )}
+        </TabsContent>
+        <TabsContent value="plugs" className="pt-4">
+          <SmartPlugs
+            printers={printers}
+            rows={rows}
+            saved={initialRows()}
+            onChange={(id, row) => setRows({ ...rows, [id]: row })}
+          />
+        </TabsContent>
+      </Tabs>
       <DialogFooter className="flex-wrap gap-2 sm:justify-between">
         <div className="flex flex-wrap gap-2">
           <LoadingButton
@@ -418,8 +458,8 @@ function CostsForm({
   )
 }
 
-/** Smart-plug sensors per printer from Home Assistant. */
-function EnergyMeters({
+/** Smart plug per printer: Home Assistant sensors, switch and auto-off. */
+function SmartPlugs({
   printers,
   rows,
   saved,
@@ -475,19 +515,17 @@ function EnergyMeters({
       })),
   ]
   return (
-    <section className="space-y-3" aria-label="Energy meters">
-      <div>
-        <h3 className="font-semibold">Energy meters (Home Assistant)</h3>
-        <p className="text-sm text-muted-foreground">
-          Finished prints read the plug&apos;s energy meter (or integrate its
-          power) from Home Assistant&apos;s history. Prints on printers without
-          a meter use the power draw above.
-        </p>
-      </div>
+    <section className="space-y-4" aria-label="Smart plugs">
+      <p className="text-sm text-muted-foreground">
+        Finished prints read the plug&apos;s energy meter (or integrate its
+        power) from Home Assistant&apos;s history; printers without a meter use
+        their power draw. The switch turns the plug on and off from the printer
+        page, never while printing.
+      </p>
       {status.data && !status.data.enabled && (
         <p className="text-sm text-muted-foreground">
-          Not configured: set HOMEASSISTANT_URL and HOMEASSISTANT_TOKEN for the
-          backend.
+          Not configured: set the Home Assistant URL and token under App
+          settings → Home Assistant.
         </p>
       )}
       {status.data?.enabled && !status.data.reachable && (
@@ -495,69 +533,121 @@ function EnergyMeters({
           Home Assistant is unreachable: {status.data.error}
         </p>
       )}
-      {status.data?.reachable && (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Printer</TableHead>
-              <TableHead>Energy sensor (kWh)</TableHead>
-              <TableHead>Power sensor (W)</TableHead>
-              <TableHead>Test</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {printers.map((printer) => {
-              const row = rows[printer.id]
-              const stored = saved[printer.id]
-              const unsaved =
-                row.energy_entity !== stored.energy_entity ||
-                row.power_entity !== stored.power_entity
-              return (
-                <TableRow key={printer.id}>
-                  <TableCell>{printer.name}</TableCell>
-                  {(["energy_entity", "power_entity"] as const).map((key) => (
-                    <TableCell key={key} className="min-w-56">
-                      <SearchableSelect
-                        aria-label={`${printer.name} ${key === "energy_entity" ? "energy" : "power"} sensor`}
-                        value={row[key]}
-                        onValueChange={(value) =>
-                          onChange(printer.id, { ...row, [key]: value })
-                        }
-                        options={options(
-                          key === "energy_entity" ? "energy" : "power",
-                        )}
-                        placeholder="None"
-                        searchPlaceholder="Search sensors…"
-                      />
-                    </TableCell>
-                  ))}
-                  <TableCell>
-                    <LoadingButton
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      title={
-                        unsaved
-                          ? "Save first to test the new sensors"
-                          : undefined
-                      }
-                      disabled={
-                        unsaved ||
-                        (!stored.energy_entity && !stored.power_entity) ||
-                        test.isPending
-                      }
-                      loading={test.isPending && test.variables === printer.id}
-                      onClick={() => test.mutate(printer.id)}
-                    >
-                      Read now
-                    </LoadingButton>
-                  </TableCell>
-                </TableRow>
-              )
-            })}
-          </TableBody>
-        </Table>
+      {status.data?.reachable && printers.length === 0 && (
+        <p className="text-sm text-muted-foreground">No printers yet.</p>
       )}
+      {status.data?.reachable &&
+        printers.map((printer) => {
+          const row = rows[printer.id]
+          const stored = saved[printer.id]
+          const unsaved =
+            row.energy_entity !== stored.energy_entity ||
+            row.power_entity !== stored.power_entity
+          const update = (changes: Partial<PrinterRow>) =>
+            onChange(printer.id, { ...row, ...changes })
+          return (
+            <div key={printer.id} className="space-y-3 rounded-md border p-3">
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="font-medium">{printer.name}</h4>
+                <LoadingButton
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  title={
+                    unsaved ? "Save first to test the new sensors" : undefined
+                  }
+                  disabled={
+                    unsaved ||
+                    (!stored.energy_entity && !stored.power_entity) ||
+                    test.isPending
+                  }
+                  loading={test.isPending && test.variables === printer.id}
+                  onClick={() => test.mutate(printer.id)}
+                >
+                  Read now
+                </LoadingButton>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-3">
+                {(
+                  [
+                    ["energy_entity", "energy", "Energy sensor (kWh)"],
+                    ["power_entity", "power", "Power sensor (W)"],
+                    ["switch_entity", "switch", "Switch"],
+                  ] as const
+                ).map(([key, kind, label]) => (
+                  <div key={key} className="min-w-0 space-y-1">
+                    <Label className="text-xs text-muted-foreground">
+                      {label}
+                    </Label>
+                    <SearchableSelect
+                      aria-label={`${printer.name} ${label}`}
+                      value={row[key]}
+                      onValueChange={(value) => update({ [key]: value })}
+                      options={options(kind)}
+                      placeholder="None"
+                      searchPlaceholder="Search entities…"
+                    />
+                  </div>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+                <div className="flex items-center gap-2">
+                  <Checkbox
+                    id={`auto-off-${printer.id}`}
+                    disabled={!row.switch_entity}
+                    checked={!!row.switch_entity && row.auto_off}
+                    onCheckedChange={(checked) =>
+                      update({ auto_off: checked === true })
+                    }
+                  />
+                  <Label
+                    htmlFor={`auto-off-${printer.id}`}
+                    className="font-normal"
+                    title={
+                      row.switch_entity ? undefined : "Choose a switch first"
+                    }
+                  >
+                    Switch off after a completed print
+                  </Label>
+                </div>
+                {row.switch_entity && row.auto_off && (
+                  <>
+                    <span className="flex items-center gap-1">
+                      once the hotend is below
+                      <Input
+                        aria-label={`${printer.name} switch off below °C`}
+                        className="h-8 w-16"
+                        type="number"
+                        min={20}
+                        max={150}
+                        value={row.auto_off_below_c}
+                        onChange={(event) =>
+                          update({ auto_off_below_c: event.target.value })
+                        }
+                      />
+                      °C,
+                    </span>
+                    <span className="flex items-center gap-1">
+                      at the earliest after
+                      <Input
+                        aria-label={`${printer.name} switch-off delay in minutes`}
+                        className="h-8 w-16"
+                        type="number"
+                        min={0}
+                        max={240}
+                        value={row.auto_off_delay_minutes}
+                        onChange={(event) =>
+                          update({ auto_off_delay_minutes: event.target.value })
+                        }
+                      />
+                      min
+                    </span>
+                  </>
+                )}
+              </div>
+            </div>
+          )
+        })}
     </section>
   )
 }

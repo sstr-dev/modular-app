@@ -9,7 +9,6 @@ API is used throughout.
 from typing import Any
 
 from app.core.exceptions import DomainError
-from app.modules.printers.config import get_settings
 from app.modules.printers.inventory.base import (
     InventoryFilament,
     Spool,
@@ -24,15 +23,15 @@ MAX_PAGES = 50
 
 
 async def request(method: str, path: str, **kwargs) -> Any:
-    settings = get_settings()
-    key = (
-        settings.FILAMAN_API_KEY.get_secret_value() if settings.FILAMAN_API_KEY else ""
-    )
+    from app.modules.printers.settings import inventory_config
+
+    config = await inventory_config()
+    key = config.filaman_api_key.get_secret_value() if config.filaman_api_key else ""
     return await request_json(
         LABEL,
         method,
-        f"{settings.FILAMAN_URL}/api/v1{path}",
-        timeout=settings.FILAMAN_TIMEOUT_SECONDS,
+        f"{config.filaman_url}/api/v1{path}",
+        timeout=config.filaman_timeout_seconds,
         headers={"Authorization": f"ApiKey {key}", "Accept": "application/json"},
         **kwargs,
     )

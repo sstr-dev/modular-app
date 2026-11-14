@@ -33,6 +33,7 @@ get_auth_settings.cache_clear()
 from app.core.database import configure_sqlite  # noqa: E402
 from app.core.dependencies import get_session  # noqa: E402
 from app.core.models import mapper_registry  # noqa: E402
+from app.core.storage import base as storage_base  # noqa: E402
 from app.main import app  # noqa: E402
 from app.modules.notifications import config as notification_config  # noqa: E402
 from app.modules.notifications import service as notification_service  # noqa: E402
@@ -51,6 +52,15 @@ from tests.utils.utils import (  # noqa: E402
 @pytest.fixture
 def anyio_backend() -> str:
     return "asyncio"
+
+
+@pytest.fixture(autouse=True)
+def module_settings_cache():
+    from app.modules.app_settings import sections
+
+    sections.bind(None)
+    yield
+    sections.bind(None)
 
 
 @pytest.fixture(autouse=True)
@@ -199,3 +209,16 @@ async def redis_available() -> AsyncGenerator[None]:
     finally:
         await client.aclose()
     yield
+
+
+@pytest.fixture(autouse=True)
+def blob_storage(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Isolated local blob store per test; never the real data directory."""
+    root = tmp_path / "storage"
+    monkeypatch.setattr(storage_base.get_storage_settings(), "STORAGE_DIR", root)
+    monkeypatch.setattr(
+        storage_base.get_storage_settings(), "STORAGE_STAGING_DIR", None
+    )
+    storage_base.get_store.cache_clear()
+    yield root
+    storage_base.get_store.cache_clear()

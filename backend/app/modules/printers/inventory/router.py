@@ -14,6 +14,7 @@ from app.core.exceptions import DomainError
 from app.core.schemas import STRICT_RESPONSE_SCHEMA, ErrorResponse
 from app.modules.auth.dependencies import get_current_active_superuser
 from app.modules.printers import inventory
+from app.modules.printers.inventory import stock
 from app.modules.printers.inventory.base import LABELS, InventoryStatus, Spool
 from app.modules.printers.models import (
     FilamentColor,
@@ -38,7 +39,7 @@ class SpoolInput(BaseModel):
 
 async def import_filaments(session: AsyncSession) -> ImportCounts:
     """Create missing library materials and colors from inventory filaments."""
-    filaments = await inventory.client().filaments()
+    filaments = await (await inventory.client()).filaments()
     types = {
         item.name.lower(): item
         for item in (await session.exec(select(FilamentType))).all()
@@ -85,8 +86,8 @@ async def assign_spool(
         raise DomainError(status_code=422, detail="Unknown tool")
     provider, label = None, "none"
     if spool_id is not None:
-        provider = inventory.active()
-        spool = await inventory.client().get_spool(spool_id)
+        provider = await inventory.active()
+        spool = await (await inventory.client()).get_spool(spool_id)
         label = f"{LABELS[provider]} #{spool.id} {spool.name}"  # type: ignore[index]
     printer.set_tool(tool, spool_provider=provider, spool_id=spool_id)
     session.add(printer)
@@ -131,11 +132,11 @@ async def read_status() -> Any:
 
 
 @router.get("/spools", response_model=list[Spool])
-async def read_spools() -> Any:
-    """Active (not archived) spools."""
+async def read_spools(session: SessionDep) -> Any:
+    """Active (not archived) spools; `low_stock` marks spools at their threshold."""
 
     async def spools():
-        return await inventory.client().list_spools()
+        return await stock.mark(session, await (await inventory.client()).list_spools())
 
     return await domain_call(spools())
 

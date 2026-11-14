@@ -5,8 +5,10 @@ import {
   CirclePlay,
   FileUp,
   Hand,
+  Power,
   PowerOff,
   RotateCcw,
+  SlidersHorizontal,
   Square,
 } from "lucide-react"
 import { useState } from "react"
@@ -29,8 +31,10 @@ import { Label } from "@/components/ui/label"
 import { LoadingButton } from "@/components/ui/loading-button"
 import { Textarea } from "@/components/ui/textarea"
 import useCustomToast from "@/hooks/useCustomToast"
+import { usePrinterEnergy } from "@/hooks/usePrinterEnergy"
 import { allOf, invalidate } from "@/lib/queryKeys"
 import { handleError } from "@/utils"
+import { MOTION_PROVIDERS, PrinterControlsDialog } from "./PrinterControls"
 import type { Printer } from "./PrinterDetails"
 import { SendToPrinterDialog } from "./SendToPrinterDialog"
 
@@ -51,6 +55,7 @@ export function PrinterActions({ printer }: { printer: Printer }) {
   const { showSuccessToast, showErrorToast } = useCustomToast()
   const [noteFor, setNoteFor] = useState<"decommission" | "hold" | null>(null)
   const [sending, setSending] = useState(false)
+  const [controls, setControls] = useState(false)
   const refresh = () =>
     invalidate(cache, [
       ["printer-dashboard"],
@@ -83,8 +88,19 @@ export function PrinterActions({ printer }: { printer: Printer }) {
     },
     onError: handleError.bind(showErrorToast),
   })
-  const busy = operation.isPending || control.isPending
+  const energy = usePrinterEnergy().get(printer.id)
+  const power = useMutation({
+    mutationFn: (action: "on" | "off") =>
+      PrintersService.switchPower({ path: { printer_id: printer.id, action } }),
+    onSuccess: (_, action) => {
+      showSuccessToast(action === "on" ? "Power on sent" : "Power off sent")
+      void refresh()
+    },
+    onError: handleError.bind(showErrorToast),
+  })
+  const busy = operation.isPending || control.isPending || power.isPending
   const live = printer.connection === "online"
+  const printing = ["printing", "paused"].includes(printer.state)
 
   return (
     <section className="flex flex-wrap gap-2" aria-label="Printer actions">
@@ -99,6 +115,23 @@ export function PrinterActions({ printer }: { printer: Printer }) {
       )}
       {sending && (
         <SendToPrinterDialog open printer={printer} onOpenChange={setSending} />
+      )}
+      {printer.is_active && MOTION_PROVIDERS.has(printer.provider) && (
+        <Button
+          variant="outline"
+          disabled={busy || !live}
+          onClick={() => setControls(true)}
+        >
+          <SlidersHorizontal /> Controls…
+        </Button>
+      )}
+      {controls && (
+        <PrinterControlsDialog
+          open
+          printer={printer}
+          onOpenChange={setControls}
+          onDone={() => void refresh()}
+        />
       )}
       {printer.state === "printing" && (
         <Button
@@ -138,6 +171,41 @@ export function PrinterActions({ printer }: { printer: Printer }) {
           <Square /> Cancel print
         </Button>
       )}
+      {energy?.switchable &&
+        (energy.switch_state === "on" ? (
+          <Button
+            variant="outline"
+            disabled={busy || printing}
+            title={
+              printing
+                ? "Not while printing; finish or cancel the print first"
+                : undefined
+            }
+            onClick={async () => {
+              if (
+                await confirm({
+                  title: `Switch off ${printer.name}?`,
+                  description:
+                    "Cuts power at the smart plug. Make sure the hotend has cooled down.",
+                  confirmLabel: "Switch off",
+                  destructive: true,
+                })
+              )
+                power.mutate("off")
+            }}
+          >
+            <PowerOff /> Power off
+          </Button>
+        ) : (
+          // Offline printers are not queried: offer switching on.
+          <Button
+            variant="outline"
+            disabled={busy}
+            onClick={() => power.mutate("on")}
+          >
+            <Power /> Power on
+          </Button>
+        ))}
       {printer.is_active && !printer.is_held && (
         <Button
           variant="outline"

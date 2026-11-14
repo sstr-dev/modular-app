@@ -45,6 +45,9 @@ const actionLabels: Record<string, string> = {
   resume: "Resume",
   cancel: "Cancel print",
   print_file: "Send files",
+  home: "Home axes",
+  temperature: "Set temperatures",
+  speed: "Set speed",
 }
 const knownActions: Record<string, string[]> = {
   moonraker: [
@@ -53,12 +56,18 @@ const knownActions: Record<string, string[]> = {
     "moonraker.resume",
     "moonraker.cancel",
     "moonraker.print_file",
+    "moonraker.home",
+    "moonraker.temperature",
+    "moonraker.speed",
   ],
   octoprint: [
     "octoprint.pause",
     "octoprint.resume",
     "octoprint.cancel",
     "octoprint.print_file",
+    "octoprint.home",
+    "octoprint.temperature",
+    "octoprint.speed",
   ],
   prusalink: [
     "prusalink.pause",

@@ -23,7 +23,9 @@ from agent.printers import (
     PrinterHistoryRequest,
     PrinterIdentity,
     PrinterJob,
+    PrinterSpeedRequest,
     PrinterState,
+    PrinterTemperatureRequest,
 )
 from agent.schemas import StrictModel
 
@@ -34,6 +36,9 @@ CONTROL_METHODS = {
 }
 CONTROL_ACTIONS = frozenset(f"moonraker.{action}" for action in CONTROL_METHODS)
 FILE_ACTIONS = frozenset({"moonraker.print_file"})
+MOTION_ACTIONS = frozenset(
+    {"moonraker.home", "moonraker.temperature", "moonraker.speed"}
+)
 FILE_DOWNLOAD_SECONDS = 1800
 FILE_UPLOAD_SECONDS = 1800
 
@@ -456,6 +461,36 @@ class MoonrakerModule:
             "accepted": True,
         }
 
+    async def gcode(self, action: str, script: str) -> Payload:
+        await self._call("printer.gcode.script", {"script": script}, post=True)
+        return {
+            "printer_id": str(self.config.printer_id),
+            "action": action,
+            "accepted": True,
+        }
+
+    async def motion(self, action: str, payload: Payload) -> Payload:
+        """Home all axes, set a heater target or the speed factor via G-code."""
+        if action == "home":
+            if payload:
+                raise ValueError("Homing takes no parameters")
+            return await self.gcode(action, "G28")
+        if action == "temperature":
+            request = PrinterTemperatureRequest.model_validate(payload)
+            heater = (
+                "heater_bed"
+                if request.heater == "bed"
+                else "extruder"
+                if request.tool == 0
+                else f"extruder{request.tool}"
+            )
+            return await self.gcode(
+                action,
+                f"SET_HEATER_TEMPERATURE HEATER={heater} TARGET={request.target:g}",
+            )
+        speed = PrinterSpeedRequest.model_validate(payload)
+        return await self.gcode(action, f"M220 S{speed.percent}")
+
     async def print_file(self, request: PrintFileRequest) -> Payload:
         """Download a file from the backend, upload it to Moonraker, optionally print.
 
@@ -500,6 +535,8 @@ class MoonrakerModule:
             if payload:
                 raise ValueError("Printer control takes no parameters")
             return await self.control(action)
+        if topic in MOTION_ACTIONS:
+            return await self.motion(action, payload)
         if topic == "moonraker.history":
             return await self.history(PrinterHistoryRequest.model_validate(payload))
         if topic != "moonraker.info" or payload:

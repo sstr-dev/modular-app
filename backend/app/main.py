@@ -14,14 +14,18 @@ from app.core.database import database_scope
 from app.core.domain_events import EVENTS, register_events
 from app.core.lifecycle import emit_lifecycle, register_lifecycle_events
 from app.core.logging import setup_logging
+from app.modules.app_settings import sections as module_settings
 from app.modules.jobs.events import RuleReceiver
+from app.modules.notifications.dispatcher import NotificationDispatcher
 from app.modules.notifications.event_handlers import register_event_handlers
 from app.modules.plugins.config import get_settings as get_plugin_settings
 from app.modules.plugins.registry import INSTALLED_PLUGINS
 from app.modules.plugins.router import dynamic_routes
 from app.modules.plugins.service import PluginManager
+from app.modules.printers.auto_power import AutoPowerOff
 from app.modules.printers.config import get_settings as get_printer_settings
 from app.modules.printers.inventory.usage import UsageRecorder
+from app.modules.printers.print_files import migrate_legacy_files
 from app.modules.printers.tracking import PrintTracker
 from app.modules.production.runner import ProductionRunner
 
@@ -49,6 +53,17 @@ def custom_generate_unique_id(route: APIRoute) -> str:
 #    command.upgrade(alembic_cfg, "head")
 
 
+async def migrate_print_files(session_factory) -> None:
+    """Move print files from PRINT_FILES_DIR into the blob store (idempotent)."""
+    try:
+        async with session_factory() as session:
+            moved = await migrate_legacy_files(session)
+        if moved:
+            logger.info("Moved %s print files into blob storage", moved)
+    except Exception as exc:
+        logger.error("Print file migration failed (%s)", type(exc).__name__)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # Fail at startup, not on every printer request, when printer settings are
@@ -56,7 +71,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     get_printer_settings()
     async with database_scope(get_database_settings()) as session_factory:
         app.state.module_session_factory = session_factory
+        module_settings.bind(session_factory)
         logger.info("Backend started")
+        await migrate_print_files(session_factory)
         # Skip migrations in app context if configured (e.g. in Docker where entrypoint handles it)
         # if os.getenv("RUN_MIGRATIONS_IN_APP", "true").lower() == "true":
         #    from starlette.concurrency import run_in_threadpool
@@ -100,6 +117,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         event_examples = register_event_handlers(manager.events)
         print_tracker = PrintTracker(manager.events, session_factory)
         usage_recorder = UsageRecorder(manager.events, session_factory)
+        notifier = NotificationDispatcher(manager.events, session_factory)
+        auto_power = AutoPowerOff(session_factory)
         production_runner = ProductionRunner(manager.events, session_factory)
         app.state.production_runner = production_runner
         session_factory.configure(info={"event_bus": manager.events})
@@ -107,6 +126,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             await manager.start()
             await emit_lifecycle(manager.events, "app.started", "fastapi", app)
             production_runner.start()
+            auto_power.start()
             yield
         finally:
             try:
@@ -115,6 +135,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 job_rules.close()
                 print_tracker.close()
                 usage_recorder.close()
+                await notifier.close()
+                await auto_power.close()
                 await production_runner.close()
                 del app.state.production_runner
                 del app.state.job_rules
@@ -125,6 +147,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                     del app.state.event_bus
                     del app.state.plugin_manager
                     del app.state.module_session_factory
+                    module_settings.bind(None)
             # scheduler.shutdown()
             logger.info("Backend stopping")
 

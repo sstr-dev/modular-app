@@ -3,14 +3,13 @@
 The inventory stays the source of truth for spools. This package lists spools
 for selection, imports materials/colors into the filament library, assigns a
 spool to each printer tool and books each recorded print's filament usage per
-tool. Disabled unless SPOOLMAN_URL or FILAMAN_URL is set; outages never affect
-printing.
+tool. Disabled unless Spoolman or FilaMan is configured (settings page or
+env); outages never affect printing.
 """
 
 from types import ModuleType
 
 from app.core.exceptions import DomainError
-from app.modules.printers.config import get_settings
 from app.modules.printers.inventory import filaman, spoolman
 from app.modules.printers.inventory.base import (
     LABELS,
@@ -34,23 +33,25 @@ __all__ = [
 ]
 
 
-def active() -> str | None:
-    return get_settings().spool_inventory
+async def active() -> str | None:
+    from app.modules.printers.settings import inventory_config
+
+    return (await inventory_config()).active
 
 
-def enabled() -> bool:
-    return active() is not None
+async def enabled() -> bool:
+    return await active() is not None
 
 
-def client() -> ModuleType:
-    name = active()
+async def client() -> ModuleType:
+    name = await active()
     if name is None:
         raise DomainError(status_code=409, detail="No spool inventory is configured")
     return PROVIDERS[name]
 
 
 async def status() -> InventoryStatus:
-    name = active()
+    name = await active()
     if name is None:
         return InventoryStatus(enabled=False)
     base = InventoryStatus(provider=name, label=LABELS[name], enabled=True)  # type: ignore[arg-type]

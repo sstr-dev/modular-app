@@ -1,7 +1,6 @@
 from functools import lru_cache
-from typing import Self
 
-from pydantic import EmailStr, Field, SecretStr, model_validator
+from pydantic import EmailStr, Field, SecretStr
 
 from app.core.config import ModuleSettings
 
@@ -17,16 +16,6 @@ class NotificationSettings(ModuleSettings):
     SMTP_PASSWORD: SecretStr | None = None
     EMAILS_FROM_EMAIL: EmailStr | None = None
     EMAILS_FROM_NAME: str | None = None
-
-    @model_validator(mode="after")
-    def default_sender(self) -> Self:
-        if not self.EMAILS_FROM_NAME:
-            self.EMAILS_FROM_NAME = self.PROJECT_NAME
-        return self
-
-    @property
-    def emails_enabled(self) -> bool:
-        return bool(self.SMTP_HOST and self.EMAILS_FROM_EMAIL)
 
 
 @lru_cache

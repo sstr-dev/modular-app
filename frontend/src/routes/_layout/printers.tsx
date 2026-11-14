@@ -9,6 +9,7 @@ import {
   printersListPrintersQueryKey,
 } from "@/client/@tanstack/react-query.gen"
 import { ConfirmDialog } from "@/components/Common/ConfirmDialog"
+import { CsvExportButton } from "@/components/Common/CsvExportButton"
 import { DataTable, type DataTableColumn } from "@/components/Common/DataTable"
 import { PageHeader } from "@/components/Common/PageHeader"
 import { Pager } from "@/components/Common/Pager"
@@ -121,6 +122,13 @@ function Printers() {
             <PrinterImport onImported={() => void refresh()} />
             <PrinterBackup onRestored={() => void refresh()} />
             <PrinterCosts />
+            <CsvExportButton
+              name="printers"
+              fetch={async () =>
+                (await PrintersService.exportPrinters({ responseType: "blob" }))
+                  .data
+              }
+            />
             <Button variant="outline" onClick={() => void refresh()}>
               <RefreshCw />
               Refresh

@@ -9,8 +9,8 @@ name, model, group, notes and connection settings. Live providers:
 
 | Provider | Connection | Live data | Actions |
 | --- | --- | --- | --- |
-| `moonraker` (Klipper) | WebSocket subscriptions, HTTP fallback; variants `default`, `creality`, `creality_nexusp` | Push | history, pause/resume/cancel, send files |
-| `octoprint` | REST polling (`X-Api-Key`) | Every 5 s | pause/resume/cancel, send files |
+| `moonraker` (Klipper) | WebSocket subscriptions, HTTP fallback; variants `default`, `creality`, `creality_nexusp` | Push | history (import to recorded prints), pause/resume/cancel, send files, home, temperatures, speed |
+| `octoprint` | REST polling (`X-Api-Key`) | Every 5 s | pause/resume/cancel, send files, home, temperatures, speed (50–200 %) |
 | `prusalink` | REST polling, API v1 (`X-Api-Key`, or digest login with `username`/`password` in advanced JSON); `storage` `usb` (default) or `local` | Every 5 s | pause/resume/cancel, send files |
 
 All drivers report the same provider-independent state, so the overview, recorded

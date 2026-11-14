@@ -209,3 +209,92 @@ async def fleet_summary(
             len(board.data),
         ),
     )
+
+
+class FleetMonth(BaseModel):
+    model_config = STRICT_RESPONSE_SCHEMA
+    month: str  # YYYY-MM in the app's default timezone
+    prints: int = 0
+    completed: int = 0
+    failed: int = 0
+    cancelled: int = 0
+    success_rate: float | None = None
+    print_hours: float = 0
+    filament_m: float = 0
+    material_g: float = 0
+    energy_kwh: float = 0
+    cost: float = 0
+    currency: str | None = None
+
+
+def _months(now: datetime, count: int) -> list[str]:
+    year, month = now.year, now.month
+    result = []
+    for _ in range(count):
+        result.append(f"{year:04d}-{month:02d}")
+        month -= 1
+        if month == 0:
+            year, month = year - 1, 12
+    return result[::-1]
+
+
+async def monthly_history(
+    session: AsyncSession, months: int, group: str | None
+) -> list[FleetMonth]:
+    """Finished prints per calendar month (oldest first), including empty months."""
+    from zoneinfo import ZoneInfo
+
+    from app.modules.app_settings.service import read_settings
+
+    zone = ZoneInfo((await read_settings(session)).default_timezone)
+    now = get_datetime_utc().astimezone(zone)
+    keys = _months(now, months)
+    first_year, first_month = (int(part) for part in keys[0].split("-"))
+    since = datetime(first_year, first_month, 1, tzinfo=zone)
+    query = (
+        select(PrintJob)
+        .join(Printer, col(Printer.id) == col(PrintJob.printer_id))
+        .where(
+            col(PrintJob.finished_at).is_not(None),
+            col(PrintJob.finished_at) >= since.astimezone(UTC),
+        )
+    )
+    if group is not None:
+        query = query.where(Printer.group == group)
+    buckets = {key: FleetMonth(month=key) for key in keys}
+    for job in (await session.exec(query)).all():
+        finished = _aware(job.finished_at).astimezone(zone)  # type: ignore[arg-type]
+        bucket = buckets.get(f"{finished.year:04d}-{finished.month:02d}")
+        if bucket is None:
+            continue
+        bucket.prints += 1
+        if job.state == "completed":
+            bucket.completed += 1
+        elif job.state in {"failed", "interrupted"}:
+            bucket.failed += 1
+        elif job.state == "cancelled":
+            bucket.cancelled += 1
+        bucket.print_hours += (job.print_duration or 0) / 3600
+        bucket.filament_m += (job.filament_used_mm or 0) / 1000
+        cost = job.cost or {}
+        if isinstance(cost.get("total"), int | float):
+            bucket.cost += cost["total"]
+            bucket.material_g += cost.get("material_g") or 0
+            bucket.energy_kwh += cost.get("energy_kwh") or 0
+            bucket.currency = bucket.currency or cost.get("currency")
+    for bucket in buckets.values():
+        closed = bucket.completed + bucket.failed
+        bucket.success_rate = bucket.completed / closed if closed else None
+        for name in ("print_hours", "filament_m", "material_g", "energy_kwh", "cost"):
+            setattr(bucket, name, round(getattr(bucket, name), 2))
+    return list(buckets.values())
+
+
+@router.get("/history", response_model=list[FleetMonth])
+async def fleet_history(
+    session: SessionDep,
+    group: Annotated[str | None, Query(max_length=128)] = None,
+    months: Annotated[int, Query(ge=1, le=36)] = 12,
+) -> list[FleetMonth]:
+    """Recorded prints per month for long-term trends (finished prints only)."""
+    return await monthly_history(session, months, group)
