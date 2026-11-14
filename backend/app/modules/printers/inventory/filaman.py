@@ -8,7 +8,11 @@ API is used throughout.
 
 from typing import Any
 
+from pydantic import BaseModel, JsonValue
+
 from app.core.exceptions import DomainError
+from app.core.schemas import STRICT_RESPONSE_SCHEMA
+from app.modules.printers.inventory import custom_fields
 from app.modules.printers.inventory.base import (
     InventoryFilament,
     Spool,
@@ -281,7 +285,18 @@ def _number(value: Any) -> float | None:
     return float(value)
 
 
-def to_profile(raw: dict[str, Any]) -> dict[str, Any]:
+def to_profile(
+    raw: dict[str, Any], mapping: list[tuple[str, str]] | None = None
+) -> dict[str, Any]:
+    """Profile values of a FilaMan filament; empty standard fields are filled
+    from its custom fields per `mapping` (setting `filaman_custom_fields`)."""
+    values = _standard_profile(raw)
+    if mapping:
+        values.update(custom_fields.fill(values, raw.get("custom_fields"), mapping))
+    return values
+
+
+def _standard_profile(raw: dict[str, Any]) -> dict[str, Any]:
     color_name, hex_value = _color(raw)
     values: dict[str, Any] = {
         "manufacturer": (raw.get("manufacturer") or {}).get("name"),
@@ -307,12 +322,63 @@ def to_profile(raw: dict[str, Any]) -> dict[str, Any]:
     return values
 
 
+async def _mapping() -> list[tuple[str, str]]:
+    from app.modules.printers.settings import inventory_config
+
+    return custom_fields.parse((await inventory_config()).filaman_custom_fields)
+
+
 async def profiles() -> list[tuple[str, dict[str, Any]]]:
+    mapping = await _mapping()
     return [
-        (str(item["id"]), to_profile(item))
+        (str(item["id"]), to_profile(item, mapping))
         for item in await pages("/filaments")
         if "id" in item
     ]
+
+
+class StandardFieldFill(BaseModel):
+    model_config = STRICT_RESPONSE_SCHEMA
+    filament_id: int
+    name: str
+    # Profile field -> value taken from the custom fields.
+    values: dict[str, JsonValue]
+
+
+async def fill_standard_fields(apply: bool) -> list[StandardFieldFill]:
+    """Copy mapped custom field values into empty FilaMan standard fields.
+
+    Without `apply` only the planned changes are returned. Local-only fields
+    (notes) are never written; existing standard values are never replaced.
+    """
+    mapping = await _mapping()
+    result = []
+    for item in await pages("/filaments"):
+        if "id" not in item:
+            continue
+        standard = _standard_profile(item)
+        found = custom_fields.fill(standard, item.get("custom_fields"), mapping)
+        changes = {
+            field: value
+            for field, value in found.items()
+            if field in PROFILE_FIELDS and field not in PROFILE_LOCKED
+        }
+        if not changes:
+            continue
+        name = " ".join(
+            str(part)
+            for part in (
+                (item.get("manufacturer") or {}).get("name"),
+                item.get("designation"),
+            )
+            if part
+        )
+        result.append(
+            StandardFieldFill(filament_id=item["id"], name=name, values=changes)
+        )
+        if apply:
+            await update_profile(str(item["id"]), changes, {**standard, **changes})
+    return result
 
 
 def profile_patch(changes: dict[str, Any], merged: dict[str, Any]) -> dict[str, Any]:

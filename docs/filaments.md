@@ -40,6 +40,26 @@ cost uses the profile's price per kg, density and diameter, falling back to the
 material's values and the cost defaults. The spool list shows each spool's
 profile.
 
+#### FilaMan custom fields
+
+FilaMan filaments can carry values in custom fields instead of the standard
+fields (e.g. `spoolman_extra.default_temp_c` = `[255,275]` after FilaMan's
+Spoolman import). The setting **FilaMan custom fields** (spool inventory, group
+FilaMan) maps them: `field=path` pairs separated by `;`, where `field` is a
+profile field or `nozzle_temp` / `bed_temp` (ranges as `[min,max]`, `min-max`
+or a single upper value) and `path` the dotted custom field key. Default:
+`nozzle_temp=spoolman_extra.default_temp_c; bed_temp=spoolman_extra.default_bed_temp_c;
+drying_temp=drying_temp; max_volumetric_speed=max_volumetric_speed;
+sku=article_number; notes=comment`.
+
+- **Sync** fills empty profile fields from the mapped custom fields; standard
+  fields always win. `notes` only fills empty local notes (FilaMan has no notes
+  field).
+- **Fill from custom fields** (spool inventory, superusers) copies the mapped
+  values into empty FilaMan standard fields after a preview and confirmation,
+  then syncs the profiles. Existing standard values are never replaced. API:
+  `POST /spool-inventory/custom-fields/fill?apply=false|true`.
+
 ### NFC tags (OpenPrintTag, OpenSpool)
 
 Profiles can be written to and read from NFC tags in two formats:

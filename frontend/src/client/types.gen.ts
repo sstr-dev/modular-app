@@ -6001,6 +6001,26 @@ export type SpoolThresholdUpdate = {
 };
 
 /**
+ * StandardFieldFill
+ */
+export type StandardFieldFill = {
+  /**
+   * Filament Id
+   */
+  filament_id: number;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Values
+   */
+  values: {
+    [key: string]: JsonValue;
+  };
+};
+
+/**
  * StorageStatus
  */
 export type StorageStatus = {
@@ -13021,6 +13041,54 @@ export type spoolInventoryDismissPendingUsageResponses = {
 };
 
 export type spoolInventoryDismissPendingUsageResponse = spoolInventoryDismissPendingUsageResponses[keyof spoolInventoryDismissPendingUsageResponses];
+
+export type spoolInventoryFillStandardFieldsData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Apply
+     */
+    apply?: boolean;
+  };
+  url: '/api/v1/spool-inventory/custom-fields/fill';
+};
+
+export type spoolInventoryFillStandardFieldsErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+  /**
+   * Bad Gateway
+   */
+  502: ErrorResponse;
+};
+
+export type spoolInventoryFillStandardFieldsError = spoolInventoryFillStandardFieldsErrors[keyof spoolInventoryFillStandardFieldsErrors];
+
+export type spoolInventoryFillStandardFieldsResponses = {
+  /**
+   * Response Spool-Inventory-Fill Standard Fields
+   *
+   * Successful Response
+   */
+  200: Array<StandardFieldFill>;
+};
+
+export type spoolInventoryFillStandardFieldsResponse = spoolInventoryFillStandardFieldsResponses[keyof spoolInventoryFillStandardFieldsResponses];
 
 export type printersListGroupsData = {
   body?: never;

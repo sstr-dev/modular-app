@@ -1,14 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Download, RefreshCw } from "lucide-react"
+import { Download, RefreshCw, Wand2 } from "lucide-react"
 import { useState } from "react"
 import { PrintersService, type Spool, SpoolInventoryService } from "@/client"
 import {
+  filamentsReadFilamentProfilesQueryKey,
   filamentsReadLibraryQueryKey,
   printersListLogQueryKey,
   printersListPrintersQueryKey,
   spoolInventoryReadSpoolsOptions,
   spoolInventoryReadStatusOptions,
 } from "@/client/@tanstack/react-query.gen"
+import { useConfirm } from "@/components/Common/ConfirmProvider"
 import { EmptyState } from "@/components/Common/EmptyState"
 import { QueryState } from "@/components/Common/QueryState"
 import { SearchableSelect } from "@/components/Common/SearchableSelect"
@@ -142,6 +144,9 @@ export function SpoolInventoryPanel() {
           >
             <Download /> Import materials and colors
           </LoadingButton>
+          {status.data.provider === "filaman" && (
+            <FillStandardFieldsButton disabled={!ready} />
+          )}
         </div>
       </div>
       {!ready && status.data.error && (
@@ -396,5 +401,67 @@ export function ToolSpool({
         </p>
       )}
     </div>
+  )
+}
+
+/**
+ * Copy FilaMan custom field values (setting "FilaMan custom fields") into
+ * empty FilaMan standard fields: preview, confirm, apply (superusers).
+ */
+function FillStandardFieldsButton({ disabled }: { disabled: boolean }) {
+  const { user } = useAuth()
+  const confirm = useConfirm()
+  const cache = useQueryClient()
+  const { showSuccessToast, showErrorToast } = useCustomToast()
+  const fill = useMutation({
+    mutationFn: async () => {
+      const planned =
+        (await SpoolInventoryService.inventoryFillStandardFields()).data ?? []
+      const count = planned.reduce(
+        (sum, item) => sum + Object.keys(item.values).length,
+        0,
+      )
+      if (!planned.length) return 0
+      const ok = await confirm({
+        title: "Fill FilaMan standard fields?",
+        description: `${count} empty standard fields of ${planned.length} filaments get the value of their mapped custom field (${planned
+          .slice(0, 3)
+          .map((item) => item.name)
+          .join(
+            ", ",
+          )}${planned.length > 3 ? ", …" : ""}). Existing values are kept.`,
+        confirmLabel: "Fill fields",
+      })
+      if (!ok) return null
+      await SpoolInventoryService.inventoryFillStandardFields({
+        query: { apply: true },
+      })
+      return count
+    },
+    onSuccess: (count) => {
+      if (count === null) return
+      showSuccessToast(
+        count
+          ? `${count} standard fields filled in FilaMan`
+          : "No empty standard fields with custom field values",
+      )
+      void cache.invalidateQueries({
+        queryKey: filamentsReadFilamentProfilesQueryKey(),
+      })
+    },
+    onError: handleError.bind(showErrorToast),
+  })
+  if (!user?.is_superuser) return null
+  return (
+    <LoadingButton
+      size="sm"
+      variant="outline"
+      disabled={disabled}
+      loading={fill.isPending}
+      title="Copy mapped custom fields into empty FilaMan standard fields"
+      onClick={() => fill.mutate()}
+    >
+      <Wand2 /> Fill from custom fields
+    </LoadingButton>
   )
 }

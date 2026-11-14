@@ -14,7 +14,7 @@ from app.core.exceptions import DomainError
 from app.core.schemas import STRICT_RESPONSE_SCHEMA, ErrorResponse
 from app.modules.auth.dependencies import get_current_active_superuser
 from app.modules.printers import inventory
-from app.modules.printers.inventory import stock, usage, weights
+from app.modules.printers.inventory import filaman, stock, usage, weights
 from app.modules.printers.inventory.base import LABELS, InventoryStatus, Spool
 from app.modules.printers.models import (
     FilamentColor,
@@ -232,3 +232,29 @@ async def dismiss_pending_usage(
 ) -> Any:
     """Mark a failed usage booking as handled outside the app."""
     return await usage.dismiss_usage(session, job_id, tool, user.email)
+
+
+@router.post(
+    "/custom-fields/fill",
+    response_model=list[filaman.StandardFieldFill],
+    dependencies=[Depends(get_current_active_superuser)],
+)
+async def fill_standard_fields(
+    session: SessionDep, apply: bool = False
+) -> list[filaman.StandardFieldFill]:
+    """Copy FilaMan custom field values (setting `filaman_custom_fields`) into
+    empty FilaMan standard fields; `apply=false` only lists the changes.
+
+    Existing standard values are never replaced; afterwards the profiles are
+    synced again.
+    """
+    from app.modules.printers.materials.profiles import sync_profiles
+
+    if await inventory.active() != "filaman":
+        raise HTTPException(
+            status_code=409, detail="FilaMan is not the active inventory"
+        )
+    changes = await filaman.fill_standard_fields(apply)
+    if apply and changes:
+        await sync_profiles(session)
+    return changes

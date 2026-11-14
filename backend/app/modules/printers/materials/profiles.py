@@ -342,6 +342,15 @@ async def sync_profiles(session: AsyncSession) -> SyncResult:
         seen.add(external_id)
         row = existing.get(external_id)
         incoming = {key: raw.get(key) for key in module.PROFILE_FIELDS}
+        # Local-only fields (e.g. notes from a custom field) only fill gaps.
+        local_fill = {
+            key: value
+            for key, value in raw.items()
+            if key not in module.PROFILE_FIELDS
+            and key in FIELDS
+            and value not in (None, "")
+            and not (row and getattr(row, key))
+        }
         incoming["name"] = incoming.get("name") or f"Filament {external_id}"
         incoming["material"] = incoming.get("material") or DEFAULT_MATERIAL
         if not incoming.get("diameter_mm"):
@@ -354,11 +363,13 @@ async def sync_profiles(session: AsyncSession) -> SyncResult:
             ).model_dump()
         )
         try:
-            values = ProfileValues.model_validate({**base, **incoming}).model_dump()
+            values = ProfileValues.model_validate(
+                {**base, **local_fill, **incoming}
+            ).model_dump()
         except ValueError:
             # Keep provider values that validate on their own.
             values = dict(base)
-            for key, value in incoming.items():
+            for key, value in {**local_fill, **incoming}.items():
                 try:
                     values = ProfileValues.model_validate(
                         {**values, key: value}

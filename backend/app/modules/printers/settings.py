@@ -15,6 +15,13 @@ from app.modules.app_settings import sections
 from app.modules.printers.config import get_settings, http_url
 
 URL: JsonDict = {"kind": "url"}
+# Custom fields left by FilaMan's Spoolman import and common FilaMan extra fields.
+DEFAULT_CUSTOM_FIELDS = (
+    "nozzle_temp=spoolman_extra.default_temp_c; "
+    "bed_temp=spoolman_extra.default_bed_temp_c; "
+    "drying_temp=drying_temp; max_volumetric_speed=max_volumetric_speed; "
+    "sku=article_number; notes=comment"
+)
 
 
 class InventoryConfig(BaseModel):
@@ -55,6 +62,14 @@ class InventoryConfig(BaseModel):
     filaman_timeout_seconds: float = Field(
         default=10, gt=0, le=120, title="FilaMan timeout (seconds)"
     )
+    filaman_custom_fields: str = Field(
+        default=DEFAULT_CUSTOM_FIELDS,
+        max_length=2000,
+        title="FilaMan custom fields",
+        description="Fill empty profile fields from FilaMan custom fields: "
+        "`field=path` separated by `;`, e.g. nozzle_temp=spoolman_extra.default_temp_c "
+        "(nozzle_temp/bed_temp take [min,max] or min-max; notes stays local).",
+    )
 
     _urls = field_validator("spoolman_url", "filaman_url")(http_url)
 
@@ -75,6 +90,9 @@ class InventoryConfig(BaseModel):
 
 
 def _check_inventory(config: InventoryConfig) -> None:
+    from app.modules.printers.inventory.custom_fields import parse
+
+    parse(config.filaman_custom_fields)  # ValueError names the bad entry
     if config.provider is None and config.spoolman_url and config.filaman_url:
         raise ValueError("Choose the inventory when Spoolman and FilaMan are both set")
     if config.filaman_url and not config.filaman_api_key:
@@ -148,6 +166,7 @@ INVENTORY = sections.register(
             "filaman_url": "FilaMan",
             "filaman_api_key": "FilaMan",
             "filaman_timeout_seconds": "FilaMan",
+            "filaman_custom_fields": "FilaMan",
         },
         check=_check_inventory,
         test=_test_inventory,
