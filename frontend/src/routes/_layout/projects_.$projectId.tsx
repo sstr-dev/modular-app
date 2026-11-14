@@ -9,7 +9,7 @@ import { EmptyState } from "@/components/Common/EmptyState"
 import { IconButton } from "@/components/Common/IconButton"
 import { PageHeader } from "@/components/Common/PageHeader"
 import { QueryState } from "@/components/Common/QueryState"
-import { formatMoney } from "@/components/Printers/Costs"
+import { formatMoney } from "@/components/Printers/Costs/format"
 import {
   projectStatuses,
   projectVariant,

@@ -21,7 +21,7 @@ from app.core.datetime import get_datetime_utc
 from app.core.exceptions import DomainError
 from app.main import app
 from app.modules.agents.models import Agent
-from app.modules.printers import service, wire
+from app.modules.printers import control, wire
 from app.modules.printers.models import Printer
 from app.modules.rbac.models import Permission, UserPermission
 from app.modules.users.models import User
@@ -159,7 +159,7 @@ async def assigned(db, db_engine, monkeypatch):
     async def communication_store():
         yield store
 
-    monkeypatch.setattr(service, "communication_store", communication_store)
+    monkeypatch.setattr(control, "communication_store", communication_store)
     return SimpleNamespace(
         printer=printer,
         agent=agent,
@@ -173,7 +173,7 @@ async def assigned(db, db_engine, monkeypatch):
 
 
 async def test_history_roundtrip_and_wrong_printer_result(assigned):
-    result = await service.load_history(
+    result = await control.load_history(
         assigned.factory, assigned.printer.id, wire.PrinterHistoryRequest()
     )
     assert len(result.data) == 2 and result.printer_id == str(assigned.printer.id)
@@ -187,7 +187,7 @@ async def test_history_roundtrip_and_wrong_printer_result(assigned):
 
     assigned.provider.execute = spoof
     with pytest.raises(DomainError, match="different request"):
-        await service.load_history(
+        await control.load_history(
             assigned.factory, assigned.printer.id, wire.PrinterHistoryRequest()
         )
 
@@ -221,7 +221,7 @@ async def test_history_refuses_unavailable_or_unpermitted_agents(assigned, db, f
         )
     await db.commit()
     with pytest.raises(DomainError):
-        await service.load_history(
+        await control.load_history(
             assigned.factory, assigned.printer.id, wire.PrinterHistoryRequest()
         )
     assigned.store.enqueue.assert_not_awaited()
@@ -276,7 +276,7 @@ async def test_rpc_history_permissions_and_revocation(
 async def test_history_timeout_and_assignment_change(assigned, db):
     assigned.store.commands.side_effect = TimeoutError
     with pytest.raises(DomainError, match="timed out"):
-        await service.load_history(
+        await control.load_history(
             assigned.factory, assigned.printer.id, wire.PrinterHistoryRequest()
         )
 
@@ -287,7 +287,7 @@ async def test_history_timeout_and_assignment_change(assigned, db):
 
     assigned.store.commands.side_effect = changed
     with pytest.raises(DomainError, match="assignment changed"):
-        await service.load_history(
+        await control.load_history(
             assigned.factory, assigned.printer.id, wire.PrinterHistoryRequest()
         )
 

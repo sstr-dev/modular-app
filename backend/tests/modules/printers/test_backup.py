@@ -98,6 +98,8 @@ async def test_backup_export_and_additive_restore(
         "printer_log": 1,
         "print_files": 0,
         "spool_thresholds": 1,
+        "tag_bindings": 0,
+        "nfc_readers": 0,
     }
     db.expire_all()
     stored = (await db.exec(select(Printer))).one()

@@ -7,14 +7,14 @@ import { WarningNotice } from "@/components/Common/Notice"
 import { PageHeader } from "@/components/Common/PageHeader"
 import { Pager } from "@/components/Common/Pager"
 import { LoadingState } from "@/components/Common/QueryState"
-import { PowerReading } from "@/components/Printers/Costs"
-import { LoadedFilament } from "@/components/Printers/Filament"
-import { GroupSelect } from "@/components/Printers/Groups"
+import { PowerReading } from "@/components/Printers/Costs/format"
 import {
   Progress,
   Readings,
   Status,
-} from "@/components/Printers/PrinterDetails"
+} from "@/components/Printers/Details/PrinterStatus"
+import { LoadedFilament } from "@/components/Printers/Filament/Filament"
+import { GroupSelect } from "@/components/Printers/Groups"
 import { Button } from "@/components/ui/button"
 import { cardVariants } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"

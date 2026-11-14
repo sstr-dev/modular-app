@@ -1,11 +1,10 @@
 from typing import Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from pydantic import BaseModel
 
 from app.core.database import commit
 from app.core.dependencies import SessionDep
-from app.core.exceptions import DomainError
 from app.core.schemas import ErrorResponse
 from app.core.security import get_password_hash_async
 from app.modules.users.models import User
@@ -37,9 +36,6 @@ async def create_user(user_in: PrivateUserCreate, session: SessionDep) -> Any:
     )
 
     session.add(user)
-    try:
-        await commit(session)
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    await commit(session)
 
     return user

@@ -13,10 +13,12 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from redis.exceptions import RedisError
+from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.config import get_app_settings
 from app.modules.auth.dependencies import get_current_user
 from app.modules.rbac.service import get_user_permission_keys
+from app.modules.users.models import User
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -79,7 +81,9 @@ class Connection:
         self.subscriptions: dict[str, asyncio.Task] = {}
         self.starts: list[asyncio.Event] = []
 
-    async def authorize(self, session, permission=None):
+    async def authorize(
+        self, session: AsyncSession, permission: str | None = None
+    ) -> User:
         if not self.token:
             raise RpcError(-32001, "Authentication required")
         try:
@@ -92,11 +96,11 @@ class Connection:
                 raise RpcError(-32003, "Permission denied")
         return user
 
-    async def send(self, value):
+    async def send(self, value: dict[str, Any]) -> None:
         async with self.lock:
             await asyncio.wait_for(self.socket.send_json(value), timeout=10)
 
-    async def notify(self, method, params):
+    async def notify(self, method: str, params: dict[str, Any]) -> None:
         await self.send({"jsonrpc": "2.0", "method": method, "params": params})
 
     def subscribe(self, run) -> str:

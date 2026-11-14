@@ -115,9 +115,9 @@ class NfcModule:
 
     def _read(self) -> Payload:
         def operation(tag: TagIO, card: pcsc.Card) -> Payload:
+            # Empty memory (e.g. MIFARE Classic without authentication) is
+            # returned with the ATR, so the backend can name the tag type.
             memory = tag.read(self.config.max_blocks)
-            if not memory:
-                raise ValueError("The tag memory could not be read")
             return {
                 "uid": tag.uid(),
                 "atr": card.atr().hex().upper(),

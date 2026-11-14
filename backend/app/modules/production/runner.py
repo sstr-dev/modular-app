@@ -14,7 +14,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.core.domain_events import PRINT_EVENTS
 from app.core.event_bus import EventBus, EventScope
 from app.core.exceptions import DomainError
-from app.modules.printers.dashboard import overview
+from app.modules.printers.dashboard.overview import overview
 from app.modules.production import service
 
 logger = logging.getLogger(__name__)

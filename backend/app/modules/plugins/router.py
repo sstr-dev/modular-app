@@ -101,8 +101,6 @@ async def install_plugin(file: UploadFile, manager: ManagerDep) -> dict:
         archive = await file.read(MAX_ARCHIVE_BYTES + 1)
         data = await manager.install(archive)
         return {"data": data, "count": len(data)}
-    except DomainError as exc:
-        raise HTTPException(exc.status_code, exc.detail) from exc
     finally:
         await file.close()
 
@@ -112,12 +110,7 @@ async def update_plugin_navigation(
     plugin_id: str, body: PluginNavigation, manager: ManagerDep
 ) -> dict:
     """Set menu visibility without restarting the plugin or changing its configuration."""
-    try:
-        return (
-            await manager.update(plugin_id, show_in_nav=body.show_in_nav)
-        ).model_dump()
-    except DomainError as exc:
-        raise HTTPException(exc.status_code, exc.detail) from exc
+    return (await manager.update(plugin_id, show_in_nav=body.show_in_nav)).model_dump()
 
 
 @router.get("/", response_model=PluginsPublic)
@@ -130,10 +123,7 @@ async def list_plugins(manager: ManagerDep) -> dict:
 @router.get("/{plugin_id}", response_model=PluginPublic)
 async def read_plugin(plugin_id: str, manager: ManagerDep) -> dict:
     """Read manifest, JSON configuration schema, settings and lifecycle errors."""
-    try:
-        return (await manager.inspect(plugin_id)).model_dump()
-    except DomainError as exc:
-        raise HTTPException(exc.status_code, exc.detail) from exc
+    return (await manager.inspect(plugin_id)).model_dump()
 
 
 @router.put("/{plugin_id}/config", response_model=PluginPublic)
@@ -141,10 +131,7 @@ async def configure_plugin(
     plugin_id: str, body: PluginConfiguration, manager: ManagerDep
 ) -> dict:
     """Validate and persist configuration; restart enabled instances when changed."""
-    try:
-        return (await manager.update(plugin_id, config=body.config)).model_dump()
-    except DomainError as exc:
-        raise HTTPException(exc.status_code, exc.detail) from exc
+    return (await manager.update(plugin_id, config=body.config)).model_dump()
 
 
 @router.post("/{plugin_id}/start", response_model=PluginPublic)
@@ -153,19 +140,13 @@ async def start_plugin(plugin_id: str, manager: ManagerDep) -> dict:
 
     Hook failures are reported by status=error and an error message; enabled records desired state.
     """
-    try:
-        return (await manager.update(plugin_id, enabled=True)).model_dump()
-    except DomainError as exc:
-        raise HTTPException(exc.status_code, exc.detail) from exc
+    return (await manager.update(plugin_id, enabled=True)).model_dump()
 
 
 @router.post("/{plugin_id}/stop", response_model=PluginPublic)
 async def stop_plugin(plugin_id: str, manager: ManagerDep) -> dict:
     """Persist disabled state and stop locally, retaining configuration and plugin data."""
-    try:
-        return (await manager.update(plugin_id, enabled=False)).model_dump()
-    except DomainError as exc:
-        raise HTTPException(exc.status_code, exc.detail) from exc
+    return (await manager.update(plugin_id, enabled=False)).model_dump()
 
 
 def register_plugin_routes(

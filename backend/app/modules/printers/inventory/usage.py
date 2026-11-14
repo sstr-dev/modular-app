@@ -17,6 +17,7 @@ visible to the app. Usage is evaluated once per print (`usage_recorded_at`).
 import logging
 import uuid
 from collections.abc import Callable
+from datetime import datetime
 from pathlib import PurePosixPath
 
 from pydantic import BaseModel
@@ -28,10 +29,11 @@ from app.core.datetime import get_datetime_utc
 from app.core.event_bus import EventBus, EventScope
 from app.core.exceptions import DomainError
 from app.core.schemas import STRICT_RESPONSE_SCHEMA
-from app.modules.printers import costs, energy, inventory
+from app.modules.printers import inventory
 from app.modules.printers.inventory import stock
 from app.modules.printers.inventory.base import LABELS
 from app.modules.printers.models import Printer, PrinterLogEntry, PrintFile, PrintJob
+from app.modules.printers.power import costs, energy
 
 logger = logging.getLogger(__name__)
 USAGE_EVENTS = (
@@ -56,6 +58,29 @@ class FilamentUsage(BaseModel):
     profile_id: uuid.UUID | None = None
     reported: bool = False
     error: str | None = None
+    # Failed booking handled outside the app (no retry, not pending).
+    dismissed: bool = False
+
+
+class PendingUsage(BaseModel):
+    """A tool's usage whose booking failed and is neither retried nor dismissed."""
+
+    model_config = STRICT_RESPONSE_SCHEMA
+    job_id: uuid.UUID
+    printer_id: uuid.UUID
+    printer_name: str
+    filename: str
+    finished_at: datetime | None = None
+    tool: int
+    spool_provider: str | None = None
+    spool_id: int | None = None
+    used_mm: float | None = None
+    used_g: float | None = None
+    error: str
+
+
+# Recent recorded prints scanned for failed bookings.
+PENDING_SCAN_LIMIT = 500
 
 
 def _positive(value) -> float | None:
@@ -136,7 +161,7 @@ async def _link_profiles(
     session: AsyncSession, provider: str | None, usage: list[FilamentUsage]
 ) -> None:
     """Profiles for spools assigned before profiles existed (one lookup each)."""
-    from app.modules.printers.profiles import profile_for_filament
+    from app.modules.printers.materials.profiles import profile_for_filament
 
     for entry in usage:
         if (
@@ -245,6 +270,133 @@ async def record_usage(
     session.add(job)
     await commit(session)
     return usage
+
+
+def _is_pending(entry: FilamentUsage) -> bool:
+    return bool(entry.error) and not entry.reported and not entry.dismissed
+
+
+async def pending_usage(session: AsyncSession) -> list[PendingUsage]:
+    """Failed bookings of recent prints, newest first."""
+    jobs = (
+        await session.exec(
+            select(PrintJob)
+            .where(col(PrintJob.usage_recorded_at).is_not(None))
+            .order_by(col(PrintJob.finished_at).desc())
+            .limit(PENDING_SCAN_LIMIT)
+        )
+    ).all()
+    names: dict[uuid.UUID, str] = {}
+    result = []
+    for job in jobs:
+        for raw in job.filament_usage or []:
+            entry = FilamentUsage.model_validate(raw)
+            if not _is_pending(entry):
+                continue
+            if job.printer_id not in names:
+                printer = await session.get(Printer, job.printer_id)
+                names[job.printer_id] = printer.name if printer else "Unknown printer"
+            result.append(
+                PendingUsage(
+                    job_id=job.id,
+                    printer_id=job.printer_id,
+                    printer_name=names[job.printer_id],
+                    filename=job.filename,
+                    finished_at=job.finished_at,
+                    tool=entry.tool,
+                    spool_provider=entry.spool_provider,
+                    spool_id=entry.spool_id,
+                    used_mm=entry.used_mm,
+                    used_g=entry.used_g,
+                    error=str(entry.error),
+                )
+            )
+    return result
+
+
+async def _pending_entry(
+    session: AsyncSession, job_id: uuid.UUID, tool: int
+) -> tuple[PrintJob, list[FilamentUsage], FilamentUsage]:
+    job = await session.get(PrintJob, job_id)
+    if job is None:
+        raise DomainError(status_code=404, detail="Print not found")
+    usage = [FilamentUsage.model_validate(raw) for raw in job.filament_usage or []]
+    entry = next((item for item in usage if item.tool == tool), None)
+    if entry is None:
+        raise DomainError(status_code=404, detail="No usage for this tool")
+    if not _is_pending(entry):
+        raise DomainError(status_code=409, detail="This usage is not pending")
+    return job, usage, entry
+
+
+def _store(job: PrintJob, usage: list[FilamentUsage]) -> None:
+    job.filament_usage = [item.model_dump(mode="json") for item in usage]
+
+
+async def retry_usage(
+    session: AsyncSession, job_id: uuid.UUID, tool: int, actor: str
+) -> FilamentUsage:
+    """Send one failed booking again (only entries never booked successfully).
+
+    A request that reached the inventory but whose answer was lost can still
+    book twice; dismiss the entry instead if the inventory already shows it.
+    """
+    job, usage, entry = await _pending_entry(session, job_id, tool)
+    provider = await inventory.active()
+    if not provider or entry.spool_provider != provider or entry.spool_id is None:
+        raise DomainError(
+            status_code=409,
+            detail="The spool's inventory is not the active one; dismiss the entry",
+        )
+    printer = await session.get(Printer, job.printer_id)
+    printer_name = printer.name if printer else "unknown printer"
+    try:
+        await inventory.PROVIDERS[provider].use(
+            entry.spool_id,
+            entry.used_mm,
+            entry.used_g,
+            f"{job.filename} (T{entry.tool}) on {printer_name}",
+        )
+    except DomainError as exc:
+        entry.error = str(exc.detail)
+        _store(job, usage)
+        session.add(job)
+        await commit(session)
+        raise
+    entry.reported, entry.error = True, None
+    _store(job, usage)
+    session.add(job)
+    session.add(
+        PrinterLogEntry(
+            printer_id=job.printer_id,
+            kind="spool",
+            note=f"Usage of {job.filename} (T{entry.tool}) booked to "
+            f"{LABELS[provider]} spool #{entry.spool_id} on retry",
+            actor=actor,
+        )
+    )
+    await commit(session)
+    return entry
+
+
+async def dismiss_usage(
+    session: AsyncSession, job_id: uuid.UUID, tool: int, actor: str
+) -> FilamentUsage:
+    """Mark a failed booking as handled outside the app."""
+    job, usage, entry = await _pending_entry(session, job_id, tool)
+    entry.dismissed = True
+    _store(job, usage)
+    session.add(job)
+    session.add(
+        PrinterLogEntry(
+            printer_id=job.printer_id,
+            kind="spool",
+            note=f"Failed usage booking of {job.filename} (T{entry.tool}) dismissed",
+            actor=actor,
+        )
+    )
+    await commit(session)
+    return entry
 
 
 class UsageRecorder:

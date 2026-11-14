@@ -4,7 +4,7 @@ Only the metadata blocks at the start of the file are read (file, printer, print
 and slicer metadata; thumbnails are skipped). Reading stops at the first G-code
 block, so a print's metadata is available without downloading the whole file.
 Selected keys are returned as raw strings; the backend interprets them
-(app/modules/printers/gcode.py). Format: github.com/prusa3d/libbgcode
+(app/modules/printers/files/gcode.py). Format: github.com/prusa3d/libbgcode
 (doc/specifications.md).
 """
 

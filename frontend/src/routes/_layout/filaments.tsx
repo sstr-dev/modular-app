@@ -15,9 +15,12 @@ import { EmptyState } from "@/components/Common/EmptyState"
 import { IconButton } from "@/components/Common/IconButton"
 import { PageHeader } from "@/components/Common/PageHeader"
 import { QueryState } from "@/components/Common/QueryState"
-import { Swatch, useFilamentLibrary } from "@/components/Printers/Filament"
-import { FilamentProfiles } from "@/components/Printers/FilamentProfiles"
-import { SpoolInventoryPanel } from "@/components/Printers/SpoolInventory"
+import {
+  Swatch,
+  useFilamentLibrary,
+} from "@/components/Printers/Filament/Filament"
+import { FilamentProfiles } from "@/components/Printers/Filament/FilamentProfiles"
+import { SpoolInventoryPanel } from "@/components/Printers/Inventory/SpoolInventory"
 import { cardVariants } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"

@@ -1004,6 +1004,18 @@ export type Backup = {
     [key: string]: unknown;
   }>;
   /**
+   * Tag Bindings
+   */
+  tag_bindings?: Array<{
+    [key: string]: unknown;
+  }>;
+  /**
+   * Nfc Readers
+   */
+  nfc_readers?: Array<{
+    [key: string]: unknown;
+  }>;
+  /**
    * Missing Files
    */
   missing_files?: Array<string>;
@@ -1020,9 +1032,9 @@ export type Body_apps_upload_application = {
 };
 
 /**
- * Body_filaments-read_openprinttag
+ * Body_filaments-read_tag_dump
  */
-export type Body_filaments_read_openprinttag = {
+export type Body_filaments_read_tag_dump = {
   /**
    * File
    */
@@ -1999,6 +2011,10 @@ export type FilamentUsage = {
    * Error
    */
   error: string | null;
+  /**
+   * Dismissed
+   */
+  dismissed: boolean;
 };
 
 /**
@@ -2520,6 +2536,55 @@ export type MaterialSlotView = {
 };
 
 /**
+ * MeasurementInput
+ */
+export type MeasurementInput = {
+  /**
+   * Gross Weight G
+   */
+  gross_weight_g: number;
+  /**
+   * Apply
+   */
+  apply?: boolean;
+  /**
+   * Source
+   */
+  source?: 'manual' | 'scale';
+};
+
+/**
+ * MeasurementResult
+ */
+export type MeasurementResult = {
+  /**
+   * Spool Id
+   */
+  spool_id: number;
+  /**
+   * Gross Weight G
+   */
+  gross_weight_g: number;
+  /**
+   * Tare G
+   */
+  tare_g: number | null;
+  /**
+   * Remaining Before G
+   */
+  remaining_before_g: number | null;
+  /**
+   * Remaining After G
+   */
+  remaining_after_g: number | null;
+  /**
+   * Applied
+   */
+  applied: boolean;
+  spool: Spool | null;
+};
+
+/**
  * Message
  */
 export type Message = {
@@ -2622,6 +2687,14 @@ export type NfcTag = {
    */
   reader: string | null;
   /**
+   * Tag Type
+   */
+  tag_type: string | null;
+  /**
+   * Container
+   */
+  container: 'type2' | 'type5' | null;
+  /**
    * Memory Bytes
    */
   memory_bytes: number;
@@ -2634,6 +2707,7 @@ export type NfcTag = {
    */
   blank: boolean;
   reading: TagReading | null;
+  owner: TagOwner | null;
   /**
    * Format Error
    */
@@ -3276,6 +3350,58 @@ export type PartUpdate = {
    * File Ids
    */
   file_ids?: Array<string> | null;
+};
+
+/**
+ * PendingUsage
+ *
+ * A tool's usage whose booking failed and is neither retried nor dismissed.
+ */
+export type PendingUsage = {
+  /**
+   * Job Id
+   */
+  job_id: string;
+  /**
+   * Printer Id
+   */
+  printer_id: string;
+  /**
+   * Printer Name
+   */
+  printer_name: string;
+  /**
+   * Filename
+   */
+  filename: string;
+  /**
+   * Finished At
+   */
+  finished_at: string | null;
+  /**
+   * Tool
+   */
+  tool: number;
+  /**
+   * Spool Provider
+   */
+  spool_provider: string | null;
+  /**
+   * Spool Id
+   */
+  spool_id: number | null;
+  /**
+   * Used Mm
+   */
+  used_mm: number | null;
+  /**
+   * Used G
+   */
+  used_g: number | null;
+  /**
+   * Error
+   */
+  error: string;
 };
 
 /**
@@ -5142,6 +5268,38 @@ export type ProjectsPublic = {
 export type ProviderName = 'spoolman' | 'filaman';
 
 /**
+ * ReaderAction
+ */
+export type ReaderAction = {
+  /**
+   * Printer Id
+   */
+  printer_id?: string | null;
+  /**
+   * Tool
+   */
+  tool?: number;
+};
+
+/**
+ * ReaderActionPublic
+ */
+export type ReaderActionPublic = {
+  /**
+   * Printer Id
+   */
+  printer_id: string | null;
+  /**
+   * Tool
+   */
+  tool: number;
+  /**
+   * Instance Id
+   */
+  instance_id: string;
+};
+
+/**
  * RecalculateResult
  */
 export type RecalculateResult = {
@@ -5785,6 +5943,10 @@ export type Spool = {
    */
   initial_weight: number | null;
   /**
+   * Spool Weight
+   */
+  spool_weight: number | null;
+  /**
    * Location
    */
   location: string | null;
@@ -5808,6 +5970,10 @@ export type Spool = {
    * Low Stock G
    */
   low_stock_g: number | null;
+  /**
+   * Tag Uids
+   */
+  tag_uids: Array<string>;
 };
 
 /**
@@ -5885,27 +6051,101 @@ export type SyncResult = {
 };
 
 /**
+ * TagAssignment
+ */
+export type TagAssignment = {
+  /**
+   * Spool Id
+   */
+  spool_id?: number | null;
+  /**
+   * Profile Id
+   */
+  profile_id?: string | null;
+};
+
+/**
+ * TagFormatInfo
+ */
+export type TagFormatInfo = {
+  key: TagFormatKey;
+  /**
+   * Label
+   */
+  label: string;
+  /**
+   * Description
+   */
+  description: string;
+  /**
+   * Containers
+   */
+  containers: Array<'type2' | 'type5'>;
+  /**
+   * Sizes
+   */
+  sizes: Array<TagSize>;
+  /**
+   * Default Capacity
+   */
+  default_capacity: number;
+  /**
+   * Download Extension
+   */
+  download_extension: string;
+};
+
+/**
+ * TagFormatKey
+ */
+export type TagFormatKey = 'openprinttag' | 'openspool';
+
+/**
+ * TagOwner
+ */
+export type TagOwner = {
+  /**
+   * Uid
+   */
+  uid: string;
+  /**
+   * Source
+   */
+  source: 'inventory' | 'local' | null;
+  spool: Spool | null;
+  /**
+   * Profile Id
+   */
+  profile_id: string | null;
+  /**
+   * Error
+   */
+  error: string | null;
+};
+
+/**
  * TagPreview
  */
 export type TagPreview = {
+  format: TagFormatKey;
   /**
    * Capacity
    */
   capacity: number;
   /**
-   * Main
+   * Fields
    */
-  main: {
+  fields: {
     [key: string]: JsonValue;
   };
   /**
-   * Main Bytes
+   * Used Bytes
    */
-  main_bytes: number;
+  used_bytes: number;
   /**
-   * Main Room
+   * Room Bytes
    */
-  main_room: number;
+  room_bytes: number;
   /**
    * Material Uuid
    */
@@ -5920,6 +6160,11 @@ export type TagPreview = {
  * TagReading
  */
 export type TagReading = {
+  format: TagFormatKey;
+  /**
+   * Container
+   */
+  container: 'type2' | 'type5';
   /**
    * Capacity
    */
@@ -5992,6 +6237,55 @@ export type TagRegion = {
    * Used
    */
   used: number;
+};
+
+/**
+ * TagScan
+ */
+export type TagScan = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * At
+   */
+  at: string;
+  /**
+   * Instance Id
+   */
+  instance_id: string;
+  /**
+   * Reader Name
+   */
+  reader_name: string | null;
+  /**
+   * Uid
+   */
+  uid: string;
+  owner: TagOwner | null;
+  /**
+   * Action
+   */
+  action: string | null;
+  /**
+   * Error
+   */
+  error: string | null;
+};
+
+/**
+ * TagSize
+ */
+export type TagSize = {
+  /**
+   * Value
+   */
+  value: number;
+  /**
+   * Label
+   */
+  label: string;
 };
 
 /**
@@ -6654,6 +6948,7 @@ export type WriteRequest = {
    * Profile Id
    */
   profile_id: string;
+  tag_format?: TagFormatKey;
   /**
    * Expect Uid
    */
@@ -10811,26 +11106,14 @@ export type filamentsSyncFilamentProfilesResponses = {
 
 export type filamentsSyncFilamentProfilesResponse = filamentsSyncFilamentProfilesResponses[keyof filamentsSyncFilamentProfilesResponses];
 
-export type filamentsPreviewOpenprinttagData = {
+export type filamentsListTagFormatsData = {
   body?: never;
-  path: {
-    /**
-     * Profile Id
-     */
-    profile_id: string;
-  };
-  query?: {
-    /**
-     * Capacity
-     *
-     * Usable tag bytes incl. capability container (ICODE SLIX2: 312)
-     */
-    capacity?: number;
-  };
-  url: '/api/v1/filament-profiles/{profile_id}/openprinttag';
+  path?: never;
+  query?: never;
+  url: '/api/v1/filament-profiles/tag-formats';
 };
 
-export type filamentsPreviewOpenprinttagErrors = {
+export type filamentsListTagFormatsErrors = {
   /**
    * Unauthorized
    */
@@ -10849,20 +11132,73 @@ export type filamentsPreviewOpenprinttagErrors = {
   422: ErrorResponse;
 };
 
-export type filamentsPreviewOpenprinttagError = filamentsPreviewOpenprinttagErrors[keyof filamentsPreviewOpenprinttagErrors];
+export type filamentsListTagFormatsError = filamentsListTagFormatsErrors[keyof filamentsListTagFormatsErrors];
 
-export type filamentsPreviewOpenprinttagResponses = {
+export type filamentsListTagFormatsResponses = {
+  /**
+   * Response Filaments-List Tag Formats
+   *
+   * Successful Response
+   */
+  200: Array<TagFormatInfo>;
+};
+
+export type filamentsListTagFormatsResponse = filamentsListTagFormatsResponses[keyof filamentsListTagFormatsResponses];
+
+export type filamentsPreviewTagData = {
+  body?: never;
+  path: {
+    tag_format: TagFormatKey;
+    /**
+     * Profile Id
+     */
+    profile_id: string;
+  };
+  query?: {
+    /**
+     * Capacity
+     *
+     * Bytes the tag image may use (default: the format's default tag, e.g. 312 for ICODE SLIX2 or 496 for NTAG215)
+     */
+    capacity?: number | null;
+  };
+  url: '/api/v1/filament-profiles/{profile_id}/tags/{tag_format}';
+};
+
+export type filamentsPreviewTagErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Unprocessable Content
+   */
+  422: ErrorResponse;
+};
+
+export type filamentsPreviewTagError = filamentsPreviewTagErrors[keyof filamentsPreviewTagErrors];
+
+export type filamentsPreviewTagResponses = {
   /**
    * Successful Response
    */
   200: TagPreview;
 };
 
-export type filamentsPreviewOpenprinttagResponse = filamentsPreviewOpenprinttagResponses[keyof filamentsPreviewOpenprinttagResponses];
+export type filamentsPreviewTagResponse = filamentsPreviewTagResponses[keyof filamentsPreviewTagResponses];
 
-export type filamentsDownloadOpenprinttagData = {
+export type filamentsDownloadTagData = {
   body?: never;
   path: {
+    tag_format: TagFormatKey;
     /**
      * Profile Id
      */
@@ -10872,14 +11208,14 @@ export type filamentsDownloadOpenprinttagData = {
     /**
      * Capacity
      *
-     * Usable tag bytes incl. capability container (ICODE SLIX2: 312)
+     * Bytes the tag image may use (default: the format's default tag, e.g. 312 for ICODE SLIX2 or 496 for NTAG215)
      */
-    capacity?: number;
+    capacity?: number | null;
   };
-  url: '/api/v1/filament-profiles/{profile_id}/openprinttag.bin';
+  url: '/api/v1/filament-profiles/{profile_id}/tags/{tag_format}/download';
 };
 
-export type filamentsDownloadOpenprinttagErrors = {
+export type filamentsDownloadTagErrors = {
   /**
    * Unauthorized
    */
@@ -10898,25 +11234,23 @@ export type filamentsDownloadOpenprinttagErrors = {
   422: ErrorResponse;
 };
 
-export type filamentsDownloadOpenprinttagError = filamentsDownloadOpenprinttagErrors[keyof filamentsDownloadOpenprinttagErrors];
+export type filamentsDownloadTagError = filamentsDownloadTagErrors[keyof filamentsDownloadTagErrors];
 
-export type filamentsDownloadOpenprinttagResponses = {
+export type filamentsDownloadTagResponses = {
   /**
    * Successful Response
    */
-  200: Blob | File;
+  200: unknown;
 };
 
-export type filamentsDownloadOpenprinttagResponse = filamentsDownloadOpenprinttagResponses[keyof filamentsDownloadOpenprinttagResponses];
-
-export type filamentsReadOpenprinttagData = {
-  body: Body_filaments_read_openprinttag;
+export type filamentsReadTagDumpData = {
+  body: Body_filaments_read_tag_dump;
   path?: never;
   query?: never;
-  url: '/api/v1/filament-profiles/openprinttag/read';
+  url: '/api/v1/filament-profiles/tags/read';
 };
 
-export type filamentsReadOpenprinttagErrors = {
+export type filamentsReadTagDumpErrors = {
   /**
    * Unauthorized
    */
@@ -10935,16 +11269,16 @@ export type filamentsReadOpenprinttagErrors = {
   422: ErrorResponse;
 };
 
-export type filamentsReadOpenprinttagError = filamentsReadOpenprinttagErrors[keyof filamentsReadOpenprinttagErrors];
+export type filamentsReadTagDumpError = filamentsReadTagDumpErrors[keyof filamentsReadTagDumpErrors];
 
-export type filamentsReadOpenprinttagResponses = {
+export type filamentsReadTagDumpResponses = {
   /**
    * Successful Response
    */
   200: TagReading;
 };
 
-export type filamentsReadOpenprinttagResponse = filamentsReadOpenprinttagResponses[keyof filamentsReadOpenprinttagResponses];
+export type filamentsReadTagDumpResponse = filamentsReadTagDumpResponses[keyof filamentsReadTagDumpResponses];
 
 export type nfcReadersData = {
   body?: never;
@@ -11116,6 +11450,281 @@ export type nfcWriteResponses = {
 };
 
 export type nfcWriteResponse = nfcWriteResponses[keyof nfcWriteResponses];
+
+export type nfcReleaseTagData = {
+  body?: never;
+  path: {
+    /**
+     * Uid
+     */
+    uid: string;
+  };
+  query?: never;
+  url: '/api/v1/nfc/tags/{uid}';
+};
+
+export type nfcReleaseTagErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Unprocessable Content
+   */
+  422: ErrorResponse;
+  /**
+   * Bad Gateway
+   */
+  502: ErrorResponse;
+};
+
+export type nfcReleaseTagError = nfcReleaseTagErrors[keyof nfcReleaseTagErrors];
+
+export type nfcReleaseTagResponses = {
+  /**
+   * Successful Response
+   */
+  204: void;
+};
+
+export type nfcReleaseTagResponse = nfcReleaseTagResponses[keyof nfcReleaseTagResponses];
+
+export type nfcReadTagOwnerData = {
+  body?: never;
+  path: {
+    /**
+     * Uid
+     */
+    uid: string;
+  };
+  query?: never;
+  url: '/api/v1/nfc/tags/{uid}';
+};
+
+export type nfcReadTagOwnerErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Unprocessable Content
+   */
+  422: ErrorResponse;
+  /**
+   * Bad Gateway
+   */
+  502: ErrorResponse;
+};
+
+export type nfcReadTagOwnerError = nfcReadTagOwnerErrors[keyof nfcReadTagOwnerErrors];
+
+export type nfcReadTagOwnerResponses = {
+  /**
+   * Successful Response
+   */
+  200: TagOwner;
+};
+
+export type nfcReadTagOwnerResponse = nfcReadTagOwnerResponses[keyof nfcReadTagOwnerResponses];
+
+export type nfcAssignTagData = {
+  body: TagAssignment;
+  path: {
+    /**
+     * Uid
+     */
+    uid: string;
+  };
+  query?: never;
+  url: '/api/v1/nfc/tags/{uid}';
+};
+
+export type nfcAssignTagErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Unprocessable Content
+   */
+  422: ErrorResponse;
+  /**
+   * Bad Gateway
+   */
+  502: ErrorResponse;
+};
+
+export type nfcAssignTagError = nfcAssignTagErrors[keyof nfcAssignTagErrors];
+
+export type nfcAssignTagResponses = {
+  /**
+   * Successful Response
+   */
+  200: TagOwner;
+};
+
+export type nfcAssignTagResponse = nfcAssignTagResponses[keyof nfcAssignTagResponses];
+
+export type nfcReadScansData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * After
+     */
+    after?: string | null;
+  };
+  url: '/api/v1/nfc/scans';
+};
+
+export type nfcReadScansErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Unprocessable Content
+   */
+  422: ErrorResponse;
+};
+
+export type nfcReadScansError = nfcReadScansErrors[keyof nfcReadScansErrors];
+
+export type nfcReadScansResponses = {
+  /**
+   * Response Nfc-Read Scans
+   *
+   * Successful Response
+   */
+  200: Array<TagScan>;
+};
+
+export type nfcReadScansResponse = nfcReadScansResponses[keyof nfcReadScansResponses];
+
+export type nfcReadReaderActionsData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/nfc/reader-actions';
+};
+
+export type nfcReadReaderActionsErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Unprocessable Content
+   */
+  422: ErrorResponse;
+};
+
+export type nfcReadReaderActionsError = nfcReadReaderActionsErrors[keyof nfcReadReaderActionsErrors];
+
+export type nfcReadReaderActionsResponses = {
+  /**
+   * Response Nfc-Read Reader Actions
+   *
+   * Successful Response
+   */
+  200: Array<ReaderActionPublic>;
+};
+
+export type nfcReadReaderActionsResponse = nfcReadReaderActionsResponses[keyof nfcReadReaderActionsResponses];
+
+export type nfcUpdateReaderActionData = {
+  body: ReaderAction;
+  path: {
+    /**
+     * Instance Id
+     */
+    instance_id: string;
+  };
+  query?: never;
+  url: '/api/v1/nfc/reader-actions/{instance_id}';
+};
+
+export type nfcUpdateReaderActionErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Unprocessable Content
+   */
+  422: ErrorResponse;
+};
+
+export type nfcUpdateReaderActionError = nfcUpdateReaderActionErrors[keyof nfcUpdateReaderActionErrors];
+
+export type nfcUpdateReaderActionResponses = {
+  /**
+   * Successful Response
+   */
+  200: ReaderActionPublic;
+};
+
+export type nfcUpdateReaderActionResponse = nfcUpdateReaderActionResponses[keyof nfcUpdateReaderActionResponses];
 
 export type printersDownloadBackupData = {
   body?: never;
@@ -12216,114 +12825,19 @@ export type spoolInventoryImportLibraryResponses = {
 
 export type spoolInventoryImportLibraryResponse = spoolInventoryImportLibraryResponses[keyof spoolInventoryImportLibraryResponses];
 
-export type productionListProjectsData = {
-  body?: never;
-  path?: never;
-  query?: {
-    /**
-     * Status
-     */
-    status?: 'draft' | 'active' | 'paused' | 'completed' | null;
-    /**
-     * Skip
-     */
-    skip?: number;
-    /**
-     * Limit
-     */
-    limit?: number;
-  };
-  url: '/api/v1/production/projects';
-};
-
-export type productionListProjectsErrors = {
-  /**
-   * Unauthorized
-   */
-  401: ErrorResponse;
-  /**
-   * Forbidden
-   */
-  403: ErrorResponse;
-  /**
-   * Not Found
-   */
-  404: ErrorResponse;
-  /**
-   * Conflict
-   */
-  409: ErrorResponse;
-  /**
-   * Validation Error
-   */
-  422: HTTPValidationError;
-};
-
-export type productionListProjectsError = productionListProjectsErrors[keyof productionListProjectsErrors];
-
-export type productionListProjectsResponses = {
-  /**
-   * Successful Response
-   */
-  200: ProjectsPublic;
-};
-
-export type productionListProjectsResponse = productionListProjectsResponses[keyof productionListProjectsResponses];
-
-export type productionCreateProjectData = {
-  body: ProjectCreate;
-  path?: never;
-  query?: never;
-  url: '/api/v1/production/projects';
-};
-
-export type productionCreateProjectErrors = {
-  /**
-   * Unauthorized
-   */
-  401: ErrorResponse;
-  /**
-   * Forbidden
-   */
-  403: ErrorResponse;
-  /**
-   * Not Found
-   */
-  404: ErrorResponse;
-  /**
-   * Conflict
-   */
-  409: ErrorResponse;
-  /**
-   * Validation Error
-   */
-  422: HTTPValidationError;
-};
-
-export type productionCreateProjectError = productionCreateProjectErrors[keyof productionCreateProjectErrors];
-
-export type productionCreateProjectResponses = {
-  /**
-   * Successful Response
-   */
-  201: ProjectDetail;
-};
-
-export type productionCreateProjectResponse = productionCreateProjectResponses[keyof productionCreateProjectResponses];
-
-export type productionDeleteProjectData = {
-  body?: never;
+export type spoolInventoryMeasureSpoolData = {
+  body: MeasurementInput;
   path: {
     /**
-     * Project Id
+     * Spool Id
      */
-    project_id: string;
+    spool_id: number;
   };
   query?: never;
-  url: '/api/v1/production/projects/{project_id}';
+  url: '/api/v1/spool-inventory/spools/{spool_id}/measurement';
 };
 
-export type productionDeleteProjectErrors = {
+export type spoolInventoryMeasureSpoolErrors = {
   /**
    * Unauthorized
    */
@@ -12341,460 +12855,34 @@ export type productionDeleteProjectErrors = {
    */
   409: ErrorResponse;
   /**
-   * Validation Error
+   * Unprocessable Content
    */
-  422: HTTPValidationError;
+  422: ErrorResponse;
+  /**
+   * Bad Gateway
+   */
+  502: ErrorResponse;
 };
 
-export type productionDeleteProjectError = productionDeleteProjectErrors[keyof productionDeleteProjectErrors];
+export type spoolInventoryMeasureSpoolError = spoolInventoryMeasureSpoolErrors[keyof spoolInventoryMeasureSpoolErrors];
 
-export type productionDeleteProjectResponses = {
+export type spoolInventoryMeasureSpoolResponses = {
   /**
    * Successful Response
    */
-  200: Message;
+  200: MeasurementResult;
 };
 
-export type productionDeleteProjectResponse = productionDeleteProjectResponses[keyof productionDeleteProjectResponses];
+export type spoolInventoryMeasureSpoolResponse = spoolInventoryMeasureSpoolResponses[keyof spoolInventoryMeasureSpoolResponses];
 
-export type productionGetProjectData = {
-  body?: never;
-  path: {
-    /**
-     * Project Id
-     */
-    project_id: string;
-  };
-  query?: never;
-  url: '/api/v1/production/projects/{project_id}';
-};
-
-export type productionGetProjectErrors = {
-  /**
-   * Unauthorized
-   */
-  401: ErrorResponse;
-  /**
-   * Forbidden
-   */
-  403: ErrorResponse;
-  /**
-   * Not Found
-   */
-  404: ErrorResponse;
-  /**
-   * Conflict
-   */
-  409: ErrorResponse;
-  /**
-   * Validation Error
-   */
-  422: HTTPValidationError;
-};
-
-export type productionGetProjectError = productionGetProjectErrors[keyof productionGetProjectErrors];
-
-export type productionGetProjectResponses = {
-  /**
-   * Successful Response
-   */
-  200: ProjectDetail;
-};
-
-export type productionGetProjectResponse = productionGetProjectResponses[keyof productionGetProjectResponses];
-
-export type productionUpdateProjectData = {
-  body: ProjectUpdate;
-  path: {
-    /**
-     * Project Id
-     */
-    project_id: string;
-  };
-  query?: never;
-  url: '/api/v1/production/projects/{project_id}';
-};
-
-export type productionUpdateProjectErrors = {
-  /**
-   * Unauthorized
-   */
-  401: ErrorResponse;
-  /**
-   * Forbidden
-   */
-  403: ErrorResponse;
-  /**
-   * Not Found
-   */
-  404: ErrorResponse;
-  /**
-   * Conflict
-   */
-  409: ErrorResponse;
-  /**
-   * Validation Error
-   */
-  422: HTTPValidationError;
-};
-
-export type productionUpdateProjectError = productionUpdateProjectErrors[keyof productionUpdateProjectErrors];
-
-export type productionUpdateProjectResponses = {
-  /**
-   * Successful Response
-   */
-  200: ProjectDetail;
-};
-
-export type productionUpdateProjectResponse = productionUpdateProjectResponses[keyof productionUpdateProjectResponses];
-
-export type productionCreatePartData = {
-  body: PartCreate;
-  path: {
-    /**
-     * Project Id
-     */
-    project_id: string;
-  };
-  query?: never;
-  url: '/api/v1/production/projects/{project_id}/parts';
-};
-
-export type productionCreatePartErrors = {
-  /**
-   * Unauthorized
-   */
-  401: ErrorResponse;
-  /**
-   * Forbidden
-   */
-  403: ErrorResponse;
-  /**
-   * Not Found
-   */
-  404: ErrorResponse;
-  /**
-   * Conflict
-   */
-  409: ErrorResponse;
-  /**
-   * Validation Error
-   */
-  422: HTTPValidationError;
-};
-
-export type productionCreatePartError = productionCreatePartErrors[keyof productionCreatePartErrors];
-
-export type productionCreatePartResponses = {
-  /**
-   * Successful Response
-   */
-  201: ProjectDetail;
-};
-
-export type productionCreatePartResponse = productionCreatePartResponses[keyof productionCreatePartResponses];
-
-export type productionDeletePartData = {
-  body?: never;
-  path: {
-    /**
-     * Part Id
-     */
-    part_id: string;
-  };
-  query?: never;
-  url: '/api/v1/production/parts/{part_id}';
-};
-
-export type productionDeletePartErrors = {
-  /**
-   * Unauthorized
-   */
-  401: ErrorResponse;
-  /**
-   * Forbidden
-   */
-  403: ErrorResponse;
-  /**
-   * Not Found
-   */
-  404: ErrorResponse;
-  /**
-   * Conflict
-   */
-  409: ErrorResponse;
-  /**
-   * Validation Error
-   */
-  422: HTTPValidationError;
-};
-
-export type productionDeletePartError = productionDeletePartErrors[keyof productionDeletePartErrors];
-
-export type productionDeletePartResponses = {
-  /**
-   * Successful Response
-   */
-  200: ProjectDetail;
-};
-
-export type productionDeletePartResponse = productionDeletePartResponses[keyof productionDeletePartResponses];
-
-export type productionUpdatePartData = {
-  body: PartUpdate;
-  path: {
-    /**
-     * Part Id
-     */
-    part_id: string;
-  };
-  query?: never;
-  url: '/api/v1/production/parts/{part_id}';
-};
-
-export type productionUpdatePartErrors = {
-  /**
-   * Unauthorized
-   */
-  401: ErrorResponse;
-  /**
-   * Forbidden
-   */
-  403: ErrorResponse;
-  /**
-   * Not Found
-   */
-  404: ErrorResponse;
-  /**
-   * Conflict
-   */
-  409: ErrorResponse;
-  /**
-   * Validation Error
-   */
-  422: HTTPValidationError;
-};
-
-export type productionUpdatePartError = productionUpdatePartErrors[keyof productionUpdatePartErrors];
-
-export type productionUpdatePartResponses = {
-  /**
-   * Successful Response
-   */
-  200: ProjectDetail;
-};
-
-export type productionUpdatePartResponse = productionUpdatePartResponses[keyof productionUpdatePartResponses];
-
-export type productionDispatchPartData = {
-  body: DispatchInput;
-  path: {
-    /**
-     * Part Id
-     */
-    part_id: string;
-  };
-  query?: never;
-  url: '/api/v1/production/parts/{part_id}/dispatch';
-};
-
-export type productionDispatchPartErrors = {
-  /**
-   * Unauthorized
-   */
-  401: ErrorResponse;
-  /**
-   * Forbidden
-   */
-  403: ErrorResponse;
-  /**
-   * Not Found
-   */
-  404: ErrorResponse;
-  /**
-   * Conflict
-   */
-  409: ErrorResponse;
-  /**
-   * Validation Error
-   */
-  422: HTTPValidationError;
-};
-
-export type productionDispatchPartError = productionDispatchPartErrors[keyof productionDispatchPartErrors];
-
-export type productionDispatchPartResponses = {
-  /**
-   * Successful Response
-   */
-  200: DispatchPublic;
-};
-
-export type productionDispatchPartResponse = productionDispatchPartResponses[keyof productionDispatchPartResponses];
-
-export type productionListDispatchesData = {
-  body?: never;
-  path?: never;
-  query?: {
-    /**
-     * Project Id
-     */
-    project_id?: string | null;
-    /**
-     * Printer Id
-     */
-    printer_id?: string | null;
-    /**
-     * Active
-     */
-    active?: boolean;
-    /**
-     * Skip
-     */
-    skip?: number;
-    /**
-     * Limit
-     */
-    limit?: number;
-  };
-  url: '/api/v1/production/dispatches';
-};
-
-export type productionListDispatchesErrors = {
-  /**
-   * Unauthorized
-   */
-  401: ErrorResponse;
-  /**
-   * Forbidden
-   */
-  403: ErrorResponse;
-  /**
-   * Not Found
-   */
-  404: ErrorResponse;
-  /**
-   * Conflict
-   */
-  409: ErrorResponse;
-  /**
-   * Validation Error
-   */
-  422: HTTPValidationError;
-};
-
-export type productionListDispatchesError = productionListDispatchesErrors[keyof productionListDispatchesErrors];
-
-export type productionListDispatchesResponses = {
-  /**
-   * Successful Response
-   */
-  200: DispatchesPublic;
-};
-
-export type productionListDispatchesResponse = productionListDispatchesResponses[keyof productionListDispatchesResponses];
-
-export type productionConfirmDispatchData = {
-  body: ConfirmInput;
-  path: {
-    /**
-     * Dispatch Id
-     */
-    dispatch_id: string;
-  };
-  query?: never;
-  url: '/api/v1/production/dispatches/{dispatch_id}/confirm';
-};
-
-export type productionConfirmDispatchErrors = {
-  /**
-   * Unauthorized
-   */
-  401: ErrorResponse;
-  /**
-   * Forbidden
-   */
-  403: ErrorResponse;
-  /**
-   * Not Found
-   */
-  404: ErrorResponse;
-  /**
-   * Conflict
-   */
-  409: ErrorResponse;
-  /**
-   * Validation Error
-   */
-  422: HTTPValidationError;
-};
-
-export type productionConfirmDispatchError = productionConfirmDispatchErrors[keyof productionConfirmDispatchErrors];
-
-export type productionConfirmDispatchResponses = {
-  /**
-   * Successful Response
-   */
-  200: DispatchPublic;
-};
-
-export type productionConfirmDispatchResponse = productionConfirmDispatchResponses[keyof productionConfirmDispatchResponses];
-
-export type productionCancelDispatchData = {
-  body?: never;
-  path: {
-    /**
-     * Dispatch Id
-     */
-    dispatch_id: string;
-  };
-  query?: never;
-  url: '/api/v1/production/dispatches/{dispatch_id}/cancel';
-};
-
-export type productionCancelDispatchErrors = {
-  /**
-   * Unauthorized
-   */
-  401: ErrorResponse;
-  /**
-   * Forbidden
-   */
-  403: ErrorResponse;
-  /**
-   * Not Found
-   */
-  404: ErrorResponse;
-  /**
-   * Conflict
-   */
-  409: ErrorResponse;
-  /**
-   * Validation Error
-   */
-  422: HTTPValidationError;
-};
-
-export type productionCancelDispatchError = productionCancelDispatchErrors[keyof productionCancelDispatchErrors];
-
-export type productionCancelDispatchResponses = {
-  /**
-   * Successful Response
-   */
-  200: DispatchPublic;
-};
-
-export type productionCancelDispatchResponse = productionCancelDispatchResponses[keyof productionCancelDispatchResponses];
-
-export type productionRunDispatcherData = {
+export type spoolInventoryReadPendingUsageData = {
   body?: never;
   path?: never;
   query?: never;
-  url: '/api/v1/production/run';
+  url: '/api/v1/spool-inventory/pending-usage';
 };
 
-export type productionRunDispatcherErrors = {
+export type spoolInventoryReadPendingUsageErrors = {
   /**
    * Unauthorized
    */
@@ -12804,39 +12892,45 @@ export type productionRunDispatcherErrors = {
    */
   403: ErrorResponse;
   /**
-   * Not Found
-   */
-  404: ErrorResponse;
-  /**
    * Conflict
    */
   409: ErrorResponse;
+  /**
+   * Bad Gateway
+   */
+  502: ErrorResponse;
 };
 
-export type productionRunDispatcherError = productionRunDispatcherErrors[keyof productionRunDispatcherErrors];
+export type spoolInventoryReadPendingUsageError = spoolInventoryReadPendingUsageErrors[keyof spoolInventoryReadPendingUsageErrors];
 
-export type productionRunDispatcherResponses = {
+export type spoolInventoryReadPendingUsageResponses = {
   /**
+   * Response Spool-Inventory-Read Pending Usage
+   *
    * Successful Response
    */
-  200: DispatchRunResult;
+  200: Array<PendingUsage>;
 };
 
-export type productionRunDispatcherResponse = productionRunDispatcherResponses[keyof productionRunDispatcherResponses];
+export type spoolInventoryReadPendingUsageResponse = spoolInventoryReadPendingUsageResponses[keyof spoolInventoryReadPendingUsageResponses];
 
-export type productionScheduleData = {
+export type spoolInventoryRetryPendingUsageData = {
   body?: never;
-  path?: never;
-  query?: {
+  path: {
     /**
-     * Hours
+     * Job Id
      */
-    hours?: number;
+    job_id: string;
+    /**
+     * Tool
+     */
+    tool: number;
   };
-  url: '/api/v1/production/schedule';
+  query?: never;
+  url: '/api/v1/spool-inventory/pending-usage/{job_id}/{tool}/retry';
 };
 
-export type productionScheduleErrors = {
+export type spoolInventoryRetryPendingUsageErrors = {
   /**
    * Unauthorized
    */
@@ -12857,18 +12951,76 @@ export type productionScheduleErrors = {
    * Validation Error
    */
   422: HTTPValidationError;
+  /**
+   * Bad Gateway
+   */
+  502: ErrorResponse;
 };
 
-export type productionScheduleError = productionScheduleErrors[keyof productionScheduleErrors];
+export type spoolInventoryRetryPendingUsageError = spoolInventoryRetryPendingUsageErrors[keyof spoolInventoryRetryPendingUsageErrors];
 
-export type productionScheduleResponses = {
+export type spoolInventoryRetryPendingUsageResponses = {
   /**
    * Successful Response
    */
-  200: Schedule;
+  200: FilamentUsage;
 };
 
-export type productionScheduleResponse = productionScheduleResponses[keyof productionScheduleResponses];
+export type spoolInventoryRetryPendingUsageResponse = spoolInventoryRetryPendingUsageResponses[keyof spoolInventoryRetryPendingUsageResponses];
+
+export type spoolInventoryDismissPendingUsageData = {
+  body?: never;
+  path: {
+    /**
+     * Job Id
+     */
+    job_id: string;
+    /**
+     * Tool
+     */
+    tool: number;
+  };
+  query?: never;
+  url: '/api/v1/spool-inventory/pending-usage/{job_id}/{tool}/dismiss';
+};
+
+export type spoolInventoryDismissPendingUsageErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+  /**
+   * Bad Gateway
+   */
+  502: ErrorResponse;
+};
+
+export type spoolInventoryDismissPendingUsageError = spoolInventoryDismissPendingUsageErrors[keyof spoolInventoryDismissPendingUsageErrors];
+
+export type spoolInventoryDismissPendingUsageResponses = {
+  /**
+   * Successful Response
+   */
+  200: FilamentUsage;
+};
+
+export type spoolInventoryDismissPendingUsageResponse = spoolInventoryDismissPendingUsageResponses[keyof spoolInventoryDismissPendingUsageResponses];
 
 export type printersListGroupsData = {
   body?: never;
@@ -13563,6 +13715,660 @@ export type printersSetSpoolResponses = {
 };
 
 export type printersSetSpoolResponse = printersSetSpoolResponses[keyof printersSetSpoolResponses];
+
+export type productionListProjectsData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Status
+     */
+    status?: 'draft' | 'active' | 'paused' | 'completed' | null;
+    /**
+     * Skip
+     */
+    skip?: number;
+    /**
+     * Limit
+     */
+    limit?: number;
+  };
+  url: '/api/v1/production/projects';
+};
+
+export type productionListProjectsErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type productionListProjectsError = productionListProjectsErrors[keyof productionListProjectsErrors];
+
+export type productionListProjectsResponses = {
+  /**
+   * Successful Response
+   */
+  200: ProjectsPublic;
+};
+
+export type productionListProjectsResponse = productionListProjectsResponses[keyof productionListProjectsResponses];
+
+export type productionCreateProjectData = {
+  body: ProjectCreate;
+  path?: never;
+  query?: never;
+  url: '/api/v1/production/projects';
+};
+
+export type productionCreateProjectErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type productionCreateProjectError = productionCreateProjectErrors[keyof productionCreateProjectErrors];
+
+export type productionCreateProjectResponses = {
+  /**
+   * Successful Response
+   */
+  201: ProjectDetail;
+};
+
+export type productionCreateProjectResponse = productionCreateProjectResponses[keyof productionCreateProjectResponses];
+
+export type productionDeleteProjectData = {
+  body?: never;
+  path: {
+    /**
+     * Project Id
+     */
+    project_id: string;
+  };
+  query?: never;
+  url: '/api/v1/production/projects/{project_id}';
+};
+
+export type productionDeleteProjectErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type productionDeleteProjectError = productionDeleteProjectErrors[keyof productionDeleteProjectErrors];
+
+export type productionDeleteProjectResponses = {
+  /**
+   * Successful Response
+   */
+  200: Message;
+};
+
+export type productionDeleteProjectResponse = productionDeleteProjectResponses[keyof productionDeleteProjectResponses];
+
+export type productionGetProjectData = {
+  body?: never;
+  path: {
+    /**
+     * Project Id
+     */
+    project_id: string;
+  };
+  query?: never;
+  url: '/api/v1/production/projects/{project_id}';
+};
+
+export type productionGetProjectErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type productionGetProjectError = productionGetProjectErrors[keyof productionGetProjectErrors];
+
+export type productionGetProjectResponses = {
+  /**
+   * Successful Response
+   */
+  200: ProjectDetail;
+};
+
+export type productionGetProjectResponse = productionGetProjectResponses[keyof productionGetProjectResponses];
+
+export type productionUpdateProjectData = {
+  body: ProjectUpdate;
+  path: {
+    /**
+     * Project Id
+     */
+    project_id: string;
+  };
+  query?: never;
+  url: '/api/v1/production/projects/{project_id}';
+};
+
+export type productionUpdateProjectErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type productionUpdateProjectError = productionUpdateProjectErrors[keyof productionUpdateProjectErrors];
+
+export type productionUpdateProjectResponses = {
+  /**
+   * Successful Response
+   */
+  200: ProjectDetail;
+};
+
+export type productionUpdateProjectResponse = productionUpdateProjectResponses[keyof productionUpdateProjectResponses];
+
+export type productionCreatePartData = {
+  body: PartCreate;
+  path: {
+    /**
+     * Project Id
+     */
+    project_id: string;
+  };
+  query?: never;
+  url: '/api/v1/production/projects/{project_id}/parts';
+};
+
+export type productionCreatePartErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type productionCreatePartError = productionCreatePartErrors[keyof productionCreatePartErrors];
+
+export type productionCreatePartResponses = {
+  /**
+   * Successful Response
+   */
+  201: ProjectDetail;
+};
+
+export type productionCreatePartResponse = productionCreatePartResponses[keyof productionCreatePartResponses];
+
+export type productionDeletePartData = {
+  body?: never;
+  path: {
+    /**
+     * Part Id
+     */
+    part_id: string;
+  };
+  query?: never;
+  url: '/api/v1/production/parts/{part_id}';
+};
+
+export type productionDeletePartErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type productionDeletePartError = productionDeletePartErrors[keyof productionDeletePartErrors];
+
+export type productionDeletePartResponses = {
+  /**
+   * Successful Response
+   */
+  200: ProjectDetail;
+};
+
+export type productionDeletePartResponse = productionDeletePartResponses[keyof productionDeletePartResponses];
+
+export type productionUpdatePartData = {
+  body: PartUpdate;
+  path: {
+    /**
+     * Part Id
+     */
+    part_id: string;
+  };
+  query?: never;
+  url: '/api/v1/production/parts/{part_id}';
+};
+
+export type productionUpdatePartErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type productionUpdatePartError = productionUpdatePartErrors[keyof productionUpdatePartErrors];
+
+export type productionUpdatePartResponses = {
+  /**
+   * Successful Response
+   */
+  200: ProjectDetail;
+};
+
+export type productionUpdatePartResponse = productionUpdatePartResponses[keyof productionUpdatePartResponses];
+
+export type productionDispatchPartData = {
+  body: DispatchInput;
+  path: {
+    /**
+     * Part Id
+     */
+    part_id: string;
+  };
+  query?: never;
+  url: '/api/v1/production/parts/{part_id}/dispatch';
+};
+
+export type productionDispatchPartErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type productionDispatchPartError = productionDispatchPartErrors[keyof productionDispatchPartErrors];
+
+export type productionDispatchPartResponses = {
+  /**
+   * Successful Response
+   */
+  200: DispatchPublic;
+};
+
+export type productionDispatchPartResponse = productionDispatchPartResponses[keyof productionDispatchPartResponses];
+
+export type productionListDispatchesData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Project Id
+     */
+    project_id?: string | null;
+    /**
+     * Printer Id
+     */
+    printer_id?: string | null;
+    /**
+     * Active
+     */
+    active?: boolean;
+    /**
+     * Skip
+     */
+    skip?: number;
+    /**
+     * Limit
+     */
+    limit?: number;
+  };
+  url: '/api/v1/production/dispatches';
+};
+
+export type productionListDispatchesErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type productionListDispatchesError = productionListDispatchesErrors[keyof productionListDispatchesErrors];
+
+export type productionListDispatchesResponses = {
+  /**
+   * Successful Response
+   */
+  200: DispatchesPublic;
+};
+
+export type productionListDispatchesResponse = productionListDispatchesResponses[keyof productionListDispatchesResponses];
+
+export type productionConfirmDispatchData = {
+  body: ConfirmInput;
+  path: {
+    /**
+     * Dispatch Id
+     */
+    dispatch_id: string;
+  };
+  query?: never;
+  url: '/api/v1/production/dispatches/{dispatch_id}/confirm';
+};
+
+export type productionConfirmDispatchErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type productionConfirmDispatchError = productionConfirmDispatchErrors[keyof productionConfirmDispatchErrors];
+
+export type productionConfirmDispatchResponses = {
+  /**
+   * Successful Response
+   */
+  200: DispatchPublic;
+};
+
+export type productionConfirmDispatchResponse = productionConfirmDispatchResponses[keyof productionConfirmDispatchResponses];
+
+export type productionCancelDispatchData = {
+  body?: never;
+  path: {
+    /**
+     * Dispatch Id
+     */
+    dispatch_id: string;
+  };
+  query?: never;
+  url: '/api/v1/production/dispatches/{dispatch_id}/cancel';
+};
+
+export type productionCancelDispatchErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type productionCancelDispatchError = productionCancelDispatchErrors[keyof productionCancelDispatchErrors];
+
+export type productionCancelDispatchResponses = {
+  /**
+   * Successful Response
+   */
+  200: DispatchPublic;
+};
+
+export type productionCancelDispatchResponse = productionCancelDispatchResponses[keyof productionCancelDispatchResponses];
+
+export type productionRunDispatcherData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/production/run';
+};
+
+export type productionRunDispatcherErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+};
+
+export type productionRunDispatcherError = productionRunDispatcherErrors[keyof productionRunDispatcherErrors];
+
+export type productionRunDispatcherResponses = {
+  /**
+   * Successful Response
+   */
+  200: DispatchRunResult;
+};
+
+export type productionRunDispatcherResponse = productionRunDispatcherResponses[keyof productionRunDispatcherResponses];
+
+export type productionScheduleData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Hours
+     */
+    hours?: number;
+  };
+  url: '/api/v1/production/schedule';
+};
+
+export type productionScheduleErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type productionScheduleError = productionScheduleErrors[keyof productionScheduleErrors];
+
+export type productionScheduleResponses = {
+  /**
+   * Successful Response
+   */
+  200: Schedule;
+};
+
+export type productionScheduleResponse = productionScheduleResponses[keyof productionScheduleResponses];
 
 export type jobsListHandlersData = {
   body?: never;

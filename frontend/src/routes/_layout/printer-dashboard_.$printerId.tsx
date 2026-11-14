@@ -4,12 +4,10 @@ import { ArrowLeft } from "lucide-react"
 import { LiveFeedback } from "@/components/Common/DetailPanel"
 import { PageHeader } from "@/components/Common/PageHeader"
 import { QueryState } from "@/components/Common/QueryState"
+import { Status } from "@/components/Printers/Details/PrinterStatus"
+import type { Overview } from "@/components/Printers/Details/shared"
 import { PrinterActions } from "@/components/Printers/PrinterActions"
-import {
-  type Overview,
-  PrinterDetails,
-  Status,
-} from "@/components/Printers/PrinterDetails"
+import { PrinterDetails } from "@/components/Printers/PrinterDetails"
 import { DispatchList } from "@/components/Production/Dispatches"
 import { cardVariants } from "@/components/ui/card"
 import useAuth from "@/hooks/useAuth"

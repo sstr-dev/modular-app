@@ -1,9 +1,8 @@
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 
 from app.core.dependencies import SessionDep
-from app.core.exceptions import DomainError
 from app.core.schemas import ErrorResponse, Message
 from app.modules.rbac import service
 from app.modules.rbac.dependencies import require_permission
@@ -35,12 +34,7 @@ router = APIRouter(
     },
 )
 async def read_role_permissions(session: SessionDep, role_id: int) -> Any:
-    try:
-        return await service.handle_read_role_permissions(
-            session=session, role_id=role_id
-        )
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return await service.handle_read_role_permissions(session=session, role_id=role_id)
 
 
 @router.put(
@@ -62,12 +56,9 @@ async def read_role_permissions(session: SessionDep, role_id: int) -> Any:
 async def update_role_permissions(
     session: SessionDep, role_id: int, body: RolePermissionsUpdate
 ) -> Any:
-    try:
-        return await service.handle_update_role_permissions(
-            session=session, role_id=role_id, permission_ids=body.permission_ids
-        )
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return await service.handle_update_role_permissions(
+        session=session, role_id=role_id, permission_ids=body.permission_ids
+    )
 
 
 @router.get(
@@ -95,10 +86,7 @@ async def read_roles(
 
     Requires admin:rbac_manage or an active superuser.
     """
-    try:
-        return await service.handle_read_roles(session=session, skip=skip, limit=limit)
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return await service.handle_read_roles(session=session, skip=skip, limit=limit)
 
 
 @router.post(
@@ -122,10 +110,7 @@ async def create_role(session: SessionDep, body: RoleCreate) -> Any:
     Duplicate keys return 409. New records are not system records.
     Supplying is_system or unknown fields returns 422.
     """
-    try:
-        return await service.handle_create_role(session=session, body=body)
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return await service.handle_create_role(session=session, body=body)
 
 
 @router.get(
@@ -147,10 +132,7 @@ async def read_role(session: SessionDep, role_id: int) -> Any:
 
     Returns 404 if the role does not exist.
     """
-    try:
-        return await service.handle_read_role(session=session, role_id=role_id)
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return await service.handle_read_role(session=session, role_id=role_id)
 
 
 @router.patch(
@@ -174,12 +156,7 @@ async def update_role(session: SessionDep, role_id: int, body: RoleUpdate) -> An
     Key and name cannot be null. Supplying is_system or unknown fields returns 422.
     Returns 404 for an unknown ID or 409 for a duplicate key.
     """
-    try:
-        return await service.handle_update_role(
-            session=session, role_id=role_id, body=body
-        )
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return await service.handle_update_role(session=session, role_id=role_id, body=body)
 
 
 @router.delete(
@@ -201,7 +178,4 @@ async def delete_role(session: SessionDep, role_id: int) -> Any:
 
     Related users and permissions are preserved. Returns 404 for an unknown ID.
     """
-    try:
-        return await service.handle_delete_role(session=session, role_id=role_id)
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return await service.handle_delete_role(session=session, role_id=role_id)

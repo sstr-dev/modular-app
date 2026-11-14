@@ -5,7 +5,6 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.datetime import get_datetime_utc
-from app.modules.printers import costs
 from app.modules.printers.inventory import usage
 from app.modules.printers.models import (
     FilamentType,
@@ -14,6 +13,7 @@ from app.modules.printers.models import (
     PrintFile,
     PrintJob,
 )
+from app.modules.printers.power import costs
 from app.modules.production.models import Dispatch, Part, PartFile, Project
 
 pytestmark = pytest.mark.anyio

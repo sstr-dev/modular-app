@@ -238,8 +238,8 @@ async def test_filaman_spool_links_tool_profile_and_prices_usage(
 
 @pytest.mark.usefixtures("settings")
 async def test_local_tool_profile_prices_estimate(client, superuser_token_headers, db):
-    from app.modules.printers import costs
     from app.modules.printers.models import FilamentType, Printer
+    from app.modules.printers.power import costs
 
     db.add(FilamentType(name="PETG"))
     printer = Printer(name="Core One", provider="prusalink")

@@ -1,10 +1,9 @@
 import uuid
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 
 from app.core.dependencies import SessionDep
-from app.core.exceptions import DomainError
 from app.core.schemas import ErrorResponse, Message
 from app.modules.notes import service
 from app.modules.notes.schemas import NoteInput, NotePublic, NotesPublic, NoteUpdate
@@ -81,10 +80,7 @@ async def read_note(note_id: uuid.UUID, session: SessionDep, user: ReadNotes) ->
     Requires `notes:read`. Other users' private notes return 404, even for
     superusers. Use the returned `revision` when updating this note.
     """
-    try:
-        return await service.get_note(session, user, note_id)
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return await service.get_note(session, user, note_id)
 
 
 @router.post("/", response_model=NotePublic, status_code=201)
@@ -96,10 +92,7 @@ async def create_note(body: NoteInput, session: SessionDep, user: WriteNotes) ->
     users with write permission to edit its content. Ownership cannot be supplied
     or transferred. Returns the stored note with its initial revision and dates.
     """
-    try:
-        return await service.create_note(session, user, body)
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return await service.create_note(session, user, body)
 
 
 @router.put(
@@ -127,10 +120,7 @@ async def update_note(
     A successful update increments `revision` and refreshes `updated_at`.
     A stale revision returns 409 without applying the submitted changes.
     """
-    try:
-        return await service.update_note(session, user, note_id, body)
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return await service.update_note(session, user, note_id, body)
 
 
 @router.delete(
@@ -152,8 +142,5 @@ async def delete_note(
     including shared notes; superusers do not bypass ownership. Returns a
     confirmation message. Deleted notes cannot be restored through this API.
     """
-    try:
-        await service.delete_note(session, user, note_id)
-        return Message(message="Note deleted")
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    await service.delete_note(session, user, note_id)
+    return Message(message="Note deleted")

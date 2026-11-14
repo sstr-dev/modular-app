@@ -37,7 +37,7 @@ class OfflineWatch:
 
     async def sweep(self, session: AsyncSession, now: datetime | None = None) -> int:
         # Imported here: the dashboard module imports schemas, which import costs.
-        from app.modules.printers.dashboard import overview
+        from app.modules.printers.dashboard.overview import overview
 
         now = now or get_datetime_utc()
         reported = 0

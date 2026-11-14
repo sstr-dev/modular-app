@@ -115,7 +115,7 @@ def _check_home_assistant(config: HomeAssistantConfig) -> None:
 
 
 async def _test_home_assistant(config: HomeAssistantConfig, _user: str) -> str:
-    from app.modules.printers.energy import client_for
+    from app.modules.printers.power.home_assistant import client_for
 
     ha = client_for(config)
     if ha is None:

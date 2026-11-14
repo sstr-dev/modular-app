@@ -31,19 +31,21 @@ from app.core.datetime import get_datetime_utc
 from app.core.dependencies import SessionDep
 from app.core.schemas import STRICT_RESPONSE_SCHEMA, ErrorResponse
 from app.modules.auth.dependencies import get_current_active_superuser
-from app.modules.printers import print_files
 from app.modules.printers.agent_config import refresh_assignments
 from app.modules.printers.config import get_settings
+from app.modules.printers.files import service as print_files
 from app.modules.printers.models import (
     FilamentColor,
     FilamentProfile,
     FilamentType,
+    NfcReaderSetting,
     Printer,
     PrinterCostSettings,
     PrinterLogEntry,
     PrintFile,
     PrintJob,
     SpoolThreshold,
+    TagBinding,
 )
 from app.modules.printers.schemas import PrinterPublic
 from app.modules.printers.service import notify_dashboard
@@ -60,6 +62,8 @@ TABLES: dict[str, type] = {
     "printer_log": PrinterLogEntry,
     "print_files": PrintFile,
     "spool_thresholds": SpoolThreshold,
+    "tag_bindings": TagBinding,
+    "nfc_readers": NfcReaderSetting,
 }
 # Fields restored on overwrite of an existing printer (no connection settings).
 PRINTER_FIELDS = (
@@ -106,6 +110,8 @@ class Backup(BaseModel):
     printer_log: list[dict[str, Any]] = Field(default_factory=list)
     print_files: list[dict[str, Any]] = Field(default_factory=list)
     spool_thresholds: list[dict[str, Any]] = Field(default_factory=list)
+    tag_bindings: list[dict[str, Any]] = Field(default_factory=list)
+    nfc_readers: list[dict[str, Any]] = Field(default_factory=list)
     # Archive only: referenced contents that were not in storage at export.
     missing_files: list[str] = Field(default_factory=list)
 

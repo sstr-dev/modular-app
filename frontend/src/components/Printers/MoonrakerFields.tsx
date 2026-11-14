@@ -1,7 +1,7 @@
 import { Controller, type UseFormReturn } from "react-hook-form"
 import { CheckboxField, TextField } from "@/components/Common/FormFields"
 import { JsonEditor } from "@/components/Common/JsonEditor"
-import type { PrinterFormValues } from "./schema"
+import type { PrinterFormValues } from "@/components/Printers/schema"
 
 /** WebSocket capture and event-logging settings of a Moonraker connection. */
 export function MoonrakerFields({

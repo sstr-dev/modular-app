@@ -13,15 +13,17 @@ from app.core import domain_events
 from app.core.database import commit
 from app.core.datetime import get_datetime_utc
 from app.core.exceptions import DomainError
-from app.modules.printers import costs, print_files
+from app.modules.printers import printer_log
 from app.modules.printers import service as printers
 from app.modules.printers.config import get_settings as printer_settings
+from app.modules.printers.files import service as print_files
 from app.modules.printers.models import (
     Printer,
     PrinterLogEntry,
     PrintFile,
     PrintJob,
 )
+from app.modules.printers.power import costs
 from app.modules.production.models import Dispatch, Part, PartFile, Project
 from app.modules.production.schemas import (
     ACTIVE_DISPATCH,
@@ -702,7 +704,7 @@ async def confirm(
     if project_done:
         await _event(session, "production.project_completed", project, actor=actor)
     if release and printer.is_held:
-        await printers.change_operation(
+        await printer_log.change_operation(
             session, printer.id, "release", actor, f"After confirming {part.name}"
         )
     return await get_dispatch_view(session, dispatch_id)
@@ -778,7 +780,7 @@ async def on_print_event(session: AsyncSession, name: str, data) -> bool:
             error=record.error,
         )
     if printer.is_active and not printer.is_held:
-        await printers.change_operation(session, printer.id, "hold", None, note)
+        await printer_log.change_operation(session, printer.id, "hold", None, note)
     return True
 
 

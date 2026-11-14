@@ -216,6 +216,50 @@ class SpoolThreshold(ORMModel, table=True):
     )
 
 
+class TagBinding(ORMModel, table=True):
+    """NFC tag UID assigned to an inventory spool or a filament profile.
+
+    With FilaMan the spool's own RFID fields hold spool assignments; this table
+    holds profile assignments and spool assignments for other inventories.
+    """
+
+    __tablename__ = "tag_binding"
+    __table_args__ = (
+        CheckConstraint(
+            "(spool_id IS NULL) <> (profile_id IS NULL)",
+            name="ck_tag_binding_one_target",
+        ),
+    )
+
+    # Hex, upper case, without separators (ISO 15693: MSB first, E0...).
+    uid: str = Field(max_length=32, primary_key=True)
+    provider: str | None = Field(default=None, max_length=32)
+    spool_id: int | None = None
+    profile_id: uuid.UUID | None = Field(default=None, sa_column=Column(Uuid()))
+    updated_at: datetime = Field(
+        default_factory=get_datetime_utc,
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+    )
+
+
+class NfcReaderSetting(ORMModel, table=True):
+    """Scan action of an NFC reader (agent module instance `nfc`).
+
+    With a printer, a scanned tag's spool (or profile) is assigned to that
+    printer's tool, e.g. for a reader mounted at the printer.
+    """
+
+    __tablename__ = "nfc_reader"
+
+    instance_id: uuid.UUID = Field(sa_column=Column(Uuid(), primary_key=True))
+    printer_id: uuid.UUID | None = Field(default=None, sa_column=Column(Uuid()))
+    tool: int = Field(default=0, ge=0, lt=16)
+    updated_at: datetime = Field(
+        default_factory=get_datetime_utc,
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+    )
+
+
 class PrinterLogEntry(ORMModel, table=True):
     """Operator notes and operational actions per printer."""
 

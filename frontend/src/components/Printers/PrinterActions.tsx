@@ -18,6 +18,12 @@ import {
   printersListPrintersQueryKey,
 } from "@/client/@tanstack/react-query.gen"
 import { useConfirm } from "@/components/Common/ConfirmProvider"
+import type { Printer } from "@/components/Printers/Details/shared"
+import {
+  MOTION_PROVIDERS,
+  PrinterControlsDialog,
+} from "@/components/Printers/PrinterControls"
+import { SendToPrinterDialog } from "@/components/Printers/SendToPrinterDialog"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -34,9 +40,6 @@ import useCustomToast from "@/hooks/useCustomToast"
 import { usePrinterEnergy } from "@/hooks/usePrinterEnergy"
 import { allOf, invalidate } from "@/lib/queryKeys"
 import { handleError } from "@/utils"
-import { MOTION_PROVIDERS, PrinterControlsDialog } from "./PrinterControls"
-import type { Printer } from "./PrinterDetails"
-import { SendToPrinterDialog } from "./SendToPrinterDialog"
 
 type Operation = "decommission" | "recommission" | "hold" | "release"
 type Control = "pause" | "resume" | "cancel"

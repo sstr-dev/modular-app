@@ -4,13 +4,12 @@ import uuid
 from datetime import UTC
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
 
 from app.core.datetime import get_datetime_utc
 from app.core.dependencies import SessionDep
-from app.core.exceptions import DomainError
 from app.core.schemas import ErrorResponse, Message
-from app.modules.printers.dashboard import overview
+from app.modules.printers.dashboard.overview import overview
 from app.modules.production import service
 from app.modules.production.projection import Schedule, project_schedule
 from app.modules.production.schemas import (
@@ -44,13 +43,6 @@ router = APIRouter(
 Operator = Annotated[User, Depends(require_permission("printers:operate"))]
 
 
-async def domain_call(awaitable):
-    try:
-        return await awaitable
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
-
-
 def remember(request: Request) -> None:
     # Automatic dispatch reuses the address operators reach the backend with.
     service.last_base_url = str(request.base_url)
@@ -71,12 +63,12 @@ async def list_projects(
 async def create_project(
     body: ProjectCreate, session: SessionDep, _user: Operator
 ) -> Any:
-    return await domain_call(service.create_project(session, body))
+    return await service.create_project(session, body)
 
 
 @router.get("/projects/{project_id}", response_model=ProjectDetail)
 async def get_project(project_id: uuid.UUID, session: SessionDep) -> Any:
-    return await domain_call(service.project_detail(session, project_id))
+    return await service.project_detail(session, project_id)
 
 
 @router.put("/projects/{project_id}", response_model=ProjectDetail)
@@ -88,7 +80,7 @@ async def update_project(
     request: Request,
 ) -> Any:
     remember(request)
-    result = await domain_call(service.update_project(session, project_id, body))
+    result = await service.update_project(session, project_id, body)
     _trigger(request)
     return result
 
@@ -97,7 +89,7 @@ async def update_project(
 async def delete_project(
     project_id: uuid.UUID, session: SessionDep, _user: Operator
 ) -> Message:
-    await domain_call(service.delete_project(session, project_id))
+    await service.delete_project(session, project_id)
     return Message(message="Project deleted")
 
 
@@ -112,7 +104,7 @@ async def create_part(
     request: Request,
 ) -> Any:
     remember(request)
-    result = await domain_call(service.create_part(session, project_id, body))
+    result = await service.create_part(session, project_id, body)
     _trigger(request)
     return result
 
@@ -126,14 +118,14 @@ async def update_part(
     request: Request,
 ) -> Any:
     remember(request)
-    result = await domain_call(service.update_part(session, part_id, body))
+    result = await service.update_part(session, part_id, body)
     _trigger(request)
     return result
 
 
 @router.delete("/parts/{part_id}", response_model=ProjectDetail)
 async def delete_part(part_id: uuid.UUID, session: SessionDep, _user: Operator) -> Any:
-    return await domain_call(service.delete_part(session, part_id))
+    return await service.delete_part(session, part_id)
 
 
 @router.post("/parts/{part_id}/dispatch", response_model=DispatchPublic)
@@ -146,15 +138,13 @@ async def dispatch_part(
 ) -> Any:
     """Send one plate of the part to a printer and start it (waits for the agent)."""
     remember(request)
-    dispatch_id = await domain_call(
-        service.dispatch(
-            request.app.state.module_session_factory,
-            part_id,
-            body.printer_id,
-            body.file_id,
-            user.email,
-            base_url=str(request.base_url),
-        )
+    dispatch_id = await service.dispatch(
+        request.app.state.module_session_factory,
+        part_id,
+        body.printer_id,
+        body.file_id,
+        user.email,
+        base_url=str(request.base_url),
     )
     return await service.get_dispatch_view(session, dispatch_id)
 
@@ -189,8 +179,8 @@ async def confirm_dispatch(
 ) -> Any:
     """Credit good parts and, by default, release the printer for the next plate."""
     remember(request)
-    return await domain_call(
-        service.confirm(session, dispatch_id, body.good_qty, body.release, user.email)
+    return await service.confirm(
+        session, dispatch_id, body.good_qty, body.release, user.email
     )
 
 
@@ -199,7 +189,7 @@ async def cancel_dispatch(
     dispatch_id: uuid.UUID, session: SessionDep, user: Operator
 ) -> Any:
     """Stop tracking a plate; does not stop the printer (use print control)."""
-    return await domain_call(service.cancel(session, dispatch_id, user.email))
+    return await service.cancel(session, dispatch_id, user.email)
 
 
 @router.post("/run", response_model=DispatchRunResult)

@@ -12,6 +12,7 @@ from app.api.main import api_router
 from app.core.config import get_app_settings, get_database_settings
 from app.core.database import database_scope
 from app.core.domain_events import EVENTS, register_events
+from app.core.exceptions import DomainError, domain_error_handler
 from app.core.lifecycle import emit_lifecycle, register_lifecycle_events
 from app.core.logging import setup_logging
 from app.modules.app_settings import sections as module_settings
@@ -22,12 +23,13 @@ from app.modules.plugins.config import get_settings as get_plugin_settings
 from app.modules.plugins.registry import INSTALLED_PLUGINS
 from app.modules.plugins.router import dynamic_routes
 from app.modules.plugins.service import PluginManager
-from app.modules.printers.auto_power import AutoPowerOff
 from app.modules.printers.config import get_settings as get_printer_settings
+from app.modules.printers.files.service import migrate_legacy_files
+from app.modules.printers.history.tracking import PrintTracker
 from app.modules.printers.inventory.usage import UsageRecorder
+from app.modules.printers.nfc.scans import ScanWatcher
 from app.modules.printers.offline_watch import OfflineWatch
-from app.modules.printers.print_files import migrate_legacy_files
-from app.modules.printers.tracking import PrintTracker
+from app.modules.printers.power.auto_power import AutoPowerOff
 from app.modules.production.runner import ProductionRunner
 
 logger = logging.getLogger(__name__)
@@ -118,6 +120,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         event_examples = register_event_handlers(manager.events)
         print_tracker = PrintTracker(manager.events, session_factory)
         usage_recorder = UsageRecorder(manager.events, session_factory)
+        scan_watcher = ScanWatcher(manager.events, session_factory)
         notifier = NotificationDispatcher(manager.events, session_factory)
         auto_power = AutoPowerOff(session_factory)
         offline_watch = OfflineWatch(session_factory)
@@ -138,6 +141,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 job_rules.close()
                 print_tracker.close()
                 usage_recorder.close()
+                scan_watcher.close()
                 await notifier.close()
                 await auto_power.close()
                 await offline_watch.close()
@@ -177,6 +181,7 @@ def create_app() -> FastAPI:
         redoc_url="/redoc" if show_docs else None,
         generate_unique_id_function=custom_generate_unique_id,
     )
+    app.add_exception_handler(DomainError, domain_error_handler)
 
     if settings.all_cors_origins:
         app.add_middleware(

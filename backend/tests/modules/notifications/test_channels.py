@@ -72,7 +72,7 @@ def fakes(monkeypatch):
     async def client():
         return ha
 
-    monkeypatch.setattr("app.modules.printers.energy.client", client)
+    monkeypatch.setattr("app.modules.printers.power.home_assistant.client", client)
     mails = []
     monkeypatch.setattr(service, "send_email", lambda **kwargs: mails.append(kwargs))
     return ha, mails

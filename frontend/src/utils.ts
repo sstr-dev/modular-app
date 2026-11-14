@@ -7,18 +7,17 @@ export function getErrorMessage(err: unknown): string {
     : "Something went wrong."
 }
 
+/** The backend's `detail` message of an API error, if it sent one. */
+export function getErrorDetail(err: unknown): string | undefined {
+  if (!(err instanceof AxiosError)) return undefined
+  const detail = (err.response?.data as { detail?: unknown } | undefined)
+    ?.detail
+  if (Array.isArray(detail) && detail.length > 0) return detail[0].msg
+  return typeof detail === "string" ? detail : undefined
+}
+
 function extractErrorMessage(err: Error): string {
-  if (err instanceof AxiosError) {
-    const errDetail = (err.response?.data as { detail?: unknown } | undefined)
-      ?.detail
-    if (Array.isArray(errDetail) && errDetail.length > 0) {
-      return errDetail[0].msg
-    }
-    if (typeof errDetail === "string") {
-      return errDetail
-    }
-    return err.message
-  }
+  if (err instanceof AxiosError) return getErrorDetail(err) ?? err.message
   if (err instanceof Error && err.message) return err.message
   return "Something went wrong."
 }

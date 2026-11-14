@@ -14,7 +14,7 @@ from app.modules.agents.models import Agent
 from app.modules.agents.schemas import AgentMessage
 from app.modules.agents.service import accept_data
 from app.modules.printers import wire
-from app.modules.printers.dashboard import PrinterOverview, apply_snapshot
+from app.modules.printers.dashboard.overview import PrinterOverview, apply_snapshot
 from app.modules.printers.models import Printer
 
 pytestmark = pytest.mark.anyio
@@ -131,7 +131,7 @@ async def test_moonraker_emits_standard_state_and_connection():
     assert view.estimated_duration == 3600
     assert view.active_tool == "extruder1"
     assert view.filament_used_mm == 1234.5
-    from app.modules.printers.dashboard import Dashboard, visible_dashboard
+    from app.modules.printers.dashboard.overview import Dashboard, visible_dashboard
 
     visible_dashboard(Dashboard(data=[view], count=1), False)
     assert (
@@ -321,7 +321,7 @@ async def test_nexus_material_slots_and_selection_are_separate_from_tool():
         get_datetime_utc(),
     )
     assert view.active_material_slot == "T1B" and len(view.material_slots) == 4
-    from app.modules.printers.dashboard import Dashboard, visible_dashboard
+    from app.modules.printers.dashboard.overview import Dashboard, visible_dashboard
 
     visible_dashboard(Dashboard(data=[view], count=1), False)
     assert (
@@ -341,8 +341,8 @@ async def test_nexus_material_slots_and_selection_are_separate_from_tool():
 
 
 async def test_cfs_remaining_environment_and_material_names():
-    from app.modules.printers.dashboard import Dashboard, visible_dashboard
-    from app.modules.printers.materials import color_hex, material_name
+    from app.modules.printers.dashboard.overview import Dashboard, visible_dashboard
+    from app.modules.printers.materials.colors import color_hex, material_name
 
     identifiers = envelope()
     module = MoonrakerModule(

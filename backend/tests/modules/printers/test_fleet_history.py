@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from app.modules.app_settings.models import AppSettings
-from app.modules.printers import fleet
+from app.modules.printers.dashboard import fleet
 from app.modules.printers.models import Printer, PrintJob
 from tests.modules.printers.test_operations import grant
 

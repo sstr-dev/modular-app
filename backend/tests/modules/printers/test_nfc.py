@@ -10,8 +10,8 @@ from agent.modules.nfc import TagIO, parse_write, write_blocks
 from app.core.datetime import get_datetime_utc
 from app.modules.agents.models import Agent
 from app.modules.audit.models import AuditLog
-from app.modules.printers import nfc
-from app.modules.printers import openprinttag as opt
+from app.modules.printers.nfc import openprinttag as opt
+from app.modules.printers.nfc import readers as nfc
 from tests.modules.printers.test_nfc_agent import UID_MSB, FakeTag
 
 pytestmark = pytest.mark.anyio
@@ -21,6 +21,7 @@ INSTANCE = uuid.UUID("11111111-2222-3333-4444-555555555555")
 class FakeAgent:
     def __init__(self):
         self.tag: FakeTag | None = FakeTag()
+        self.atr: str | None = None
         self.calls: list[str] = []
 
     async def __call__(self, agent, device_id, topic, payload, *args, **kwargs):
@@ -30,7 +31,8 @@ class FakeAgent:
             return {"error": "No tag on the reader"}
         io = TagIO(self.tag.transmit, 4)
         if topic == "nfc.read":
-            return {"uid": io.uid(), "memory": io.read(256).hex(), "reader": "CL"}
+            memory = io.read(256).hex()
+            return {"uid": io.uid(), "memory": memory, "reader": "CL", "atr": self.atr}
         data, start, expect = parse_write(payload, 4)
         return write_blocks(io, data, start, expect)
 

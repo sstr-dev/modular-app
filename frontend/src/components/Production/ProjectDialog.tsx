@@ -5,7 +5,10 @@ import { z } from "zod"
 import { ProductionService, type ProjectDetail } from "@/client"
 import { CheckboxField, TextField } from "@/components/Common/FormFields"
 import { SearchableSelect } from "@/components/Common/SearchableSelect"
-import { Swatch, useFilamentLibrary } from "@/components/Printers/Filament"
+import {
+  Swatch,
+  useFilamentLibrary,
+} from "@/components/Printers/Filament/Filament"
 import { GROUPS_LIST_ID, GroupSuggestions } from "@/components/Printers/Groups"
 import { Button } from "@/components/ui/button"
 import {

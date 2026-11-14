@@ -9,8 +9,8 @@ from app.modules.app_settings import sections
 from app.modules.app_settings.models import ModuleSetting
 from app.modules.audit.models import AuditLog
 from app.modules.notifications import config as notification_config
-from app.modules.printers import energy
 from app.modules.printers.config import get_settings as printer_settings
+from app.modules.printers.power import home_assistant
 from app.modules.printers.settings import home_assistant_config
 
 URL = "/api/v1/app-settings/sections"
@@ -146,7 +146,7 @@ async def test_sections_store_values_and_encrypted_secrets(
     config = await home_assistant_config()
     assert config.url == "http://ha:8123"
     assert config.token == SecretStr("long-lived")
-    ha_client = await energy.client()
+    ha_client = await home_assistant.client()
     assert ha_client.base == "http://ha:8123"
     assert ha_client.timeout == 5
     kept = await client.put(
@@ -171,7 +171,7 @@ async def test_sections_store_values_and_encrypted_secrets(
     )
     assert cleared.status_code == 200
     assert fields(cleared.json())["token"]["is_set"] is False
-    assert await energy.client() is None
+    assert await home_assistant.client() is None
 
     unknown = await client.put(
         f"{URL}/homeassistant",
@@ -271,7 +271,7 @@ async def test_connection_test(client, superuser_token_headers, monkeypatch):
         seen.append((url, kwargs["headers"]))
         return {"version": "2026.11.1"}
 
-    monkeypatch.setattr(energy, "request_json", fake_request)
+    monkeypatch.setattr(home_assistant, "request_json", fake_request)
     response = await client.post(
         f"{URL}/homeassistant/test", headers=superuser_token_headers
     )
@@ -358,7 +358,7 @@ async def test_home_assistant_notify_suggestions(
             },
         ]
 
-    monkeypatch.setattr(energy, "request_json", fake_request)
+    monkeypatch.setattr(home_assistant, "request_json", fake_request)
     assert [item["value"] for item in (await targets())["suggestions"]] == [
         "alexa_media",
         "mobile_app_pixel",
@@ -367,5 +367,5 @@ async def test_home_assistant_notify_suggestions(
     async def unreachable(*_args, **_kwargs):
         raise OSError("down")
 
-    monkeypatch.setattr(energy, "request_json", unreachable)
+    monkeypatch.setattr(home_assistant, "request_json", unreachable)
     assert (await targets())["suggestions"] is None

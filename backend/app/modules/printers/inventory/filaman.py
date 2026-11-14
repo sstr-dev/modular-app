@@ -13,11 +13,14 @@ from app.modules.printers.inventory.base import (
     InventoryFilament,
     Spool,
     grams,
+    normalize_uid,
     request_json,
 )
-from app.modules.printers.materials import color_hex
+from app.modules.printers.materials.colors import color_hex
 
 LABEL = "FilaMan"
+# A FilaMan spool holds up to two NFC tag UIDs.
+RFID_SLOTS = ("rfid_uid", "rfid_uid_2")
 PAGE_SIZE = 200
 MAX_PAGES = 50
 
@@ -92,9 +95,16 @@ def to_spool(raw: dict, locations: dict[int, str] | None = None) -> Spool:
         if remaining is not None
         else raw.get("remaining_weight_g"),
         initial_weight=filament.get("raw_material_weight_g"),
+        spool_weight=raw.get("empty_spool_weight_g")
+        or filament.get("default_spool_weight_g"),
         location=(locations or {}).get(raw.get("location_id")),
         diameter_mm=filament.get("diameter_mm"),
         density=filament.get("density_g_cm3"),
+        tag_uids=[
+            normalize_uid(raw[slot])
+            for slot in RFID_SLOTS
+            if normalize_uid(raw.get(slot))
+        ],
     )
 
 
@@ -126,6 +136,53 @@ async def list_spools() -> list[Spool]:
 
 async def get_spool(spool_id: int) -> Spool:
     return to_spool(await request("GET", f"/spools/{spool_id}"))
+
+
+async def measure(spool_id: int, gross_g: float, note: str) -> None:
+    """Measured gross weight; FilaMan subtracts the spool's tare itself."""
+    await request(
+        "POST",
+        f"/spools/{spool_id}/measurements",
+        json={"measured_weight_g": round(gross_g, 1), "note": note[:500]},
+    )
+
+
+# NFC tag UIDs: FilaMan's own spool fields (shared with FilaMan stations).
+
+
+async def spool_by_uid(uid: str) -> Spool | None:
+    """The spool holding the tag UID in one of its RFID slots."""
+    wanted = normalize_uid(uid)
+    for item in await pages("/spools", search=wanted, include_metrics="true"):
+        if "id" in item and wanted in to_spool(item).tag_uids:
+            return to_spool(item)
+    return None
+
+
+async def assign_uid(spool_id: int, uid: str) -> None:
+    """Put the UID into a free RFID slot (FilaMan removes it from other spools)."""
+    wanted = normalize_uid(uid)
+    raw = await request("GET", f"/spools/{spool_id}")
+    held = {slot: normalize_uid(raw.get(slot)) for slot in RFID_SLOTS}
+    if wanted in held.values():
+        return
+    free = next((slot for slot, value in held.items() if not value), None)
+    if free is None:
+        raise DomainError(
+            status_code=409,
+            detail="The spool already has two tags in FilaMan; remove one first",
+        )
+    await request("PATCH", f"/spools/{spool_id}", json={free: wanted})
+
+
+async def release_uid(spool_id: int, uid: str) -> None:
+    wanted = normalize_uid(uid)
+    raw = await request("GET", f"/spools/{spool_id}")
+    changes = {
+        slot: None for slot in RFID_SLOTS if normalize_uid(raw.get(slot)) == wanted
+    }
+    if changes:
+        await request("PATCH", f"/spools/{spool_id}", json=changes)
 
 
 async def filaments() -> list[InventoryFilament]:

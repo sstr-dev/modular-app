@@ -136,12 +136,14 @@ async def test_status_spools_and_library_import(
             "color_hex": "#1A1A1A",
             "remaining_weight": 640.5,
             "initial_weight": 1000,
+            "spool_weight": None,
             "location": "Shelf A",
             "diameter_mm": 1.75,
             "density": 1.24,
             "low_stock": False,
             "threshold_g": 100.0,
             "low_stock_g": None,
+            "tag_uids": [],
         }
     ]
     # Own threshold needs printers:operate.
@@ -243,6 +245,7 @@ async def test_single_tool_usage_is_booked_once(
             "profile_id": None,
             "reported": True,
             "error": None,
+            "dismissed": False,
         }
     ]
 
@@ -396,12 +399,14 @@ async def test_filaman_spools_import_and_consumption(
             "color_hex": "#1A1A1A",
             "remaining_weight": 790.5,
             "initial_weight": 1000,
+            "spool_weight": None,
             "location": "Dry box",
             "diameter_mm": 1.75,
             "density": 1.24,
             "low_stock": False,
             "threshold_g": 100.0,
             "low_stock_g": None,
+            "tag_uids": [],
         }
     ]
     imported = await client.post(f"{url}/import-filaments", headers=headers)

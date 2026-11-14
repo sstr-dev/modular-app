@@ -8,6 +8,7 @@ import {
 } from "@/client/@tanstack/react-query.gen"
 import { WarningNotice } from "@/components/Common/Notice"
 import { SearchableSelect } from "@/components/Common/SearchableSelect"
+import type { Printer } from "@/components/Printers/Details/shared"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -23,7 +24,6 @@ import { LoadingButton } from "@/components/ui/loading-button"
 import useCustomToast from "@/hooks/useCustomToast"
 import { allOf, invalidate } from "@/lib/queryKeys"
 import { handleError } from "@/utils"
-import type { Printer } from "./PrinterDetails"
 
 export const formatDuration = (seconds: number | null | undefined) =>
   seconds == null

@@ -97,24 +97,21 @@ async def read_menu(
 async def launch_application(
     app_id: str, session: SessionDep, current_user: CurrentUser, _request: Request
 ) -> Any:
-    try:
-        result = await launch.issue(session, current_user, app_id)
-        # service.stage_audit(
-        #    session,
-        #    "apps.launch",
-        #    app_id,
-        #    actor=current_user.email,
-        #    client_ip=get_client_ip(_request),
-        # )
-        if (
-            session.new
-            or session.deleted
-            or any(session.is_modified(obj) for obj in session.dirty)
-        ):
-            await session.commit()
-        return result
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    result = await launch.issue(session, current_user, app_id)
+    # service.stage_audit(
+    #    session,
+    #    "apps.launch",
+    #    app_id,
+    #    actor=current_user.email,
+    #    client_ip=get_client_ip(_request),
+    # )
+    if (
+        session.new
+        or session.deleted
+        or any(session.is_modified(obj) for obj in session.dirty)
+    ):
+        await session.commit()
+    return result
 
 
 @router.post("/{app_id}/session/renew", response_model=ApplicationSessionPublic)
@@ -125,11 +122,8 @@ async def renew_application_session(
     current_user: CurrentUser,
 ) -> ApplicationSessionPublic:
     """Extend only the authenticated owner's live session without changing its URL."""
-    try:
-        expires = await launch.renew(session, current_user, app_id, body.session_token)
-        return ApplicationSessionPublic(expires_at=expires)
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    expires = await launch.renew(session, current_user, app_id, body.session_token)
+    return ApplicationSessionPublic(expires_at=expires)
 
 
 @router.get("/{app_id}/content/{ticket}/{asset_path:path}", include_in_schema=False)
@@ -137,10 +131,7 @@ async def application_asset(
     app_id: str, ticket: str, asset_path: str, session: SessionDep
 ) -> FileResponse:
     """An app/user/release-scoped ticket; normal login tokens are never accepted here."""
-    try:
-        path, trusted_content = await launch.asset(session, app_id, ticket, asset_path)
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    path, trusted_content = await launch.asset(session, app_id, ticket, asset_path)
     return application_file(path, trusted_content)
 
 
@@ -149,10 +140,7 @@ async def public_application_asset(
     app_id: str, asset_path: str, session: SessionDep
 ) -> FileResponse:
     """Serve only explicitly public, enabled, installed apps without a session."""
-    try:
-        path, trusted_content = await launch.public_asset(session, app_id, asset_path)
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    path, trusted_content = await launch.public_asset(session, app_id, asset_path)
     return application_file(path, trusted_content)
 
 
@@ -178,17 +166,14 @@ async def delete_application(
     app_id: str, session: SessionDep, _manager: ManageApps, request: Request
 ) -> Message:
     """Delete idle apps, their launch assignments and captured release files."""
-    try:
-        cleaned = await service.delete_application(
-            session, app_id, actor=_manager.email, client_ip=get_client_ip(request)
-        )
-        return Message(
-            message="Application deleted"
-            if cleaned
-            else "Application deleted; some release files require manual cleanup"
-        )
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    cleaned = await service.delete_application(
+        session, app_id, actor=_manager.email, client_ip=get_client_ip(request)
+    )
+    return Message(
+        message="Application deleted"
+        if cleaned
+        else "Application deleted; some release files require manual cleanup"
+    )
 
 
 @router.post("/", response_model=ApplicationPublic, status_code=201)
@@ -196,12 +181,9 @@ async def create_application(
     session: SessionDep, _manager: ManageApps, body: ApplicationCreate, request: Request
 ) -> Any:
     """Create an app and its launch permission in one transaction."""
-    try:
-        return await service.create_application(
-            session, body, actor=_manager.email, client_ip=get_client_ip(request)
-        )
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return await service.create_application(
+        session, body, actor=_manager.email, client_ip=get_client_ip(request)
+    )
 
 
 @router.patch("/{app_id}", response_model=ApplicationPublic)
@@ -213,16 +195,13 @@ async def update_application(
     request: Request,
 ) -> Any:
     """Update idle app configuration; the slug and release state are read-only."""
-    try:
-        return await service.update_application(
-            session,
-            app_id,
-            body,
-            actor=_manager.email,
-            client_ip=get_client_ip(request),
-        )
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return await service.update_application(
+        session,
+        app_id,
+        body,
+        actor=_manager.email,
+        client_ip=get_client_ip(request),
+    )
 
 
 @router.post("/{app_id}/jobs", response_model=ApplicationJobPublic, status_code=202)
@@ -234,16 +213,13 @@ async def create_job(
     request: Request,
 ) -> Any:
     """Queue install, update, check or rollback. Upload installations use /upload."""
-    try:
-        job = await service.create_job(
-            session,
-            app_id,
-            body.operation,
-            actor=_manager.email,
-            client_ip=get_client_ip(request),
-        )
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    job = await service.create_job(
+        session,
+        app_id,
+        body.operation,
+        actor=_manager.email,
+        client_ip=get_client_ip(request),
+    )
     await publish(job.id)
     return job
 
@@ -287,20 +263,14 @@ async def read_jobs(
     skip: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=200)] = 100,
 ) -> Any:
-    try:
-        return await service.list_jobs(session, app_id, skip, limit)
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return await service.list_jobs(session, app_id, skip, limit)
 
 
 @router.get("/{app_id}/jobs/{job_id}", response_model=ApplicationJobPublic)
 async def read_job(
     app_id: str, job_id: str, session: SessionDep, _manager: ManageApps
 ) -> Any:
-    try:
-        return await service.get_job(session, app_id, job_id)
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return await service.get_job(session, app_id, job_id)
 
 
 @router.post(
@@ -316,14 +286,9 @@ async def dispatch_job(
     request: Request,
 ) -> Any:
     """Re-publish a queued job after broker recovery; running jobs are never restarted."""
-    try:
-        job = await service.get_job(session, app_id, job_id)
-        if job.status != "queued":
-            raise DomainError(
-                status_code=409, detail="Only queued jobs can be dispatched"
-            )
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    job = await service.get_job(session, app_id, job_id)
+    if job.status != "queued":
+        raise DomainError(status_code=409, detail="Only queued jobs can be dispatched")
     service.stage_audit(
         session,
         "apps.dispatch.requested",

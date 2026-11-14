@@ -14,8 +14,9 @@ from agent.modules.moonraker import MoonrakerModule
 from agent.modules.octoprint import OctoPrintModule
 from app.core.datetime import get_datetime_utc
 from app.core.exceptions import DomainError
-from app.modules.printers import energy, service
+from app.modules.printers import control
 from app.modules.printers.models import Printer, PrinterLogEntry, PrintJob
+from app.modules.printers.power import live as plug_live
 from tests.modules.printers.test_http_drivers import FakeHttp, build
 
 pytestmark = pytest.mark.anyio
@@ -103,8 +104,8 @@ async def test_motion_endpoints(
     async def no_views(_session, _printer_id=None):
         return []
 
-    monkeypatch.setattr(service, "run_command", run_command)
-    monkeypatch.setattr(energy, "_live_views", no_views)
+    monkeypatch.setattr(control, "run_command", run_command)
+    monkeypatch.setattr(plug_live, "_live_views", no_views)
     base = f"/api/v1/printer-dashboard/{printer_id}"
     headers = superuser_token_headers
     assert (await client.post(f"{base}/home", headers=headers)).status_code == 200
@@ -155,4 +156,4 @@ async def test_motion_endpoints(
     monkeypatch.undo()
     with pytest.raises(DomainError, match="does not support"):
         async with sessions() as session:
-            await service.command_target(session, plain_id, "speed", "printer control")
+            await control.command_target(session, plain_id, "speed", "printer control")

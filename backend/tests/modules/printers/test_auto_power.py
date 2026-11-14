@@ -6,8 +6,9 @@ from pydantic import ValidationError
 from sqlmodel import select
 
 from app.core.datetime import get_datetime_utc
-from app.modules.printers import auto_power, energy
 from app.modules.printers.models import Printer, PrinterLogEntry, PrintJob
+from app.modules.printers.power import auto_power, home_assistant
+from app.modules.printers.power import live as plug_live
 from tests.modules.printers.test_energy import SWITCH, ha  # noqa: F401
 
 pytestmark = pytest.mark.anyio
@@ -29,12 +30,12 @@ def views(monkeypatch, *items):
     async def fake(_session, printer_id=None):
         return [item for item in items if printer_id is None or item.id == printer_id]
 
-    monkeypatch.setattr(energy, "_live_views", fake)
+    monkeypatch.setattr(plug_live, "_live_views", fake)
 
 
 def test_auto_off_needs_a_switch():
     with pytest.raises(ValidationError, match="switch entity"):
-        energy.EnergyMeter(power_entity="sensor.plug_power", auto_off=True)
+        home_assistant.EnergyMeter(power_entity="sensor.plug_power", auto_off=True)
 
 
 async def test_switches_off_once_after_cooling(db, ha, monkeypatch):  # noqa: F811

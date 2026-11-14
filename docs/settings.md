@@ -89,9 +89,9 @@ Sources: [Printer settings](../backend/app/modules/printers/config.py),
 | `PRINT_FILE_MAX_BYTES` | `536870912` (512 MiB) | Maximum print file size |
 | `PRINT_FILES_PUBLIC_URL` | unset | Base URL agents use to download print files; defaults to the URL of the sending request |
 | `PRINT_SEND_TIMEOUT_SECONDS` | `300` | How long sending a file waits for the agent; 10–3600 seconds |
-| `SPOOLMAN_URL` | unset | [Spoolman](printers.md#spool-inventory-spoolman-or-filaman) base URL; unset disables the integration |
+| `SPOOLMAN_URL` | unset | [Spoolman](filaments.md#spool-inventory-spoolman-or-filaman) base URL; unset disables the integration |
 | `SPOOLMAN_TIMEOUT_SECONDS` | `10` | Timeout for Spoolman requests |
-| `FILAMAN_URL` | unset | [FilaMan](printers.md#spool-inventory-spoolman-or-filaman) base URL; requires `FILAMAN_API_KEY` |
+| `FILAMAN_URL` | unset | [FilaMan](filaments.md#spool-inventory-spoolman-or-filaman) base URL; requires `FILAMAN_API_KEY` |
 | `FILAMAN_API_KEY` | unset | FilaMan user API key (spool read and consumption permissions) |
 | `FILAMAN_TIMEOUT_SECONDS` | `10` | Timeout for FilaMan requests |
 | `SPOOL_INVENTORY` | unset | `spoolman` or `filaman`; required when both URLs are set, otherwise the configured one is used |

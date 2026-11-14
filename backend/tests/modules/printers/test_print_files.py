@@ -13,9 +13,10 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from agent.modules import builtin_modules
 from agent.modules.moonraker import MoonrakerModule
-from app.modules.printers import print_files, service
+from app.modules.printers import control
 from app.modules.printers.config import get_settings
-from app.modules.printers.gcode import parse_duration, parse_file, parse_metadata
+from app.modules.printers.files import service as print_files
+from app.modules.printers.files.gcode import parse_duration, parse_file, parse_metadata
 from app.modules.printers.models import Printer, PrinterLogEntry, PrintFile
 from app.modules.rbac.models import Permission, UserPermission
 from app.modules.users.models import User
@@ -305,7 +306,7 @@ async def test_send_file_builds_signed_url(db, db_engine, monkeypatch):
         calls.append((printer_id, topic, payload, kwargs))
         return {"started": True}, ()
 
-    monkeypatch.setattr(service, "run_command", run_command)
+    monkeypatch.setattr(control, "run_command", run_command)
     monkeypatch.setattr(get_settings(), "PRINT_FILES_PUBLIC_URL", "http://farm:8000")
     await print_files.send_file(
         sessions, printer.id, item.id, True, "http://ignored/", "op@x"

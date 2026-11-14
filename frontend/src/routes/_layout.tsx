@@ -13,6 +13,7 @@ import { Fragment, type ReactNode, useRef, useState } from "react"
 import { ADMIN_PATHS } from "@/components/Admin/sections"
 import { Footer } from "@/components/Common/Footer"
 import { IconButton } from "@/components/Common/IconButton"
+import { TagScanWatcher } from "@/components/Printers/Nfc/TagScans"
 import AppSidebar from "@/components/Sidebar/AppSidebar"
 import {
   Breadcrumb,
@@ -312,6 +313,7 @@ function Layout() {
         </main>
         {footer && <Footer />}
       </SidebarInset>
+      <TagScanWatcher />
     </SidebarProvider>
   )
 }

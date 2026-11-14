@@ -1,9 +1,8 @@
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 
 from app.core.dependencies import SessionDep
-from app.core.exceptions import DomainError
 from app.core.schemas import ErrorResponse, Message
 from app.modules.rbac import service
 from app.modules.rbac.dependencies import require_permission
@@ -46,12 +45,9 @@ async def read_permissions(
 
     Requires admin:rbac_manage or an active superuser.
     """
-    try:
-        return await service.handle_read_permissions(
-            session=session, skip=skip, limit=limit
-        )
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return await service.handle_read_permissions(
+        session=session, skip=skip, limit=limit
+    )
 
 
 @router.post(
@@ -75,10 +71,7 @@ async def create_permission(session: SessionDep, body: PermissionCreate) -> Any:
     Duplicate keys return 409. New records are not system records.
     Supplying is_system or unknown fields returns 422.
     """
-    try:
-        return await service.handle_create_permission(session=session, body=body)
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return await service.handle_create_permission(session=session, body=body)
 
 
 @router.get(
@@ -100,12 +93,9 @@ async def read_permission(session: SessionDep, permission_id: int) -> Any:
 
     Returns 404 if the permission does not exist.
     """
-    try:
-        return await service.handle_read_permission(
-            session=session, permission_id=permission_id
-        )
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return await service.handle_read_permission(
+        session=session, permission_id=permission_id
+    )
 
 
 @router.patch(
@@ -131,12 +121,9 @@ async def update_permission(
     Key cannot be null. Supplying is_system or unknown fields returns 422.
     Returns 404 for an unknown ID or 409 for a duplicate key.
     """
-    try:
-        return await service.handle_update_permission(
-            session=session, permission_id=permission_id, body=body
-        )
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return await service.handle_update_permission(
+        session=session, permission_id=permission_id, body=body
+    )
 
 
 @router.delete(
@@ -158,9 +145,6 @@ async def delete_permission(session: SessionDep, permission_id: int) -> Any:
 
     Related users and roles are preserved. Returns 404 for an unknown ID.
     """
-    try:
-        return await service.handle_delete_permission(
-            session=session, permission_id=permission_id
-        )
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return await service.handle_delete_permission(
+        session=session, permission_id=permission_id
+    )

@@ -1,10 +1,9 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, Response
 
 from app.core.database import commit
 from app.core.dependencies import SessionDep
-from app.core.exceptions import DomainError
 from app.core.storage.status import StorageStatus, storage_status
 from app.modules.app_settings import sections
 from app.modules.app_settings.models import AppSettings
@@ -42,10 +41,7 @@ async def update_settings(body: AppSettingsValues, session: SessionDep, user: Ad
             message="Application settings updated",
         )
     )
-    try:
-        await commit(session)
-    except DomainError as exc:
-        raise HTTPException(exc.status_code, exc.detail) from exc
+    await commit(session)
     return settings
 
 
@@ -71,8 +67,6 @@ async def update_section(
             )
         )
         await commit(session)
-    except DomainError as exc:
-        raise HTTPException(exc.status_code, exc.detail) from exc
     finally:
         sections.invalidate(key)
     return await sections.view(section, session)
@@ -81,10 +75,7 @@ async def update_section(
 @router.post("/sections/{key}/test", response_model=sections.SectionTestResult)
 async def test_section(key: str, session: SessionDep, user: Admin):
     """Test the saved settings, e.g. the connection to an external service."""
-    try:
-        return await sections.run_test(sections.get_section(key), session, user.email)
-    except DomainError as exc:
-        raise HTTPException(exc.status_code, exc.detail) from exc
+    return await sections.run_test(sections.get_section(key), session, user.email)
 
 
 @router.get("/storage", response_model=StorageStatus)

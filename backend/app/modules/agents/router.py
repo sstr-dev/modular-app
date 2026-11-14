@@ -61,15 +61,14 @@ Admin = Annotated[User, Depends(get_current_active_superuser)]
 admin = [Depends(get_current_active_superuser)]
 
 
-async def domain_call(awaitable):
+async def store_call(awaitable):
+    """Agent store outages as 503; domain errors go to the global handler."""
     try:
         return await awaitable
     except RedisError as exc:
         raise HTTPException(
             status_code=503, detail="Agent communication store unavailable"
         ) from exc
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
 
 
 @router.post("/", response_model=AgentPublic, status_code=201, dependencies=admin)
@@ -100,7 +99,7 @@ async def listing(
 async def enroll(body: EnrollmentInput, session: SessionDep, response: Response) -> Any:
     """Consume a one-time registration token; return the credential once."""
     response.headers["Cache-Control"] = "no-store"
-    return await domain_call(
+    return await store_call(
         service.enroll(session, body.agent_id, body.enrollment_token.get_secret_value())
     )
 
@@ -109,7 +108,7 @@ async def enroll(body: EnrollmentInput, session: SessionDep, response: Response)
 async def token(body: CredentialInput, session: SessionDep, response: Response) -> Any:
     """Exchange agent credentials for a 15-minute agent-only token."""
     response.headers["Cache-Control"] = "no-store"
-    return await domain_call(
+    return await store_call(
         service.issue_token(session, body.agent_id, body.credential.get_secret_value())
     )
 
@@ -117,7 +116,7 @@ async def token(body: CredentialInput, session: SessionDep, response: Response) 
 @router.get("/{agent_id}", response_model=AgentPublic, dependencies=admin)
 async def read(agent_id: uuid.UUID, session: SessionDep) -> Any:
     """Read an agent without credential hashes (superuser only)."""
-    agent = await domain_call(service.get_agent(session, agent_id))
+    agent = await store_call(service.get_agent(session, agent_id))
     return (await service.public_agents([agent]))[0]
 
 
@@ -129,7 +128,7 @@ async def enrollment(
 ) -> Any:
     """Issue registration/rotation token and invalidate existing credentials."""
     response.headers["Cache-Control"] = "no-store"
-    return await domain_call(service.enrollment(session, agent_id, user.email))
+    return await store_call(service.enrollment(session, agent_id, user.email))
 
 
 @router.patch("/{agent_id}", response_model=AgentPublic, dependencies=admin)
@@ -137,7 +136,7 @@ async def patch(
     agent_id: uuid.UUID, body: AgentUpdate, session: SessionDep, user: Admin
 ) -> Any:
     """Update name, type or enabled status; disabling revokes active access tokens."""
-    return await domain_call(
+    return await store_call(
         service.set_enabled(
             session, agent_id, body.enabled, user.email, body.name, body.agent_type
         )
@@ -149,7 +148,7 @@ async def config(
     agent_id: uuid.UUID, body: ConfigUpdate, session: SessionDep, user: Admin
 ) -> Any:
     """Replace desired configuration using optimistic revision checking."""
-    return await domain_call(service.update_config(session, agent_id, body, user.email))
+    return await store_call(service.update_config(session, agent_id, body, user.email))
 
 
 @router.get(
@@ -161,7 +160,7 @@ async def messages(
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> Any:
     """Read recent telemetry, events and command outcomes (superuser only)."""
-    return await domain_call(service.recent_messages(session, agent_id, limit))
+    return await store_call(service.recent_messages(session, agent_id, limit))
 
 
 @router.post(
@@ -174,7 +173,7 @@ async def command(
     agent_id: uuid.UUID, body: CommandInput, session: SessionDep, user: Admin
 ) -> Any:
     """Queue an explicitly allowed command; reuse its ID for safe request retries."""
-    return await domain_call(service.queue_command(session, agent_id, body, user.email))
+    return await store_call(service.queue_command(session, agent_id, body, user.email))
 
 
 @router.websocket("/ws")

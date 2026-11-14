@@ -9,7 +9,7 @@ from sqlalchemy import update
 from app.main import app
 from app.modules.agents import store as stores
 from app.modules.agents.config import get_settings
-from app.modules.printers.live import update_frame
+from app.modules.printers.dashboard.live import update_frame
 from app.modules.printers.models import Printer
 from app.modules.users.models import User
 
@@ -238,7 +238,7 @@ async def test_stream_store_outage_closes_for_retry(
 ):
     from redis.exceptions import ConnectionError
 
-    from app.modules.printers import live
+    from app.modules.printers.dashboard import live
 
     @asynccontextmanager
     async def unavailable():
@@ -390,7 +390,7 @@ async def test_rpc_printer_permission_revocation(normal_user_token_headers, db):
 
 
 async def test_detail_filter_accepts_json_uuid():
-    from app.modules.printers.live import Filters
+    from app.modules.printers.dashboard.live import Filters
 
     printer_id = uuid.uuid4()
     assert (
@@ -405,7 +405,7 @@ async def test_detail_filter_accepts_json_uuid():
 async def test_detail_filter_retains_strict_validation(params):
     from pydantic import ValidationError
 
-    from app.modules.printers.live import Filters
+    from app.modules.printers.dashboard.live import Filters
 
     with pytest.raises(ValidationError):
         Filters.model_validate(params)

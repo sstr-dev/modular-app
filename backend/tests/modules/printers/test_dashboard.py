@@ -8,7 +8,7 @@ from redis.exceptions import ConnectionError
 
 from app.core.datetime import get_datetime_utc
 from app.modules.agents.models import Agent
-from app.modules.printers import dashboard
+from app.modules.printers.dashboard import overview as dashboard
 from app.modules.printers.models import Printer
 
 pytestmark = pytest.mark.anyio

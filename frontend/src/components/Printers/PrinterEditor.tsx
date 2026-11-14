@@ -9,6 +9,17 @@ import { DetailPanel } from "@/components/Common/DetailPanel"
 import { CheckboxField, TextField } from "@/components/Common/FormFields"
 import { JsonEditor } from "@/components/Common/JsonEditor"
 import { ErrorNotice } from "@/components/Common/Notice"
+import { GROUPS_LIST_ID, GroupSuggestions } from "@/components/Printers/Groups"
+import { MoonrakerFields } from "@/components/Printers/MoonrakerFields"
+import {
+  DRIVER_PROVIDERS,
+  MOONRAKER_VARIANTS,
+  type PrinterFormValues,
+  printerSchema,
+  toCreatePayload,
+  toFormValues,
+  toUpdatePayload,
+} from "@/components/Printers/schema"
 import { Button } from "@/components/ui/button"
 import {
   Field,
@@ -27,17 +38,6 @@ import {
 import useCustomToast from "@/hooks/useCustomToast"
 import { useUnsavedChanges } from "@/hooks/useUnsavedChanges"
 import { formatTimestamp, handleError } from "@/utils"
-import { GROUPS_LIST_ID, GroupSuggestions } from "./Groups"
-import { MoonrakerFields } from "./MoonrakerFields"
-import {
-  DRIVER_PROVIDERS,
-  MOONRAKER_VARIANTS,
-  type PrinterFormValues,
-  printerSchema,
-  toCreatePayload,
-  toFormValues,
-  toUpdatePayload,
-} from "./schema"
 
 const PROVIDERS = {
   moonraker: "Moonraker / Klipper",

@@ -2,6 +2,7 @@ import { useMutation } from "@tanstack/react-query"
 import { Gauge, House, Thermometer } from "lucide-react"
 import { useState } from "react"
 import { PrintersService } from "@/client"
+import type { Printer } from "@/components/Printers/Details/shared"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -16,7 +17,6 @@ import { LoadingButton } from "@/components/ui/loading-button"
 import { NativeSelect } from "@/components/ui/native-select"
 import useCustomToast from "@/hooks/useCustomToast"
 import { handleError } from "@/utils"
-import type { Printer } from "./PrinterDetails"
 
 /** Providers whose agent implements home, temperature and speed. */
 export const MOTION_PROVIDERS = new Set(["moonraker", "octoprint"])

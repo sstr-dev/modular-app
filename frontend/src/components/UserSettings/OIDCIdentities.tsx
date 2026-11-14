@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
-import { isAxiosError } from "axios"
 import { Link2, Unlink } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { type OIDCIdentityPublic, OidcService } from "@/client"
@@ -16,14 +15,14 @@ import { sessionKeys } from "@/components/UserSettings/UserSessions"
 import { Button } from "@/components/ui/button"
 import { cardVariants } from "@/components/ui/card"
 import useAuth from "@/hooks/useAuth"
-import { formatTimestamp } from "@/utils"
+import { formatTimestamp, getErrorDetail } from "@/utils"
 
 type Identity = OIDCIdentityPublic
 
 function errorMessage(error: unknown) {
-  return isAxiosError(error) && typeof error.response?.data?.detail === "string"
-    ? error.response.data.detail
-    : "Unable to update OIDC links. Please try again."
+  return (
+    getErrorDetail(error) ?? "Unable to update OIDC links. Please try again."
+  )
 }
 
 export default function OIDCIdentities() {

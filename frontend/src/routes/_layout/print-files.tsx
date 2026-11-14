@@ -15,8 +15,8 @@ import { IconButton } from "@/components/Common/IconButton"
 import { PageHeader } from "@/components/Common/PageHeader"
 import { Pager } from "@/components/Common/Pager"
 import { QueryState } from "@/components/Common/QueryState"
-import { CostValue } from "@/components/Printers/Costs"
-import { Swatch } from "@/components/Printers/Filament"
+import { CostValue } from "@/components/Printers/Costs/format"
+import { Swatch } from "@/components/Printers/Filament/Filament"
 import {
   formatDuration,
   SendToPrinterDialog,

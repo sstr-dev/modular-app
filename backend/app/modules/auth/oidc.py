@@ -9,7 +9,6 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.core.config import get_app_settings
 from app.core.database import commit
 from app.core.dependencies import SessionDep
-from app.core.exceptions import DomainError
 from app.modules.app_settings.service import read_settings as read_app_settings
 from app.modules.audit.models import AuditLog
 from app.modules.auth.models import OIDCSettings
@@ -164,10 +163,7 @@ async def save_provider(
             message="OIDC configuration saved",
         )
     )
-    try:
-        await commit(session)
-    except DomainError as exc:
-        raise HTTPException(exc.status_code, exc.detail) from exc
+    await commit(session)
     return await public_settings(session, settings, request)
 
 

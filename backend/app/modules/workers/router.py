@@ -10,7 +10,6 @@ from redis.exceptions import RedisError
 
 from app.core import events
 from app.core.dependencies import SessionDep
-from app.core.exceptions import DomainError
 from app.core.schemas import ErrorResponse, Message
 from app.modules.auth import dependencies as auth
 from app.modules.workers import service, store
@@ -38,10 +37,7 @@ superuser = [Depends(auth.get_current_active_superuser)]
     "/", dependencies=superuser, summary="Read worker registrations and lease status"
 )
 def read_workers() -> WorkersPublic:
-    try:
-        return service.read_workers()
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return service.read_workers()
 
 
 @router.get("/tasks", dependencies=superuser, summary="Read expiring task metadata")
@@ -51,19 +47,13 @@ def read_tasks(
     state: TaskState | None = None,
 ) -> WorkerTasksPublic:
     """No task arguments/results or SQL history; unknown means lease lost, not failed."""
-    try:
-        return service.read_tasks(skip, limit, state)
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return service.read_tasks(skip, limit, state)
 
 
 @router.get("/tasks/{task_id}", dependencies=superuser, response_model=WorkerTask)
 def read_task(task_id: str) -> WorkerTask:
     """Read a task independently of the current list page or status filter."""
-    try:
-        return service.read_task(task_id)
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return service.read_task(task_id)
 
 
 @router.post(
@@ -84,18 +74,15 @@ async def revoke_task(
     current_user: auth.CurrentUser,
     request: Request,
 ) -> Message:
-    try:
-        return Message(
-            message=await service.revoke_task(
-                session,
-                body.worker,
-                body.task_id,
-                actor=current_user.email,
-                client_ip=auth.get_client_ip(request),
-            )
+    return Message(
+        message=await service.revoke_task(
+            session,
+            body.worker,
+            body.task_id,
+            actor=current_user.email,
+            client_ip=auth.get_client_ip(request),
         )
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    )
 
 
 async def authorize_events(

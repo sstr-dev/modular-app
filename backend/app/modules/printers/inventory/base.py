@@ -1,6 +1,7 @@
 """Provider-neutral spool inventory types and HTTP helper."""
 
 import math
+import re
 import uuid
 from dataclasses import dataclass
 from typing import Any, Literal
@@ -45,6 +46,8 @@ class Spool(BaseModel):
     color_hex: str | None = None
     remaining_weight: float | None = None
     initial_weight: float | None = None
+    # Empty spool (tare) in grams; measured gross weight minus this = remaining.
+    spool_weight: float | None = None
     location: str | None = None
     # Used to convert lengths to weights for inventories that book grams.
     diameter_mm: float | None = None
@@ -54,6 +57,8 @@ class Spool(BaseModel):
     # Effective threshold in grams and this spool's own value, if any.
     threshold_g: float | None = None
     low_stock_g: float | None = None
+    # NFC tag UIDs assigned to the spool (normalized, see `normalize_uid`).
+    tag_uids: list[str] = []
 
 
 @dataclass
@@ -63,6 +68,11 @@ class InventoryFilament:
     material: str
     name: str
     color_hex: str | None = None
+
+
+def normalize_uid(value: object) -> str:
+    """'04:a1-b2 c3' -> '04A1B2C3' (tag UIDs as stored by different tools)."""
+    return re.sub(r"[^0-9A-Fa-f]", "", str(value or "")).upper()
 
 
 def grams(length_mm: float, diameter_mm: float | None, density: float | None):

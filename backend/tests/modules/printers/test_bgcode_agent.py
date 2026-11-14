@@ -16,10 +16,10 @@ from agent.modules.octoprint import OctoPrintModule
 from agent.modules.prusalink import PrusaLinkModule
 from app.core.datetime import get_datetime_utc
 from app.core.exceptions import DomainError
-from app.modules.printers import print_files
+from app.modules.printers.files import service as print_files
+from app.modules.printers.history.tracking import record_state
 from app.modules.printers.inventory import usage
 from app.modules.printers.models import Printer, PrintFile, PrintJob
-from app.modules.printers.tracking import record_state
 from app.modules.printers.wire import PrinterMessage, PrinterState
 from tests.modules.printers.test_http_drivers import FakeHttp, build
 from tests.modules.printers.test_print_files import BGCODE, bgcode

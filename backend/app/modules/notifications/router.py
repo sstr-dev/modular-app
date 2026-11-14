@@ -1,9 +1,8 @@
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from pydantic.networks import EmailStr
 
-from app.core.exceptions import DomainError
 from app.core.schemas import ErrorResponse, Message
 from app.modules.auth.dependencies import get_current_active_superuser
 from app.modules.notifications import service
@@ -31,7 +30,4 @@ async def test_email(email_to: EmailStr) -> Any:
     """
     Send a test email to the specified address. Requires an active superuser.
     """
-    try:
-        return await service.handle_test_email(email_to=email_to)
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return await service.handle_test_email(email_to=email_to)

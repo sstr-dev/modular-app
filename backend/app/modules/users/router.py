@@ -3,7 +3,6 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
-from app.core.exceptions import DomainError
 from app.core.schemas import ErrorResponse, Message
 from app.modules.audit import service as audit_service
 from app.modules.auth import service as auth_service
@@ -49,12 +48,7 @@ router = APIRouter(prefix="/users", tags=["users"])
     },
 )
 async def read_user_permissions(user_id: uuid.UUID, session: SessionDep) -> Any:
-    try:
-        return await service.handle_read_user_permissions(
-            session=session, user_id=user_id
-        )
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return await service.handle_read_user_permissions(session=session, user_id=user_id)
 
 
 @router.put(
@@ -80,16 +74,13 @@ async def update_user_permissions(
     user_id: uuid.UUID,
     body: UserPermissionsUpdate,
 ) -> Any:
-    try:
-        return await service.handle_update_user_permissions(
-            session=session,
-            user_id=user_id,
-            permission_ids=body.permission_ids,
-            current_user=current_user,
-            client_ip=get_client_ip(request),
-        )
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return await service.handle_update_user_permissions(
+        session=session,
+        user_id=user_id,
+        permission_ids=body.permission_ids,
+        current_user=current_user,
+        client_ip=get_client_ip(request),
+    )
 
 
 @router.put(
@@ -116,16 +107,13 @@ async def update_user_roles(
     user_id: uuid.UUID,
     body: UserRolesUpdate,
 ) -> Any:
-    try:
-        return await service.handle_update_user_roles(
-            session=session,
-            user_id=user_id,
-            role_ids=body.role_ids,
-            current_user=current_user,
-            client_ip=get_client_ip(request),
-        )
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return await service.handle_update_user_roles(
+        session=session,
+        user_id=user_id,
+        role_ids=body.role_ids,
+        current_user=current_user,
+        client_ip=get_client_ip(request),
+    )
 
 
 @router.get(
@@ -151,10 +139,7 @@ async def read_users(
     """
     Retrieve users.
     """
-    try:
-        return await service.handle_read_users(session=session, skip=skip, limit=limit)
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return await service.handle_read_users(session=session, skip=skip, limit=limit)
 
 
 @router.post(
@@ -182,15 +167,12 @@ async def create_user(
     """
     Create new user.
     """
-    try:
-        return await service.handle_create_user(
-            client_ip=get_client_ip(request),
-            session=session,
-            current_user=current_user,
-            user_in=user_in,
-        )
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return await service.handle_create_user(
+        client_ip=get_client_ip(request),
+        session=session,
+        current_user=current_user,
+        user_in=user_in,
+    )
 
 
 @router.patch(
@@ -217,15 +199,12 @@ async def update_user_me(
     """
     Update own user.
     """
-    try:
-        return await service.handle_update_user_me(
-            client_ip=get_client_ip(request),
-            session=session,
-            user_in=user_in,
-            current_user=current_user,
-        )
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return await service.handle_update_user_me(
+        client_ip=get_client_ip(request),
+        session=session,
+        user_in=user_in,
+        current_user=current_user,
+    )
 
 
 @router.patch(
@@ -252,15 +231,12 @@ async def update_password_me(
     """
     Update own password.
     """
-    try:
-        return await service.handle_update_password_me(
-            client_ip=get_client_ip(request),
-            session=session,
-            body=body,
-            current_user=current_user,
-        )
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return await service.handle_update_password_me(
+        client_ip=get_client_ip(request),
+        session=session,
+        body=body,
+        current_user=current_user,
+    )
 
 
 @router.get(
@@ -281,12 +257,7 @@ async def read_user_me(session: SessionDep, current_user: CurrentUser) -> Any:
     """
     Get current user.
     """
-    try:
-        return await service.handle_read_user_me(
-            session=session, current_user=current_user
-        )
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return await service.handle_read_user_me(session=session, current_user=current_user)
 
 
 @router.delete(
@@ -307,12 +278,9 @@ async def delete_user_me(session: SessionDep, current_user: CurrentUser) -> Any:
     """
     Delete own user.
     """
-    try:
-        return await service.handle_delete_user_me(
-            session=session, current_user=current_user
-        )
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return await service.handle_delete_user_me(
+        session=session, current_user=current_user
+    )
 
 
 @router.post(
@@ -333,10 +301,7 @@ async def register_user(session: SessionDep, user_in: UserRegister) -> Any:
     """
     Create new user without the need to be logged in.
     """
-    try:
-        return await service.handle_register_user(session=session, user_in=user_in)
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return await service.handle_register_user(session=session, user_in=user_in)
 
 
 @router.get(
@@ -359,12 +324,9 @@ async def read_user_by_id(
     """
     Get a specific user by id.
     """
-    try:
-        return await service.handle_read_user_by_id(
-            user_id=user_id, session=session, current_user=current_user
-        )
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return await service.handle_read_user_by_id(
+        user_id=user_id, session=session, current_user=current_user
+    )
 
 
 @router.patch(
@@ -393,16 +355,13 @@ async def update_user(
     """
     Update a user.
     """
-    try:
-        return await service.handle_update_user(
-            client_ip=get_client_ip(request),
-            session=session,
-            current_user=current_user,
-            user_id=user_id,
-            user_in=user_in,
-        )
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return await service.handle_update_user(
+        client_ip=get_client_ip(request),
+        session=session,
+        current_user=current_user,
+        user_id=user_id,
+        user_in=user_in,
+    )
 
 
 @router.delete(
@@ -426,15 +385,12 @@ async def delete_user(
     """
     Delete a user.
     """
-    try:
-        return await service.handle_delete_user(
-            client_ip=get_client_ip(request),
-            session=session,
-            current_user=current_user,
-            user_id=user_id,
-        )
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return await service.handle_delete_user(
+        client_ip=get_client_ip(request),
+        session=session,
+        current_user=current_user,
+        user_id=user_id,
+    )
 
 
 @router.get("/{user_id}/sessions", response_model=list[UserSessionPublic])
@@ -463,10 +419,7 @@ async def revoke_user_session(
     user = await session.get(User, user_id)
     if user is None:
         raise HTTPException(404, "User not found")
-    try:
-        await auth_service.revoke_user_session(session, user, session_id)
-    except DomainError as exc:
-        raise HTTPException(exc.status_code, exc.detail) from exc
+    await auth_service.revoke_user_session(session, user, session_id)
     await audit_service.write_audit_log(
         session,
         username=admin.email,

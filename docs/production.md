@@ -3,8 +3,8 @@
 [Documentation](README.md) · [Printers](printers.md) · [Events](events.md)
 
 Production planning distributes many plates of the same parts across a printer
-farm. It builds on [print files](printers.md#print-files), the
-[filament library](printers.md#filament-library) and printer hold/release.
+farm. It builds on [print files](print-files.md), the
+[filament library](filaments.md#filament-library) and printer hold/release.
 Reading requires `printers:read`; changes, dispatching and confirmations require
 `printers:operate`.
 

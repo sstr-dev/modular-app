@@ -4,8 +4,10 @@ import pytest
 from sqlmodel import col, select
 
 from app.core.exceptions import DomainError
-from app.modules.printers import energy, history_import, service, wire
+from app.modules.printers import control, wire
+from app.modules.printers.history import printer_import as history_import
 from app.modules.printers.models import Printer, PrinterLogEntry, PrintJob
+from app.modules.printers.power import energy
 from tests.modules.printers.test_operations import grant
 
 pytestmark = pytest.mark.anyio
@@ -74,7 +76,7 @@ async def test_import_history_links_live_prints_and_skips_duplicates(
             entry("a5", state="failed", start=START - timedelta(days=3)),
         ],
     )
-    monkeypatch.setattr(service, "load_history", load)
+    monkeypatch.setattr(control, "load_history", load)
     monkeypatch.setattr(history_import, "MAX_PAGES", 5)
 
     url = f"/api/v1/printer-dashboard/{printer_id}/history/import"
@@ -120,7 +122,7 @@ async def test_import_history_links_live_prints_and_skips_duplicates(
 
     # A second import adds nothing.
     load, _ = pages(1, [entry("a1"), entry("a2", start=START + timedelta(days=1))])
-    monkeypatch.setattr(service, "load_history", load)
+    monkeypatch.setattr(control, "load_history", load)
     again = await client.post(url, headers=normal_user_token_headers)
     assert again.json()["existing"] == 2
     assert again.json()["imported"] == 0
@@ -134,14 +136,14 @@ async def test_import_history_truncates_and_reports_agent_errors(
     await db.commit()
     monkeypatch.setattr(history_import, "MAX_PAGES", 1)
     load, _ = pages(1, [entry("b1")], [entry("b2")])
-    monkeypatch.setattr(service, "load_history", load)
+    monkeypatch.setattr(control, "load_history", load)
     url = f"/api/v1/printer-dashboard/{printer.id}/history/import"
     response = await client.post(url, headers=superuser_token_headers)
     assert response.json()["truncated"] is True
     assert response.json()["imported"] == 1
 
     load, _ = pages(1, DomainError(status_code=409, detail="Enable moonraker.history"))
-    monkeypatch.setattr(service, "load_history", load)
+    monkeypatch.setattr(control, "load_history", load)
     failed = await client.post(url, headers=superuser_token_headers)
     assert failed.status_code == 409
 
@@ -158,7 +160,7 @@ async def test_recent_imports_measure_energy(db, monkeypatch):
             entry("c2", start=now - timedelta(days=40)),
         ],
     )
-    monkeypatch.setattr(service, "load_history", load)
+    monkeypatch.setattr(control, "load_history", load)
     measured = []
 
     async def measure_job(_session, job, _printer):

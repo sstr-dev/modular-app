@@ -9,7 +9,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.core import domain_events
 from app.core.datetime import get_datetime_utc
 from app.core.exceptions import DomainError
-from app.modules.printers import print_files
+from app.modules.printers.files import service as print_files
 from app.modules.printers.models import Printer, PrintFile, PrintJob
 from app.modules.production import service
 from app.modules.production.models import Dispatch, Part, Project

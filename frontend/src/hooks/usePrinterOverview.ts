@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useEffect, useState } from "react"
 import { PrintersService } from "@/client"
-import type { Overview } from "@/components/Printers/PrinterDetails"
+import type { Overview } from "@/components/Printers/Details/shared"
 import useAuth from "@/hooks/useAuth"
 import { getRpcClient } from "@/lib/rpc"
 export function usePrinterOverview(

@@ -67,7 +67,7 @@ async def send_pushover(config: NotificationConfig, notice: Notice) -> None:
 async def send_homeassistant(config: NotificationConfig, notice: Notice) -> None:
     # The Home Assistant connection is configured with the printer integration.
     from app.core.exceptions import DomainError
-    from app.modules.printers.energy import client
+    from app.modules.printers.power.home_assistant import client
 
     if not config.targets:
         raise ChannelError("Set Home Assistant notify services")

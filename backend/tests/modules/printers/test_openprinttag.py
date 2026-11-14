@@ -4,9 +4,10 @@ from pathlib import Path
 
 import pytest
 
-from app.modules.printers import openprinttag as opt
 from app.modules.printers.models import FilamentProfile
-from app.modules.printers.profile_tags import (
+from app.modules.printers.nfc import ndef
+from app.modules.printers.nfc import openprinttag as opt
+from app.modules.printers.nfc.formats import (
     main_to_profile,
     material_type,
     profile_main,
@@ -79,18 +80,18 @@ def test_capacity_limits_and_errors():
         "brand_name": "y" * 31,
     }
     assert len(opt.encode(big, capacity=200)) == 200
-    with pytest.raises(opt.TagError, match="does not fit"):
+    with pytest.raises(ndef.TagError, match="does not fit"):
         opt.encode(big, capacity=104)
-    with pytest.raises(opt.TagError, match="multiple of 8"):
+    with pytest.raises(ndef.TagError, match="multiple of 8"):
         opt.encode(big, capacity=100)
-    with pytest.raises(opt.TagError, match="at most 31"):
+    with pytest.raises(ndef.TagError, match="at most 31"):
         opt.encode({"brand_name": "z" * 32})
-    with pytest.raises(opt.TagError, match="unknown item"):
+    with pytest.raises(ndef.TagError, match="unknown item"):
         opt.encode({"material_type": "Unobtainium"})
-    with pytest.raises(opt.TagError, match="capability container"):
+    with pytest.raises(ndef.TagError, match="capability container"):
         opt.decode(b"\x00" * 16)
     no_record = bytes([0xE1, 0x40, 0x02, 0x00, 0x03, 0x00, 0xFE]) + bytes(9)
-    with pytest.raises(opt.TagError, match="No OpenPrintTag record"):
+    with pytest.raises(ndef.TagError, match="No OpenPrintTag record"):
         opt.decode(no_record)
 
 
@@ -104,12 +105,12 @@ def test_floats_are_compact():
 
 def test_hex_and_flipper_dumps():
     image = (VECTORS / "01_data.bin").read_bytes()
-    assert opt.parse_dump(image) == image
-    assert opt.parse_dump(image.hex(" ").encode()) == image
+    assert ndef.parse_dump(image) == image
+    assert ndef.parse_dump(image.hex(" ").encode()) == image
     flipper = f"Filetype: Flipper NFC device\nData Content: {image.hex(' ').upper()}\n"
-    assert opt.parse_dump(flipper.encode()) == image
-    with pytest.raises(opt.TagError):
-        opt.parse_dump(b"\x89PNG not a dump")
+    assert ndef.parse_dump(flipper.encode()) == image
+    with pytest.raises(ndef.TagError):
+        ndef.parse_dump(b"\x89PNG not a dump")
 
 
 def test_profile_mapping_round_trip():
@@ -169,50 +170,57 @@ async def test_api_preview_download_and_read(
             },
         )
     ).json()
-    shown = await client.get(f"{URL}/{profile['id']}/openprinttag", headers=headers)
+    shown = await client.get(
+        f"{URL}/{profile['id']}/tags/openprinttag", headers=headers
+    )
     assert shown.status_code == 200, shown.text
     body = shown.json()
     # Same material UUID as Prusa's own tag (01): brand + "PLA Prusa Galaxy Black".
     assert body["material_uuid"] == EXPECTED["01"]["uuids"]["material_uuid"]
-    assert body["main"]["min_print_temperature"] == 205
-    assert body["main_bytes"] < body["main_room"] and "bed_temp_min" in body["missing"]
+    assert body["fields"]["min_print_temperature"] == 205
+    assert body["used_bytes"] < body["room_bytes"] and "bed_temp_min" in body["missing"]
     too_small = await client.get(
-        f"{URL}/{profile['id']}/openprinttag", headers=headers, params={"capacity": 64}
+        f"{URL}/{profile['id']}/tags/openprinttag",
+        headers=headers,
+        params={"capacity": 64},
     )
     assert too_small.status_code == 422
 
-    image = await client.get(f"{URL}/{profile['id']}/openprinttag.bin", headers=headers)
+    image = await client.get(
+        f"{URL}/{profile['id']}/tags/openprinttag/download", headers=headers
+    )
     assert image.headers["content-type"] == "application/octet-stream"
     assert "PLA-Prusa-Galaxy-Black.bin" in image.headers["content-disposition"]
     assert len(image.content) == 312
 
     # Reading Prusa's tag finds the profile through the material UUID.
     read = await client.post(
-        f"{URL}/openprinttag/read",
+        f"{URL}/tags/read",
         headers=normal_user_token_headers,
         files={"file": ("tag.bin", (VECTORS / "01_data.bin").read_bytes())},
     )
     assert read.status_code == 403  # needs printers:read
     read = await client.post(
-        f"{URL}/openprinttag/read",
+        f"{URL}/tags/read",
         headers=headers,
         files={"file": ("tag.bin", (VECTORS / "01_data.bin").read_bytes())},
     )
     result = read.json()
+    assert (result["format"], result["container"]) == ("openprinttag", "type5")
     assert result["profile_id"] == profile["id"]
     assert result["main"]["brand_name"] == "Prusament"
     assert result["uris"] == ["https://3dtag.org/s/334c54f088"]
     assert result["suggested_profile"]["nozzle_temp_max"] == 225
     assert result["regions"]["aux"] == {"offset": 210, "size": 35, "used": 1}
     unknown = await client.post(
-        f"{URL}/openprinttag/read",
+        f"{URL}/tags/read",
         headers=headers,
         files={"file": ("tag.bin", (VECTORS / "05_data.bin").read_bytes())},
     )
     assert unknown.json()["unknown"] == {"main": {"65535": "test"}}
     assert unknown.json()["profile_id"] is None
     broken = await client.post(
-        f"{URL}/openprinttag/read", headers=headers, files={"file": ("x", b"nope")}
+        f"{URL}/tags/read", headers=headers, files={"file": ("x", b"nope")}
     )
     assert broken.status_code == 422
 
@@ -225,7 +233,7 @@ async def test_remaining_weight_from_aux(client, superuser_token_headers, settin
         aux={"consumed_weight": 250.5},
     )
     read = await client.post(
-        f"{URL}/openprinttag/read",
+        f"{URL}/tags/read",
         headers=superuser_token_headers,
         files={"file": ("tag.bin", image)},
     )

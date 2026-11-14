@@ -12,7 +12,7 @@ from app.modules.printers.inventory.base import (
     Spool,
     request_json,
 )
-from app.modules.printers.materials import color_hex
+from app.modules.printers.materials.colors import color_hex
 
 LABEL = "Spoolman"
 
@@ -44,6 +44,7 @@ def to_spool(raw: dict) -> Spool:
         color_hex=color_hex(filament.get("color_hex")),
         remaining_weight=raw.get("remaining_weight"),
         initial_weight=raw.get("initial_weight") or filament.get("weight"),
+        spool_weight=raw.get("spool_weight") or filament.get("spool_weight"),
         location=raw.get("location") or None,
         diameter_mm=filament.get("diameter"),
         density=filament.get("density"),
@@ -89,6 +90,14 @@ async def use(
         else {"use_weight": round(used_g or 0, 2)}
     )
     await request("PUT", f"/spool/{spool_id}/use", json=body)
+
+
+async def measure(spool_id: int, gross_g: float, note: str) -> None:
+    """Measured gross weight (Spoolman subtracts the spool weight)."""
+    del note  # Spoolman's measure endpoint has no comment field.
+    await request(
+        "PUT", f"/spool/{spool_id}/measure", json={"weight": round(gross_g, 1)}
+    )
 
 
 # Spoolman stores one temperature each: mapped to the upper bound, the lower

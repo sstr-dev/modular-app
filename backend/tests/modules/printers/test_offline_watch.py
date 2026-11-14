@@ -6,7 +6,8 @@ import pytest
 
 from app.core.datetime import get_datetime_utc
 from app.modules.notifications.dispatcher import notice_for
-from app.modules.printers import dashboard, offline_watch
+from app.modules.printers import offline_watch
+from app.modules.printers.dashboard import overview as dashboard
 
 pytestmark = pytest.mark.anyio
 

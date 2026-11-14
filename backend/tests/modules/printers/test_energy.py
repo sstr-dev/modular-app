@@ -7,7 +7,6 @@ from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.exceptions import DomainError
-from app.modules.printers import energy
 from app.modules.printers.config import get_settings
 from app.modules.printers.inventory import usage
 from app.modules.printers.models import (
@@ -16,6 +15,8 @@ from app.modules.printers.models import (
     PrinterLogEntry,
     PrintJob,
 )
+from app.modules.printers.power import energy, home_assistant
+from app.modules.printers.power import live as plug_live
 
 pytestmark = pytest.mark.anyio
 START = datetime(2026, 11, 14, 8, 0, tzinfo=UTC)
@@ -103,10 +104,10 @@ def ha(monkeypatch):
             return [HISTORY.get(params["filter_entity_id"], [])]
         raise AssertionError(path)
 
-    monkeypatch.setattr(energy, "request_json", request_json)
+    monkeypatch.setattr(home_assistant, "request_json", request_json)
     # Module-level caches of the live endpoint.
-    monkeypatch.setattr(energy, "_live", None)
-    monkeypatch.setattr(energy, "_job_start", {})
+    monkeypatch.setattr(plug_live, "_live", None)
+    monkeypatch.setattr(plug_live, "_job_start", {})
     return calls
 
 
@@ -121,7 +122,7 @@ def live(monkeypatch, *views):
             if printer_id is None or item == printer_id
         ]
 
-    monkeypatch.setattr(energy, "_live_views", fake)
+    monkeypatch.setattr(plug_live, "_live_views", fake)
 
 
 def test_meter_delta_power_integral_and_validation():
@@ -133,20 +134,20 @@ def test_meter_delta_power_integral_and_validation():
     power = energy.samples(HISTORY[POWER], START)
     assert energy.power_integral(power, END) == pytest.approx(400)
     with pytest.raises(ValidationError):
-        energy.EnergyMeter()
+        home_assistant.EnergyMeter()
     with pytest.raises(ValidationError):
-        energy.EnergyMeter(energy_entity="not an entity")
+        home_assistant.EnergyMeter(energy_entity="not an entity")
 
 
 async def test_measure_prefers_energy_and_falls_back_to_power(ha):
-    client = await energy.client()
-    meter = energy.EnergyMeter(energy_entity=ENERGY, power_entity=POWER)
+    client = await home_assistant.client()
+    meter = home_assistant.EnergyMeter(energy_entity=ENERGY, power_entity=POWER)
     result = await energy.measure(client, meter, START, END)
     assert (result.kwh, result.method) == (pytest.approx(0.25), "energy")
     path, params = ha[0]
     assert path == "/api/history/period/2026-11-14T08%3A00%3A00%2B00%3A00"
     assert params["filter_entity_id"] == ENERGY
-    power_only = energy.EnergyMeter(power_entity=POWER)
+    power_only = home_assistant.EnergyMeter(power_entity=POWER)
     result = await energy.measure(client, power_only, START, END)
     assert (result.kwh, result.method) == (pytest.approx(0.4), "power")
     assert await energy.measure(client, meter, END, START) is None
@@ -397,7 +398,7 @@ async def test_switch_power_and_offline_printers(
 
 
 def test_switch_entity_validation():
-    assert energy.EnergyMeter(switch_entity="switch.plug").switch_entity
-    assert energy.EnergyMeter(switch_entity="input_boolean.plug").switch_entity
+    assert home_assistant.EnergyMeter(switch_entity="switch.plug").switch_entity
+    assert home_assistant.EnergyMeter(switch_entity="input_boolean.plug").switch_entity
     with pytest.raises(ValidationError):
-        energy.EnergyMeter(switch_entity="sensor.plug")
+        home_assistant.EnergyMeter(switch_entity="sensor.plug")

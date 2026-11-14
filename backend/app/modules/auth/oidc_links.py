@@ -13,7 +13,6 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.database import commit
 from app.core.dependencies import SessionDep
-from app.core.exceptions import DomainError
 from app.modules.app_settings.service import read_settings as read_app_settings
 from app.modules.audit.models import AuditLog
 from app.modules.auth import oidc_login as flow
@@ -273,8 +272,5 @@ async def unlink_identity(
             message=f"Identity {identity_id} removed; related sessions revoked",
         )
     )
-    try:
-        await commit(session)
-    except DomainError as exc:
-        raise HTTPException(exc.status_code, exc.detail) from exc
+    await commit(session)
     return {"current_session_revoked": current_revoked}

@@ -1,7 +1,7 @@
 """Spool inventory API, library import and per-tool spool assignment."""
 
 import uuid
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
@@ -14,7 +14,7 @@ from app.core.exceptions import DomainError
 from app.core.schemas import STRICT_RESPONSE_SCHEMA, ErrorResponse
 from app.modules.auth.dependencies import get_current_active_superuser
 from app.modules.printers import inventory
-from app.modules.printers.inventory import stock
+from app.modules.printers.inventory import stock, usage, weights
 from app.modules.printers.inventory.base import LABELS, InventoryStatus, Spool
 from app.modules.printers.models import (
     FilamentColor,
@@ -23,6 +23,7 @@ from app.modules.printers.models import (
     PrinterLogEntry,
 )
 from app.modules.rbac.dependencies import require_permission
+from app.modules.users.models import User
 
 
 class ImportCounts(BaseModel):
@@ -84,7 +85,7 @@ async def assign_spool(
         raise DomainError(status_code=404, detail="Printer not found")
     if tool >= printer.tool_count:
         raise DomainError(status_code=422, detail="Unknown tool")
-    from app.modules.printers.profiles import profile_for_filament
+    from app.modules.printers.materials.profiles import profile_for_filament
 
     provider, label, profile = None, "none", None
     if spool_id is not None:
@@ -127,13 +128,6 @@ router = APIRouter(
 )
 
 
-async def domain_call(awaitable):
-    try:
-        return await awaitable
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
-
-
 @router.get("/status", response_model=InventoryStatus)
 async def read_status() -> Any:
     """Which inventory (Spoolman or FilaMan) is configured and whether it is reachable."""
@@ -144,8 +138,8 @@ async def read_status() -> Any:
 async def read_spools(session: SessionDep) -> Any:
     """Active (not archived) spools; `low_stock` marks spools at their threshold."""
 
-    async def spools():
-        from app.modules.printers.profiles import link_spools
+    async def spools() -> list[Spool]:
+        from app.modules.printers.materials.profiles import link_spools
 
         provider = await inventory.active()
         listed = await (await inventory.client()).list_spools()
@@ -153,7 +147,7 @@ async def read_spools(session: SessionDep) -> Any:
             session, provider, await link_spools(session, provider, listed)
         )
 
-    return await domain_call(spools())
+    return await spools()
 
 
 class SpoolThresholdUpdate(BaseModel):
@@ -185,4 +179,56 @@ async def set_spool_threshold(
 )
 async def import_library(session: SessionDep) -> Any:
     """Add inventory materials and filament colors missing in the library."""
-    return await domain_call(import_filaments(session))
+    return await import_filaments(session)
+
+
+Operator = Annotated[User, Depends(require_permission("printers:operate"))]
+
+
+@router.post(
+    "/spools/{spool_id}/measurement",
+    response_model=weights.MeasurementResult,
+    responses={404: {"model": ErrorResponse}, 422: {"model": ErrorResponse}},
+)
+async def measure_spool(
+    spool_id: int,
+    body: weights.MeasurementInput,
+    session: SessionDep,
+    user: Operator,
+) -> Any:
+    """Preview (default) or apply a measured gross weight of a spool.
+
+    `apply` writes it to the inventory (FilaMan measurement, Spoolman measure),
+    which subtracts the spool's tare.
+    """
+    return await weights.measure_spool(session, spool_id, body, user.email)
+
+
+@router.get("/pending-usage", response_model=list[usage.PendingUsage])
+async def read_pending_usage(session: SessionDep) -> Any:
+    """Usage bookings of recent prints that failed (not retried or dismissed)."""
+    return await usage.pending_usage(session)
+
+
+@router.post(
+    "/pending-usage/{job_id}/{tool}/retry",
+    response_model=usage.FilamentUsage,
+    responses={404: {"model": ErrorResponse}},
+)
+async def retry_pending_usage(
+    job_id: uuid.UUID, tool: int, session: SessionDep, user: Operator
+) -> Any:
+    """Send a failed usage booking to the inventory again."""
+    return await usage.retry_usage(session, job_id, tool, user.email)
+
+
+@router.post(
+    "/pending-usage/{job_id}/{tool}/dismiss",
+    response_model=usage.FilamentUsage,
+    responses={404: {"model": ErrorResponse}},
+)
+async def dismiss_pending_usage(
+    job_id: uuid.UUID, tool: int, session: SessionDep, user: Operator
+) -> Any:
+    """Mark a failed usage booking as handled outside the app."""
+    return await usage.dismiss_usage(session, job_id, tool, user.email)

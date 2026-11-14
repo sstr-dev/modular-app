@@ -2,7 +2,6 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
-from app.core.exceptions import DomainError
 from app.core.schemas import ErrorResponse, Message
 from app.modules.api_keys import service
 from app.modules.api_keys.schemas import (
@@ -60,12 +59,9 @@ async def read_own_api_keys(
     limit: Annotated[int, Query(ge=1, le=200)] = 200,
 ) -> Any:
     """List only the caller's keys; raw keys and hashes are never returned."""
-    try:
-        return await service.handle_read_own_api_keys(
-            session=session, user_id=current_user.id, skip=skip, limit=limit
-        )
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return await service.handle_read_own_api_keys(
+        session=session, user_id=current_user.id, skip=skip, limit=limit
+    )
 
 
 @own_router.post(
@@ -82,15 +78,12 @@ async def create_own_api_key(
     key_in: OwnApiKeyCreate,
 ) -> Any:
     """Create a key belonging to the caller. The raw key is shown only once."""
-    try:
-        return await service.handle_create_api_key(
-            client_ip=get_client_ip(request),
-            session=session,
-            current_user=current_user,
-            key_in=ApiKeyCreate(**key_in.model_dump(), user_id=current_user.id),
-        )
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return await service.handle_create_api_key(
+        client_ip=get_client_ip(request),
+        session=session,
+        current_user=current_user,
+        key_in=ApiKeyCreate(**key_in.model_dump(), user_id=current_user.id),
+    )
 
 
 @own_router.delete(
@@ -104,15 +97,12 @@ async def delete_own_api_key(
     request: Request, session: SessionDep, current_user: CurrentUser, id: int
 ) -> Any:
     """Revoke an owned key; foreign and unknown IDs both return 404."""
-    try:
-        return await service.handle_delete_own_api_key(
-            client_ip=get_client_ip(request),
-            session=session,
-            current_user=current_user,
-            id=id,
-        )
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return await service.handle_delete_own_api_key(
+        client_ip=get_client_ip(request),
+        session=session,
+        current_user=current_user,
+        id=id,
+    )
 
 
 router = APIRouter(
@@ -146,15 +136,12 @@ async def create_api_key(
     """
     Mint a new API key. The raw key is returned ONLY in this response.
     """
-    try:
-        return await service.handle_create_api_key(
-            client_ip=get_client_ip(request),
-            session=session,
-            current_user=current_user,
-            key_in=key_in,
-        )
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return await service.handle_create_api_key(
+        client_ip=get_client_ip(request),
+        session=session,
+        current_user=current_user,
+        key_in=key_in,
+    )
 
 
 @router.get(
@@ -179,12 +166,7 @@ async def read_api_keys(
     """
     Retrieve API keys (hashed_key is never returned).
     """
-    try:
-        return await service.handle_read_api_keys(
-            session=session, skip=skip, limit=limit
-        )
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return await service.handle_read_api_keys(session=session, skip=skip, limit=limit)
 
 
 @router.patch(
@@ -212,16 +194,13 @@ async def update_api_key(
     """
     Update an existing API key (name, role, expiry, active status, allowed IPs).
     """
-    try:
-        return await service.handle_update_api_key(
-            client_ip=get_client_ip(request),
-            session=session,
-            current_user=current_user,
-            id=id,
-            key_in=key_in,
-        )
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return await service.handle_update_api_key(
+        client_ip=get_client_ip(request),
+        session=session,
+        current_user=current_user,
+        id=id,
+        key_in=key_in,
+    )
 
 
 @router.delete(
@@ -244,12 +223,9 @@ async def delete_api_key(
     """
     Revoke an API key.
     """
-    try:
-        return await service.handle_delete_api_key(
-            client_ip=get_client_ip(request),
-            session=session,
-            current_user=current_user,
-            id=id,
-        )
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return await service.handle_delete_api_key(
+        client_ip=get_client_ip(request),
+        session=session,
+        current_user=current_user,
+        id=id,
+    )

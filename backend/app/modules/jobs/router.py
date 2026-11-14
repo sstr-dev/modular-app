@@ -5,7 +5,6 @@ from sqlmodel import select
 
 from app.core.database import commit
 from app.core.dependencies import SessionDep
-from app.core.exceptions import DomainError
 from app.core.schemas import ErrorResponse, Message
 from app.modules.auth.dependencies import get_current_active_superuser
 from app.modules.jobs import scheduler, service
@@ -65,12 +64,7 @@ async def list_rules(
 @router.post("/rules", response_model=RulePublic, status_code=201)
 async def create_rule(body: RuleInput, session: SessionDep, request: Request):
     """Create a rule. Conditions are exact top-level payload field matches (AND)."""
-    try:
-        rule = await service.save_rule(
-            session, body, request.app.state.job_rules.events
-        )
-    except DomainError as exc:
-        raise HTTPException(exc.status_code, exc.detail) from exc
+    rule = await service.save_rule(session, body, request.app.state.job_rules.events)
     request.app.state.job_rules.invalidate()
     return rule
 
@@ -80,12 +74,9 @@ async def update_rule(
     rule_id: str, body: RuleInput, session: SessionDep, request: Request
 ):
     """Replace or disable a rule. Already queued jobs retain their configuration."""
-    try:
-        rule = await service.save_rule(
-            session, body, request.app.state.job_rules.events, rule_id
-        )
-    except DomainError as exc:
-        raise HTTPException(exc.status_code, exc.detail) from exc
+    rule = await service.save_rule(
+        session, body, request.app.state.job_rules.events, rule_id
+    )
     request.app.state.job_rules.invalidate()
     return rule
 
@@ -122,11 +113,8 @@ async def list_jobs(
 @router.post("/", response_model=JobPublic, status_code=201)
 async def create_job(body: JobInput, session: SessionDep, admin: Admin):
     """Persist and dispatch a job. Broker failures leave it queued with an error."""
-    try:
-        job = await service.create_job(session, body, str(admin.id))
-        return await service.dispatch(session, job)
-    except DomainError as exc:
-        raise HTTPException(exc.status_code, exc.detail) from exc
+    job = await service.create_job(session, body, str(admin.id))
+    return await service.dispatch(session, job)
 
 
 @router.get("/schedules", response_model=list[SchedulePublic])
@@ -149,19 +137,13 @@ async def list_schedules(
 @router.post("/schedules", response_model=SchedulePublic, status_code=201)
 async def create_schedule(body: ScheduleInput, session: SessionDep):
     """Create an interval schedule. Missed runs coalesce; active jobs never overlap."""
-    try:
-        return await scheduler.save(session, body)
-    except DomainError as exc:
-        raise HTTPException(exc.status_code, exc.detail) from exc
+    return await scheduler.save(session, body)
 
 
 @router.put("/schedules/{schedule_id}", response_model=SchedulePublic)
 async def update_schedule(schedule_id: str, body: ScheduleUpdate, session: SessionDep):
     """Replace or pause a schedule using its revision. Existing jobs remain intact."""
-    try:
-        return await scheduler.save(session, body, schedule_id)
-    except DomainError as exc:
-        raise HTTPException(exc.status_code, exc.detail) from exc
+    return await scheduler.save(session, body, schedule_id)
 
 
 @router.delete("/schedules/{schedule_id}", response_model=Message)
@@ -178,16 +160,10 @@ async def delete_schedule(schedule_id: str, session: SessionDep):
 @router.get("/{job_id}", response_model=JobPublic)
 async def read_job(job_id: str, session: SessionDep):
     """Read durable status; handler exception details and payloads are not exposed."""
-    try:
-        return await service.get_job(session, job_id)
-    except DomainError as exc:
-        raise HTTPException(exc.status_code, exc.detail) from exc
+    return await service.get_job(session, job_id)
 
 
 @router.post("/{job_id}/dispatch", response_model=JobPublic)
 async def dispatch_job(job_id: str, session: SessionDep):
     """Redispatch a pending job after broker failure, preserving attempt limits."""
-    try:
-        return await service.dispatch(session, await service.get_job(session, job_id))
-    except DomainError as exc:
-        raise HTTPException(exc.status_code, exc.detail) from exc
+    return await service.dispatch(session, await service.get_job(session, job_id))

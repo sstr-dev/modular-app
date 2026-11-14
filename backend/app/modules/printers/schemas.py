@@ -4,8 +4,8 @@ from datetime import datetime
 from pydantic import ConfigDict, Field, JsonValue, field_validator
 
 from app.core.schemas import Schema
-from app.modules.printers.costs import PrintCost
 from app.modules.printers.inventory.usage import FilamentUsage
+from app.modules.printers.power.costs import PrintCost
 
 
 class PrinterFields(Schema):

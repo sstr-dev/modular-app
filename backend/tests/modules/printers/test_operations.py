@@ -15,9 +15,9 @@ from app.core import domain_events
 from app.core.datetime import get_datetime_utc
 from app.core.event_bus import EventBus
 from app.core.exceptions import DomainError
-from app.modules.printers import service
+from app.modules.printers import control
+from app.modules.printers.history.tracking import PrintTracker, record_state
 from app.modules.printers.models import Printer, PrinterLogEntry, PrintJob
-from app.modules.printers.tracking import PrintTracker, record_state
 from app.modules.printers.wire import PrinterState
 from app.modules.rbac.models import Permission, UserPermission
 from app.modules.users.models import User
@@ -296,8 +296,8 @@ async def test_send_control_records_command(db, db_engine, monkeypatch):
         calls.append((topic, payload, purpose))
         return {"accepted": True}, ()
 
-    monkeypatch.setattr(service, "run_command", run_command)
-    await service.send_control(sessions, printer.id, "cancel", "op@example.com")
+    monkeypatch.setattr(control, "run_command", run_command)
+    await control.send_control(sessions, printer.id, "cancel", "op@example.com")
     assert calls == [("cancel", {}, "printer control")]
     entry = (await db.exec(select(PrinterLogEntry))).one()
     assert (entry.kind, entry.note, entry.actor) == (
@@ -306,7 +306,7 @@ async def test_send_control_records_command(db, db_engine, monkeypatch):
         "op@example.com",
     )
     with pytest.raises(DomainError, match="Unsupported"):
-        await service.send_control(sessions, printer.id, "explode", None)
+        await control.send_control(sessions, printer.id, "explode", None)
 
 
 async def test_moonraker_control_actions():
@@ -339,8 +339,8 @@ async def test_moonraker_control_actions():
 
 
 async def test_fleet_summary(client, normal_user_token_headers, db, monkeypatch):
-    from app.modules.printers import fleet
-    from app.modules.printers.dashboard import Dashboard, PrinterOverview
+    from app.modules.printers.dashboard import fleet
+    from app.modules.printers.dashboard.overview import Dashboard, PrinterOverview
 
     await grant(db, "printers:read")
     now = get_datetime_utc()

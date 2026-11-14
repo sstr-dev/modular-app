@@ -1,13 +1,13 @@
 import uuid
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, Query, UploadFile
 
 from app.core.dependencies import SessionDep
-from app.core.exceptions import DomainError
 from app.core.schemas import ErrorResponse, Message
 from app.modules.auth.dependencies import get_current_active_superuser
-from app.modules.printers import history_csv, importer, service
+from app.modules.printers import importer, service
+from app.modules.printers.history import csv_import as history_csv
 from app.modules.printers.schemas import (
     ImportResult,
     PrinterCreate,
@@ -27,13 +27,6 @@ router = APIRouter(
         409: {"model": ErrorResponse},
     },
 )
-
-
-async def domain_call(awaitable):
-    try:
-        return await awaitable
-    except DomainError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
 
 
 @router.get("/", response_model=PrintersPublic)
@@ -69,7 +62,7 @@ async def import_printers(
         content = await file.read(importer.MAX_BYTES + 1)
     finally:
         await file.close()
-    return await domain_call(importer.import_csv(session, content, dry_run))
+    return await importer.import_csv(session, content, dry_run)
 
 
 @router.post("/import-history", response_model=ImportResult)
@@ -93,17 +86,17 @@ async def import_history_csv(
         content = await file.read(importer.MAX_BYTES + 1)
     finally:
         await file.close()
-    return await domain_call(history_csv.import_history_csv(session, content, dry_run))
+    return await history_csv.import_history_csv(session, content, dry_run)
 
 
 @router.post("/", response_model=PrinterPublic, status_code=201)
 async def create_printer(body: PrinterCreate, session: SessionDep) -> Any:
-    return await domain_call(service.create_printer(session, body))
+    return await service.create_printer(session, body)
 
 
 @router.get("/{printer_id}", response_model=PrinterPublic)
 async def get_printer(printer_id: uuid.UUID, session: SessionDep) -> Any:
-    return await domain_call(service.get_printer(session, printer_id))
+    return await service.get_printer(session, printer_id)
 
 
 @router.put("/{printer_id}", response_model=PrinterPublic)
@@ -116,10 +109,10 @@ async def update_printer(
     merge_provider_parms merges provided settings for the same provider.
     Changing provider or variant requires explicit parameters.
     """
-    return await domain_call(service.update_printer(session, printer_id, body))
+    return await service.update_printer(session, printer_id, body)
 
 
 @router.delete("/{printer_id}", response_model=Message)
 async def delete_printer(printer_id: uuid.UUID, session: SessionDep) -> Message:
-    await domain_call(service.delete_printer(session, printer_id))
+    await service.delete_printer(session, printer_id)
     return Message(message="Printer deleted")
