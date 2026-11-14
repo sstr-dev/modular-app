@@ -180,11 +180,22 @@ and stops so you can configure it before any database changes. It preserves an
 existing `.env`. A reachable database and appropriate bootstrap administrator values
 are required. Use `--help` to inspect bootstrap without changes.
 
-For future application images, use `bash scripts/build.sh --compose-file FILE api worker`
-with an actual application Compose file. `--no-cache`, `--pull`, and `--dry-run` are
-supported; without service names (or with `all`), Compose selects buildable services.
-No application Compose file or service definitions are created by this script.
-Local builds accept only `frontend`; obsolete Flask/agent/routing/CSS targets were removed.
+Application images come from `backend/Dockerfile` (build context: repository root)
+and `compose.app.yml`: `bash scripts/build.sh --compose-file compose.app.yml all`
+(`--profile agent agent` for the agent image; `--no-cache`, `--pull`, `--dry-run`).
+
+| Target | Process | Notes |
+| --- | --- | --- |
+| `api` | `fastapi run` | Default target; serves the built frontend; one process per deployment (background loops, agent sockets) |
+| `worker` | `app.workers.main` | Scale by adding containers |
+| `beat` | `app.workers.beat` | Exactly one |
+| `migrate` | `scripts/prestart.sh` | Migrations and initial data before api/worker start |
+| `agent` | `agent.main` | Own small venv (dependency group `agent`); volume `/app/backend/.agent`; Compose profile `agent` |
+
+api, worker, beat and migrate share one image layer set, so extra targets cost no
+space on a host. All state lives in the `/app/data` volume. Compose overrides the
+Valkey URLs and data paths from `.env`; set `CONTAINER_DATABASE_URL` for PostgreSQL.
+The optional event monitor is not containerized.
 Container lifecycle remains under Compose wrappers, separate from local PID management.
 
 Run database transfer from the repository root using

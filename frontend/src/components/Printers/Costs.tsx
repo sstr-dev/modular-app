@@ -10,6 +10,7 @@ import {
   PrintersService,
 } from "@/client"
 import { useConfirm } from "@/components/Common/ConfirmProvider"
+import { ErrorNotice } from "@/components/Common/Notice"
 import { QueryState } from "@/components/Common/QueryState"
 import {
   type SearchableOption,
@@ -38,6 +39,7 @@ import {
 } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import useCustomToast from "@/hooks/useCustomToast"
+import { useUnsavedChanges } from "@/hooks/useUnsavedChanges"
 import { handleError } from "@/utils"
 
 /** Amount in the configured currency; small amounts keep more decimals. */
@@ -176,9 +178,9 @@ function CostsDialog({ onClose }: { onClose: () => void }) {
         <DialogHeader>
           <DialogTitle>Costs &amp; energy</DialogTitle>
           <DialogDescription>
-            Each finished print stores its cost: material by weight, energy
-            (measured or power × time) and machine time. Changed prices apply to
-            new prints; recalculate to update recorded ones.
+            Power draw, machine rate and smart plug per printer. Prices are set
+            in App settings → Costs; recalculate to apply changes to recorded
+            prints.
           </DialogDescription>
         </DialogHeader>
         <QueryState
@@ -213,13 +215,7 @@ function CostsForm({
   onClose: () => void
 }) {
   const cache = useQueryClient()
-  const confirm = useConfirm()
   const { showSuccessToast, showErrorToast } = useCustomToast()
-  const [values, setValues] = useState(() =>
-    Object.fromEntries(
-      Object.entries(settings).map(([key, value]) => [key, String(value)]),
-    ),
-  )
   const initialRows = () =>
     Object.fromEntries(
       printers.map((printer) => [
@@ -245,16 +241,6 @@ function CostsForm({
   const [rows, setRows] = useState(initialRows)
   const save = useMutation({
     mutationFn: async () => {
-      await PrintersService.updateSettings({
-        body: {
-          currency: values.currency.trim().toUpperCase(),
-          energy_price_per_kwh: Number(values.energy_price_per_kwh),
-          filament_price_per_kg: Number(values.filament_price_per_kg),
-          power_watts: Number(values.power_watts),
-          hourly_rate: Number(values.hourly_rate),
-          filament_diameter_mm: Number(values.filament_diameter_mm),
-        },
-      })
       const original = initialRows()
       for (const printer of printers) {
         const row = rows[printer.id]
@@ -295,39 +281,6 @@ function CostsForm({
     },
     onError: handleError.bind(showErrorToast),
   })
-  const recalculate = useMutation({
-    mutationFn: async (onlyMissing: boolean) =>
-      (
-        await PrintersService.recalculate({
-          query: { only_missing: onlyMissing },
-        })
-      ).data,
-    onSuccess: (data) => {
-      showSuccessToast(
-        `${data.updated} prints recalculated` +
-          (data.measured ? `, ${data.measured} measured` : ""),
-      )
-      void cache.invalidateQueries()
-    },
-    onError: handleError.bind(showErrorToast),
-  })
-  const field = (name: string, label: string, step = "0.01") => (
-    <div className="space-y-2">
-      <Label htmlFor={`cost-${name}`}>{label}</Label>
-      <Input
-        id={`cost-${name}`}
-        type={name === "currency" ? "text" : "number"}
-        min={name === "currency" ? undefined : 0}
-        step={name === "currency" ? undefined : step}
-        maxLength={name === "currency" ? 3 : undefined}
-        required
-        value={values[name]}
-        onChange={(event) =>
-          setValues({ ...values, [name]: event.target.value })
-        }
-      />
-    </div>
-  )
   return (
     <form
       className="space-y-6"
@@ -336,26 +289,11 @@ function CostsForm({
         save.mutate()
       }}
     >
-      <Tabs defaultValue="prices">
+      <Tabs defaultValue="printers">
         <TabsList>
-          <TabsTrigger value="prices">Prices</TabsTrigger>
           <TabsTrigger value="printers">Printers</TabsTrigger>
           <TabsTrigger value="plugs">Smart plugs</TabsTrigger>
         </TabsList>
-        <TabsContent value="prices" className="space-y-4 pt-4">
-          <div className="grid gap-4 sm:grid-cols-3">
-            {field("currency", "Currency (ISO code)")}
-            {field("energy_price_per_kwh", "Energy price per kWh", "0.001")}
-            {field("filament_price_per_kg", "Default filament price per kg")}
-            {field("power_watts", "Default power draw (W)", "1")}
-            {field("hourly_rate", "Default machine rate per hour")}
-            {field("filament_diameter_mm", "Filament diameter (mm)")}
-          </div>
-          <p className="text-sm text-muted-foreground">
-            Prices per material are set in the filament library. The machine
-            rate covers depreciation and maintenance per print hour.
-          </p>
-        </TabsContent>
         <TabsContent value="printers" className="space-y-4 pt-4">
           <p className="text-sm text-muted-foreground">
             Average power draw while printing (used without an energy meter) and
@@ -384,7 +322,7 @@ function CostsForm({
                           min={0}
                           step={key === "power_watts" ? "1" : "0.01"}
                           aria-label={`${printer.name} ${key === "power_watts" ? "power draw" : "machine rate"}`}
-                          placeholder={`Default (${values[key]})`}
+                          placeholder={`Default (${settings[key]})`}
                           value={rows[printer.id][key]}
                           onChange={(event) =>
                             setRows({
@@ -414,36 +352,7 @@ function CostsForm({
         </TabsContent>
       </Tabs>
       <DialogFooter className="flex-wrap gap-2 sm:justify-between">
-        <div className="flex flex-wrap gap-2">
-          <LoadingButton
-            type="button"
-            variant="outline"
-            loading={recalculate.isPending && recalculate.variables === true}
-            disabled={recalculate.isPending}
-            onClick={() => recalculate.mutate(true)}
-          >
-            Calculate missing
-          </LoadingButton>
-          <LoadingButton
-            type="button"
-            variant="outline"
-            loading={recalculate.isPending && recalculate.variables === false}
-            disabled={recalculate.isPending}
-            onClick={async () => {
-              if (
-                await confirm({
-                  title: "Recalculate all recorded prints?",
-                  description:
-                    "Stored costs are replaced using the saved prices and power values.",
-                  confirmLabel: "Recalculate",
-                })
-              )
-                recalculate.mutate(false)
-            }}
-          >
-            Recalculate all
-          </LoadingButton>
-        </div>
+        <RecalculateButtons />
         <div className="flex gap-2">
           <Button
             type="button"
@@ -458,6 +367,175 @@ function CostsForm({
           </LoadingButton>
         </div>
       </DialogFooter>
+    </form>
+  )
+}
+
+/** Recalculate stored print costs with the saved prices and power values. */
+function RecalculateButtons() {
+  const cache = useQueryClient()
+  const confirm = useConfirm()
+  const { showSuccessToast, showErrorToast } = useCustomToast()
+  const recalculate = useMutation({
+    mutationFn: async (onlyMissing: boolean) =>
+      (
+        await PrintersService.recalculate({
+          query: { only_missing: onlyMissing },
+        })
+      ).data,
+    onSuccess: (data) => {
+      showSuccessToast(
+        `${data.updated} prints recalculated` +
+          (data.measured ? `, ${data.measured} measured` : ""),
+      )
+      void cache.invalidateQueries()
+    },
+    onError: handleError.bind(showErrorToast),
+  })
+  return (
+    <div className="flex flex-wrap gap-2">
+      <LoadingButton
+        type="button"
+        variant="outline"
+        loading={recalculate.isPending && recalculate.variables === true}
+        disabled={recalculate.isPending}
+        onClick={() => recalculate.mutate(true)}
+      >
+        Calculate missing
+      </LoadingButton>
+      <LoadingButton
+        type="button"
+        variant="outline"
+        loading={recalculate.isPending && recalculate.variables === false}
+        disabled={recalculate.isPending}
+        onClick={async () => {
+          if (
+            await confirm({
+              title: "Recalculate all recorded prints?",
+              description:
+                "Stored costs are replaced using the saved prices and power values.",
+              confirmLabel: "Recalculate",
+            })
+          )
+            recalculate.mutate(false)
+        }}
+      >
+        Recalculate all
+      </LoadingButton>
+    </div>
+  )
+}
+
+const PRICE_FIELDS = [
+  ["currency", "Currency (ISO code)", ""],
+  ["energy_price_per_kwh", "Energy price per kWh", "0.001"],
+  ["filament_price_per_kg", "Default filament price per kg", "0.01"],
+  ["power_watts", "Default power draw (W)", "1"],
+  ["hourly_rate", "Default machine rate per hour", "0.01"],
+  ["filament_diameter_mm", "Filament diameter (mm)", "0.01"],
+] as const
+
+/** Cost prices for the app settings page (superusers). */
+export function CostPrices() {
+  const settings = useQuery({
+    queryKey: SETTINGS_KEY,
+    queryFn: async () => (await PrintersService.readSettings()).data,
+  })
+  return (
+    <>
+      <QueryState
+        pending={settings.isPending}
+        error={settings.isError}
+        loadingMessage="Loading cost settings…"
+        errorMessage="Unable to load cost settings."
+        onRetry={() => void settings.refetch()}
+      />
+      {settings.data && (
+        <CostPricesForm
+          key={JSON.stringify(settings.data)}
+          settings={settings.data}
+        />
+      )}
+    </>
+  )
+}
+
+function CostPricesForm({ settings }: { settings: CostSettingsInput }) {
+  const cache = useQueryClient()
+  const { showSuccessToast } = useCustomToast()
+  const [values, setValues] = useState(() =>
+    Object.fromEntries(
+      Object.entries(settings).map(([key, value]) => [key, String(value)]),
+    ),
+  )
+  const [dirty, setDirty] = useState(false)
+  useUnsavedChanges(dirty, "cost prices")
+  const save = useMutation({
+    mutationFn: async () =>
+      (
+        await PrintersService.updateSettings({
+          body: {
+            currency: values.currency.trim().toUpperCase(),
+            energy_price_per_kwh: Number(values.energy_price_per_kwh),
+            filament_price_per_kg: Number(values.filament_price_per_kg),
+            power_watts: Number(values.power_watts),
+            hourly_rate: Number(values.hourly_rate),
+            filament_diameter_mm: Number(values.filament_diameter_mm),
+          },
+        })
+      ).data,
+    onSuccess: (data) => {
+      setDirty(false)
+      showSuccessToast("Cost prices saved")
+      cache.setQueryData(SETTINGS_KEY, data)
+      void cache.invalidateQueries({ queryKey: ["printer-costs"] })
+    },
+  })
+  return (
+    <form
+      className="max-w-3xl space-y-6"
+      onSubmit={(event) => {
+        event.preventDefault()
+        save.mutate()
+      }}
+    >
+      <p className="text-sm text-muted-foreground">
+        Each finished print stores its cost: material by weight, energy
+        (measured or power × time) and machine time. Changed prices apply to new
+        prints; recalculate to update recorded ones. Prices per material are set
+        in the filament library, power draw, machine rate and smart plugs per
+        printer under Printers → Costs &amp; energy. The machine rate covers
+        depreciation and maintenance per print hour.
+      </p>
+      <fieldset disabled={save.isPending} className="grid gap-4 sm:grid-cols-3">
+        {PRICE_FIELDS.map(([name, label, step]) => (
+          <div key={name} className="space-y-2">
+            <Label htmlFor={`cost-${name}`}>{label}</Label>
+            <Input
+              id={`cost-${name}`}
+              type={name === "currency" ? "text" : "number"}
+              min={name === "currency" ? undefined : 0}
+              step={step || undefined}
+              maxLength={name === "currency" ? 3 : undefined}
+              required
+              value={values[name]}
+              onChange={(event) => {
+                setValues({ ...values, [name]: event.target.value })
+                setDirty(true)
+              }}
+            />
+          </div>
+        ))}
+      </fieldset>
+      {save.isError && (
+        <ErrorNotice>Unable to save the prices. Check the values.</ErrorNotice>
+      )}
+      <div className="flex flex-wrap justify-between gap-2">
+        <RecalculateButtons />
+        <LoadingButton type="submit" loading={save.isPending} disabled={!dirty}>
+          Save prices
+        </LoadingButton>
+      </div>
     </form>
   )
 }

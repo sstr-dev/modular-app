@@ -18,3 +18,22 @@ __pycache__
 build
 dist
 .ideas/
+# Secrets anywhere in the tree (e.g. backend/agent/.env)
+**/.env
+**/.env.*
+# Local state, tooling and build output
+node_modules
+**/node_modules
+.local
+.archive
+.ideas
+logs
+backend/data
+backend/.agent
+backend/htmlcov
+backend/coverage
+backend/app/frontend
+frontend/test-results
+frontend/playwright-report
+.coverage
+**/.coverage

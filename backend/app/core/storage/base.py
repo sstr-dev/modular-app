@@ -13,7 +13,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import BinaryIO, Literal
 
-from pydantic import Field
+from pydantic import Field, SecretStr, model_validator
 
 from app.core.config import ModuleSettings
 from app.core.exceptions import DomainError
@@ -26,13 +26,35 @@ NAMESPACES: set[str] = {"print-files"}
 
 
 class StorageSettings(ModuleSettings):
-    STORAGE_BACKEND: Literal["local"] = "local"
+    STORAGE_BACKEND: Literal["local", "s3"] = "local"
     # Root of the local backend; relative paths resolve against backend/.
     STORAGE_DIR: Path = Path("../data/storage")
     # Local directory for uploads being hashed before they are stored; must be
     # on the same filesystem as STORAGE_DIR for atomic moves (default inside it).
     STORAGE_STAGING_DIR: Path | None = None
     STORAGE_MAX_STAGED_BYTES: int = Field(default=16 * 1024**3, ge=1024)
+    # S3-compatible backend (AWS, MinIO, Garage, Hetzner, ...). Without keys
+    # boto3's default credential chain applies (AWS_* variables, IAM role).
+    S3_ENDPOINT_URL: str | None = None
+    S3_REGION: str | None = None
+    S3_BUCKET: str | None = None
+    # Key prefix inside the bucket, e.g. "modular-app/"; empty uses the root.
+    S3_PREFIX: str = ""
+    S3_ACCESS_KEY_ID: str | None = None
+    S3_SECRET_ACCESS_KEY: SecretStr | None = None
+    # "path" suits most self-hosted servers; "virtual" is AWS's default.
+    S3_ADDRESSING_STYLE: Literal["auto", "path", "virtual"] = "auto"
+    S3_TIMEOUT_SECONDS: float = Field(default=30, gt=0, le=600)
+
+    @model_validator(mode="after")
+    def _s3_complete(self) -> StorageSettings:
+        if self.STORAGE_BACKEND == "s3" and not self.S3_BUCKET:
+            raise ValueError("STORAGE_BACKEND=s3 requires S3_BUCKET")
+        if bool(self.S3_ACCESS_KEY_ID) != bool(self.S3_SECRET_ACCESS_KEY):
+            raise ValueError("Set both S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY")
+        if self.S3_PREFIX and not self.S3_PREFIX.endswith("/"):
+            self.S3_PREFIX += "/"
+        return self
 
     @property
     def staging_dir(self) -> Path:
@@ -72,9 +94,35 @@ class BlobStore(ABC):
     async def delete(self, key: str) -> None:
         """Remove a blob; missing blobs are ignored."""
 
+    @abstractmethod
+    def blobs(self, namespace: str) -> AsyncIterator[tuple[str, int]]:
+        """Keys and sizes of the stored blobs in a namespace."""
+
+    @abstractmethod
+    async def namespaces(self) -> list[str]:
+        """Namespaces holding at least one blob (may include empty ones)."""
+
+    @abstractmethod
+    def describe(self) -> str:
+        """Where blobs are stored, without credentials."""
+
+    @abstractmethod
+    async def check(self) -> None:
+        """Raise when the backend is unreachable or not writable."""
+
     def local_path(self, key: str) -> Path | None:
         """Filesystem path for efficient serving; None for remote backends."""
         return None
+
+
+def is_blob_key(key: str) -> bool:
+    parts = key.split("/")
+    return (
+        len(parts) == 3
+        and bool(NAMESPACE.match(parts[0]))
+        and bool(SHA256.match(parts[2]))
+        and parts[1] == parts[2][:2]
+    )
 
 
 class LocalStore(BlobStore):
@@ -128,10 +176,52 @@ class LocalStore(BlobStore):
     async def delete(self, key: str) -> None:
         await asyncio.to_thread(self._path(key).unlink, missing_ok=True)
 
+    async def blobs(self, namespace: str) -> AsyncIterator[tuple[str, int]]:
+        def scan() -> list[tuple[str, int]]:
+            directory = self.root / namespace
+            if not NAMESPACE.match(namespace) or not directory.is_dir():
+                return []
+            found = []
+            for path in directory.glob("??/*"):
+                key = f"{namespace}/{path.parent.name}/{path.name}"
+                if is_blob_key(key) and path.is_file():
+                    found.append((key, path.stat().st_size))
+            return found
+
+        for item in await asyncio.to_thread(scan):
+            yield item
+
+    async def namespaces(self) -> list[str]:
+        def scan() -> list[str]:
+            if not self.root.is_dir():
+                return []
+            return sorted(
+                path.name
+                for path in self.root.iterdir()
+                if path.is_dir() and NAMESPACE.match(path.name)
+            )
+
+        return await asyncio.to_thread(scan)
+
+    def describe(self) -> str:
+        return str(self.root.resolve())
+
+    async def check(self) -> None:
+        def probe() -> None:
+            self.root.mkdir(parents=True, exist_ok=True)
+            if not os.access(self.root, os.W_OK):
+                raise PermissionError(f"{self.root} is not writable")
+
+        await asyncio.to_thread(probe)
+
 
 @lru_cache
 def get_store() -> BlobStore:
     settings = get_storage_settings()
+    if settings.STORAGE_BACKEND == "s3":
+        from app.core.storage.s3 import S3Store
+
+        return S3Store.from_settings(settings)
     return LocalStore(settings.STORAGE_DIR)
 
 

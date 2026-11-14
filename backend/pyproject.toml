@@ -28,10 +28,21 @@ dependencies = [
     "cryptography>=44",  # Fernet in app/core/encryption.py
     "websockets>=14,<17",  # agent runtime and Moonraker socket
     "kombu>=5.6,<6",  # Celery broker errors and event monitor
+    "boto3>=1.35,<2",
 ]
 
 
 [dependency-groups]
+# Standalone agent (backend/agent, imports nothing from app): the agent image
+# installs only this group. Keep in sync with agent imports.
+agent = [
+    "pydantic>=2.13.5",
+    "pydantic-settings<3.0.0,>=2.4",
+    "httpx2>=2.13.1,<3",
+    "websockets>=14,<17",
+    "sqlalchemy[asyncio]>=2.0,<3",
+    "aiosqlite>=0.21,<1",
+]
 dev = [
     "pytest<10.0.0,>=7.4.3",
     "mypy<3.0.0,>=1.8.0",
@@ -40,6 +51,8 @@ dev = [
     "coverage<8.0.0,>=7.4.3",
     "anyio>=4.6",  # pytest plugin for async tests (anyio_backend fixture)
     "pytest-cov>=4,<5",
+    "types-boto3[s3]>=1.35",
+    "moto[s3]>=5",
 ]
 
 [build-system]

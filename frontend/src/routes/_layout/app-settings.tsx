@@ -12,7 +12,9 @@ import {
 import { ErrorNotice } from "@/components/Common/Notice"
 import { PageHeader } from "@/components/Common/PageHeader"
 import { QueryState } from "@/components/Common/QueryState"
+import { CostPrices } from "@/components/Printers/Costs"
 import { ModuleSettingsForm } from "@/components/Settings/ModuleSettings"
+import { StorageStatus } from "@/components/Settings/StorageStatus"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
@@ -61,6 +63,8 @@ function SettingsPage() {
               {section.label}
             </TabsTrigger>
           ))}
+          <TabsTrigger value="costs">Costs</TabsTrigger>
+          <TabsTrigger value="storage">Storage</TabsTrigger>
         </TabsList>
         <TabsContent value="general" className="pt-4">
           <QueryState
@@ -85,6 +89,12 @@ function SettingsPage() {
             />
           </TabsContent>
         ))}
+        <TabsContent value="costs" className="pt-4">
+          <CostPrices />
+        </TabsContent>
+        <TabsContent value="storage" className="pt-4">
+          <StorageStatus />
+        </TabsContent>
       </Tabs>
     </div>
   )

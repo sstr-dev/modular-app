@@ -1347,6 +1347,24 @@ export type DeviceConfig_Output = {
 };
 
 /**
+ * Disk
+ */
+export type Disk = {
+  /**
+   * Path
+   */
+  path: string;
+  /**
+   * Total Bytes
+   */
+  total_bytes: number;
+  /**
+   * Free Bytes
+   */
+  free_bytes: number;
+};
+
+/**
  * DispatchInput
  */
 export type DispatchInput = {
@@ -2365,6 +2383,24 @@ export type NamespaceResponse = {
    * Namespaces
    */
   namespaces: Array<string>;
+};
+
+/**
+ * NamespaceUsage
+ */
+export type NamespaceUsage = {
+  /**
+   * Namespace
+   */
+  namespace: string;
+  /**
+   * Blobs
+   */
+  blobs: number;
+  /**
+   * Bytes
+   */
+  bytes: number;
 };
 
 /**
@@ -5338,6 +5374,38 @@ export type SpoolThresholdUpdate = {
 };
 
 /**
+ * StorageStatus
+ */
+export type StorageStatus = {
+  /**
+   * Backend
+   */
+  backend: string;
+  /**
+   * Location
+   */
+  location: string;
+  /**
+   * Namespaces
+   */
+  namespaces: Array<NamespaceUsage>;
+  /**
+   * Truncated
+   */
+  truncated: boolean;
+  /**
+   * Max Staged Bytes
+   */
+  max_staged_bytes: number;
+  storage_disk: Disk | null;
+  staging_disk: Disk | null;
+  /**
+   * Error
+   */
+  error: string | null;
+};
+
+/**
  * Temperature
  */
 export type Temperature = {
@@ -7929,6 +7997,22 @@ export type settingsTestSectionResponses = {
 };
 
 export type settingsTestSectionResponse = settingsTestSectionResponses[keyof settingsTestSectionResponses];
+
+export type settingsReadStorageData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/app-settings/storage';
+};
+
+export type settingsReadStorageResponses = {
+  /**
+   * Successful Response
+   */
+  200: StorageStatus;
+};
+
+export type settingsReadStorageResponse = settingsReadStorageResponses[keyof settingsReadStorageResponses];
 
 export type datastoreListNamespacesData = {
   body?: never;

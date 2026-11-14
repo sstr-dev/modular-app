@@ -243,7 +243,7 @@ This is manual bookkeeping, separate from material slots reported by the printer
 
 **Print files** (`printers:read`; upload, edit, delete and send with
 `printers:operate`) stores sliced `.gcode` and Prusa binary `.bgcode` files in
-`PRINT_FILES_DIR` (default `../data/print-files`, limit `PRINT_FILE_MAX_BYTES`).
+the file storage (see below; limit `PRINT_FILE_MAX_BYTES`).
 On upload, slicer comments from PrusaSlicer, OrcaSlicer/Bambu Studio and Cura (or
 the `.bgcode` metadata blocks) provide printer model, material, estimated time,
 filament and layer height. Multi-tool files also record material, color and
@@ -265,6 +265,22 @@ busy or held. Requirements:
 - Downloads are authorized by a signed token valid for 15 minutes. The URL is
   part of the queued command and visible to administrators in agent messages.
 
+### File storage
+
+Contents are stored once per SHA-256 in the backend chosen by `STORAGE_BACKEND`:
+`local` (directory `STORAGE_DIR`, can be a NAS mount) or `s3` (S3-compatible:
+AWS, MinIO, Garage, Hetzner; `S3_ENDPOINT_URL`, `S3_BUCKET`, `S3_PREFIX`, keys,
+`S3_ADDRESSING_STYLE`). Downloads always go through the backend, so agents only
+need to reach the app. Uploads are staged locally (`STORAGE_STAGING_DIR`) to
+compute the hash. **App settings → Storage** shows backend, location, files and
+size per namespace and free disk space; settings are environment-only.
+
+To move to S3: set the `S3_*` variables and `STORAGE_BACKEND=s3`, run
+`uv run python -m app.core.storage.migrate` (`--dry-run` to preview, `--source`
+for another directory) and restart. Existing blobs are skipped, so the command
+can be repeated after stopping the app; each file is checked against its hash
+and the local copy is left untouched.
+
 ### Moonraker without WebSocket
 
 Identity, history and print control use the Moonraker WebSocket when it is
@@ -275,8 +291,8 @@ connected and the equivalent HTTP API otherwise. File uploads always use HTTP.
 Superusers download a JSON backup under **Printer management → Backup**:
 printers, recorded prints, printer log, filament library and print file records.
 Printer credentials are included only when chosen; the file then contains API
-keys in plain text. Print file contents are not included; copy `PRINT_FILES_DIR`
-separately.
+keys in plain text. The JSON backup holds no file contents; the ZIP archive
+also contains the referenced print files and works with every storage backend.
 
 **Restore** is additive: records are matched by ID, missing ones are created and
 existing ones skipped. *Overwrite existing records* updates them with backup

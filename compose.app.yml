@@ -1,0 +1,92 @@
+# Application containers built from backend/Dockerfile (one image, one target
+# per role). Build: scripts/build.sh --compose-file compose.app.yml [SERVICE|all]
+#        agent: scripts/build.sh --compose-file compose.app.yml --profile agent agent
+# Run:   docker compose -f compose.app.yml up -d
+# Settings come from .env; URLs to Valkey/Postgres must use the service names
+# (see x-app-environment). The agent usually runs next to the printers instead.
+name: modular-app
+
+x-build: &build
+  context: .
+  dockerfile: backend/Dockerfile
+
+x-app: &app
+  env_file:
+    - path: .env
+      required: false
+  environment:
+    DATABASE_URL: ${CONTAINER_DATABASE_URL:-sqlite+aiosqlite:////app/data/app.db}
+    CELERY_BROKER_URL: redis://valkey:6379/0
+    WORKER_TRACKING_URL: redis://valkey:6379/3
+    AGENT_COMMS_URL: redis://valkey:6379/5
+    # Paths inside the volume; override host paths from .env.
+    STORAGE_DIR: /app/data/storage
+    PRINT_FILES_DIR: /app/data/print-files
+    PLUGINS_DIR: /app/data/plugins
+    WEBAPPS_ROOT: /app/data/webapps
+  volumes:
+    - app-data:/app/data
+  restart: unless-stopped
+
+services:
+  valkey:
+    image: docker.io/valkey/valkey:8.1.3-alpine
+    command: ["valkey-server", "--appendonly", "yes"]
+    volumes:
+      - valkey-data:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+    restart: unless-stopped
+
+  migrate:
+    <<: *app
+    build: { <<: *build, target: migrate }
+    image: modular-app:migrate
+    restart: "no"
+
+  api:
+    <<: *app
+    build: { <<: *build, target: api }
+    image: modular-app:api
+    ports:
+      - "${API_PORT:-8000}:8000"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      valkey: { condition: service_healthy }
+
+  worker:
+    <<: *app
+    build: { <<: *build, target: worker }
+    image: modular-app:worker
+    stop_grace_period: 75s
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      valkey: { condition: service_healthy }
+
+  # Exactly one per deployment.
+  beat:
+    <<: *app
+    build: { <<: *build, target: beat }
+    image: modular-app:beat
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      valkey: { condition: service_healthy }
+
+  agent:
+    profiles: ["agent"]
+    build: { <<: *build, target: agent }
+    image: modular-app:agent
+    env_file:
+      - path: backend/agent/.env
+        required: false
+    volumes:
+      - agent-data:/app/backend/.agent
+    restart: unless-stopped
+
+volumes:
+  app-data:
+  valkey-data:
+  agent-data:

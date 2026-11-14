@@ -47,7 +47,6 @@ def main() -> None:
     mode, arguments = sys.argv[1], sys.argv[2:]
     try:
         settings = ContainerSettings()
-        print(settings)
     except ValidationError as exc:
         fields = ", ".join(".".join(map(str, error["loc"])) for error in exc.errors())
         raise SystemExit(f"Invalid container configuration: {fields}") from None

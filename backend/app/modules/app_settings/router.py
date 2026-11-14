@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from app.core.database import commit
 from app.core.dependencies import SessionDep
 from app.core.exceptions import DomainError
+from app.core.storage.status import StorageStatus, storage_status
 from app.modules.app_settings import sections
 from app.modules.app_settings.models import AppSettings
 from app.modules.app_settings.schemas import AppSettingsValues
@@ -84,3 +85,9 @@ async def test_section(key: str, session: SessionDep, user: Admin):
         return await sections.run_test(sections.get_section(key), session, user.email)
     except DomainError as exc:
         raise HTTPException(exc.status_code, exc.detail) from exc
+
+
+@router.get("/storage", response_model=StorageStatus)
+async def read_storage(_user: Admin) -> StorageStatus:
+    """Storage backend, usage per namespace and free space (read-only)."""
+    return await storage_status()

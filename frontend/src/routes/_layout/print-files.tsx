@@ -44,6 +44,7 @@ import {
 import { Textarea } from "@/components/ui/textarea"
 import useAuth from "@/hooks/useAuth"
 import useCustomToast from "@/hooks/useCustomToast"
+import { formatBytes } from "@/lib/utils"
 import { formatTimestamp, handleError } from "@/utils"
 
 /** Tools a multi-tool file uses (e.g. Prusa INDX), with amount per tool. */
@@ -79,10 +80,6 @@ export const Route = createFileRoute("/_layout/print-files")({
 })
 
 const PAGE_SIZE = 20
-const size = (bytes: number) =>
-  bytes >= 1024 * 1024
-    ? `${(bytes / 1024 / 1024).toFixed(1)} MB`
-    : `${Math.ceil(bytes / 1024)} KB`
 
 function PrintFiles() {
   const { can } = useAuth()
@@ -241,7 +238,9 @@ function PrintFiles() {
                 <TableCell className="max-w-72 whitespace-normal break-words">
                   <div className="font-medium">{file.filename}</div>
                   <div className="text-xs text-muted-foreground">
-                    {[file.slicer, size(file.size)].filter(Boolean).join(" · ")}
+                    {[file.slicer, formatBytes(file.size)]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </div>
                 </TableCell>
                 <TableCell>{file.printer_model || "—"}</TableCell>
