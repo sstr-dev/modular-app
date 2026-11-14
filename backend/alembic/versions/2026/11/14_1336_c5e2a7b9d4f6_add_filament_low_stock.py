@@ -2,7 +2,7 @@
 
 Revision ID: c5e2a7b9d4f6
 Revises: b4d1f6a8c3e5
-Create Date: 2026-11-14 21:00:00
+Create Date: 2026-11-14 13:36:00
 """
 
 import sqlalchemy as sa
