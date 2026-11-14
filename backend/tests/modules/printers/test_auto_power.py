@@ -114,3 +114,41 @@ async def test_does_not_switch_off(
     await db.commit()
     views(monkeypatch, view(printer.id, **live))
     assert await auto_power.sweep(db) == 0, reason
+
+
+@pytest.mark.parametrize("state", ["failed", "cancelled"])
+async def test_switches_off_after_failed_when_enabled(
+    db,
+    ha,  # noqa: F811
+    monkeypatch,
+    state,
+):
+    meter = {
+        "switch_entity": SWITCH,
+        "auto_off": True,
+        "auto_off_after_failed": True,
+    }
+    printer = Printer(name="K1C", provider="moonraker", energy_meter=meter)
+    db.add(printer)
+    await db.flush()
+    now = get_datetime_utc()
+    db.add(
+        PrintJob(
+            printer_id=printer.id,
+            filename="part.gcode",
+            state=state,
+            started_at=now - timedelta(hours=1),
+            finished_at=now - timedelta(minutes=10),
+            last_observed_at=now,
+        )
+    )
+    await db.commit()
+    views(monkeypatch, view(printer.id))
+    assert await auto_power.sweep(db) == 1
+    assert ("/api/services/switch/turn_off", {"entity_id": SWITCH}) in ha
+    entry = (
+        await db.exec(
+            select(PrinterLogEntry).where(PrinterLogEntry.kind == "power_off")
+        )
+    ).one()
+    assert entry.note.startswith(f"Power off after {state} print (part.gcode")

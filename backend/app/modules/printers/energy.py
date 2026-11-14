@@ -75,6 +75,8 @@ class EnergyMeter(BaseModel):
     # Switch off after a completed print once every hotend is below
     # `auto_off_below_c`, at the earliest `auto_off_delay_minutes` after it.
     auto_off: bool = False
+    # Also after failed or cancelled prints (default: left on for inspection).
+    auto_off_after_failed: bool = False
     auto_off_below_c: float = Field(default=50, ge=20, le=150)
     auto_off_delay_minutes: int = Field(default=5, ge=0, le=240)
 

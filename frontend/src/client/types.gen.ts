@@ -1482,6 +1482,10 @@ export type EnergyMeter_Input = {
    */
   auto_off?: boolean;
   /**
+   * Auto Off After Failed
+   */
+  auto_off_after_failed?: boolean;
+  /**
    * Auto Off Below C
    */
   auto_off_below_c?: number;
@@ -1520,6 +1524,10 @@ export type EnergyMeter_Output = {
    * Auto Off
    */
   auto_off: boolean;
+  /**
+   * Auto Off After Failed
+   */
+  auto_off_after_failed: boolean;
   /**
    * Auto Off Below C
    */

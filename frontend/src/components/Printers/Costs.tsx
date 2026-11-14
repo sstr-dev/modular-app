@@ -137,6 +137,7 @@ type PrinterRow = {
   power_entity: string
   switch_entity: string
   auto_off: boolean
+  auto_off_after_failed: boolean
   auto_off_below_c: string
   auto_off_delay_minutes: string
 }
@@ -230,6 +231,8 @@ function CostsForm({
           power_entity: printer.energy_meter?.power_entity ?? "",
           switch_entity: printer.energy_meter?.switch_entity ?? "",
           auto_off: printer.energy_meter?.auto_off ?? false,
+          auto_off_after_failed:
+            printer.energy_meter?.auto_off_after_failed ?? false,
           auto_off_below_c: String(
             printer.energy_meter?.auto_off_below_c ?? 50,
           ),
@@ -275,6 +278,7 @@ function CostsForm({
                     power_entity: row.power_entity || null,
                     switch_entity: row.switch_entity || null,
                     auto_off: !!row.switch_entity && row.auto_off,
+                    auto_off_after_failed: row.auto_off_after_failed,
                     auto_off_below_c: Number(row.auto_off_below_c) || 50,
                     auto_off_delay_minutes:
                       Number(row.auto_off_delay_minutes) || 0,
@@ -641,6 +645,21 @@ function SmartPlugs({
                         }
                       />
                       min
+                    </span>
+                    <span className="flex items-center gap-2">
+                      <Checkbox
+                        id={`auto-off-failed-${printer.id}`}
+                        checked={row.auto_off_after_failed}
+                        onCheckedChange={(checked) =>
+                          update({ auto_off_after_failed: checked === true })
+                        }
+                      />
+                      <Label
+                        htmlFor={`auto-off-failed-${printer.id}`}
+                        className="font-normal"
+                      >
+                        also after failed or cancelled prints
+                      </Label>
                     </span>
                   </>
                 )}

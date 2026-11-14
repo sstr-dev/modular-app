@@ -5,6 +5,8 @@ import {
   filamentsReadLibraryOptions,
   printersListLogQueryKey,
   printersListPrintersQueryKey,
+  spoolInventoryReadSpoolsOptions,
+  spoolInventoryReadStatusOptions,
 } from "@/client/@tanstack/react-query.gen"
 import { SearchableSelect } from "@/components/Common/SearchableSelect"
 import { Badge } from "@/components/ui/badge"
@@ -25,6 +27,33 @@ export function useFilamentLibrary() {
     enabled: can("printers:read"),
     staleTime: 60_000,
   })
+}
+
+/**
+ * Ids of low-stock spools in the active inventory, with its provider; empty
+ * without a reachable Spoolman/FilaMan.
+ */
+export function useLowSpools() {
+  const { can } = useAuth()
+  const status = useQuery({
+    ...spoolInventoryReadStatusOptions(),
+    enabled: can("printers:read"),
+    staleTime: 60_000,
+  })
+  const ready = !!status.data?.enabled && !!status.data.reachable
+  const spools = useQuery({
+    ...spoolInventoryReadSpoolsOptions(),
+    enabled: ready,
+    staleTime: 30_000,
+  })
+  return {
+    provider: ready ? (status.data?.provider ?? null) : null,
+    ids: new Set(
+      (spools.data ?? [])
+        .filter((spool) => spool.low_stock)
+        .map((spool) => spool.id),
+    ),
+  }
 }
 
 export function colorHex(
@@ -70,6 +99,7 @@ export function printerTool(printer: Printer, index: number) {
  */
 export function LoadedFilament({ printer }: { printer: Printer }) {
   const library = useFilamentLibrary()
+  const low = useLowSpools()
   const tools = printer.tools?.length
     ? printer.tools
     : [printerTool(printer, 0)]
@@ -87,6 +117,17 @@ export function LoadedFilament({ printer }: { printer: Printer }) {
           )}
           <Swatch hex={colorHex(library.data, tool.material, tool.color)} />
           {[tool.material, tool.color].filter(Boolean).join(" · ")}
+          {low.provider &&
+            tool.spool_provider === low.provider &&
+            tool.spool_id != null &&
+            low.ids.has(tool.spool_id) && (
+              <Badge
+                variant="warning"
+                title="The assigned spool is at its low-stock threshold"
+              >
+                Low
+              </Badge>
+            )}
         </span>
       ))}
     </span>

@@ -1,11 +1,12 @@
 """Switch a printer's smart plug off after a completed print.
 
 Enabled per printer on its energy meter (`auto_off`). Every minute the API
-process looks at each such printer's latest recorded print: once it completed
+process looks at each such printer's latest recorded print: once it ended
 at least `auto_off_delay_minutes` ago, the printer reports online and not
 printing, and every hotend is below `auto_off_below_c`, the plug is switched
 off once (log kind `power_off`, event `printers.powered_off`). Failed or
-cancelled prints leave the printer on for inspection. Printers without a live
+cancelled prints leave the printer on for inspection unless
+`auto_off_after_failed` is set. Printers without a live
 temperature reading are never switched off; after MAX_WAIT the print is no
 longer considered, so a printer turned on again manually stays on.
 """
@@ -73,7 +74,12 @@ async def check_printer(
     if meter is None or not meter.auto_off or not meter.switch_entity:
         return None
     job = await _latest_job(session, printer)
-    if job is None or job.state != "completed" or job.finished_at is None:
+    ended = (
+        ("completed", "failed", "cancelled")
+        if meter.auto_off_after_failed
+        else ("completed",)
+    )
+    if job is None or job.state not in ended or job.finished_at is None:
         return None
     finished = energy._aware(job.finished_at)
     waited = get_datetime_utc() - finished
@@ -92,8 +98,9 @@ async def check_printer(
         return None
     if (await ha.state(meter.switch_entity)).get("state") != "on":
         return None
+    what = "print" if job.state == "completed" else f"{job.state} print"
     note = (
-        f"Power off after print ({job.filename}, hotend "
+        f"Power off after {what} ({job.filename}, hotend "
         f"{max(temperatures):.0f} °C, {meter.switch_entity})"
     )
     await energy.switch(session, printer, "off", None, note)
