@@ -950,6 +950,12 @@ export type Backup = {
    */
   includes_credentials?: boolean;
   /**
+   * Cost Settings
+   */
+  cost_settings?: Array<{
+    [key: string]: unknown;
+  }>;
+  /**
    * Filament Types
    */
   filament_types?: Array<{
@@ -1120,6 +1126,66 @@ export type ConfirmInput = {
    * Release the printer for the next print
    */
   release?: boolean;
+};
+
+/**
+ * CostSettingsInput
+ */
+export type CostSettingsInput = {
+  /**
+   * Currency
+   */
+  currency: string;
+  /**
+   * Energy Price Per Kwh
+   */
+  energy_price_per_kwh: number;
+  /**
+   * Filament Price Per Kg
+   */
+  filament_price_per_kg: number;
+  /**
+   * Power Watts
+   */
+  power_watts: number;
+  /**
+   * Hourly Rate
+   */
+  hourly_rate: number;
+  /**
+   * Filament Diameter Mm
+   */
+  filament_diameter_mm: number;
+};
+
+/**
+ * CostSettingsPublic
+ */
+export type CostSettingsPublic = {
+  /**
+   * Currency
+   */
+  currency: string;
+  /**
+   * Energy Price Per Kwh
+   */
+  energy_price_per_kwh: number;
+  /**
+   * Filament Price Per Kg
+   */
+  filament_price_per_kg: number;
+  /**
+   * Power Watts
+   */
+  power_watts: number;
+  /**
+   * Hourly Rate
+   */
+  hourly_rate: number;
+  /**
+   * Filament Diameter Mm
+   */
+  filament_diameter_mm: number;
 };
 
 /**
@@ -1373,6 +1439,118 @@ export type DispatchesPublic = {
 };
 
 /**
+ * EnergyMeter
+ *
+ * Entities of the printer's smart plug; the energy meter is preferred.
+ */
+export type EnergyMeter_Input = {
+  /**
+   * Source
+   */
+  source?: 'homeassistant';
+  /**
+   * Energy Entity
+   */
+  energy_entity?: string | null;
+  /**
+   * Power Entity
+   */
+  power_entity?: string | null;
+};
+
+/**
+ * EnergyMeter
+ *
+ * Entities of the printer's smart plug; the energy meter is preferred.
+ */
+export type EnergyMeter_Output = {
+  /**
+   * Source
+   */
+  source: 'homeassistant';
+  /**
+   * Energy Entity
+   */
+  energy_entity: string | null;
+  /**
+   * Power Entity
+   */
+  power_entity: string | null;
+};
+
+/**
+ * EnergyReading
+ *
+ * Current values of a printer's meter entities.
+ */
+export type EnergyReading = {
+  /**
+   * Energy Kwh
+   */
+  energy_kwh: number | null;
+  /**
+   * Power W
+   */
+  power_w: number | null;
+  /**
+   * Energy State
+   */
+  energy_state: string | null;
+  /**
+   * Power State
+   */
+  power_state: string | null;
+};
+
+/**
+ * EnergySensor
+ */
+export type EnergySensor = {
+  /**
+   * Entity Id
+   */
+  entity_id: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Kind
+   */
+  kind: 'energy' | 'power';
+  /**
+   * Unit
+   */
+  unit: string | null;
+  /**
+   * State
+   */
+  state: string | null;
+};
+
+/**
+ * EnergyStatus
+ */
+export type EnergyStatus = {
+  /**
+   * Enabled
+   */
+  enabled: boolean;
+  /**
+   * Reachable
+   */
+  reachable: boolean;
+  /**
+   * Version
+   */
+  version: string | null;
+  /**
+   * Error
+   */
+  error: string | null;
+};
+
+/**
  * EnrollmentInput
  */
 export type EnrollmentInput = {
@@ -1465,6 +1643,22 @@ export type FilamentLibrary = {
 };
 
 /**
+ * FilamentTypeCosts
+ *
+ * Null uses the default price or the material's typical density.
+ */
+export type FilamentTypeCosts = {
+  /**
+   * Price Per Kg
+   */
+  price_per_kg?: number | null;
+  /**
+   * Density
+   */
+  density?: number | null;
+};
+
+/**
  * FilamentTypeInput
  */
 export type FilamentTypeInput = {
@@ -1486,6 +1680,14 @@ export type FilamentTypePublic = {
    * Name
    */
   name: string;
+  /**
+   * Price Per Kg
+   */
+  price_per_kg: number | null;
+  /**
+   * Density
+   */
+  density: number | null;
 };
 
 /**
@@ -2584,6 +2786,26 @@ export type PartPublic = {
    * Files
    */
   files: Array<PartFilePublic>;
+  /**
+   * Currency
+   */
+  currency: string | null;
+  /**
+   * Estimated Unit Cost
+   */
+  estimated_unit_cost: number | null;
+  /**
+   * Actual Cost
+   */
+  actual_cost: number | null;
+  /**
+   * Unit Cost
+   */
+  unit_cost: number | null;
+  /**
+   * Good Qty
+   */
+  good_qty: number;
 };
 
 /**
@@ -2923,6 +3145,57 @@ export type PluginsPublic = {
 };
 
 /**
+ * PrintCost
+ *
+ * Cost of a print or an estimate; amounts in `currency`.
+ *
+ * `material` is None when the filament weight is unknown; `total` then covers
+ * energy and machine time only.
+ */
+export type PrintCost = {
+  /**
+   * Currency
+   */
+  currency: string;
+  /**
+   * Hours
+   */
+  hours: number;
+  /**
+   * Material G
+   */
+  material_g: number | null;
+  /**
+   * Material
+   */
+  material: number | null;
+  /**
+   * Energy Kwh
+   */
+  energy_kwh: number | null;
+  /**
+   * Energy Source
+   */
+  energy_source: 'measured' | 'estimated' | null;
+  /**
+   * Energy
+   */
+  energy: number | null;
+  /**
+   * Machine
+   */
+  machine: number;
+  /**
+   * Total
+   */
+  total: number;
+  /**
+   * Calculated At
+   */
+  calculated_at: string | null;
+};
+
+/**
  * PrintFilePublic
  */
 export type PrintFilePublic = {
@@ -3002,6 +3275,7 @@ export type PrintFilePublic = {
    * Uploaded At
    */
   uploaded_at: string;
+  estimated_cost: PrintCost | null;
 };
 
 /**
@@ -3075,6 +3349,77 @@ export type PrintFilesPublic = {
 };
 
 /**
+ * PrintJobOverview
+ */
+export type PrintJobOverview = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Printer Id
+   */
+  printer_id: string;
+  /**
+   * Filename
+   */
+  filename: string;
+  /**
+   * State
+   */
+  state: string;
+  /**
+   * Message
+   */
+  message: string | null;
+  /**
+   * Progress
+   */
+  progress: number | null;
+  /**
+   * Print Duration
+   */
+  print_duration: number | null;
+  /**
+   * Estimated Duration
+   */
+  estimated_duration: number | null;
+  /**
+   * Filament Used Mm
+   */
+  filament_used_mm: number | null;
+  /**
+   * Filament Usage
+   */
+  filament_usage: Array<FilamentUsage>;
+  /**
+   * Usage Recorded At
+   */
+  usage_recorded_at: string | null;
+  /**
+   * Energy Kwh
+   */
+  energy_kwh: number | null;
+  cost: PrintCost | null;
+  /**
+   * Started At
+   */
+  started_at: string;
+  /**
+   * Finished At
+   */
+  finished_at: string | null;
+  /**
+   * Last Observed At
+   */
+  last_observed_at: string;
+  /**
+   * Printer Name
+   */
+  printer_name: string;
+};
+
+/**
  * PrintJobPublic
  */
 export type PrintJobPublic = {
@@ -3123,6 +3468,11 @@ export type PrintJobPublic = {
    */
   usage_recorded_at: string | null;
   /**
+   * Energy Kwh
+   */
+  energy_kwh: number | null;
+  cost: PrintCost | null;
+  /**
    * Started At
    */
   started_at: string;
@@ -3137,6 +3487,63 @@ export type PrintJobPublic = {
 };
 
 /**
+ * PrintJobTotals
+ */
+export type PrintJobTotals = {
+  /**
+   * Prints
+   */
+  prints: number;
+  /**
+   * Completed
+   */
+  completed: number;
+  /**
+   * Failed
+   */
+  failed: number;
+  /**
+   * Hours
+   */
+  hours: number;
+  /**
+   * Material G
+   */
+  material_g: number;
+  /**
+   * Energy Kwh
+   */
+  energy_kwh: number;
+  /**
+   * Cost
+   */
+  cost: number;
+  /**
+   * Currency
+   */
+  currency: string | null;
+  /**
+   * Without Cost
+   */
+  without_cost: number;
+};
+
+/**
+ * PrintJobsOverview
+ */
+export type PrintJobsOverview = {
+  /**
+   * Data
+   */
+  data: Array<PrintJobOverview>;
+  /**
+   * Count
+   */
+  count: number;
+  totals: PrintJobTotals;
+};
+
+/**
  * PrintJobsPublic
  */
 export type PrintJobsPublic = {
@@ -3148,6 +3555,46 @@ export type PrintJobsPublic = {
    * Count
    */
   count: number;
+};
+
+/**
+ * PrinterCostInput
+ *
+ * Null uses the default of the cost settings; no meter estimates energy.
+ */
+export type PrinterCostInput = {
+  /**
+   * Power Watts
+   */
+  power_watts?: number | null;
+  /**
+   * Hourly Rate
+   */
+  hourly_rate?: number | null;
+  energy_meter?: EnergyMeter_Input | null;
+};
+
+/**
+ * PrinterCostPublic
+ */
+export type PrinterCostPublic = {
+  /**
+   * Power Watts
+   */
+  power_watts?: number | null;
+  /**
+   * Hourly Rate
+   */
+  hourly_rate?: number | null;
+  energy_meter?: EnergyMeter_Output | null;
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Name
+   */
+  name: string;
 };
 
 /**
@@ -3192,6 +3639,46 @@ export type PrinterCreate = {
   provider_parms?: {
     [key: string]: JsonValue;
   };
+};
+
+/**
+ * PrinterEnergy
+ *
+ * Live smart-plug values of one printer and its running print.
+ */
+export type PrinterEnergy = {
+  /**
+   * Printer Id
+   */
+  printer_id: string;
+  /**
+   * Power W
+   */
+  power_w: number | null;
+  /**
+   * Meter Kwh
+   */
+  meter_kwh: number | null;
+  /**
+   * Job Id
+   */
+  job_id: string | null;
+  /**
+   * Job Energy Kwh
+   */
+  job_energy_kwh: number | null;
+  /**
+   * Job Energy Cost
+   */
+  job_energy_cost: number | null;
+  /**
+   * Currency
+   */
+  currency: string | null;
+  /**
+   * Error
+   */
+  error: string | null;
 };
 
 /**
@@ -3541,6 +4028,14 @@ export type PrinterPublic = {
    */
   tools: Array<ToolSlot>;
   /**
+   * Power Watts
+   */
+  power_watts: number | null;
+  /**
+   * Hourly Rate
+   */
+  hourly_rate: number | null;
+  /**
    * Created At
    */
   created_at: string;
@@ -3743,6 +4238,22 @@ export type ProjectDetail = {
    */
   open_parts: number;
   /**
+   * Currency
+   */
+  currency: string | null;
+  /**
+   * Estimated Cost
+   */
+  estimated_cost: number | null;
+  /**
+   * Actual Cost
+   */
+  actual_cost: number | null;
+  /**
+   * Unit Cost
+   */
+  unit_cost: number | null;
+  /**
    * Parts
    */
   parts: Array<PartPublic>;
@@ -3834,6 +4345,22 @@ export type ProjectPublic = {
    * Open Parts
    */
   open_parts: number;
+  /**
+   * Currency
+   */
+  currency: string | null;
+  /**
+   * Estimated Cost
+   */
+  estimated_cost: number | null;
+  /**
+   * Actual Cost
+   */
+  actual_cost: number | null;
+  /**
+   * Unit Cost
+   */
+  unit_cost: number | null;
 };
 
 /**
@@ -3889,6 +4416,20 @@ export type ProjectsPublic = {
 };
 
 export type ProviderName = 'spoolman' | 'filaman';
+
+/**
+ * RecalculateResult
+ */
+export type RecalculateResult = {
+  /**
+   * Updated
+   */
+  updated: number;
+  /**
+   * Measured
+   */
+  measured: number;
+};
 
 /**
  * RestoreCounts
@@ -8652,6 +9193,52 @@ export type filamentsDeleteTypeResponses = {
 
 export type filamentsDeleteTypeResponse = filamentsDeleteTypeResponses[keyof filamentsDeleteTypeResponses];
 
+export type filamentsUpdateTypeCostsData = {
+  body: FilamentTypeCosts;
+  path: {
+    /**
+     * Type Id
+     */
+    type_id: string;
+  };
+  query?: never;
+  url: '/api/v1/filaments/types/{type_id}';
+};
+
+export type filamentsUpdateTypeCostsErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type filamentsUpdateTypeCostsError = filamentsUpdateTypeCostsErrors[keyof filamentsUpdateTypeCostsErrors];
+
+export type filamentsUpdateTypeCostsResponses = {
+  /**
+   * Successful Response
+   */
+  200: FilamentTypePublic;
+};
+
+export type filamentsUpdateTypeCostsResponse = filamentsUpdateTypeCostsResponses[keyof filamentsUpdateTypeCostsResponses];
+
 export type filamentsCreateColorData = {
   body: FilamentColorInput;
   path?: never;
@@ -8814,6 +9401,356 @@ export type printersUploadBackupResponses = {
 };
 
 export type printersUploadBackupResponse = printersUploadBackupResponses[keyof printersUploadBackupResponses];
+
+export type printersReadSettingsData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/printer-costs/settings';
+};
+
+export type printersReadSettingsErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+};
+
+export type printersReadSettingsError = printersReadSettingsErrors[keyof printersReadSettingsErrors];
+
+export type printersReadSettingsResponses = {
+  /**
+   * Successful Response
+   */
+  200: CostSettingsPublic;
+};
+
+export type printersReadSettingsResponse = printersReadSettingsResponses[keyof printersReadSettingsResponses];
+
+export type printersUpdateSettingsData = {
+  body: CostSettingsInput;
+  path?: never;
+  query?: never;
+  url: '/api/v1/printer-costs/settings';
+};
+
+export type printersUpdateSettingsErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type printersUpdateSettingsError = printersUpdateSettingsErrors[keyof printersUpdateSettingsErrors];
+
+export type printersUpdateSettingsResponses = {
+  /**
+   * Successful Response
+   */
+  200: CostSettingsPublic;
+};
+
+export type printersUpdateSettingsResponse = printersUpdateSettingsResponses[keyof printersUpdateSettingsResponses];
+
+export type printersListPrinterCostsData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/printer-costs/printers';
+};
+
+export type printersListPrinterCostsErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+};
+
+export type printersListPrinterCostsError = printersListPrinterCostsErrors[keyof printersListPrinterCostsErrors];
+
+export type printersListPrinterCostsResponses = {
+  /**
+   * Response Printers-List Printer Costs
+   *
+   * Successful Response
+   */
+  200: Array<PrinterCostPublic>;
+};
+
+export type printersListPrinterCostsResponse = printersListPrinterCostsResponses[keyof printersListPrinterCostsResponses];
+
+export type printersUpdatePrinterCostsData = {
+  body: PrinterCostInput;
+  path: {
+    /**
+     * Printer Id
+     */
+    printer_id: string;
+  };
+  query?: never;
+  url: '/api/v1/printer-costs/printers/{printer_id}';
+};
+
+export type printersUpdatePrinterCostsErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type printersUpdatePrinterCostsError = printersUpdatePrinterCostsErrors[keyof printersUpdatePrinterCostsErrors];
+
+export type printersUpdatePrinterCostsResponses = {
+  /**
+   * Successful Response
+   */
+  200: PrinterCostPublic;
+};
+
+export type printersUpdatePrinterCostsResponse = printersUpdatePrinterCostsResponses[keyof printersUpdatePrinterCostsResponses];
+
+export type printersRecalculateData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Printer Id
+     */
+    printer_id?: string | null;
+    /**
+     * Only Missing
+     */
+    only_missing?: boolean;
+    /**
+     * Measure
+     */
+    measure?: boolean;
+  };
+  url: '/api/v1/printer-costs/recalculate';
+};
+
+export type printersRecalculateErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type printersRecalculateError = printersRecalculateErrors[keyof printersRecalculateErrors];
+
+export type printersRecalculateResponses = {
+  /**
+   * Successful Response
+   */
+  200: RecalculateResult;
+};
+
+export type printersRecalculateResponse = printersRecalculateResponses[keyof printersRecalculateResponses];
+
+export type printersEnergyStatusData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/printer-energy/status';
+};
+
+export type printersEnergyStatusErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Bad Gateway
+   */
+  502: ErrorResponse;
+};
+
+export type printersEnergyStatusError = printersEnergyStatusErrors[keyof printersEnergyStatusErrors];
+
+export type printersEnergyStatusResponses = {
+  /**
+   * Successful Response
+   */
+  200: EnergyStatus;
+};
+
+export type printersEnergyStatusResponse = printersEnergyStatusResponses[keyof printersEnergyStatusResponses];
+
+export type printersEnergySensorsData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/printer-energy/sensors';
+};
+
+export type printersEnergySensorsErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Bad Gateway
+   */
+  502: ErrorResponse;
+};
+
+export type printersEnergySensorsError = printersEnergySensorsErrors[keyof printersEnergySensorsErrors];
+
+export type printersEnergySensorsResponses = {
+  /**
+   * Response Printers-Energy Sensors
+   *
+   * Successful Response
+   */
+  200: Array<EnergySensor>;
+};
+
+export type printersEnergySensorsResponse = printersEnergySensorsResponses[keyof printersEnergySensorsResponses];
+
+export type printersEnergyReadingData = {
+  body?: never;
+  path: {
+    /**
+     * Printer Id
+     */
+    printer_id: string;
+  };
+  query?: never;
+  url: '/api/v1/printer-energy/printers/{printer_id}/reading';
+};
+
+export type printersEnergyReadingErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+  /**
+   * Bad Gateway
+   */
+  502: ErrorResponse;
+};
+
+export type printersEnergyReadingError = printersEnergyReadingErrors[keyof printersEnergyReadingErrors];
+
+export type printersEnergyReadingResponses = {
+  /**
+   * Successful Response
+   */
+  200: EnergyReading;
+};
+
+export type printersEnergyReadingResponse = printersEnergyReadingResponses[keyof printersEnergyReadingResponses];
+
+export type printersReadLiveEnergyData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/printer-dashboard/energy';
+};
+
+export type printersReadLiveEnergyErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+};
+
+export type printersReadLiveEnergyError = printersReadLiveEnergyErrors[keyof printersReadLiveEnergyErrors];
+
+export type printersReadLiveEnergyResponses = {
+  /**
+   * Response Printers-Read Live Energy
+   *
+   * Successful Response
+   */
+  200: Array<PrinterEnergy>;
+};
+
+export type printersReadLiveEnergyResponse = printersReadLiveEnergyResponses[keyof printersReadLiveEnergyResponses];
 
 export type printFilesListFilesData = {
   body?: never;
@@ -9873,6 +10810,80 @@ export type printersListGroupsResponses = {
 };
 
 export type printersListGroupsResponse = printersListGroupsResponses[keyof printersListGroupsResponses];
+
+export type printersListAllPrintJobsData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Skip
+     */
+    skip?: number;
+    /**
+     * Limit
+     */
+    limit?: number;
+    /**
+     * Printer Id
+     */
+    printer_id?: string | null;
+    /**
+     * Group
+     */
+    group?: string | null;
+    /**
+     * State
+     */
+    state?: 'printing' | 'paused' | 'completed' | 'failed' | 'cancelled' | 'interrupted' | null;
+    /**
+     * Search
+     */
+    search?: string | null;
+    /**
+     * Since
+     */
+    since?: string | null;
+    /**
+     * Until
+     */
+    until?: string | null;
+  };
+  url: '/api/v1/printer-dashboard/jobs';
+};
+
+export type printersListAllPrintJobsErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type printersListAllPrintJobsError = printersListAllPrintJobsErrors[keyof printersListAllPrintJobsErrors];
+
+export type printersListAllPrintJobsResponses = {
+  /**
+   * Successful Response
+   */
+  200: PrintJobsOverview;
+};
+
+export type printersListAllPrintJobsResponse = printersListAllPrintJobsResponses[keyof printersListAllPrintJobsResponses];
 
 export type printersListPrintJobsData = {
   body?: never;

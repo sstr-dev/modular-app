@@ -1,0 +1,296 @@
+import { useQuery } from "@tanstack/react-query"
+import { createFileRoute, Link } from "@tanstack/react-router"
+import { History } from "lucide-react"
+import { useState } from "react"
+import { PrintersService } from "@/client"
+import { EmptyState } from "@/components/Common/EmptyState"
+import { PageHeader } from "@/components/Common/PageHeader"
+import { Pager } from "@/components/Common/Pager"
+import { QueryState } from "@/components/Common/QueryState"
+import { SearchableSelect } from "@/components/Common/SearchableSelect"
+import { CostValue, formatMoney } from "@/components/Printers/Costs"
+import { GroupSelect } from "@/components/Printers/Groups"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { NativeSelect } from "@/components/ui/native-select"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import useAuth from "@/hooks/useAuth"
+import { formatTimestamp } from "@/utils"
+
+export const Route = createFileRoute("/_layout/print-jobs")({
+  staticData: { breadcrumb: "Print history" },
+  component: PrintJobs,
+  head: () => ({ meta: [{ title: "Print history" }] }),
+})
+
+const PAGE_SIZE = 50
+const STATES = {
+  printing: "Printing",
+  paused: "Paused",
+  completed: "Completed",
+  failed: "Failed",
+  cancelled: "Cancelled",
+  interrupted: "Interrupted",
+} as const
+type State = keyof typeof STATES
+
+const duration = (seconds: number | null | undefined) =>
+  seconds == null
+    ? "—"
+    : `${Math.floor(seconds / 3600)}h ${Math.floor(seconds / 60) % 60}m`
+
+/** Local date (yyyy-mm-dd) as the start of that day in ISO, optionally +1 day. */
+const dayStart = (value: string, nextDay = false) => {
+  if (!value) return undefined
+  const date = new Date(`${value}T00:00:00`)
+  if (nextDay) date.setDate(date.getDate() + 1)
+  return date.toISOString()
+}
+
+function PrintJobs() {
+  const { can } = useAuth()
+  const allowed = can("printers:read") && can("printers:details")
+  const [page, setPage] = useState(0)
+  const [printer, setPrinter] = useState("")
+  const [group, setGroup] = useState("")
+  const [state, setState] = useState("")
+  const [search, setSearch] = useState("")
+  const [since, setSince] = useState("")
+  const [until, setUntil] = useState("")
+  const filters = { printer, group, state, search, since, until }
+  const reset = <T,>(setter: (value: T) => void) => {
+    return (value: T) => {
+      setter(value)
+      setPage(0)
+    }
+  }
+  const printers = useQuery({
+    queryKey: ["print-jobs", "printers"],
+    queryFn: async () =>
+      (await PrintersService.readDashboard({ query: { limit: 100 } })).data,
+    enabled: allowed,
+    staleTime: 60_000,
+  })
+  const jobs = useQuery({
+    queryKey: ["print-jobs", page, filters],
+    queryFn: async ({ signal }) =>
+      (
+        await PrintersService.listAllPrintJobs({
+          query: {
+            skip: page * PAGE_SIZE,
+            limit: PAGE_SIZE,
+            ...(printer ? { printer_id: printer } : {}),
+            ...(group ? { group } : {}),
+            ...(state ? { state: state as State } : {}),
+            ...(search ? { search } : {}),
+            ...(since ? { since: dayStart(since) } : {}),
+            ...(until ? { until: dayStart(until, true) } : {}),
+          },
+          signal,
+        })
+      ).data,
+    enabled: allowed,
+    refetchInterval: 30_000,
+  })
+  if (!allowed) return <p>You do not have permission to view print history.</p>
+  const totals = jobs.data?.totals
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Print history"
+        description="Recorded prints of all printers with filament, energy and cost."
+      />
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+        <div className="space-y-2 lg:col-span-2">
+          <Label htmlFor="jobs-printer">Printer</Label>
+          <SearchableSelect
+            id="jobs-printer"
+            value={printer}
+            onValueChange={reset(setPrinter)}
+            options={[
+              { value: "", label: "All printers" },
+              ...(printers.data?.data ?? []).map((item) => ({
+                value: item.id,
+                label: item.name,
+                description: item.group ?? undefined,
+              })),
+            ]}
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="jobs-group">Group</Label>
+          <GroupSelect
+            id="jobs-group"
+            value={group}
+            onChange={reset(setGroup)}
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="jobs-state">State</Label>
+          <NativeSelect
+            id="jobs-state"
+            value={state}
+            onChange={(event) => reset(setState)(event.target.value)}
+          >
+            <option value="">All states</option>
+            {Object.entries(STATES).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </NativeSelect>
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="jobs-since">From</Label>
+          <Input
+            id="jobs-since"
+            type="date"
+            value={since}
+            onChange={(event) => reset(setSince)(event.target.value)}
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="jobs-until">To</Label>
+          <Input
+            id="jobs-until"
+            type="date"
+            value={until}
+            onChange={(event) => reset(setUntil)(event.target.value)}
+          />
+        </div>
+        <div className="space-y-2 sm:col-span-2">
+          <Label htmlFor="jobs-search">File name</Label>
+          <Input
+            id="jobs-search"
+            value={search}
+            placeholder="Search file names"
+            onChange={(event) => reset(setSearch)(event.target.value)}
+          />
+        </div>
+      </div>
+      {totals && totals.prints > 0 && (
+        <dl
+          className="grid gap-3 text-sm sm:grid-cols-3 lg:grid-cols-6"
+          aria-label="Totals"
+        >
+          {[
+            ["Prints", `${totals.prints}`],
+            ["Completed / failed", `${totals.completed} / ${totals.failed}`],
+            ["Print time", duration(totals.hours * 3600)],
+            ["Filament", `${(totals.material_g / 1000).toFixed(2)} kg`],
+            ["Energy", `${totals.energy_kwh.toFixed(2)} kWh`],
+            ["Cost", formatMoney(totals.cost, totals.currency)],
+          ].map(([label, value]) => (
+            <div key={label} className="rounded-md border p-3">
+              <dt className="text-muted-foreground">{label}</dt>
+              <dd className="text-lg font-semibold tabular-nums">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {!!totals?.without_cost && (
+        <p className="text-xs text-muted-foreground">
+          {totals.without_cost} prints have no cost yet and are not included in
+          filament, energy and cost (Printers → Costs → Calculate missing).
+        </p>
+      )}
+      <QueryState
+        pending={jobs.isPending}
+        error={jobs.isError}
+        loadingMessage="Loading print history…"
+        skeleton="table"
+        errorMessage="Unable to load print history."
+        onRetry={() => void jobs.refetch()}
+      />
+      {jobs.data?.count === 0 && (
+        <EmptyState
+          icon={History}
+          title="No prints found"
+          description="Prints appear here once printers report them."
+        />
+      )}
+      {!!jobs.data?.data.length && (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Printer</TableHead>
+              <TableHead>File</TableHead>
+              <TableHead>State</TableHead>
+              <TableHead>Started / finished</TableHead>
+              <TableHead>Print time</TableHead>
+              <TableHead>Filament</TableHead>
+              <TableHead>Energy</TableHead>
+              <TableHead>Cost</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {jobs.data.data.map((job) => (
+              <TableRow key={job.id}>
+                <TableCell>
+                  <Link
+                    to="/printer-dashboard/$printerId"
+                    params={{ printerId: job.printer_id }}
+                    className="hover:underline"
+                  >
+                    {job.printer_name}
+                  </Link>
+                </TableCell>
+                <TableCell className="max-w-64 whitespace-normal break-words">
+                  {job.filename || "—"}
+                </TableCell>
+                <TableCell>{STATES[job.state as State] ?? job.state}</TableCell>
+                <TableCell>
+                  <div>{formatTimestamp(job.started_at)}</div>
+                  <div className="text-xs text-muted-foreground">
+                    {formatTimestamp(job.finished_at)}
+                  </div>
+                </TableCell>
+                <TableCell>{duration(job.print_duration)}</TableCell>
+                <TableCell>
+                  {job.cost?.material_g != null
+                    ? `${job.cost.material_g.toFixed(1)} g`
+                    : job.filament_used_mm != null
+                      ? `${(job.filament_used_mm / 1000).toFixed(2)} m`
+                      : "—"}
+                </TableCell>
+                <TableCell>
+                  {job.cost?.energy_kwh != null ? (
+                    <>
+                      <div>{job.cost.energy_kwh.toFixed(3)} kWh</div>
+                      <div className="text-xs text-muted-foreground">
+                        {job.cost.energy_source}
+                      </div>
+                    </>
+                  ) : (
+                    "—"
+                  )}
+                </TableCell>
+                <TableCell>
+                  <CostValue cost={job.cost} />
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+      {jobs.data && (
+        <Pager
+          page={page}
+          onPageChange={setPage}
+          count={jobs.data.count}
+          pageSize={PAGE_SIZE}
+          noun="prints"
+          busy={jobs.isFetching}
+          hideWhenSinglePage
+        />
+      )}
+    </div>
+  )
+}

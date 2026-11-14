@@ -7,6 +7,7 @@ import { WarningNotice } from "@/components/Common/Notice"
 import { PageHeader } from "@/components/Common/PageHeader"
 import { Pager } from "@/components/Common/Pager"
 import { LoadingState } from "@/components/Common/QueryState"
+import { PowerReading } from "@/components/Printers/Costs"
 import { LoadedFilament } from "@/components/Printers/Filament"
 import { GroupSelect } from "@/components/Printers/Groups"
 import {
@@ -19,6 +20,7 @@ import { cardVariants } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
 import useAuth from "@/hooks/useAuth"
+import { usePrinterEnergy } from "@/hooks/usePrinterEnergy"
 import { usePrinterOverview } from "@/hooks/usePrinterOverview"
 import { formatTimestamp } from "@/utils"
 export const Route = createFileRoute("/_layout/printer-dashboard")({
@@ -39,6 +41,7 @@ function PrinterDashboard() {
     undefined,
     showInactive,
   )
+  const energy = usePrinterEnergy()
   const unavailable =
     overview.isError || overview.data?.live_available === false
   if (!canRead) return <p>You do not have permission to view printers.</p>
@@ -140,6 +143,7 @@ function PrinterDashboard() {
             <LoadedFilament printer={item} />
             <Progress printer={item} />
             <Readings printer={item} />
+            <PowerReading energy={energy.get(item.id)} />
             <p className="text-xs text-muted-foreground">
               Last update:{" "}
               {item.observed_at

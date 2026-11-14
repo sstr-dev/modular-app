@@ -5,6 +5,7 @@ decommission/recommission, notes, pause/resume/cancel) require printers:operate.
 """
 
 import uuid
+from datetime import datetime
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -22,6 +23,7 @@ from app.modules.printers.schemas import (
     PrinterNoteInput,
     PrinterOperationInput,
     PrinterPublic,
+    PrintJobsOverview,
     PrintJobsPublic,
     SendFileInput,
 )
@@ -54,6 +56,37 @@ async def domain_call(awaitable):
 async def list_groups(session: SessionDep) -> Any:
     """Printer groups in use, with printer and active counts."""
     return await importer.list_groups(session)
+
+
+@router.get("/jobs", response_model=PrintJobsOverview)
+async def list_all_print_jobs(
+    session: SessionDep,
+    _user: Details,
+    skip: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    printer_id: uuid.UUID | None = None,
+    group: Annotated[str | None, Query(max_length=128)] = None,
+    state: Annotated[
+        Literal["printing", "paused", "completed", "failed", "cancelled", "interrupted"]
+        | None,
+        Query(),
+    ] = None,
+    search: Annotated[str | None, Query(max_length=128)] = None,
+    since: datetime | None = None,
+    until: datetime | None = None,
+) -> Any:
+    """Recorded prints of all printers, newest first, with totals of the filter."""
+    return await service.list_all_jobs(
+        session,
+        skip,
+        limit,
+        printer_id=printer_id,
+        group=group,
+        state=state,
+        search=search,
+        since=since,
+        until=until,
+    )
 
 
 @router.get("/{printer_id}/jobs", response_model=PrintJobsPublic)

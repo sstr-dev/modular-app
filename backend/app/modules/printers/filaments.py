@@ -8,6 +8,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
 
+from app.core.database import commit
 from app.core.dependencies import SessionDep
 from app.core.exceptions import DomainError
 from app.core.schemas import ErrorResponse, Message
@@ -18,6 +19,7 @@ from app.modules.printers.schemas import (
     FilamentColorInput,
     FilamentColorPublic,
     FilamentLibrary,
+    FilamentTypeCosts,
     FilamentTypeInput,
     FilamentTypePublic,
 )
@@ -58,6 +60,21 @@ async def read_library(session: SessionDep) -> Any:
 )
 async def create_type(body: FilamentTypeInput, session: SessionDep) -> Any:
     return await domain_call(service.create_filament_type(session, body.name))
+
+
+@router.patch("/types/{type_id}", response_model=FilamentTypePublic, dependencies=admin)
+async def update_type_costs(
+    type_id: uuid.UUID, body: FilamentTypeCosts, session: SessionDep
+) -> Any:
+    """Price per kg and density used by cost calculation."""
+    item = await session.get(FilamentType, type_id)
+    if item is None:
+        raise HTTPException(status_code=404, detail="Filament type not found")
+    item.price_per_kg = body.price_per_kg
+    item.density = body.density
+    session.add(item)
+    await commit(session)
+    return item
 
 
 @router.delete("/types/{type_id}", response_model=Message, dependencies=admin)

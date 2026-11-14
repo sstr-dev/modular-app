@@ -32,6 +32,7 @@ import { Route as LayoutNotesRouteImport } from './routes/_layout/notes'
 import { Route as LayoutOidcRouteImport } from './routes/_layout/oidc'
 import { Route as LayoutPluginsRouteImport } from './routes/_layout/plugins'
 import { Route as LayoutPrintFilesRouteImport } from './routes/_layout/print-files'
+import { Route as LayoutPrintJobsRouteImport } from './routes/_layout/print-jobs'
 import { Route as LayoutPrinterDashboardRouteImport } from './routes/_layout/printer-dashboard'
 import { Route as LayoutPrintersRouteImport } from './routes/_layout/printers'
 import { Route as LayoutProjectsRouteImport } from './routes/_layout/projects'
@@ -155,6 +156,11 @@ const LayoutPrintFilesRoute = LayoutPrintFilesRouteImport.update({
   path: '/print-files',
   getParentRoute: () => LayoutRoute,
 } as any)
+const LayoutPrintJobsRoute = LayoutPrintJobsRouteImport.update({
+  id: '/print-jobs',
+  path: '/print-jobs',
+  getParentRoute: () => LayoutRoute,
+} as any)
 const LayoutPrinterDashboardRoute = LayoutPrinterDashboardRouteImport.update({
   id: '/printer-dashboard',
   path: '/printer-dashboard',
@@ -220,6 +226,7 @@ export interface FileRoutesByFullPath {
   '/oidc': typeof LayoutOidcRoute
   '/plugins': typeof LayoutPluginsRoute
   '/print-files': typeof LayoutPrintFilesRoute
+  '/print-jobs': typeof LayoutPrintJobsRoute
   '/printer-dashboard': typeof LayoutPrinterDashboardRoute
   '/printers': typeof LayoutPrintersRoute
   '/projects': typeof LayoutProjectsRoute
@@ -251,6 +258,7 @@ export interface FileRoutesByTo {
   '/oidc': typeof LayoutOidcRoute
   '/plugins': typeof LayoutPluginsRoute
   '/print-files': typeof LayoutPrintFilesRoute
+  '/print-jobs': typeof LayoutPrintJobsRoute
   '/printer-dashboard': typeof LayoutPrinterDashboardRoute
   '/printers': typeof LayoutPrintersRoute
   '/projects': typeof LayoutProjectsRoute
@@ -285,6 +293,7 @@ export interface FileRoutesById {
   '/_layout/oidc': typeof LayoutOidcRoute
   '/_layout/plugins': typeof LayoutPluginsRoute
   '/_layout/print-files': typeof LayoutPrintFilesRoute
+  '/_layout/print-jobs': typeof LayoutPrintJobsRoute
   '/_layout/printer-dashboard': typeof LayoutPrinterDashboardRoute
   '/_layout/printers': typeof LayoutPrintersRoute
   '/_layout/projects': typeof LayoutProjectsRoute
@@ -320,6 +329,7 @@ export interface FileRouteTypes {
     | '/oidc'
     | '/plugins'
     | '/print-files'
+    | '/print-jobs'
     | '/printer-dashboard'
     | '/printers'
     | '/projects'
@@ -351,6 +361,7 @@ export interface FileRouteTypes {
     | '/oidc'
     | '/plugins'
     | '/print-files'
+    | '/print-jobs'
     | '/printer-dashboard'
     | '/printers'
     | '/projects'
@@ -384,6 +395,7 @@ export interface FileRouteTypes {
     | '/_layout/oidc'
     | '/_layout/plugins'
     | '/_layout/print-files'
+    | '/_layout/print-jobs'
     | '/_layout/printer-dashboard'
     | '/_layout/printers'
     | '/_layout/projects'
@@ -566,6 +578,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutPrintFilesRouteImport
       parentRoute: typeof LayoutRoute
     }
+    '/_layout/print-jobs': {
+      id: '/_layout/print-jobs'
+      path: '/print-jobs'
+      fullPath: '/print-jobs'
+      preLoaderRoute: typeof LayoutPrintJobsRouteImport
+      parentRoute: typeof LayoutRoute
+    }
     '/_layout/printer-dashboard': {
       id: '/_layout/printer-dashboard'
       path: '/printer-dashboard'
@@ -643,6 +662,7 @@ interface LayoutRouteChildren {
   LayoutOidcRoute: typeof LayoutOidcRoute
   LayoutPluginsRoute: typeof LayoutPluginsRoute
   LayoutPrintFilesRoute: typeof LayoutPrintFilesRoute
+  LayoutPrintJobsRoute: typeof LayoutPrintJobsRoute
   LayoutPrinterDashboardRoute: typeof LayoutPrinterDashboardRoute
   LayoutPrintersRoute: typeof LayoutPrintersRoute
   LayoutProjectsRoute: typeof LayoutProjectsRoute
@@ -672,6 +692,7 @@ const LayoutRouteChildren: LayoutRouteChildren = {
   LayoutOidcRoute: LayoutOidcRoute,
   LayoutPluginsRoute: LayoutPluginsRoute,
   LayoutPrintFilesRoute: LayoutPrintFilesRoute,
+  LayoutPrintJobsRoute: LayoutPrintJobsRoute,
   LayoutPrinterDashboardRoute: LayoutPrinterDashboardRoute,
   LayoutPrintersRoute: LayoutPrintersRoute,
   LayoutProjectsRoute: LayoutProjectsRoute,

@@ -16,6 +16,7 @@ import { useState } from "react"
 import {
   type Dashboard,
   type FilamentUsage,
+  type PrintCost,
   type PrinterOverview,
   PrintersService,
 } from "@/client"
@@ -47,9 +48,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import useAuth from "@/hooks/useAuth"
 import useCustomToast from "@/hooks/useCustomToast"
+import { usePrinterEnergy } from "@/hooks/usePrinterEnergy"
 import { allOf } from "@/lib/queryKeys"
 import { getRpcClient } from "@/lib/rpc"
 import { formatTimestamp, handleError } from "@/utils"
+import { CostValue, PowerReading } from "./Costs"
 import {
   colorHex,
   LoadedFilamentEditor,
@@ -173,6 +176,7 @@ export function PrinterDetails({
   printer: Printer
   userId: string
 }) {
+  const energy = usePrinterEnergy().get(printer.id)
   const remainingSeconds =
     ["printing", "paused"].includes(printer.state) &&
     printer.estimated_duration != null &&
@@ -286,6 +290,7 @@ export function PrinterDetails({
                   </div>
                 ))}
               </dl>
+              <PowerReading energy={energy} />
               <p className="border-t pt-4 text-xs text-muted-foreground">
                 Last update: {formatTimestamp(printer.observed_at)}
               </p>
@@ -527,6 +532,7 @@ type JobRow = {
   total_duration?: number | null
   filament_used_mm: number | null
   filament_usage?: FilamentUsage[]
+  cost?: PrintCost | null
 }
 type JobHistory = {
   skip: number
@@ -547,6 +553,7 @@ const duration = (seconds: number | null | undefined) =>
 
 function JobsTable({ jobs }: { jobs: JobRow[] }) {
   const totals = jobs.some((job) => job.total_duration !== undefined)
+  const costs = jobs.some((job) => job.cost !== undefined)
   return (
     <Table>
       <TableHeader>
@@ -556,6 +563,7 @@ function JobsTable({ jobs }: { jobs: JobRow[] }) {
           <TableHead>Started / finished</TableHead>
           <TableHead>{totals ? "Print / total time" : "Print time"}</TableHead>
           <TableHead>Filament</TableHead>
+          {costs && <TableHead>Cost</TableHead>}
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -589,6 +597,11 @@ function JobsTable({ jobs }: { jobs: JobRow[] }) {
                 <UsageLines usage={job.filament_usage} />
               )}
             </TableCell>
+            {costs && (
+              <TableCell>
+                <CostValue cost={job.cost} />
+              </TableCell>
+            )}
           </TableRow>
         ))}
       </TableBody>

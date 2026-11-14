@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/Common/EmptyState"
 import { IconButton } from "@/components/Common/IconButton"
 import { PageHeader } from "@/components/Common/PageHeader"
 import { QueryState } from "@/components/Common/QueryState"
+import { formatMoney } from "@/components/Printers/Costs"
 import {
   projectStatuses,
   projectVariant,
@@ -144,6 +145,35 @@ function ProjectPage() {
               </Badge>
             )}
           </div>
+          <dl
+            className="grid gap-4 text-sm sm:grid-cols-3"
+            aria-label="Project costs"
+          >
+            {[
+              {
+                label: "Estimated cost",
+                value: formatMoney(data.estimated_cost, data.currency),
+                hint: "Target quantity with default power and machine rate",
+              },
+              {
+                label: "Spent so far",
+                value: formatMoney(data.actual_cost, data.currency),
+                hint: "Recorded prints, failed ones included",
+              },
+              {
+                label: "Cost per good piece",
+                value: formatMoney(data.unit_cost, data.currency),
+                hint: "Confirmed plates divided by good pieces",
+              },
+            ].map((item) => (
+              <div key={item.label} className="rounded-md border p-3">
+                <dt className="text-muted-foreground" title={item.hint}>
+                  {item.label}
+                </dt>
+                <dd className="text-lg font-semibold">{item.value}</dd>
+              </div>
+            ))}
+          </dl>
           <section className="space-y-3" aria-label="Parts">
             <div className="flex items-center justify-between">
               <h2 className="font-semibold">Parts</h2>
@@ -168,6 +198,9 @@ function ProjectPage() {
                     <TableHead className="w-64">Progress</TableHead>
                     <TableHead>In progress</TableHead>
                     <TableHead>Files</TableHead>
+                    <TableHead title="Estimated / actual cost per good piece">
+                      Cost per piece
+                    </TableHead>
                     <TableHead>Actions</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -217,6 +250,23 @@ function ProjectPage() {
                               </span>
                             )}
                           </div>
+                        </TableCell>
+                        <TableCell>
+                          <div title="Estimated">
+                            {formatMoney(
+                              part.estimated_unit_cost,
+                              part.currency,
+                            )}
+                          </div>
+                          {part.unit_cost != null && (
+                            <div
+                              className="text-xs text-muted-foreground"
+                              title={`Actual over ${part.good_qty} good pieces`}
+                            >
+                              actual{" "}
+                              {formatMoney(part.unit_cost, part.currency)}
+                            </div>
+                          )}
                         </TableCell>
                         <TableCell>
                           {canOperate && (

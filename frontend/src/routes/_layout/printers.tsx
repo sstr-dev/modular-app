@@ -14,6 +14,7 @@ import { PageHeader } from "@/components/Common/PageHeader"
 import { Pager } from "@/components/Common/Pager"
 import { QueryState } from "@/components/Common/QueryState"
 import { StatusBadge } from "@/components/Common/StatusBadge"
+import { PrinterCosts } from "@/components/Printers/Costs"
 import { GroupSelect } from "@/components/Printers/Groups"
 import { PrinterBackup } from "@/components/Printers/PrinterBackup"
 import { PrinterEditor } from "@/components/Printers/PrinterEditor"
@@ -119,6 +120,7 @@ function Printers() {
           <div className="flex flex-wrap gap-2">
             <PrinterImport onImported={() => void refresh()} />
             <PrinterBackup onRestored={() => void refresh()} />
+            <PrinterCosts />
             <Button variant="outline" onClick={() => void refresh()}>
               <RefreshCw />
               Refresh

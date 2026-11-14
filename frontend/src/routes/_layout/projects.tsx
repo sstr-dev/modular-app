@@ -7,6 +7,7 @@ import { productionListProjectsOptions } from "@/client/@tanstack/react-query.ge
 import { EmptyState } from "@/components/Common/EmptyState"
 import { PageHeader } from "@/components/Common/PageHeader"
 import { QueryState } from "@/components/Common/QueryState"
+import { formatMoney } from "@/components/Printers/Costs"
 import {
   projectStatuses,
   projectVariant,
@@ -153,6 +154,24 @@ function Projects() {
                   aria-label={`${project.name} progress`}
                 />
               </div>
+              {(project.estimated_cost != null ||
+                project.actual_cost != null) && (
+                <p className="text-xs text-muted-foreground">
+                  {[
+                    project.estimated_cost != null
+                      ? `est. ${formatMoney(project.estimated_cost, project.currency)}`
+                      : null,
+                    project.actual_cost != null
+                      ? `spent ${formatMoney(project.actual_cost, project.currency)}`
+                      : null,
+                    project.unit_cost != null
+                      ? `${formatMoney(project.unit_cost, project.currency)} / piece`
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              )}
             </Link>
           )
         })}

@@ -28,7 +28,7 @@ from app.core.datetime import get_datetime_utc
 from app.core.event_bus import EventBus, EventScope
 from app.core.exceptions import DomainError
 from app.core.schemas import STRICT_RESPONSE_SCHEMA
-from app.modules.printers import inventory
+from app.modules.printers import costs, energy, inventory
 from app.modules.printers.inventory.base import LABELS
 from app.modules.printers.models import Printer, PrinterLogEntry, PrintFile, PrintJob
 
@@ -197,6 +197,9 @@ async def record_usage(
         )
     job.filament_usage = [entry.model_dump() for entry in usage]
     job.usage_recorded_at = get_datetime_utc()
+    # Measured energy first so the cost snapshot uses it.
+    await energy.measure_job(session, job, printer)
+    await costs.snapshot(session, job, printer)
     session.add(job)
     await commit(session)
     return usage

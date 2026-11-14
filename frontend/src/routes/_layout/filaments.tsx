@@ -2,7 +2,11 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, redirect } from "@tanstack/react-router"
 import { Plus, Spool, Trash2 } from "lucide-react"
 import { useState } from "react"
-import { FilamentsService, UsersService } from "@/client"
+import {
+  FilamentsService,
+  type FilamentTypePublic,
+  UsersService,
+} from "@/client"
 import { filamentsReadLibraryQueryKey } from "@/client/@tanstack/react-query.gen"
 import { useConfirm } from "@/components/Common/ConfirmProvider"
 import { EmptyState } from "@/components/Common/EmptyState"
@@ -163,12 +167,83 @@ function Filaments() {
                   </li>
                 ))}
             </ul>
+            <MaterialCosts type={type} />
             <AddColor typeId={type.id} typeName={type.name} />
           </section>
         ))}
       </div>
       <SpoolInventoryPanel />
     </div>
+  )
+}
+
+/** Price per kg and density for cost calculation; blank uses the defaults. */
+function MaterialCosts({ type }: { type: FilamentTypePublic }) {
+  const initial = {
+    price: type.price_per_kg?.toString() ?? "",
+    density: type.density?.toString() ?? "",
+  }
+  const [values, setValues] = useState(initial)
+  const changed =
+    values.price !== initial.price || values.density !== initial.density
+  const save = useLibraryMutation(
+    () =>
+      FilamentsService.updateTypeCosts({
+        path: { type_id: type.id },
+        body: {
+          price_per_kg:
+            values.price.trim() === "" ? null : Number(values.price),
+          density: values.density.trim() === "" ? null : Number(values.density),
+        },
+      }),
+    `${type.name} prices saved`,
+  )
+  return (
+    <form
+      className="flex items-end gap-2 border-t pt-4"
+      onSubmit={(event) => {
+        event.preventDefault()
+        save.mutate(undefined)
+      }}
+    >
+      <div className="flex-1 space-y-2">
+        <Label htmlFor={`price-${type.id}`}>Price per kg</Label>
+        <Input
+          id={`price-${type.id}`}
+          type="number"
+          min={0}
+          step="0.01"
+          placeholder="Default"
+          value={values.price}
+          onChange={(event) =>
+            setValues({ ...values, price: event.target.value })
+          }
+        />
+      </div>
+      <div className="flex-1 space-y-2">
+        <Label htmlFor={`density-${type.id}`}>Density (g/cm³)</Label>
+        <Input
+          id={`density-${type.id}`}
+          type="number"
+          min={0.1}
+          step="0.01"
+          placeholder="Typical"
+          value={values.density}
+          onChange={(event) =>
+            setValues({ ...values, density: event.target.value })
+          }
+        />
+      </div>
+      <LoadingButton
+        type="submit"
+        size="sm"
+        variant="outline"
+        loading={save.isPending}
+        disabled={!changed}
+      >
+        Save
+      </LoadingButton>
+    </form>
   )
 }
 

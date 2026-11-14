@@ -4,6 +4,7 @@ from datetime import datetime
 from pydantic import ConfigDict, Field, JsonValue, field_validator
 
 from app.core.schemas import Schema
+from app.modules.printers.costs import PrintCost
 from app.modules.printers.inventory.usage import FilamentUsage
 
 
@@ -129,6 +130,8 @@ class PrinterPublic(PrinterFields):
     spool_provider: str | None
     spool_id: int | None
     tools: list[ToolSlot]
+    power_watts: float | None = None
+    hourly_rate: float | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -168,6 +171,8 @@ class PrintJobPublic(Schema):
     filament_used_mm: float | None
     filament_usage: list[FilamentUsage]
     usage_recorded_at: datetime | None
+    energy_kwh: float | None = None
+    cost: PrintCost | None = None
     started_at: datetime
     finished_at: datetime | None
     last_observed_at: datetime
@@ -176,6 +181,29 @@ class PrintJobPublic(Schema):
 class PrintJobsPublic(Schema):
     data: list[PrintJobPublic]
     count: int
+
+
+class PrintJobOverview(PrintJobPublic):
+    printer_name: str
+
+
+class PrintJobTotals(Schema):
+    prints: int
+    completed: int
+    failed: int
+    hours: float
+    material_g: float
+    energy_kwh: float
+    cost: float
+    currency: str | None
+    # Matching prints without a cost snapshot (not in cost/energy/material).
+    without_cost: int
+
+
+class PrintJobsOverview(Schema):
+    data: list[PrintJobOverview]
+    count: int
+    totals: PrintJobTotals
 
 
 class PrinterLogEntryPublic(Schema):
@@ -214,6 +242,16 @@ class FilamentTypePublic(Schema):
     model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID
     name: str
+    price_per_kg: float | None = None
+    density: float | None = None
+
+
+class FilamentTypeCosts(Schema):
+    """Null uses the default price or the material's typical density."""
+
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    price_per_kg: float | None = Field(default=None, ge=0, le=100_000)
+    density: float | None = Field(default=None, gt=0, le=20)
 
 
 class FilamentColorInput(Schema):
@@ -282,6 +320,8 @@ class PrintFilePublic(Schema):
     notes: str
     uploaded_by: str | None
     uploaded_at: datetime
+    # One plate with default prices; set in list responses.
+    estimated_cost: PrintCost | None = None
 
 
 class PrintFilesPublic(Schema):

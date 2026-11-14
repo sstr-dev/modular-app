@@ -25,6 +25,7 @@ from app.modules.printers.models import (
     FilamentColor,
     FilamentType,
     Printer,
+    PrinterCostSettings,
     PrinterLogEntry,
     PrintFile,
     PrintJob,
@@ -35,6 +36,7 @@ from app.modules.printers.service import notify_dashboard
 FORMAT = "modular-app.printers"
 # Restore order respects foreign keys.
 TABLES: dict[str, type] = {
+    "cost_settings": PrinterCostSettings,
     "filament_types": FilamentType,
     "filament_colors": FilamentColor,
     "printers": Printer,
@@ -58,6 +60,9 @@ PRINTER_FIELDS = (
     "tool_slots",
     "spool_provider",
     "spool_id",
+    "power_watts",
+    "hourly_rate",
+    "energy_meter",
 )
 
 router = APIRouter(
@@ -74,6 +79,7 @@ class Backup(BaseModel):
     version: Literal[1] = 1
     exported_at: datetime
     includes_credentials: bool = False
+    cost_settings: list[dict[str, Any]] = Field(default_factory=list)
     filament_types: list[dict[str, Any]] = Field(default_factory=list)
     filament_colors: list[dict[str, Any]] = Field(default_factory=list)
     printers: list[dict[str, Any]] = Field(default_factory=list)

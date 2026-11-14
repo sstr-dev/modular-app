@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse
 from app.core.dependencies import SessionDep
 from app.core.exceptions import DomainError
 from app.core.schemas import ErrorResponse, Message
-from app.modules.printers import print_files
+from app.modules.printers import costs, print_files
 from app.modules.printers.schemas import (
     PrintFilePublic,
     PrintFilesPublic,
@@ -58,8 +58,17 @@ async def list_files(
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     search: Annotated[str | None, Query(max_length=128)] = None,
 ) -> Any:
-    """Uploaded print files, newest first; search matches name, model, material."""
-    return await print_files.list_files(session, skip, limit, search)
+    """Uploaded print files, newest first; search matches name, model, material.
+
+    `estimated_cost` covers one plate with the default power and hourly rate.
+    """
+    page = await print_files.list_files(session, skip, limit, search)
+    ctx = await costs.load_context(session)
+    page["data"] = [
+        {**item.model_dump(), "estimated_cost": costs.file_estimate(ctx, item)}
+        for item in page["data"]
+    ]
+    return page
 
 
 @router.post("/", response_model=PrintFilePublic, status_code=201)

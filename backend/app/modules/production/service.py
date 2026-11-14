@@ -13,10 +13,15 @@ from app.core import domain_events
 from app.core.database import commit
 from app.core.datetime import get_datetime_utc
 from app.core.exceptions import DomainError
-from app.modules.printers import print_files
+from app.modules.printers import costs, print_files
 from app.modules.printers import service as printers
 from app.modules.printers.config import get_settings as printer_settings
-from app.modules.printers.models import Printer, PrinterLogEntry, PrintFile
+from app.modules.printers.models import (
+    Printer,
+    PrinterLogEntry,
+    PrintFile,
+    PrintJob,
+)
 from app.modules.production.models import Dispatch, Part, PartFile, Project
 from app.modules.production.schemas import (
     ACTIVE_DISPATCH,
@@ -82,16 +87,78 @@ async def _files(session: AsyncSession, part_ids: list[uuid.UUID]) -> dict:
     return result
 
 
-def part_view(part: Part, in_progress: int, files: list[PrintFile]) -> dict:
+def part_view(
+    part: Part,
+    in_progress: int,
+    files: list[PrintFile],
+    cost: dict | None = None,
+) -> dict:
     return {
         **part.model_dump(),
         "in_progress_qty": in_progress,
         "remaining_qty": max(0, part.target_qty - part.completed_qty - in_progress),
         "files": [item.model_dump() for item in files],
+        **(cost or {}),
     }
 
 
-async def _parts(session: AsyncSession, project_ids: list[uuid.UUID]) -> dict:
+# Dispatches whose good quantity is final; their cost counts toward unit cost.
+SETTLED_DISPATCH = ("completed", "failed", "cancelled")
+
+
+async def _part_costs(
+    session: AsyncSession, parts: list[Part], files: dict
+) -> dict[uuid.UUID, dict]:
+    """Estimated and actual cost per part.
+
+    Estimate: cheapest part file per piece (one plate / parts per plate) with
+    default power and hourly rate. Actual: cost snapshots of the dispatched
+    prints, failed ones included; unit cost divides the settled prints' cost by
+    their good pieces.
+    """
+    ctx = await costs.load_context(session)
+    spent: dict[uuid.UUID, float] = defaultdict(float)
+    settled: dict[uuid.UUID, float] = defaultdict(float)
+    good: dict[uuid.UUID, int] = defaultdict(int)
+    if parts:
+        rows = (
+            await session.exec(
+                select(Dispatch.part_id, Dispatch.status, Dispatch.good_qty, PrintJob)
+                .join(PrintJob, col(PrintJob.id) == col(Dispatch.print_job_id))
+                .where(col(Dispatch.part_id).in_([part.id for part in parts]))
+            )
+        ).all()
+        for part_id, status, good_qty, job in rows:
+            total = (job.cost or {}).get("total")
+            if not isinstance(total, int | float):
+                continue
+            spent[part_id] += total
+            if status in SETTLED_DISPATCH:
+                settled[part_id] += total
+                good[part_id] += good_qty or 0
+    result = {}
+    for part in parts:
+        estimates = [
+            cost.total / max(1, item.parts_per_plate)
+            for item in files.get(part.id, [])
+            if (cost := costs.file_estimate(ctx, item)) is not None
+        ]
+        result[part.id] = {
+            "currency": ctx.settings.currency,
+            "estimated_unit_cost": round(min(estimates), 4) if estimates else None,
+            "actual_cost": round(spent[part.id], 4) if part.id in spent else None,
+            "unit_cost": round(settled[part.id] / good[part.id], 4)
+            if good[part.id]
+            else None,
+            "good_qty": good[part.id],
+            "settled_cost": settled[part.id],
+        }
+    return result
+
+
+async def _parts(
+    session: AsyncSession, project_ids: list[uuid.UUID], with_costs: bool = False
+) -> dict:
     parts = (
         await session.exec(
             select(Part)
@@ -101,17 +168,49 @@ async def _parts(session: AsyncSession, project_ids: list[uuid.UUID]) -> dict:
     ).all()
     ids = [part.id for part in parts]
     progress, files = await _in_progress(session, ids), await _files(session, ids)
+    part_costs = await _part_costs(session, list(parts), files) if with_costs else {}
     result: dict[uuid.UUID, list[dict]] = defaultdict(list)
     for part in parts:
         result[part.project_id].append(
-            part_view(part, progress.get(part.id, 0), files.get(part.id, []))
+            part_view(
+                part,
+                progress.get(part.id, 0),
+                files.get(part.id, []),
+                part_costs.get(part.id),
+            )
         )
     return result
+
+
+def project_costs(parts: list[dict]) -> dict:
+    """Project totals from part costs (parts listed with costs)."""
+    if not parts or "estimated_unit_cost" not in parts[0]:
+        return {}
+    estimates = [part["estimated_unit_cost"] for part in parts]
+    actual = [part["actual_cost"] for part in parts if part["actual_cost"] is not None]
+    good = sum(part["good_qty"] for part in parts)
+    settled = sum(part["settled_cost"] for part in parts)
+    return {
+        "currency": parts[0]["currency"],
+        # Whole target quantity; None unless every part has an estimate.
+        "estimated_cost": round(
+            sum(
+                estimate * part["target_qty"]
+                for estimate, part in zip(estimates, parts, strict=True)
+            ),
+            2,
+        )
+        if all(estimate is not None for estimate in estimates)
+        else None,
+        "actual_cost": round(sum(actual), 4) if actual else None,
+        "unit_cost": round(settled / good, 4) if good else None,
+    }
 
 
 def project_view(project: Project, parts: list[dict]) -> dict:
     return {
         **project.model_dump(),
+        **project_costs(parts),
         "target_qty": sum(part["target_qty"] for part in parts),
         "completed_qty": sum(
             min(part["completed_qty"], part["target_qty"]) for part in parts
@@ -139,7 +238,7 @@ async def list_projects(
             .limit(limit)
         )
     ).all()
-    parts = await _parts(session, [project.id for project in projects])
+    parts = await _parts(session, [project.id for project in projects], with_costs=True)
     return {
         "data": [project_view(item, parts.get(item.id, [])) for item in projects],
         "count": count,
@@ -155,7 +254,7 @@ async def get_project(session: AsyncSession, project_id: uuid.UUID) -> Project:
 
 async def project_detail(session: AsyncSession, project_id: uuid.UUID) -> dict:
     project = await get_project(session, project_id)
-    parts = (await _parts(session, [project.id])).get(project.id, [])
+    parts = (await _parts(session, [project.id], with_costs=True)).get(project.id, [])
     return {**project_view(project, parts), "parts": parts}
 
 

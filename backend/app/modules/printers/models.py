@@ -3,6 +3,7 @@ from datetime import datetime
 
 from sqlalchemy import (
     JSON,
+    CheckConstraint,
     Column,
     DateTime,
     ForeignKey,
@@ -57,6 +58,13 @@ class Printer(ORMModel, table=True):
     tool_slots: dict = Field(
         default_factory=dict, sa_column=Column(JSON, nullable=False, default=dict)
     )
+    # Cost overrides; None uses PrinterCostSettings. Changing them never bumps
+    # the inventory version (agents do not use them).
+    power_watts: float | None = Field(default=None, ge=0)
+    hourly_rate: float | None = Field(default=None, ge=0)
+    # Smart plug measuring this printer (energy.EnergyMeter), read by the
+    # backend; not part of the agent configuration.
+    energy_meter: dict | None = Field(default=None, sa_column=Column(JSON))
     created_at: datetime = Field(
         default_factory=get_datetime_utc,
         sa_column=Column(DateTime(timezone=True), nullable=False),
@@ -152,6 +160,12 @@ class PrintJob(ORMModel, table=True):
     usage_recorded_at: datetime | None = Field(
         default=None, sa_column=Column(DateTime(timezone=True))
     )
+    # Measured energy of the print (e.g. a smart plug); None estimates it from
+    # the printer's average power draw.
+    energy_kwh: float | None = None
+    # Cost snapshot (costs.PrintCost) taken when the print closed, so later
+    # price changes do not rewrite history; recalculation is explicit.
+    cost: dict | None = Field(default=None, sa_column=Column(JSON))
     started_at: datetime = Field(
         sa_column=Column(DateTime(timezone=True), nullable=False)
     )
@@ -193,6 +207,29 @@ class FilamentType(ORMModel, table=True):
 
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     name: str = Field(max_length=64, unique=True)
+    # None uses PrinterCostSettings.filament_price_per_kg.
+    price_per_kg: float | None = Field(default=None, ge=0)
+    # g/cm³ to convert lengths to weights; None uses a material default.
+    density: float | None = Field(default=None, gt=0)
+
+
+class PrinterCostSettings(ORMModel, table=True):
+    """Prices for print cost calculation; a single row (id 1)."""
+
+    __tablename__ = "printer_cost_settings"
+    __table_args__ = (
+        CheckConstraint("id = 1", name="ck_printer_cost_settings_singleton"),
+    )
+
+    id: int = Field(default=1, primary_key=True)
+    currency: str = Field(default="EUR", max_length=3)
+    energy_price_per_kwh: float = Field(default=0.30, ge=0)
+    filament_price_per_kg: float = Field(default=25.0, ge=0)
+    # Average draw while printing; heated bed included.
+    power_watts: float = Field(default=120.0, ge=0)
+    # Depreciation and maintenance per print hour.
+    hourly_rate: float = Field(default=0.0, ge=0)
+    filament_diameter_mm: float = Field(default=1.75, gt=0)
 
 
 class FilamentColor(ORMModel, table=True):

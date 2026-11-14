@@ -92,6 +92,14 @@ class PartPublic(Schema):
     remaining_qty: int
     position: int
     files: list[PartFilePublic]
+    currency: str | None = None
+    # Per piece from the cheapest part file with default prices.
+    estimated_unit_cost: float | None = None
+    # Cost of all dispatched prints, failed ones included.
+    actual_cost: float | None = None
+    # Cost of settled prints per good piece.
+    unit_cost: float | None = None
+    good_qty: int = 0
 
 
 class ProjectPublic(Schema):
@@ -110,6 +118,11 @@ class ProjectPublic(Schema):
     completed_qty: int
     part_count: int
     open_parts: int
+    currency: str | None = None
+    # Target quantity at estimated unit cost; None if a part has no estimate.
+    estimated_cost: float | None = None
+    actual_cost: float | None = None
+    unit_cost: float | None = None
 
 
 class ProjectDetail(ProjectPublic):

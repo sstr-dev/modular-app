@@ -76,6 +76,7 @@ async def test_backup_export_and_additive_restore(
     assert {
         key: value["created"] for key, value in restored.json()["tables"].items()
     } == {
+        "cost_settings": 0,
         "filament_types": 1,
         "filament_colors": 1,
         "printers": 1,

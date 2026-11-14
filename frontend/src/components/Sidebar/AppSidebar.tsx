@@ -6,6 +6,7 @@ import {
   Factory,
   Files,
   Gauge,
+  History,
   LayoutDashboard,
   Package,
   Printer,
@@ -84,6 +85,12 @@ export function AppSidebar() {
       { icon: Factory, title: "Projects", path: "/projects" },
       { icon: CalendarClock, title: "Schedule", path: "/schedule" },
     )
+  if (can("printers:read") && can("printers:details"))
+    printerItems.splice(2, 0, {
+      icon: History,
+      title: "Print history",
+      path: "/print-jobs",
+    })
 
   const adminItems: Item[] = adminSections.length
     ? [
