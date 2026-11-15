@@ -20,17 +20,30 @@ import {
   useFilamentLibrary,
 } from "@/components/Printers/Filament/Filament"
 import { FilamentProfiles } from "@/components/Printers/Filament/FilamentProfiles"
-import { SpoolInventoryPanel } from "@/components/Printers/Inventory/SpoolInventory"
+import { InventorySwitch } from "@/components/Printers/Inventory/InventorySwitch"
+import {
+  SpoolInventoryPanel,
+  useInventoryStatus,
+} from "@/components/Printers/Inventory/SpoolInventory"
+import { PendingUsagePanel } from "@/components/Printers/Inventory/SpoolWeights"
+import { Badge } from "@/components/ui/badge"
 import { cardVariants } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { LoadingButton } from "@/components/ui/loading-button"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import useCustomToast from "@/hooks/useCustomToast"
 import { handleError } from "@/utils"
+
+const TABS = ["spools", "profiles", "materials", "pending", "switch"] as const
+type Tab = (typeof TABS)[number]
 
 export const Route = createFileRoute("/_layout/filaments")({
   staticData: { breadcrumb: "Filament library" },
   component: Filaments,
+  validateSearch: (search: Record<string, unknown>): { tab?: Tab } => ({
+    tab: TABS.includes(search.tab as Tab) ? (search.tab as Tab) : undefined,
+  }),
   beforeLoad: async () => {
     const { data: user } = await UsersService.readUserMe()
     if (!user.is_superuser) throw redirect({ to: "/" })
@@ -57,6 +70,77 @@ function useLibraryMutation<T>(
 }
 
 function Filaments() {
+  const { tab = "spools" } = Route.useSearch()
+  const navigate = Route.useNavigate()
+  const status = useInventoryStatus()
+  const pending = status.data?.pending_usage ?? 0
+  const foreign = status.data?.foreign_references ?? 0
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Filament library"
+        description="Spools, filament profiles with print settings, and the materials and colors operators record as loaded on a printer."
+        actions={
+          <CsvExportButton
+            name="filaments"
+            fetch={async () =>
+              (await PrintersService.exportFilaments({ responseType: "blob" }))
+                .data
+            }
+          />
+        }
+      />
+      <Tabs
+        value={tab}
+        onValueChange={(value) =>
+          void navigate({ search: { tab: value as Tab }, replace: true })
+        }
+      >
+        <TabsList className="h-auto flex-wrap">
+          <TabsTrigger value="spools">
+            {status.data?.label ?? "Spools"}
+          </TabsTrigger>
+          <TabsTrigger value="profiles">Profiles</TabsTrigger>
+          <TabsTrigger value="materials">Materials &amp; colors</TabsTrigger>
+          <TabsTrigger value="pending">
+            Pending usage
+            {pending > 0 && (
+              <Badge variant="warning" className="ml-1.5">
+                {pending}
+              </Badge>
+            )}
+          </TabsTrigger>
+          <TabsTrigger value="switch">
+            Switch inventory
+            {foreign > 0 && (
+              <Badge variant="warning" className="ml-1.5">
+                {foreign}
+              </Badge>
+            )}
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="spools" className="pt-4">
+          <SpoolInventoryPanel />
+        </TabsContent>
+        <TabsContent value="profiles" className="pt-4">
+          <FilamentProfiles />
+        </TabsContent>
+        <TabsContent value="materials" className="space-y-6 pt-4">
+          <Materials />
+        </TabsContent>
+        <TabsContent value="pending" className="pt-4">
+          <PendingUsagePanel showEmpty />
+        </TabsContent>
+        <TabsContent value="switch" className="pt-4">
+          <InventorySwitch />
+        </TabsContent>
+      </Tabs>
+    </div>
+  )
+}
+
+/** Materials and named colors with price, density and low-stock threshold. */
+function Materials() {
   const library = useFilamentLibrary()
   const confirm = useConfirm()
   const [typeName, setTypeName] = useState("")
@@ -74,20 +158,7 @@ function Filaments() {
     "Color deleted",
   )
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Filament library"
-        description="Materials and colors operators can record as loaded on a printer, and filament profiles with print settings."
-        actions={
-          <CsvExportButton
-            name="filaments"
-            fetch={async () =>
-              (await PrintersService.exportFilaments({ responseType: "blob" }))
-                .data
-            }
-          />
-        }
-      />
+    <>
       <form
         className="flex max-w-md items-end gap-2"
         onSubmit={(event) => {
@@ -187,9 +258,7 @@ function Filaments() {
           </section>
         ))}
       </div>
-      <FilamentProfiles />
-      <SpoolInventoryPanel />
-    </div>
+    </>
   )
 }
 

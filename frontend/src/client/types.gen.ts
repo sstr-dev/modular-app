@@ -974,6 +974,12 @@ export type Backup = {
     [key: string]: unknown;
   }>;
   /**
+   * Local Spools
+   */
+  local_spools?: Array<{
+    [key: string]: unknown;
+  }>;
+  /**
    * Printers
    */
   printers?: Array<{
@@ -1515,6 +1521,36 @@ export type DispatchesPublic = {
 };
 
 /**
+ * EnergyHistory
+ */
+export type EnergyHistory = {
+  /**
+   * Months
+   */
+  months: Array<EnergyMonth>;
+  /**
+   * Printers
+   */
+  printers: Array<EnergyPrinter>;
+  /**
+   * Total Kwh
+   */
+  total_kwh: number;
+  /**
+   * Energy Cost
+   */
+  energy_cost: number;
+  /**
+   * Currency
+   */
+  currency: string | null;
+  /**
+   * Without Energy
+   */
+  without_energy: number;
+};
+
+/**
  * EnergyMeter
  *
  * Entities of the printer's smart plug; the energy meter is preferred.
@@ -1598,6 +1634,56 @@ export type EnergyMeter_Output = {
    * Auto Off Delay Minutes
    */
   auto_off_delay_minutes: number;
+};
+
+/**
+ * EnergyMonth
+ */
+export type EnergyMonth = {
+  /**
+   * Month
+   */
+  month: string;
+  /**
+   * Printers
+   */
+  printers: {
+    [key: string]: number;
+  };
+};
+
+/**
+ * EnergyPrinter
+ */
+export type EnergyPrinter = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Prints
+   */
+  prints: number;
+  /**
+   * Energy Kwh
+   */
+  energy_kwh: number;
+  /**
+   * Measured Kwh
+   */
+  measured_kwh: number;
+  /**
+   * Estimated Kwh
+   */
+  estimated_kwh: number;
+  /**
+   * Energy Cost
+   */
+  energy_cost: number;
 };
 
 /**
@@ -2015,6 +2101,26 @@ export type FilamentUsage = {
    * Dismissed
    */
   dismissed: boolean;
+  /**
+   * Price Per Kg
+   */
+  price_per_kg: number | null;
+  /**
+   * Attempts
+   */
+  attempts: number;
+  /**
+   * Last Attempt At
+   */
+  last_attempt_at: string | null;
+  /**
+   * Uncertain
+   */
+  uncertain: boolean;
+  /**
+   * Auto Retry
+   */
+  auto_retry: boolean;
 };
 
 /**
@@ -2311,6 +2417,18 @@ export type InventoryStatus = {
    * Error
    */
   error: string | null;
+  /**
+   * Last Sync At
+   */
+  last_sync_at: string | null;
+  /**
+   * Pending Usage
+   */
+  pending_usage: number;
+  /**
+   * Foreign References
+   */
+  foreign_references: number;
 };
 
 /**
@@ -2447,6 +2565,168 @@ export type LoadedFilamentInput = {
    * Profile Id
    */
   profile_id?: string | null;
+};
+
+/**
+ * LocalSpoolPublic
+ *
+ * A local spool as listed (`Spool`) plus its own stored values.
+ */
+export type LocalSpoolPublic = {
+  /**
+   * Id
+   */
+  id: number;
+  /**
+   * Filament Id
+   */
+  filament_id: string | null;
+  /**
+   * Profile Id
+   */
+  profile_id: string | null;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Vendor
+   */
+  vendor: string | null;
+  /**
+   * Material
+   */
+  material: string | null;
+  /**
+   * Color Hex
+   */
+  color_hex: string | null;
+  /**
+   * Remaining Weight
+   */
+  remaining_weight: number | null;
+  /**
+   * Initial Weight
+   */
+  initial_weight: number | null;
+  /**
+   * Spool Weight
+   */
+  spool_weight: number | null;
+  /**
+   * Location
+   */
+  location: string | null;
+  /**
+   * Diameter Mm
+   */
+  diameter_mm: number | null;
+  /**
+   * Density
+   */
+  density: number | null;
+  /**
+   * Low Stock
+   */
+  low_stock: boolean;
+  /**
+   * Threshold G
+   */
+  threshold_g: number | null;
+  /**
+   * Low Stock G
+   */
+  low_stock_g: number | null;
+  /**
+   * Tag Uids
+   */
+  tag_uids: Array<string>;
+  /**
+   * Status
+   */
+  status: string | null;
+  /**
+   * Status Label
+   */
+  status_label: string | null;
+  /**
+   * Price
+   */
+  price: number | null;
+  /**
+   * Url
+   */
+  url: string | null;
+  /**
+   * Pending G
+   */
+  pending_g: number | null;
+  /**
+   * Pending Count
+   */
+  pending_count: number;
+  stored: LocalSpoolValues;
+};
+
+/**
+ * LocalSpoolValues
+ *
+ * Editable fields; empty descriptive fields inherit from the profile.
+ */
+export type LocalSpoolValues = {
+  /**
+   * Profile Id
+   */
+  profile_id?: string | null;
+  /**
+   * Name
+   */
+  name?: string | null;
+  /**
+   * Vendor
+   */
+  vendor?: string | null;
+  /**
+   * Material
+   */
+  material?: string | null;
+  /**
+   * Color Hex
+   */
+  color_hex?: string | null;
+  /**
+   * Initial Weight
+   */
+  initial_weight?: number | null;
+  /**
+   * Remaining Weight
+   */
+  remaining_weight?: number | null;
+  /**
+   * Spool Weight
+   */
+  spool_weight?: number | null;
+  /**
+   * Diameter Mm
+   */
+  diameter_mm?: number | null;
+  /**
+   * Density
+   */
+  density?: number | null;
+  /**
+   * Location
+   */
+  location?: string | null;
+  /**
+   * Price
+   */
+  price?: number | null;
+  status?: SpoolStatusKey;
+  /**
+   * Notes
+   */
+  notes?: string;
 };
 
 /**
@@ -3402,6 +3682,22 @@ export type PendingUsage = {
    * Error
    */
   error: string;
+  /**
+   * Attempts
+   */
+  attempts: number;
+  /**
+   * Last Attempt At
+   */
+  last_attempt_at: string | null;
+  /**
+   * Uncertain
+   */
+  uncertain: boolean;
+  /**
+   * Next Retry At
+   */
+  next_retry_at: string | null;
 };
 
 /**
@@ -5265,7 +5561,7 @@ export type ProjectsPublic = {
   count: number;
 };
 
-export type ProviderName = 'spoolman' | 'filaman';
+export type ProviderName = 'spoolman' | 'filaman' | 'local';
 
 /**
  * ReaderAction
@@ -5311,6 +5607,60 @@ export type RecalculateResult = {
    * Measured
    */
   measured: number;
+};
+
+/**
+ * Remap
+ */
+export type Remap = {
+  /**
+   * Provider
+   */
+  provider: string;
+  /**
+   * Spool Id
+   */
+  spool_id: number;
+  /**
+   * Target Spool Id
+   */
+  target_spool_id: number | null;
+};
+
+/**
+ * RemapInput
+ */
+export type RemapInput = {
+  /**
+   * Items
+   */
+  items: Array<Remap>;
+  /**
+   * Archive Local
+   */
+  archive_local?: boolean;
+};
+
+/**
+ * RemapResult
+ */
+export type RemapResult = {
+  /**
+   * Tools
+   */
+  tools: number;
+  /**
+   * Tags
+   */
+  tags: number;
+  /**
+   * Thresholds
+   */
+  thresholds: number;
+  /**
+   * Archived
+   */
+  archived: number;
 };
 
 /**
@@ -5974,6 +6324,30 @@ export type Spool = {
    * Tag Uids
    */
   tag_uids: Array<string>;
+  /**
+   * Status
+   */
+  status: string | null;
+  /**
+   * Status Label
+   */
+  status_label: string | null;
+  /**
+   * Price
+   */
+  price: number | null;
+  /**
+   * Url
+   */
+  url: string | null;
+  /**
+   * Pending G
+   */
+  pending_g: number | null;
+  /**
+   * Pending Count
+   */
+  pending_count: number;
 };
 
 /**
@@ -5989,6 +6363,70 @@ export type SpoolInput = {
    */
   tool?: number;
 };
+
+/**
+ * SpoolReference
+ *
+ * One spool of another inventory and what refers to it.
+ */
+export type SpoolReference = {
+  /**
+   * Provider
+   */
+  provider: string;
+  /**
+   * Provider Label
+   */
+  provider_label: string;
+  /**
+   * Spool Id
+   */
+  spool_id: number;
+  /**
+   * Name
+   */
+  name: string | null;
+  /**
+   * Material
+   */
+  material: string | null;
+  /**
+   * Color Hex
+   */
+  color_hex: string | null;
+  /**
+   * Tools
+   */
+  tools: Array<ToolReference>;
+  /**
+   * Tags
+   */
+  tags: Array<string>;
+  /**
+   * Threshold G
+   */
+  threshold_g: number | null;
+  /**
+   * Suggestion
+   */
+  suggestion: number | null;
+};
+
+/**
+ * SpoolStatus
+ */
+export type SpoolStatus = {
+  /**
+   * Key
+   */
+  key: string;
+  /**
+   * Label
+   */
+  label: string;
+};
+
+export type SpoolStatusKey = 'new' | 'opened' | 'drying' | 'active' | 'empty' | 'archived';
 
 /**
  * SpoolThresholdUpdate
@@ -6018,6 +6456,16 @@ export type StandardFieldFill = {
   values: {
     [key: string]: JsonValue;
   };
+};
+
+/**
+ * StatusUpdate
+ */
+export type StatusUpdate = {
+  /**
+   * Status
+   */
+  status: string;
 };
 
 /**
@@ -6356,6 +6804,32 @@ export type TokenPublic = {
    * Expires In
    */
   expires_in: number;
+};
+
+/**
+ * ToolReference
+ */
+export type ToolReference = {
+  /**
+   * Printer Id
+   */
+  printer_id: string;
+  /**
+   * Printer Name
+   */
+  printer_name: string;
+  /**
+   * Tool
+   */
+  tool: number;
+  /**
+   * Material
+   */
+  material: string | null;
+  /**
+   * Color
+   */
+  color: string | null;
 };
 
 /**
@@ -10634,6 +11108,40 @@ export type printersFleetHistoryResponses = {
 
 export type printersFleetHistoryResponse = printersFleetHistoryResponses[keyof printersFleetHistoryResponses];
 
+export type printersFleetEnergyData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Group
+     */
+    group?: string | null;
+    /**
+     * Months
+     */
+    months?: number;
+  };
+  url: '/api/v1/printer-dashboard/energy-history';
+};
+
+export type printersFleetEnergyErrors = {
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type printersFleetEnergyError = printersFleetEnergyErrors[keyof printersFleetEnergyErrors];
+
+export type printersFleetEnergyResponses = {
+  /**
+   * Successful Response
+   */
+  200: EnergyHistory;
+};
+
+export type printersFleetEnergyResponse = printersFleetEnergyResponses[keyof printersFleetEnergyResponses];
+
 export type filamentsReadLibraryData = {
   body?: never;
   path?: never;
@@ -12723,6 +13231,90 @@ export type spoolInventoryReadStatusResponses = {
 
 export type spoolInventoryReadStatusResponse = spoolInventoryReadStatusResponses[keyof spoolInventoryReadStatusResponses];
 
+export type spoolInventoryReadReferencesData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/spool-inventory/references';
+};
+
+export type spoolInventoryReadReferencesErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Bad Gateway
+   */
+  502: ErrorResponse;
+};
+
+export type spoolInventoryReadReferencesError = spoolInventoryReadReferencesErrors[keyof spoolInventoryReadReferencesErrors];
+
+export type spoolInventoryReadReferencesResponses = {
+  /**
+   * Response Spool-Inventory-Read References
+   *
+   * Successful Response
+   */
+  200: Array<SpoolReference>;
+};
+
+export type spoolInventoryReadReferencesResponse = spoolInventoryReadReferencesResponses[keyof spoolInventoryReadReferencesResponses];
+
+export type spoolInventoryRemapReferencesData = {
+  body: RemapInput;
+  path?: never;
+  query?: never;
+  url: '/api/v1/spool-inventory/references/remap';
+};
+
+export type spoolInventoryRemapReferencesErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Unprocessable Content
+   */
+  422: ErrorResponse;
+  /**
+   * Bad Gateway
+   */
+  502: ErrorResponse;
+};
+
+export type spoolInventoryRemapReferencesError = spoolInventoryRemapReferencesErrors[keyof spoolInventoryRemapReferencesErrors];
+
+export type spoolInventoryRemapReferencesResponses = {
+  /**
+   * Successful Response
+   */
+  200: RemapResult;
+};
+
+export type spoolInventoryRemapReferencesResponse = spoolInventoryRemapReferencesResponses[keyof spoolInventoryRemapReferencesResponses];
+
 export type spoolInventoryReadSpoolsData = {
   body?: never;
   path?: never;
@@ -12761,6 +13353,95 @@ export type spoolInventoryReadSpoolsResponses = {
 };
 
 export type spoolInventoryReadSpoolsResponse = spoolInventoryReadSpoolsResponses[keyof spoolInventoryReadSpoolsResponses];
+
+export type spoolInventoryReadStatusesData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/spool-inventory/statuses';
+};
+
+export type spoolInventoryReadStatusesErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Bad Gateway
+   */
+  502: ErrorResponse;
+};
+
+export type spoolInventoryReadStatusesError = spoolInventoryReadStatusesErrors[keyof spoolInventoryReadStatusesErrors];
+
+export type spoolInventoryReadStatusesResponses = {
+  /**
+   * Response Spool-Inventory-Read Statuses
+   *
+   * Successful Response
+   */
+  200: Array<SpoolStatus>;
+};
+
+export type spoolInventoryReadStatusesResponse = spoolInventoryReadStatusesResponses[keyof spoolInventoryReadStatusesResponses];
+
+export type spoolInventorySetSpoolStatusData = {
+  body: StatusUpdate;
+  path: {
+    /**
+     * Spool Id
+     */
+    spool_id: number;
+  };
+  query?: never;
+  url: '/api/v1/spool-inventory/spools/{spool_id}/status';
+};
+
+export type spoolInventorySetSpoolStatusErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Unprocessable Content
+   */
+  422: ErrorResponse;
+  /**
+   * Bad Gateway
+   */
+  502: ErrorResponse;
+};
+
+export type spoolInventorySetSpoolStatusError = spoolInventorySetSpoolStatusErrors[keyof spoolInventorySetSpoolStatusErrors];
+
+export type spoolInventorySetSpoolStatusResponses = {
+  /**
+   * Successful Response
+   */
+  200: Spool;
+};
+
+export type spoolInventorySetSpoolStatusResponse = spoolInventorySetSpoolStatusResponses[keyof spoolInventorySetSpoolStatusResponses];
 
 export type spoolInventorySetSpoolThresholdData = {
   body: SpoolThresholdUpdate;
@@ -12946,7 +13627,12 @@ export type spoolInventoryRetryPendingUsageData = {
      */
     tool: number;
   };
-  query?: never;
+  query?: {
+    /**
+     * Force
+     */
+    force?: boolean;
+  };
   url: '/api/v1/spool-inventory/pending-usage/{job_id}/{tool}/retry';
 };
 
@@ -13089,6 +13775,199 @@ export type spoolInventoryFillStandardFieldsResponses = {
 };
 
 export type spoolInventoryFillStandardFieldsResponse = spoolInventoryFillStandardFieldsResponses[keyof spoolInventoryFillStandardFieldsResponses];
+
+export type spoolInventoryReadLocalSpoolsData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Archived
+     */
+    archived?: boolean;
+  };
+  url: '/api/v1/spool-inventory/local-spools';
+};
+
+export type spoolInventoryReadLocalSpoolsErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+  /**
+   * Bad Gateway
+   */
+  502: ErrorResponse;
+};
+
+export type spoolInventoryReadLocalSpoolsError = spoolInventoryReadLocalSpoolsErrors[keyof spoolInventoryReadLocalSpoolsErrors];
+
+export type spoolInventoryReadLocalSpoolsResponses = {
+  /**
+   * Response Spool-Inventory-Read Local Spools
+   *
+   * Successful Response
+   */
+  200: Array<LocalSpoolPublic>;
+};
+
+export type spoolInventoryReadLocalSpoolsResponse = spoolInventoryReadLocalSpoolsResponses[keyof spoolInventoryReadLocalSpoolsResponses];
+
+export type spoolInventoryCreateLocalSpoolData = {
+  body: LocalSpoolValues;
+  path?: never;
+  query?: never;
+  url: '/api/v1/spool-inventory/local-spools';
+};
+
+export type spoolInventoryCreateLocalSpoolErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Unprocessable Content
+   */
+  422: ErrorResponse;
+  /**
+   * Bad Gateway
+   */
+  502: ErrorResponse;
+};
+
+export type spoolInventoryCreateLocalSpoolError = spoolInventoryCreateLocalSpoolErrors[keyof spoolInventoryCreateLocalSpoolErrors];
+
+export type spoolInventoryCreateLocalSpoolResponses = {
+  /**
+   * Successful Response
+   */
+  201: LocalSpoolPublic;
+};
+
+export type spoolInventoryCreateLocalSpoolResponse = spoolInventoryCreateLocalSpoolResponses[keyof spoolInventoryCreateLocalSpoolResponses];
+
+export type spoolInventoryDeleteLocalSpoolData = {
+  body?: never;
+  path: {
+    /**
+     * Spool Id
+     */
+    spool_id: number;
+  };
+  query?: never;
+  url: '/api/v1/spool-inventory/local-spools/{spool_id}';
+};
+
+export type spoolInventoryDeleteLocalSpoolErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+  /**
+   * Bad Gateway
+   */
+  502: ErrorResponse;
+};
+
+export type spoolInventoryDeleteLocalSpoolError = spoolInventoryDeleteLocalSpoolErrors[keyof spoolInventoryDeleteLocalSpoolErrors];
+
+export type spoolInventoryDeleteLocalSpoolResponses = {
+  /**
+   * Successful Response
+   */
+  204: void;
+};
+
+export type spoolInventoryDeleteLocalSpoolResponse = spoolInventoryDeleteLocalSpoolResponses[keyof spoolInventoryDeleteLocalSpoolResponses];
+
+export type spoolInventoryUpdateLocalSpoolData = {
+  body: LocalSpoolValues;
+  path: {
+    /**
+     * Spool Id
+     */
+    spool_id: number;
+  };
+  query?: never;
+  url: '/api/v1/spool-inventory/local-spools/{spool_id}';
+};
+
+export type spoolInventoryUpdateLocalSpoolErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Unprocessable Content
+   */
+  422: ErrorResponse;
+  /**
+   * Bad Gateway
+   */
+  502: ErrorResponse;
+};
+
+export type spoolInventoryUpdateLocalSpoolError = spoolInventoryUpdateLocalSpoolErrors[keyof spoolInventoryUpdateLocalSpoolErrors];
+
+export type spoolInventoryUpdateLocalSpoolResponses = {
+  /**
+   * Successful Response
+   */
+  200: LocalSpoolPublic;
+};
+
+export type spoolInventoryUpdateLocalSpoolResponse = spoolInventoryUpdateLocalSpoolResponses[keyof spoolInventoryUpdateLocalSpoolResponses];
 
 export type printersListGroupsData = {
   body?: never;

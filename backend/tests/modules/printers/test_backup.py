@@ -6,6 +6,7 @@ from app.modules.printers.models import (
     FilamentColor,
     FilamentProfile,
     FilamentType,
+    LocalSpool,
     Printer,
     PrinterLogEntry,
     PrintJob,
@@ -43,6 +44,7 @@ async def test_backup_export_and_additive_restore(
             PrinterLogEntry(printer_id=printer.id, kind="note", note="hello"),
             SpoolThreshold(provider="spoolman", spool_id=7, low_stock_g=300),
             FilamentProfile(name="Galaxy Black", material="PLA", drying_temp=50),
+            LocalSpool(name="Shelf spool", material="PLA", remaining_weight=420),
         ]
     )
     await db.commit()
@@ -73,6 +75,7 @@ async def test_backup_export_and_additive_restore(
 
     # Restore into an empty printer domain recreates everything.
     for model in (
+        LocalSpool,
         FilamentProfile,
         SpoolThreshold,
         PrinterLogEntry,
@@ -93,6 +96,7 @@ async def test_backup_export_and_additive_restore(
         "filament_types": 1,
         "filament_colors": 1,
         "filament_profiles": 1,
+        "local_spools": 1,
         "printers": 1,
         "print_jobs": 1,
         "printer_log": 1,
@@ -105,6 +109,8 @@ async def test_backup_export_and_additive_restore(
     stored = (await db.exec(select(Printer))).one()
     assert stored.provider_parms["api_key"] == "secret-key"
     assert stored.loaded_material == "PLA" and stored.version == 1
+    spool = (await db.exec(select(LocalSpool))).one()
+    assert (spool.name, spool.remaining_weight) == ("Shelf spool", 420)
 
     # Overwrite updates operational fields but never connection settings.
     backup["printers"][0].update(name="Renamed", provider_parms={"url": "http://evil"})

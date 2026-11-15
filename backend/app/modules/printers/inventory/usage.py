@@ -12,12 +12,20 @@ When a print closes, its usage is planned per tool:
 Each tool's share is booked to the spool assigned to that tool. Tools map 1:1
 to slicer tools; remapping tools on the printer (Prusa tool mapping) is not
 visible to the app. Usage is evaluated once per print (`usage_recorded_at`).
+
+Failed bookings stay pending and are retried in the background with backoff
+(`PendingUsageRetry`). Each booking carries a marker (`booking_marker`) in its
+note: when a failed request may still have reached the inventory, the retry
+first asks the inventory whether the marker is there (FilaMan), so nothing is
+booked twice. Inventories that cannot answer (Spoolman) need a manual retry.
 """
 
+import asyncio
+import contextlib
 import logging
 import uuid
 from collections.abc import Callable
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import PurePosixPath
 
 from pydantic import BaseModel
@@ -31,7 +39,7 @@ from app.core.exceptions import DomainError
 from app.core.schemas import STRICT_RESPONSE_SCHEMA
 from app.modules.printers import inventory
 from app.modules.printers.inventory import stock
-from app.modules.printers.inventory.base import LABELS
+from app.modules.printers.inventory.base import LABELS, InventoryError, Spool
 from app.modules.printers.models import Printer, PrinterLogEntry, PrintFile, PrintJob
 from app.modules.printers.power import costs, energy
 
@@ -60,6 +68,16 @@ class FilamentUsage(BaseModel):
     error: str | None = None
     # Failed booking handled outside the app (no retry, not pending).
     dismissed: bool = False
+    # Spool price per kg at print end (spool price / net weight); wins over
+    # the profile price in the cost.
+    price_per_kg: float | None = None
+    # Booking attempts, the last one, and whether its request may still have
+    # reached the inventory (then retries check for the marker first).
+    attempts: int = 0
+    last_attempt_at: datetime | None = None
+    uncertain: bool = False
+    # Background retries (off for restored backups and after the last attempt).
+    auto_retry: bool = True
 
 
 class PendingUsage(BaseModel):
@@ -77,10 +95,111 @@ class PendingUsage(BaseModel):
     used_mm: float | None = None
     used_g: float | None = None
     error: str
+    attempts: int = 0
+    last_attempt_at: datetime | None = None
+    uncertain: bool = False
+    # Next background retry; None when only a manual retry is possible.
+    next_retry_at: datetime | None = None
 
 
 # Recent recorded prints scanned for failed bookings.
 PENDING_SCAN_LIMIT = 500
+# Background retries: prints of the last days, backoff 5 min doubling to 6 h.
+RETRY_INTERVAL_SECONDS = 300
+RETRY_MAX_AGE = timedelta(days=7)
+RETRY_MAX_ATTEMPTS = 10
+RETRY_FIRST_DELAY = timedelta(minutes=5)
+RETRY_MAX_DELAY = timedelta(hours=6)
+
+
+def booking_marker(job_id: uuid.UUID, tool: int) -> str:
+    """Unique reference of one tool's booking, written into the booking note."""
+    return f"[modular-app {job_id} T{tool}]"
+
+
+def retry_delay(attempts: int) -> timedelta:
+    delay: timedelta = RETRY_FIRST_DELAY * (2 ** min(max(0, attempts - 1), 16))
+    return min(delay, RETRY_MAX_DELAY)
+
+
+def _aware(value: datetime) -> datetime:
+    return value if value.tzinfo else value.replace(tzinfo=UTC)
+
+
+def next_retry(entry: FilamentUsage, finished_at: datetime | None) -> datetime | None:
+    """When the background loop retries the entry; None for manual only."""
+    if not entry.auto_retry or entry.attempts >= RETRY_MAX_ATTEMPTS:
+        return None
+    if entry.uncertain and entry.spool_provider == "spoolman":
+        return None  # Spoolman cannot tell whether the booking arrived
+    if finished_at is not None and get_datetime_utc() - _aware(finished_at) > (
+        RETRY_MAX_AGE
+    ):
+        return None
+    if entry.last_attempt_at is None:
+        return get_datetime_utc()
+    return _aware(entry.last_attempt_at) + retry_delay(entry.attempts)
+
+
+def spool_price_per_kg(spool: Spool) -> float | None:
+    if spool.price is None or not spool.initial_weight:
+        return None
+    return round(spool.price * 1000 / spool.initial_weight, 4)
+
+
+class UncertainBooking(DomainError):
+    """A previous attempt may have arrived and the inventory cannot tell."""
+
+    def __init__(self, label: str):
+        super().__init__(
+            status_code=409,
+            detail=f"The last attempt may have reached {label}, which cannot "
+            "tell whether it booked it: check the spool there, then retry anyway "
+            "or dismiss",
+        )
+
+
+async def book(
+    session: AsyncSession,
+    provider: str,
+    job: PrintJob,
+    printer_name: str,
+    entry: FilamentUsage,
+    force: bool = False,
+) -> bool:
+    """Book one entry; True when booked now, False when already in the
+    inventory (marker found). Raises DomainError with the entry updated.
+
+    Retries of an uncertain attempt check for the marker first; inventories
+    that cannot check raise `UncertainBooking` unless `force`.
+    """
+    assert entry.spool_id is not None
+    client = inventory.provider(provider, session)
+    marker = booking_marker(job.id, entry.tool)
+    if entry.uncertain:
+        found = await client.booked(entry.spool_id, marker)
+        if found:
+            entry.reported, entry.error, entry.uncertain = True, None, False
+            return False
+        if found is None and not force:
+            raise UncertainBooking(LABELS[provider])
+    entry.attempts += 1
+    entry.last_attempt_at = get_datetime_utc()
+    try:
+        await client.use(
+            entry.spool_id,
+            entry.used_mm,
+            entry.used_g,
+            f"{job.filename} (T{entry.tool}) on {printer_name} {marker}",
+        )
+    except InventoryError as exc:
+        entry.error, entry.uncertain = str(exc.detail), exc.may_have_arrived
+        raise
+    except DomainError as exc:
+        entry.error, entry.uncertain = str(exc.detail), False
+        raise
+    entry.reported, entry.error, entry.uncertain = True, None, False
+    return True
 
 
 def _positive(value) -> float | None:
@@ -172,7 +291,9 @@ async def _link_profiles(
         ):
             continue
         try:
-            spool = await inventory.PROVIDERS[provider].get_spool(entry.spool_id)
+            spool = await inventory.provider(provider, session).get_spool(
+                entry.spool_id
+            )
         except DomainError:
             continue
         profile = await profile_for_filament(session, provider, spool.filament_id)
@@ -200,8 +321,8 @@ async def record_usage(
 ) -> list[FilamentUsage] | None:
     """Plan a closed print's usage once and book it to the assigned spools.
 
-    Failed bookings keep their error on the entry and in the printer log; they
-    are not retried automatically to rule out double booking.
+    Failed bookings keep their error on the entry and in the printer log and
+    are retried in the background (see the module docstring).
     """
     job = await session.get(PrintJob, job_id)
     if job is None or job.usage_recorded_at is not None or job.finished_at is None:
@@ -210,21 +331,14 @@ async def record_usage(
     if printer is None:
         return None
     usage = plan_usage(job, printer, await find_file(session, job.filename))
-    provider = await inventory.active()
+    provider = await inventory.mode()
     await _link_profiles(session, provider, usage)
     for entry in usage:
         if not provider or entry.spool_provider != provider or entry.spool_id is None:
             continue
         try:
-            await inventory.PROVIDERS[provider].use(
-                entry.spool_id,
-                entry.used_mm,
-                entry.used_g,
-                f"{job.filename} (T{entry.tool}) on {printer.name}",
-            )
-            entry.reported = True
+            await book(session, provider, job, printer.name, entry)
         except DomainError as exc:
-            entry.error = exc.detail
             session.add(
                 PrinterLogEntry(
                     printer_id=printer.id,
@@ -233,9 +347,16 @@ async def record_usage(
                     f"{LABELS[provider]} spool #{entry.spool_id}: {exc.detail}",
                 )
             )
+        try:
+            spool = await inventory.provider(provider, session).get_spool(
+                entry.spool_id
+            )
+        except DomainError:
+            continue  # price and low-stock check are optional
+        entry.price_per_kg = spool_price_per_kg(spool)
+        if not entry.reported:
             continue
         try:
-            spool = await inventory.PROVIDERS[provider].get_spool(entry.spool_id)
             await stock.check_after_use(
                 session,
                 printer,
@@ -309,6 +430,10 @@ async def pending_usage(session: AsyncSession) -> list[PendingUsage]:
                     used_mm=entry.used_mm,
                     used_g=entry.used_g,
                     error=str(entry.error),
+                    attempts=entry.attempts,
+                    last_attempt_at=entry.last_attempt_at,
+                    uncertain=entry.uncertain,
+                    next_retry_at=next_retry(entry, job.finished_at),
                 )
             )
     return result
@@ -334,16 +459,20 @@ def _store(job: PrintJob, usage: list[FilamentUsage]) -> None:
 
 
 async def retry_usage(
-    session: AsyncSession, job_id: uuid.UUID, tool: int, actor: str
+    session: AsyncSession,
+    job_id: uuid.UUID,
+    tool: int,
+    actor: str | None,
+    force: bool = False,
 ) -> FilamentUsage:
     """Send one failed booking again (only entries never booked successfully).
 
-    A request that reached the inventory but whose answer was lost can still
-    book twice; dismiss the entry instead if the inventory already shows it.
+    When the last attempt may have arrived, FilaMan is asked for the booking
+    first; Spoolman cannot tell, so that needs `force` (may book twice).
     """
     job, usage, entry = await _pending_entry(session, job_id, tool)
-    provider = await inventory.active()
-    if not provider or entry.spool_provider != provider or entry.spool_id is None:
+    provider = await inventory.mode()
+    if entry.spool_provider != provider or entry.spool_id is None:
         raise DomainError(
             status_code=409,
             detail="The spool's inventory is not the active one; dismiss the entry",
@@ -351,32 +480,88 @@ async def retry_usage(
     printer = await session.get(Printer, job.printer_id)
     printer_name = printer.name if printer else "unknown printer"
     try:
-        await inventory.PROVIDERS[provider].use(
-            entry.spool_id,
-            entry.used_mm,
-            entry.used_g,
-            f"{job.filename} (T{entry.tool}) on {printer_name}",
-        )
-    except DomainError as exc:
-        entry.error = str(exc.detail)
+        sent = await book(session, provider, job, printer_name, entry, force)
+    except UncertainBooking:
+        raise
+    except DomainError:
         _store(job, usage)
         session.add(job)
         await commit(session)
         raise
-    entry.reported, entry.error = True, None
+    _store(job, usage)
+    session.add(job)
+    how = "on retry" if actor else "by automatic retry"
+    session.add(
+        PrinterLogEntry(
+            printer_id=job.printer_id,
+            kind="spool",
+            note=f"Usage of {job.filename} (T{entry.tool}) booked to "
+            f"{LABELS[provider]} spool #{entry.spool_id} {how}"
+            if sent
+            else f"Usage of {job.filename} (T{entry.tool}) was already in "
+            f"{LABELS[provider]} spool #{entry.spool_id}",
+            actor=actor,
+        )
+    )
+    await commit(session)
+    return entry
+
+
+async def retry_pending(session: AsyncSession) -> int:
+    """Background retry of due pending bookings; returns the number booked."""
+    provider = await inventory.mode()
+    now = get_datetime_utc()
+    jobs = (
+        await session.exec(
+            select(PrintJob).where(
+                col(PrintJob.usage_recorded_at).is_not(None),
+                col(PrintJob.finished_at) >= now - RETRY_MAX_AGE,
+            )
+        )
+    ).all()
+    due = [
+        (job.id, entry.tool)
+        for job in jobs
+        for entry in (
+            FilamentUsage.model_validate(raw) for raw in job.filament_usage or []
+        )
+        if _is_pending(entry)
+        and entry.spool_provider == provider
+        and (when := next_retry(entry, job.finished_at)) is not None
+        and when <= now
+    ]
+    booked = 0
+    for job_id, tool in due:
+        try:
+            await retry_usage(session, job_id, tool, None)
+            booked += 1
+        except DomainError:
+            await session.rollback()
+            await _stop_after_last(session, job_id, tool)
+    return booked
+
+
+async def _stop_after_last(session: AsyncSession, job_id: uuid.UUID, tool: int) -> None:
+    """Log once when the last automatic attempt failed."""
+    job = await session.get(PrintJob, job_id)
+    if job is None:
+        return
+    usage = [FilamentUsage.model_validate(raw) for raw in job.filament_usage or []]
+    entry = next((item for item in usage if item.tool == tool), None)
+    if entry is None or entry.attempts < RETRY_MAX_ATTEMPTS or not entry.auto_retry:
+        return
+    entry.auto_retry = False
     _store(job, usage)
     session.add(job)
     session.add(
         PrinterLogEntry(
             printer_id=job.printer_id,
             kind="spool",
-            note=f"Usage of {job.filename} (T{entry.tool}) booked to "
-            f"{LABELS[provider]} spool #{entry.spool_id} on retry",
-            actor=actor,
+            note=f"Usage of {job.filename} (T{entry.tool}) still not booked after "
+            f"{entry.attempts} attempts: retry or dismiss it under pending usage",
         )
     )
     await commit(session)
-    return entry
 
 
 async def dismiss_usage(
@@ -397,6 +582,43 @@ async def dismiss_usage(
     )
     await commit(session)
     return entry
+
+
+class PendingUsageRetry:
+    """Background loop of the API process retrying failed bookings."""
+
+    def __init__(self, sessions: Callable[[], AsyncSession]):
+        self.sessions = sessions
+        self.task: asyncio.Task[None] | None = None
+
+    def start(self) -> None:
+        self.task = asyncio.create_task(self.run())
+
+    async def run(self) -> None:
+        while True:
+            await asyncio.sleep(RETRY_INTERVAL_SECONDS)
+            try:
+                async with self.sessions() as session:
+                    await retry_pending(session)
+            except Exception as exc:
+                logger.warning("Pending usage retry failed (%s)", type(exc).__name__)
+
+    async def close(self) -> None:
+        if self.task is not None:
+            self.task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await self.task
+
+
+async def pending_by_spool(
+    session: AsyncSession, provider: str
+) -> dict[int, list[PendingUsage]]:
+    """Pending bookings of the provider's spools, by spool id."""
+    result: dict[int, list[PendingUsage]] = {}
+    for item in await pending_usage(session):
+        if item.spool_provider == provider and item.spool_id is not None:
+            result.setdefault(item.spool_id, []).append(item)
+    return result
 
 
 class UsageRecorder:

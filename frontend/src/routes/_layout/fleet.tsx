@@ -10,6 +10,7 @@ import { WarningNotice } from "@/components/Common/Notice"
 import { PageHeader } from "@/components/Common/PageHeader"
 import { QueryState } from "@/components/Common/QueryState"
 import { statusVariant } from "@/components/Common/StatusBadge"
+import { EnergyChart } from "@/components/Printers/EnergyChart"
 import { FleetHistory } from "@/components/Printers/FleetHistory"
 import { GroupSelect } from "@/components/Printers/Groups"
 import { Badge } from "@/components/ui/badge"
@@ -240,6 +241,7 @@ function Fleet() {
               : ""}
           </p>
           {!fullscreen && <FleetHistory group={group} />}
+          {!fullscreen && <EnergyChart group={group} />}
         </>
       )}
     </div>

@@ -6,6 +6,7 @@ diameter and density. Its Spoolman-compatible API is read-only, so the native
 API is used throughout.
 """
 
+import time
 from typing import Any
 
 from pydantic import BaseModel, JsonValue
@@ -16,6 +17,7 @@ from app.modules.printers.inventory import custom_fields
 from app.modules.printers.inventory.base import (
     InventoryFilament,
     Spool,
+    SpoolStatus,
     grams,
     normalize_uid,
     request_json,
@@ -23,6 +25,8 @@ from app.modules.printers.inventory.base import (
 from app.modules.printers.materials.colors import color_hex
 
 LABEL = "FilaMan"
+STATUS_CACHE_SECONDS = 600
+_status_cache: list[Any] = []
 # A FilaMan spool holds up to two NFC tag UIDs.
 RFID_SLOTS = ("rfid_uid", "rfid_uid_2")
 PAGE_SIZE = 200
@@ -74,7 +78,11 @@ def _color(filament: dict) -> tuple[str | None, str | None]:
     return None, None
 
 
-def to_spool(raw: dict, locations: dict[int, str] | None = None) -> Spool:
+def to_spool(
+    raw: dict,
+    locations: dict[int, str] | None = None,
+    statuses: dict[int, SpoolStatus] | None = None,
+) -> Spool:
     filament = raw.get("filament") or {}
     manufacturer = filament.get("manufacturer") or {}
     metrics = raw.get("metrics") or {}
@@ -87,6 +95,7 @@ def to_spool(raw: dict, locations: dict[int, str] | None = None) -> Spool:
         or f"Spool {raw['id']}"
     )
     remaining = metrics.get("effective_remaining_weight_g")
+    status = (statuses or {}).get(raw.get("status_id"))  # type: ignore[arg-type]
     filament_id = raw.get("filament_id") or filament.get("id")
     return Spool(
         id=raw["id"],
@@ -102,8 +111,13 @@ def to_spool(raw: dict, locations: dict[int, str] | None = None) -> Spool:
         spool_weight=raw.get("empty_spool_weight_g")
         or filament.get("default_spool_weight_g"),
         location=(locations or {}).get(raw.get("location_id")),
+        status=status.key if status else None,
+        status_label=status.label if status else None,
+        # FilaMan's own link (needs its PUBLIC_URL); else built from our URL.
+        url=raw.get("web_url") or None,
         diameter_mm=filament.get("diameter_mm"),
         density=filament.get("density_g_cm3"),
+        price=raw.get("purchase_price"),
         tag_uids=[
             normalize_uid(raw[slot])
             for slot in RFID_SLOTS
@@ -129,17 +143,86 @@ async def version() -> str | None:
     return None
 
 
+async def _statuses() -> dict[int, SpoolStatus]:
+    """Status id -> key and label (FilaMan's status table, cached briefly)."""
+    now = time.monotonic()
+    if _status_cache and now - _status_cache[0] < STATUS_CACHE_SECONDS:
+        cached: dict[int, SpoolStatus] = _status_cache[1]
+        return cached
+    try:
+        rows = await request("GET", "/spools/statuses")
+    except DomainError:
+        return {}
+    result = {
+        item["id"]: SpoolStatus(
+            key=str(item["key"]), label=str(item.get("label") or item["key"])
+        )
+        for item in rows or []
+        if isinstance(item, dict) and "id" in item and "key" in item
+    }
+    _status_cache[:] = [now, result]
+    return result
+
+
+async def statuses() -> list[SpoolStatus]:
+    return list((await _statuses()).values())
+
+
+async def set_status(spool_id: int, status: str, note: str) -> None:
+    """Change the status (needs the key's `spool_events:create_status`)."""
+    await request(
+        "POST",
+        f"/spools/{spool_id}/status",
+        json={"status": status, "note": note[:500]},
+    )
+
+
 async def list_spools() -> list[Spool]:
     locations = await _locations()
+    states = await _statuses()
     return [
-        to_spool(item, locations)
+        to_spool(item, locations, states)
         for item in await pages("/spools", include_metrics="true")
         if "id" in item
     ]
 
 
 async def get_spool(spool_id: int) -> Spool:
-    return to_spool(await request("GET", f"/spools/{spool_id}"))
+    return to_spool(
+        await request("GET", f"/spools/{spool_id}"), statuses=await _statuses()
+    )
+
+
+def web_url(base: str, spool_id: int) -> str:
+    return f"{base}/spools/{spool_id}"
+
+
+# Newest spool events searched for a booking marker (2 pages).
+EVENT_PAGES = 2
+
+
+async def booked(spool_id: int, marker: str) -> bool:
+    """A consumption with the marker in its note exists (idempotent retry).
+
+    Needs the API key's `spool_events:read` permission.
+    """
+    for page in range(1, EVENT_PAGES + 1):
+        body = await request(
+            "GET",
+            f"/spools/{spool_id}/events",
+            params={"page": page, "page_size": PAGE_SIZE},
+        )
+        items = body.get("items") if isinstance(body, dict) else None
+        if not isinstance(items, list):
+            return False
+        if any(
+            isinstance(item, dict) and marker in str(item.get("note") or "")
+            for item in items
+        ):
+            return True
+        if len(items) < PAGE_SIZE:
+            return False
+    return False
 
 
 async def measure(spool_id: int, gross_g: float, note: str) -> None:
@@ -159,7 +242,7 @@ async def spool_by_uid(uid: str) -> Spool | None:
     wanted = normalize_uid(uid)
     for item in await pages("/spools", search=wanted, include_metrics="true"):
         if "id" in item and wanted in to_spool(item).tag_uids:
-            return to_spool(item)
+            return to_spool(item, statuses=await _statuses())
     return None
 
 

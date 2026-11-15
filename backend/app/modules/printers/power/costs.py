@@ -96,6 +96,8 @@ class Usage:
     used_g: Any = None
     used_mm: Any = None
     profile_id: uuid.UUID | str | None = None
+    # Price of the booked spool; wins over profile and material prices.
+    price_per_kg: float | None = None
 
 
 @dataclass
@@ -197,7 +199,12 @@ def calculate(
             continue
         weighed = True
         grams_total += grams
-        material_cost += grams / 1000 * ctx.price_per_kg(entry.material, profile)
+        price = (
+            entry.price_per_kg
+            if entry.price_per_kg is not None
+            else ctx.price_per_kg(entry.material, profile)
+        )
+        material_cost += grams / 1000 * price
     watts = settings.power_watts if power_watts is None else power_watts
     kwh: float | None
     source: Literal["measured", "estimated"] | None
@@ -238,6 +245,7 @@ def job_cost(ctx: CostContext, job: PrintJob, printer: Printer) -> PrintCost:
             entry.get("used_g"),
             entry.get("used_mm"),
             entry.get("profile_id"),
+            entry.get("price_per_kg"),
         )
         for entry in job.filament_usage or []
         if isinstance(entry, dict)

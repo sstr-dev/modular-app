@@ -298,3 +298,123 @@ async def fleet_history(
 ) -> list[FleetMonth]:
     """Recorded prints per month for long-term trends (finished prints only)."""
     return await monthly_history(session, months, group)
+
+
+class EnergyPrinter(BaseModel):
+    model_config = STRICT_RESPONSE_SCHEMA
+    id: str
+    name: str
+    prints: int = 0
+    energy_kwh: float = 0
+    measured_kwh: float = 0
+    estimated_kwh: float = 0
+    energy_cost: float = 0
+
+
+class EnergyMonth(BaseModel):
+    model_config = STRICT_RESPONSE_SCHEMA
+    month: str  # YYYY-MM in the app's default timezone
+    # kWh per printer id; printers without energy in that month are omitted.
+    printers: dict[str, float]
+
+
+class EnergyHistory(BaseModel):
+    model_config = STRICT_RESPONSE_SCHEMA
+    months: list[EnergyMonth]
+    # Sorted by energy, highest first.
+    printers: list[EnergyPrinter]
+    total_kwh: float = 0
+    energy_cost: float = 0
+    currency: str | None = None
+    # Finished prints without a cost snapshot or measured energy.
+    without_energy: int = 0
+
+
+def job_energy(job: PrintJob) -> tuple[float, str, float] | None:
+    """kWh, source and energy cost of a finished print, if known."""
+    cost = job.cost or {}
+    kwh = cost.get("energy_kwh")
+    if isinstance(kwh, int | float):
+        return (
+            float(kwh),
+            cost.get("energy_source") or "estimated",
+            float(cost.get("energy") or 0),
+        )
+    if job.energy_kwh is not None:
+        return job.energy_kwh, "measured", 0.0
+    return None
+
+
+async def energy_history(
+    session: AsyncSession, months: int, group: str | None
+) -> EnergyHistory:
+    """Energy of finished prints per printer and calendar month (oldest first)."""
+    from zoneinfo import ZoneInfo
+
+    from app.modules.app_settings.service import read_settings
+
+    zone = ZoneInfo((await read_settings(session)).default_timezone)
+    now = get_datetime_utc().astimezone(zone)
+    keys = _months(now, months)
+    first_year, first_month = (int(part) for part in keys[0].split("-"))
+    since = datetime(first_year, first_month, 1, tzinfo=zone)
+    query = (
+        select(PrintJob, Printer)
+        .join(Printer, col(Printer.id) == col(PrintJob.printer_id))
+        .where(
+            col(PrintJob.finished_at).is_not(None),
+            col(PrintJob.finished_at) >= since.astimezone(UTC),
+        )
+    )
+    if group is not None:
+        query = query.where(Printer.group == group)
+    buckets: dict[str, dict[str, float]] = {key: {} for key in keys}
+    printers: dict[str, EnergyPrinter] = {}
+    result = EnergyHistory(months=[], printers=[])
+    for job, printer in (await session.exec(query)).all():
+        finished = _aware(job.finished_at).astimezone(zone)  # type: ignore[arg-type]
+        bucket = buckets.get(f"{finished.year:04d}-{finished.month:02d}")
+        if bucket is None:
+            continue
+        energy = job_energy(job)
+        if energy is None:
+            result.without_energy += 1
+            continue
+        kwh, source, cost = energy
+        key = str(printer.id)
+        entry = printers.setdefault(key, EnergyPrinter(id=key, name=printer.name))
+        entry.prints += 1
+        entry.energy_kwh += kwh
+        if source == "measured":
+            entry.measured_kwh += kwh
+        else:
+            entry.estimated_kwh += kwh
+        entry.energy_cost += cost
+        bucket[key] = bucket.get(key, 0.0) + kwh
+        result.currency = result.currency or (job.cost or {}).get("currency")
+    for entry in printers.values():
+        for name in ("energy_kwh", "measured_kwh", "estimated_kwh", "energy_cost"):
+            setattr(entry, name, round(getattr(entry, name), 3))
+    result.printers = sorted(
+        printers.values(), key=lambda item: (-item.energy_kwh, item.name)
+    )
+    result.months = [
+        EnergyMonth(
+            month=key,
+            printers={pid: round(kwh, 3) for pid, kwh in values.items()},
+        )
+        for key, values in buckets.items()
+    ]
+    result.total_kwh = round(sum(item.energy_kwh for item in result.printers), 3)
+    result.energy_cost = round(sum(item.energy_cost for item in result.printers), 2)
+    return result
+
+
+@router.get("/energy-history", response_model=EnergyHistory)
+async def fleet_energy(
+    session: SessionDep,
+    group: Annotated[str | None, Query(max_length=128)] = None,
+    months: Annotated[int, Query(ge=1, le=36)] = 6,
+) -> EnergyHistory:
+    """Energy per printer and month from finished prints (measured or estimated)."""
+    return await energy_history(session, months, group)

@@ -43,10 +43,8 @@ class MeasurementResult(BaseModel):
 async def measure_spool(
     session: AsyncSession, spool_id: int, body: MeasurementInput, actor: str
 ) -> MeasurementResult:
-    provider = await inventory.active()
-    if provider is None:
-        raise DomainError(status_code=409, detail="No spool inventory is configured")
-    module = inventory.PROVIDERS[provider]
+    provider = await inventory.mode()
+    module = inventory.provider(provider, session)
     spool = await module.get_spool(spool_id)
     tare = spool.spool_weight
     result = MeasurementResult(
@@ -63,7 +61,7 @@ async def measure_spool(
     if tare is None:
         raise DomainError(
             status_code=422,
-            detail=f"Set the empty spool weight in {LABELS[provider]} first",
+            detail=f"Set the empty spool weight in the {LABELS[provider]} first",
         )
     await module.measure(
         spool.id,

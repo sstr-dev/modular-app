@@ -1,15 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { RotateCcw, Scale, X } from "lucide-react"
+import { CheckCircle2, RotateCcw, Scale, X } from "lucide-react"
 import { useEffect, useState } from "react"
 import { type PendingUsage, type Spool, SpoolInventoryService } from "@/client"
 import {
+  spoolInventoryReadLocalSpoolsQueryKey,
   spoolInventoryReadPendingUsageOptions,
   spoolInventoryReadPendingUsageQueryKey,
   spoolInventoryReadSpoolsQueryKey,
+  spoolInventoryReadStatusQueryKey,
 } from "@/client/@tanstack/react-query.gen"
 import { useConfirm } from "@/components/Common/ConfirmProvider"
+import { EmptyState } from "@/components/Common/EmptyState"
 import { ErrorNotice, WarningNotice } from "@/components/Common/Notice"
 import { INVENTORY_LABELS } from "@/components/Printers/Inventory/SpoolInventory"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -188,8 +192,27 @@ function usageText(entry: PendingUsage) {
       : "—"
 }
 
-/** Failed usage bookings: retry or dismiss (handled in the inventory). */
-export function PendingUsagePanel() {
+const httpStatus = (error: unknown) =>
+  (error as { response?: { status?: number } })?.response?.status
+
+/** When the next automatic retry runs, or why it does not. */
+function retryText(entry: PendingUsage) {
+  if (entry.next_retry_at == null)
+    return entry.uncertain
+      ? "manual retry only (the inventory cannot confirm the last attempt)"
+      : "manual retry only"
+  const when = new Date(entry.next_retry_at)
+  return when.getTime() <= Date.now()
+    ? "retried automatically shortly"
+    : `next automatic retry ${formatTimestamp(entry.next_retry_at)}`
+}
+
+/** Failed usage bookings: retried automatically; retry or dismiss by hand. */
+export function PendingUsagePanel({
+  showEmpty = false,
+}: {
+  showEmpty?: boolean
+}) {
   const { can } = useAuth()
   const cache = useQueryClient()
   const confirm = useConfirm()
@@ -202,14 +225,35 @@ export function PendingUsagePanel() {
   const refresh = () =>
     invalidate(cache, [
       spoolInventoryReadPendingUsageQueryKey(),
+      spoolInventoryReadStatusQueryKey(),
       allOf(spoolInventoryReadSpoolsQueryKey),
+      allOf(spoolInventoryReadLocalSpoolsQueryKey),
     ])
+  const send = (entry: PendingUsage, force = false) =>
+    SpoolInventoryService.inventoryRetryPendingUsage({
+      path: { job_id: entry.job_id, tool: entry.tool },
+      query: { force },
+    })
   const retry = useMutation({
-    mutationFn: async (entry: PendingUsage) =>
-      SpoolInventoryService.inventoryRetryPendingUsage({
-        path: { job_id: entry.job_id, tool: entry.tool },
-      }),
-    onSuccess: () => {
+    mutationFn: async (entry: PendingUsage) => {
+      try {
+        await send(entry)
+      } catch (error) {
+        // The inventory cannot tell whether the last attempt arrived.
+        if (!(entry.uncertain && httpStatus(error) === 409)) throw error
+        const ok = await confirm({
+          title: "Book again anyway?",
+          description: `${getErrorDetail(error) ?? "The last attempt may have arrived."} Booking again may book this usage twice.`,
+          confirmLabel: "Book anyway",
+          destructive: true,
+        })
+        if (!ok) return false
+        await send(entry, true)
+      }
+      return true
+    },
+    onSuccess: (booked) => {
+      if (!booked) return
       showSuccessToast("Usage booked")
       void refresh()
     },
@@ -227,13 +271,25 @@ export function PendingUsagePanel() {
     onError: handleError.bind(showErrorToast),
   })
   const items = pending.data ?? []
-  if (!items.length) return null
+  if (!items.length)
+    return showEmpty && pending.isSuccess ? (
+      <EmptyState
+        compact
+        icon={CheckCircle2}
+        title="All usage is booked"
+        description="Failed bookings appear here and are retried automatically."
+      />
+    ) : null
   return (
     <div className="space-y-2">
-      <WarningNotice title={`${items.length} usage bookings failed`}>
-        Retry sends a booking once more. If the inventory already shows the
-        usage (e.g. the answer was lost), dismiss it instead to avoid booking
-        twice.
+      <WarningNotice
+        title={`${items.length} usage booking${items.length === 1 ? "" : "s"} pending`}
+      >
+        Failed bookings are retried automatically with growing pauses (up to 7
+        days after the print). Before sending again, the app checks whether
+        FilaMan already has the booking; Spoolman cannot tell, so an attempt
+        that may have arrived needs a manual retry. Dismiss entries you booked
+        yourself.
       </WarningNotice>
       <ul className="divide-y rounded-md border text-sm">
         {items.map((entry) => (
@@ -251,6 +307,15 @@ export function PendingUsagePanel() {
               </div>
               <div className="text-xs text-muted-foreground">
                 {formatTimestamp(entry.finished_at)} · {entry.error}
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                {entry.uncertain && (
+                  <Badge variant="warning">may have arrived</Badge>
+                )}
+                <span>
+                  {entry.attempts} attempt{entry.attempts === 1 ? "" : "s"} ·{" "}
+                  {retryText(entry)}
+                </span>
               </div>
             </div>
             {can("printers:operate") && (

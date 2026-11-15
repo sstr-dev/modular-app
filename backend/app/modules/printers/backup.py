@@ -38,6 +38,7 @@ from app.modules.printers.models import (
     FilamentColor,
     FilamentProfile,
     FilamentType,
+    LocalSpool,
     NfcReaderSetting,
     Printer,
     PrinterCostSettings,
@@ -57,6 +58,7 @@ TABLES: dict[str, type] = {
     "filament_types": FilamentType,
     "filament_colors": FilamentColor,
     "filament_profiles": FilamentProfile,
+    "local_spools": LocalSpool,
     "printers": Printer,
     "print_jobs": PrintJob,
     "printer_log": PrinterLogEntry,
@@ -105,6 +107,7 @@ class Backup(BaseModel):
     filament_types: list[dict[str, Any]] = Field(default_factory=list)
     filament_colors: list[dict[str, Any]] = Field(default_factory=list)
     filament_profiles: list[dict[str, Any]] = Field(default_factory=list)
+    local_spools: list[dict[str, Any]] = Field(default_factory=list)
     printers: list[dict[str, Any]] = Field(default_factory=list)
     print_jobs: list[dict[str, Any]] = Field(default_factory=list)
     printer_log: list[dict[str, Any]] = Field(default_factory=list)
@@ -181,6 +184,25 @@ def upgrade_record(key: str, raw: dict) -> dict:
     return raw
 
 
+def without_auto_retry(raw: dict) -> dict:
+    """Restored failed bookings are only retried by hand: the inventory may
+    have received them since the backup (no automatic double booking)."""
+    usage = raw.get("filament_usage")
+    if not isinstance(usage, list):
+        return raw
+    return {
+        **raw,
+        "filament_usage": [
+            {**entry, "auto_retry": False}
+            if isinstance(entry, dict)
+            and entry.get("error")
+            and not entry.get("reported")
+            else entry
+            for entry in usage
+        ],
+    }
+
+
 def _identity(record: Any) -> Any:
     """Primary key value(s) for `session.get` (composite keys as a tuple)."""
     names = [column.name for column in sa_inspect(type(record)).primary_key]
@@ -198,6 +220,8 @@ async def restore_backup(
         counts = result.setdefault(key, RestoreCounts())
         for raw in getattr(backup, key):
             raw = upgrade_record(key, raw)
+            if key == "print_jobs":
+                raw = without_auto_retry(raw)
             try:
                 record = model.model_validate(raw)
             except ValueError as exc:

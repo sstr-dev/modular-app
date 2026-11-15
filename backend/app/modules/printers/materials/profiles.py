@@ -13,7 +13,7 @@ from typing import Any, Self
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import ConfigDict, Field, field_validator, model_validator
-from sqlmodel import col, select
+from sqlmodel import col, func, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.database import commit
@@ -23,10 +23,10 @@ from app.core.exceptions import DomainError
 from app.core.schemas import STRICT_RESPONSE_SCHEMA, ErrorResponse, Schema
 from app.modules.auth.dependencies import get_current_active_superuser
 from app.modules.printers import inventory
-from app.modules.printers.inventory import PROVIDERS
+from app.modules.printers.inventory import LOCAL, PROVIDERS
 from app.modules.printers.inventory.base import LABELS
 from app.modules.printers.materials.colors import color_hex
-from app.modules.printers.models import FilamentProfile
+from app.modules.printers.models import FilamentProfile, LocalSpool
 from app.modules.rbac.dependencies import require_permission
 
 DEFAULT_MATERIAL = "Other"
@@ -167,9 +167,17 @@ class SyncResult(Schema):
 async def profile_for_filament(
     session: AsyncSession, provider: str | None, filament_id: str | None
 ) -> FilamentProfile | None:
-    """Synced profile of an inventory filament (e.g. a spool's filament)."""
+    """Synced profile of an inventory filament (e.g. a spool's filament).
+
+    Local spools refer to their profile directly (`filament_id` = profile id).
+    """
     if not provider or not filament_id:
         return None
+    if provider == LOCAL:
+        try:
+            return await session.get(FilamentProfile, uuid.UUID(filament_id))
+        except ValueError:
+            return None
     return (
         await session.exec(
             select(FilamentProfile).where(
@@ -184,8 +192,8 @@ async def link_spools(
     session: AsyncSession, provider: str | None, spools: list[Any]
 ) -> list[Any]:
     """Set `profile_id` on inventory spools from synced profiles."""
-    if not provider:
-        return spools
+    if not provider or provider == LOCAL:
+        return spools  # local spools carry their profile id
     ids = {
         row.external_id: row.id
         for row in (
@@ -313,6 +321,15 @@ async def delete_profile(session: AsyncSession, item: FilamentProfile) -> None:
             status_code=409,
             detail=f"Delete the filament in {LABELS.get(item.provider, item.provider)}"
             ", then sync",
+        )
+    spools = (
+        await session.exec(select(func.count()).where(LocalSpool.profile_id == item.id))
+    ).one()
+    if spools:
+        raise DomainError(
+            status_code=409,
+            detail=f"{spools} local spool(s) use this profile: change or delete "
+            "them first",
         )
     await session.delete(item)
     await commit(session)

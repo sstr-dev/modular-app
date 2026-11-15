@@ -69,9 +69,9 @@ def is_low(spool: Spool, limit: float) -> bool:
     )
 
 
-async def mark(
-    session: AsyncSession, provider: str | None, spools: list[Spool]
-) -> list[Spool]:
+async def mark[S: Spool](
+    session: AsyncSession, provider: str | None, spools: list[S]
+) -> list[S]:
     limits = await thresholds(session, provider)
     return [
         spool.model_copy(

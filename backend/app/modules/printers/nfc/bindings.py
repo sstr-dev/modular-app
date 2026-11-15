@@ -63,7 +63,7 @@ def _uid(raw: str) -> str:
 
 def _native(provider: str | None) -> bool:
     """The inventory stores tag UIDs on its spools itself."""
-    return provider is not None and hasattr(PROVIDERS[provider], "spool_by_uid")
+    return provider in PROVIDERS and hasattr(PROVIDERS[provider], "spool_by_uid")
 
 
 async def _linked(session: AsyncSession, provider: str, spool: Spool) -> Spool:
@@ -77,7 +77,7 @@ async def resolve(session: AsyncSession, raw_uid: str) -> TagOwner:
     """Owner of a tag UID; empty owner when unassigned."""
     uid = _uid(raw_uid)
     owner = TagOwner(uid=uid)
-    provider = await inventory.active()
+    provider = await inventory.mode()
     try:
         if provider and _native(provider):
             spool = await PROVIDERS[provider].spool_by_uid(uid)
@@ -93,7 +93,7 @@ async def resolve(session: AsyncSession, raw_uid: str) -> TagOwner:
                 owner.source = "local"
                 owner.profile_id = row.profile_id
         elif provider and row.provider == provider and row.spool_id is not None:
-            spool = await PROVIDERS[provider].get_spool(row.spool_id)
+            spool = await inventory.provider(provider, session).get_spool(row.spool_id)
             owner.source = "local"
             owner.spool = await _linked(session, provider, spool)
     except DomainError as exc:
@@ -113,14 +113,10 @@ async def assign(
     session: AsyncSession, raw_uid: str, body: TagAssignment, actor: str
 ) -> TagOwner:
     uid = _uid(raw_uid)
-    provider = await inventory.active()
+    provider = await inventory.mode()
     row = await session.get(TagBinding, uid)
     if body.spool_id is not None:
-        if provider is None:
-            raise DomainError(
-                status_code=409, detail="No spool inventory is configured"
-            )
-        module = PROVIDERS[provider]
+        module = inventory.provider(provider, session)
         spool = await module.get_spool(body.spool_id)  # 404 when unknown
         if _native(provider):
             await module.assign_uid(spool.id, uid)

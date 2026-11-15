@@ -5,6 +5,7 @@ import { notesReadNotesOptions } from "@/client/@tanstack/react-query.gen"
 import { EmptyState } from "@/components/Common/EmptyState"
 import { ErrorNotice } from "@/components/Common/Notice"
 import { LoadingState } from "@/components/Common/QueryState"
+import { EnergyChart } from "@/components/Printers/EnergyChart"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { cardVariants } from "@/components/ui/card"
@@ -121,6 +122,7 @@ function Dashboard() {
           )}
         </section>
       )}
+      {can("printers:read") && <EnergyChart compact />}
       {can("notes:read") && (
         <section aria-labelledby="dashboard-notes" className="space-y-4">
           <div className="flex items-center justify-between gap-3">

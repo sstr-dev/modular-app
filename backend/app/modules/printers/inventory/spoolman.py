@@ -48,7 +48,18 @@ def to_spool(raw: dict) -> Spool:
         location=raw.get("location") or None,
         diameter_mm=filament.get("diameter"),
         density=filament.get("density"),
+        price=raw.get("price"),
     )
+
+
+def web_url(base: str, spool_id: int) -> str:
+    return f"{base}/spool/show/{spool_id}"
+
+
+async def booked(spool_id: int, marker: str) -> bool | None:
+    """Spoolman keeps no booking notes: whether a booking arrived is unknown."""
+    del spool_id, marker
+    return None
 
 
 async def version() -> str | None:

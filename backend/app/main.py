@@ -26,7 +26,7 @@ from app.modules.plugins.service import PluginManager
 from app.modules.printers.config import get_settings as get_printer_settings
 from app.modules.printers.files.service import migrate_legacy_files
 from app.modules.printers.history.tracking import PrintTracker
-from app.modules.printers.inventory.usage import UsageRecorder
+from app.modules.printers.inventory.usage import PendingUsageRetry, UsageRecorder
 from app.modules.printers.nfc.scans import ScanWatcher
 from app.modules.printers.offline_watch import OfflineWatch
 from app.modules.printers.power.auto_power import AutoPowerOff
@@ -123,6 +123,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         scan_watcher = ScanWatcher(manager.events, session_factory)
         notifier = NotificationDispatcher(manager.events, session_factory)
         auto_power = AutoPowerOff(session_factory)
+        usage_retry = PendingUsageRetry(session_factory)
         offline_watch = OfflineWatch(session_factory)
         production_runner = ProductionRunner(manager.events, session_factory)
         app.state.production_runner = production_runner
@@ -132,6 +133,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             await emit_lifecycle(manager.events, "app.started", "fastapi", app)
             production_runner.start()
             auto_power.start()
+            usage_retry.start()
             offline_watch.start()
             yield
         finally:
@@ -144,6 +146,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 scan_watcher.close()
                 await notifier.close()
                 await auto_power.close()
+                await usage_retry.close()
                 await offline_watch.close()
                 await production_runner.close()
                 del app.state.production_runner

@@ -242,6 +242,48 @@ class TagBinding(ORMModel, table=True):
     )
 
 
+class LocalSpool(ORMModel, table=True):
+    """Spool of the built-in inventory, used while FilaMan/Spoolman are not set.
+
+    Empty descriptive fields inherit from the filament profile at read time,
+    so profile changes apply to its spools (see `inventory/local.py`).
+    """
+
+    __tablename__ = "local_spool"
+
+    id: int | None = Field(default=None, primary_key=True)
+    profile_id: uuid.UUID | None = Field(
+        default=None,
+        sa_column=Column(
+            Uuid(), ForeignKey("filament_profile.id", ondelete="SET NULL")
+        ),
+    )
+    name: str | None = Field(default=None, max_length=128)
+    vendor: str | None = Field(default=None, max_length=128)
+    material: str | None = Field(default=None, max_length=64)
+    color_hex: str | None = Field(default=None, max_length=7)
+    # Net filament when new and left now, and the empty spool (tare), in grams.
+    initial_weight: float | None = Field(default=None, ge=0)
+    remaining_weight: float | None = Field(default=None, ge=0)
+    spool_weight: float | None = Field(default=None, ge=0)
+    diameter_mm: float | None = Field(default=None, gt=0)
+    density: float | None = Field(default=None, gt=0)
+    location: str | None = Field(default=None, max_length=128)
+    # Purchase price of the spool; prices its material over the profile price.
+    price: float | None = Field(default=None, ge=0)
+    # Life cycle as in FilaMan: new, opened, drying, active, empty, archived.
+    status: str = Field(default="new", max_length=32)
+    notes: str = Field(default="", sa_column=Column(Text, nullable=False))
+    created_at: datetime = Field(
+        default_factory=get_datetime_utc,
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+    )
+    updated_at: datetime = Field(
+        default_factory=get_datetime_utc,
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+    )
+
+
 class NfcReaderSetting(ORMModel, table=True):
     """Scan action of an NFC reader (agent module instance `nfc`).
 

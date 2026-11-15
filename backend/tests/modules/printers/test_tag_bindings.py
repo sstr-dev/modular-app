@@ -52,10 +52,9 @@ async def test_local_profile_assignment(
     logs = (await db.exec(select(AuditLog))).all()
     assert logs[-1].action == "nfc.tag_assigned" and UID in logs[-1].message
 
-    no_inventory = await client.put(
-        f"{URL}/{UID}", headers=headers, json={"spool_id": 7}
-    )
-    assert no_inventory.status_code == 409
+    # Without FilaMan/Spoolman spools come from the local inventory.
+    unknown = await client.put(f"{URL}/{UID}", headers=headers, json={"spool_id": 7})
+    assert unknown.status_code == 404
     both = await client.put(
         f"{URL}/{UID}",
         headers=headers,

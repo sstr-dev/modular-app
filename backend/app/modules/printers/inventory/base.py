@@ -4,6 +4,7 @@ import math
 import re
 import uuid
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any, Literal
 
 import httpx2 as httpx
@@ -12,15 +13,43 @@ from pydantic import BaseModel
 from app.core.exceptions import DomainError
 from app.core.schemas import STRICT_RESPONSE_SCHEMA
 
-type ProviderName = Literal["spoolman", "filaman"]
-LABELS: dict[str, str] = {"spoolman": "Spoolman", "filaman": "FilaMan"}
+type ProviderName = Literal["spoolman", "filaman", "local"]
+LABELS: dict[str, str] = {
+    "spoolman": "Spoolman",
+    "filaman": "FilaMan",
+    "local": "Local inventory",
+}
+
+
+# Spool life cycle as in FilaMan (also used by the local inventory).
+SPOOL_STATUSES: dict[str, str] = {
+    "new": "New",
+    "opened": "Opened",
+    "drying": "Drying",
+    "active": "Active",
+    "empty": "Empty",
+    "archived": "Archived",
+}
+# Statuses a booked print moves to "active" (the spool is in use).
+UNUSED_STATUSES = frozenset({"new", "opened", "drying"})
+
+
+class SpoolStatus(BaseModel):
+    model_config = STRICT_RESPONSE_SCHEMA
+    key: str
+    label: str
 
 
 class InventoryError(DomainError):
-    """The inventory could not be reached or answered unexpectedly."""
+    """The inventory could not be reached or answered unexpectedly.
 
-    def __init__(self, detail: str):
+    `may_have_arrived` is False when the request certainly did not change
+    anything (no connection, client error), so a retry cannot book twice.
+    """
+
+    def __init__(self, detail: str, may_have_arrived: bool = True):
         super().__init__(status_code=502, detail=detail)
+        self.may_have_arrived = may_have_arrived
 
 
 class InventoryStatus(BaseModel):
@@ -31,6 +60,12 @@ class InventoryStatus(BaseModel):
     reachable: bool = False
     version: str | None = None
     error: str | None = None
+    # Newest filament profile sync of the active external inventory.
+    last_sync_at: datetime | None = None
+    # Failed usage bookings (see usage.pending_usage).
+    pending_usage: int = 0
+    # Printer tools, tags and thresholds referring to another inventory.
+    foreign_references: int = 0
 
 
 class Spool(BaseModel):
@@ -59,6 +94,17 @@ class Spool(BaseModel):
     low_stock_g: float | None = None
     # NFC tag UIDs assigned to the spool (normalized, see `normalize_uid`).
     tag_uids: list[str] = []
+    # Life-cycle status (see SPOOL_STATUSES); None if the inventory has none.
+    status: str | None = None
+    status_label: str | None = None
+    # Purchase price of this spool (app currency); prices its material.
+    price: float | None = None
+    # The spool in the leading inventory's web UI (set by the API).
+    url: str | None = None
+    # Failed bookings not yet in the inventory: grams (lengths converted when
+    # possible) and number of entries (set by the API).
+    pending_g: float | None = None
+    pending_count: int = 0
 
 
 @dataclass
@@ -98,13 +144,22 @@ async def request_json(
         ) as client:
             response = await client.request(method, url, headers=headers, **kwargs)
     except httpx.HTTPError as exc:
-        raise InventoryError(f"{label} is unreachable ({type(exc).__name__})") from exc
+        # Without a connection nothing was sent; timeouts may have arrived.
+        sent = not isinstance(exc, httpx.ConnectError | httpx.ConnectTimeout)
+        raise InventoryError(
+            f"{label} is unreachable ({type(exc).__name__})", may_have_arrived=sent
+        ) from exc
     if response.status_code == 404:
         raise DomainError(status_code=404, detail=f"Not found in {label}")
     if response.status_code in (401, 403):
-        raise InventoryError(f"{label} rejected the credentials")
+        raise InventoryError(
+            f"{label} rejected the credentials", may_have_arrived=False
+        )
     if response.status_code >= 400:
-        raise InventoryError(f"{label} returned HTTP {response.status_code}")
+        raise InventoryError(
+            f"{label} returned HTTP {response.status_code}",
+            may_have_arrived=response.status_code >= 500,
+        )
     if response.status_code == 204 or not response.content:
         return None
     try:

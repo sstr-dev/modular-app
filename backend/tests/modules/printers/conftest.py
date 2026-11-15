@@ -19,11 +19,17 @@ class FakeServer:
         self.label = label
         self.calls = []
         self.fail = False
+        # Failure after sending (timeout): the request may have arrived.
+        self.timeout = False
 
     async def __call__(self, method, path, **kwargs):
         self.calls.append((method, path, kwargs))
         if self.fail:
-            raise base.InventoryError(f"{self.label} is unreachable (ConnectError)")
+            raise base.InventoryError(
+                f"{self.label} is unreachable (ConnectError)", may_have_arrived=False
+            )
+        if self.timeout and method in ("PUT", "POST"):
+            raise base.InventoryError(f"{self.label} is unreachable (ReadTimeout)")
         if (method, path) not in self.routes:
             raise DomainError(status_code=404, detail=f"Not found in {self.label}")
         return self.routes[(method, path)]

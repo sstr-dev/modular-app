@@ -1,13 +1,30 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Download, RefreshCw, Wand2 } from "lucide-react"
+import { Link } from "@tanstack/react-router"
+import {
+  Download,
+  ExternalLink,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Wand2,
+} from "lucide-react"
 import { useState } from "react"
-import { PrintersService, type Spool, SpoolInventoryService } from "@/client"
+import {
+  type FilamentProfilePublic,
+  type LocalSpoolPublic,
+  PrintersService,
+  type Spool,
+  SpoolInventoryService,
+  type SpoolStatus,
+} from "@/client"
 import {
   filamentsReadFilamentProfilesQueryKey,
   filamentsReadLibraryQueryKey,
   printersListLogQueryKey,
   printersListPrintersQueryKey,
+  spoolInventoryReadLocalSpoolsOptions,
   spoolInventoryReadSpoolsOptions,
+  spoolInventoryReadStatusesOptions,
   spoolInventoryReadStatusOptions,
 } from "@/client/@tanstack/react-query.gen"
 import { useConfirm } from "@/components/Common/ConfirmProvider"
@@ -20,15 +37,19 @@ import {
   Swatch,
   useFilamentProfiles,
 } from "@/components/Printers/Filament/Filament"
+import { ProfileActions } from "@/components/Printers/Filament/FilamentProfiles"
 import {
-  PendingUsagePanel,
-  WeighSpoolButton,
-} from "@/components/Printers/Inventory/SpoolWeights"
+  LocalSpoolDialog,
+  refreshSpools,
+} from "@/components/Printers/Inventory/LocalSpools"
+import { WeighSpoolButton } from "@/components/Printers/Inventory/SpoolWeights"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { LoadingButton } from "@/components/ui/loading-button"
+import { NativeSelect } from "@/components/ui/native-select"
 import {
   Table,
   TableBody,
@@ -40,15 +61,16 @@ import {
 import useAuth from "@/hooks/useAuth"
 import useCustomToast from "@/hooks/useCustomToast"
 import { allOf, invalidate } from "@/lib/queryKeys"
-import { handleError } from "@/utils"
+import { formatTimestamp, handleError } from "@/utils"
 
 /** Display names of inventory providers stored with spool assignments. */
 export const INVENTORY_LABELS: Record<string, string> = {
   spoolman: "Spoolman",
   filaman: "FilaMan",
+  local: "Local inventory",
 }
 
-/** Configured inventory (Spoolman or FilaMan) and whether it is reachable. */
+/** Inventory in use (FilaMan/Spoolman when configured, else the local one). */
 export function useInventoryStatus() {
   const { can } = useAuth()
   return useQuery({
@@ -69,6 +91,7 @@ export function useSpools(enabled: boolean) {
 /** "PLA · Prusament · 640 g left · Shelf A" */
 export const spoolDetails = (spool: Spool) =>
   [
+    spool.status && spool.status !== "active" ? spool.status_label : null,
     spool.material,
     spool.vendor,
     spool.remaining_weight != null
@@ -84,19 +107,149 @@ const spoolLabel = (spool: Spool) =>
     .filter(Boolean)
     .join(" · ")
 
+export function useSpoolStatuses(enabled: boolean): SpoolStatus[] {
+  const query = useQuery({
+    ...spoolInventoryReadStatusesOptions(),
+    enabled,
+    staleTime: 10 * 60_000,
+  })
+  return query.data ?? []
+}
+
+/** Status of a spool; operators change it here (FilaMan, local). */
+function SpoolStatusCell({
+  spool,
+  statuses,
+}: {
+  spool: Spool
+  statuses: SpoolStatus[]
+}) {
+  const { can } = useAuth()
+  const cache = useQueryClient()
+  const { showErrorToast } = useCustomToast()
+  const change = useMutation({
+    mutationFn: (status: string) =>
+      SpoolInventoryService.inventorySetSpoolStatus({
+        path: { spool_id: spool.id },
+        body: { status },
+      }),
+    onSuccess: () => void refreshSpools(cache),
+    onError: handleError.bind(showErrorToast),
+  })
+  const label = spool.status_label ?? spool.status ?? "—"
+  if (!can("printers:operate") || !spool.status)
+    return <Badge variant="secondary">{label}</Badge>
+  return (
+    <NativeSelect
+      aria-label={`Status of spool ${spool.id}`}
+      className="h-8 w-32"
+      value={change.isPending ? change.variables : spool.status}
+      disabled={change.isPending}
+      onChange={(event) => change.mutate(event.target.value)}
+    >
+      {statuses.map((item) => (
+        <option key={item.key} value={item.key}>
+          {item.label}
+        </option>
+      ))}
+    </NativeSelect>
+  )
+}
+
+/** Matched profile with its NFC tag and edit buttons (saves a tab switch). */
+function ProfileCell({
+  profile,
+  missing,
+}: {
+  profile: FilamentProfilePublic | undefined
+  missing: string
+}) {
+  const { can } = useAuth()
+  if (!profile)
+    return (
+      <span className="text-muted-foreground" title={missing}>
+        —
+      </span>
+    )
+  return (
+    <span className="inline-flex items-center gap-1 whitespace-nowrap">
+      {profile.name}
+      {can("printers:operate") && <ProfileActions profile={profile} />}
+    </span>
+  )
+}
+
+/** Last profile sync, pending bookings and references to another inventory. */
+function InventoryStatusLine() {
+  const status = useInventoryStatus()
+  const data = status.data
+  if (!data) return null
+  const parts = []
+  if (data.provider !== "local")
+    parts.push(
+      <span key="sync">
+        Profiles synced{" "}
+        {data.last_sync_at ? formatTimestamp(data.last_sync_at) : "never"}
+      </span>,
+    )
+  if (data.pending_usage)
+    parts.push(
+      <Link
+        key="pending"
+        to="/filaments"
+        search={{ tab: "pending" }}
+        className="text-warning underline"
+      >
+        {data.pending_usage} usage booking{data.pending_usage === 1 ? "" : "s"}{" "}
+        pending
+      </Link>,
+    )
+  if (data.foreign_references)
+    parts.push(
+      <Link
+        key="switch"
+        to="/filaments"
+        search={{ tab: "switch" }}
+        className="text-warning underline"
+      >
+        {data.foreign_references} spool
+        {data.foreign_references === 1 ? "" : "s"} of another inventory still
+        assigned
+      </Link>,
+    )
+  if (!parts.length) return null
+  return (
+    <p className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
+      {parts}
+    </p>
+  )
+}
+
 /** Inventory status, spool list and library import (filament library page). */
 export function SpoolInventoryPanel() {
+  const { can } = useAuth()
   const cache = useQueryClient()
   const { showSuccessToast, showErrorToast } = useCustomToast()
   const status = useInventoryStatus()
   const ready = !!status.data?.reachable
-  const spools = useSpools(ready)
+  const isLocal = status.data?.provider === "local"
+  const [showArchived, setShowArchived] = useState(false)
+  // undefined: closed, null: new spool.
+  const [editing, setEditing] = useState<LocalSpoolPublic | null>()
+  const external = useSpools(ready && !isLocal)
+  const localSpools = useQuery({
+    ...spoolInventoryReadLocalSpoolsOptions({
+      query: { archived: showArchived },
+    }),
+    enabled: isLocal,
+    staleTime: 30_000,
+  })
+  const spools = isLocal ? localSpools : external
+  const statuses = useSpoolStatuses(ready)
+  const editable = isLocal && can("printers:operate")
   const profiles = useFilamentProfiles()
-  const profileNames = new Map(
-    (profiles.data?.profiles ?? []).map((profile) => [
-      profile.id,
-      profile.name,
-    ]),
+  const profileById = new Map(
+    (profiles.data?.profiles ?? []).map((profile) => [profile.id, profile]),
   )
   const label = status.data?.label ?? "Spool inventory"
   const importLibrary = useMutation({
@@ -118,11 +271,20 @@ export function SpoolInventoryPanel() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <h2 className="font-semibold">{label}</h2>
-          <Badge variant={ready ? "success" : "danger"}>
-            {ready
-              ? `Connected${status.data.version ? ` · ${status.data.version}` : ""}`
-              : "Unreachable"}
-          </Badge>
+          {isLocal ? (
+            <Badge
+              variant="secondary"
+              title="Set FilaMan or Spoolman in the app settings to use it instead"
+            >
+              No FilaMan/Spoolman configured
+            </Badge>
+          ) : (
+            <Badge variant={ready ? "success" : "danger"}>
+              {ready
+                ? `Connected${status.data.version ? ` · ${status.data.version}` : ""}`
+                : "Unreachable"}
+            </Badge>
+          )}
         </div>
         <div className="flex gap-2">
           <Button
@@ -136,14 +298,21 @@ export function SpoolInventoryPanel() {
           >
             <RefreshCw /> Refresh
           </Button>
-          <LoadingButton
-            size="sm"
-            disabled={!ready}
-            loading={importLibrary.isPending}
-            onClick={() => importLibrary.mutate()}
-          >
-            <Download /> Import materials and colors
-          </LoadingButton>
+          {editable && (
+            <Button size="sm" onClick={() => setEditing(null)}>
+              <Plus /> Add spool
+            </Button>
+          )}
+          {!isLocal && (
+            <LoadingButton
+              size="sm"
+              disabled={!ready}
+              loading={importLibrary.isPending}
+              onClick={() => importLibrary.mutate()}
+            >
+              <Download /> Import materials and colors
+            </LoadingButton>
+          )}
           {status.data.provider === "filaman" && (
             <FillStandardFieldsButton disabled={!ready} />
           )}
@@ -151,6 +320,25 @@ export function SpoolInventoryPanel() {
       </div>
       {!ready && status.data.error && (
         <p className="text-sm text-muted-foreground">{status.data.error}</p>
+      )}
+      <InventoryStatusLine />
+      {isLocal && (
+        <div className="flex items-center gap-2">
+          <Checkbox
+            id="local-spools-archived"
+            checked={showArchived}
+            onCheckedChange={(checked) => setShowArchived(checked === true)}
+          />
+          <Label htmlFor="local-spools-archived" className="font-normal">
+            Show archived spools
+          </Label>
+        </div>
+      )}
+      {editing !== undefined && (
+        <LocalSpoolDialog
+          spool={editing}
+          onClose={() => setEditing(undefined)}
+        />
       )}
       {ready && (
         <>
@@ -163,13 +351,18 @@ export function SpoolInventoryPanel() {
             onRetry={() => void spools.refetch()}
           />
           {spools.data?.length === 0 && (
-            <EmptyState compact icon={Download} title="No active spools." />
+            <EmptyState
+              compact
+              icon={isLocal ? Plus : Download}
+              title={isLocal ? "No spools yet. Add one." : "No active spools."}
+            />
           )}
           {!!spools.data?.length && (
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>Spool</TableHead>
+                  {statuses.length > 0 && <TableHead>Status</TableHead>}
                   <TableHead>Material</TableHead>
                   <TableHead>Vendor</TableHead>
                   <TableHead>Remaining</TableHead>
@@ -177,9 +370,17 @@ export function SpoolInventoryPanel() {
                     Low at (g)
                   </TableHead>
                   <TableHead>Location</TableHead>
+                  <TableHead title="Purchase price of the spool; prices its filament in print costs">
+                    Price
+                  </TableHead>
                   <TableHead title="Synced filament profile of the spool's filament">
                     Profile
                   </TableHead>
+                  {editable && (
+                    <TableHead>
+                      <span className="sr-only">Actions</span>
+                    </TableHead>
+                  )}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -188,8 +389,25 @@ export function SpoolInventoryPanel() {
                     <TableCell>
                       <span className="inline-flex items-center gap-2">
                         <Swatch hex={spool.color_hex} />#{spool.id} {spool.name}
+                        {spool.url && (
+                          <a
+                            href={spool.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-muted-foreground hover:text-foreground"
+                            aria-label={`Open spool ${spool.id} in ${label}`}
+                            title={`Open in ${label}`}
+                          >
+                            <ExternalLink className="size-3.5" />
+                          </a>
+                        )}
                       </span>
                     </TableCell>
+                    {statuses.length > 0 && (
+                      <TableCell>
+                        <SpoolStatusCell spool={spool} statuses={statuses} />
+                      </TableCell>
+                    )}
                     <TableCell>{spool.material ?? "—"}</TableCell>
                     <TableCell>{spool.vendor ?? "—"}</TableCell>
                     <TableCell>
@@ -204,6 +422,17 @@ export function SpoolInventoryPanel() {
                           Low
                         </Badge>
                       )}
+                      {spool.pending_count > 0 && (
+                        <Badge
+                          variant="warning"
+                          className="ml-2"
+                          title="Usage of recent prints not booked yet (see Pending usage)"
+                        >
+                          {spool.pending_g != null
+                            ? `−${Math.round(spool.pending_g)} g pending`
+                            : `${spool.pending_count} pending`}
+                        </Badge>
+                      )}
                       <WeighSpoolButton spool={spool} label={label} />
                     </TableCell>
                     <TableCell>
@@ -211,25 +440,41 @@ export function SpoolInventoryPanel() {
                     </TableCell>
                     <TableCell>{spool.location ?? "—"}</TableCell>
                     <TableCell>
-                      {profileNames.get(spool.profile_id ?? "") ?? (
-                        <span
-                          className="text-muted-foreground"
-                          title="Sync the filament profiles to link this spool"
-                        >
-                          —
-                        </span>
-                      )}
+                      {spool.price != null ? spool.price.toFixed(2) : "—"}
                     </TableCell>
+                    <TableCell>
+                      <ProfileCell
+                        profile={profileById.get(spool.profile_id ?? "")}
+                        missing={
+                          isLocal
+                            ? "No filament profile"
+                            : "Sync the filament profiles to link this spool"
+                        }
+                      />
+                    </TableCell>
+                    {editable && (
+                      <TableCell className="text-right">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Edit spool ${spool.id}`}
+                          onClick={() => setEditing(spool as LocalSpoolPublic)}
+                        >
+                          <Pencil />
+                        </Button>
+                      </TableCell>
+                    )}
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
           )}
-          <PendingUsagePanel />
           <p className="text-xs text-muted-foreground">
             Assign spools to printer tools in the printer's Material tab.
             Filament used by each recorded print is then booked per tool to the
-            assigned spool in {label}.
+            assigned spool in {isLocal ? "the local inventory" : label}.
+            {isLocal &&
+              " The local inventory is used while neither FilaMan nor Spoolman is configured; a configured one always takes precedence."}
           </p>
         </>
       )}
@@ -253,10 +498,7 @@ function SpoolThreshold({ spool }: { spool: Spool }) {
         path: { spool_id: spool.id },
         body: { low_stock_g },
       }),
-    onSuccess: () =>
-      cache.invalidateQueries({
-        queryKey: spoolInventoryReadSpoolsOptions().queryKey,
-      }),
+    onSuccess: () => refreshSpools(cache),
     onError: (error: Error) => {
       setValue(saved)
       handleError.call(showErrorToast, error)

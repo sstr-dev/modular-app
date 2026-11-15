@@ -9,6 +9,8 @@ import {
 import {
   filamentsReadFilamentProfilesOptions,
   filamentsReadFilamentProfilesQueryKey,
+  spoolInventoryReadLocalSpoolsQueryKey,
+  spoolInventoryReadSpoolsQueryKey,
 } from "@/client/@tanstack/react-query.gen"
 import { useConfirm } from "@/components/Common/ConfirmProvider"
 import { EmptyState } from "@/components/Common/EmptyState"
@@ -48,6 +50,7 @@ import {
 } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
 import useCustomToast from "@/hooks/useCustomToast"
+import { allOf, invalidate } from "@/lib/queryKeys"
 import { getErrorDetail, handleError } from "@/utils"
 
 type Field = keyof ProfileValues
@@ -128,7 +131,6 @@ export function FilamentProfiles() {
   const confirm = useConfirm()
   const { showSuccessToast, showErrorToast } = useCustomToast()
   const query = useQuery(filamentsReadFilamentProfilesOptions())
-  const [tagFor, setTagFor] = useState<FilamentProfilePublic | null>(null)
   const [prefill, setPrefill] = useState<Record<string, unknown> | null>(null)
   const [editing, setEditing] = useState<FilamentProfilePublic | "new" | null>(
     null,
@@ -276,18 +278,7 @@ export function FilamentProfiles() {
                     .join(" / ")}
                 </TableCell>
                 <TableCell className="text-right whitespace-nowrap">
-                  <IconButton
-                    label={`NFC tag for ${profile.name}`}
-                    onClick={() => setTagFor(profile)}
-                  >
-                    <Nfc />
-                  </IconButton>
-                  <IconButton
-                    label={`Edit ${profile.name}`}
-                    onClick={() => setEditing(profile)}
-                  >
-                    <Pencil />
-                  </IconButton>
+                  <ProfileActions profile={profile} />
                   {!profile.provider && (
                     <IconButton
                       label={`Delete ${profile.name}`}
@@ -328,10 +319,56 @@ export function FilamentProfiles() {
           }}
         />
       )}
-      {tagFor && (
-        <ProfileTagDialog profile={tagFor} onClose={() => setTagFor(null)} />
-      )}
     </section>
+  )
+}
+
+/**
+ * NFC tag and edit buttons of one profile with their dialogs; shown in the
+ * profile list and next to the matched profile of a spool.
+ */
+export function ProfileActions({
+  profile,
+}: {
+  profile: FilamentProfilePublic
+}) {
+  const cache = useQueryClient()
+  const profiles = useQuery(filamentsReadFilamentProfilesOptions())
+  const [dialog, setDialog] = useState<"tag" | "edit" | null>(null)
+  return (
+    <>
+      <IconButton
+        label={`NFC tag for ${profile.name}`}
+        onClick={() => setDialog("tag")}
+      >
+        <Nfc />
+      </IconButton>
+      <IconButton
+        label={`Edit ${profile.name}`}
+        onClick={() => setDialog("edit")}
+      >
+        <Pencil />
+      </IconButton>
+      {dialog === "edit" && (
+        <ProfileDialog
+          profile={profile}
+          providerLabel={profiles.data?.label ?? null}
+          onClose={() => setDialog(null)}
+          onSaved={() => {
+            setDialog(null)
+            // Spools show profile values (local spools inherit them).
+            void invalidate(cache, [
+              filamentsReadFilamentProfilesQueryKey(),
+              allOf(spoolInventoryReadSpoolsQueryKey),
+              allOf(spoolInventoryReadLocalSpoolsQueryKey),
+            ])
+          }}
+        />
+      )}
+      {dialog === "tag" && (
+        <ProfileTagDialog profile={profile} onClose={() => setDialog(null)} />
+      )}
+    </>
   )
 }
 

@@ -72,10 +72,11 @@ def job_for(printer: Printer, filename: str, **values) -> PrintJob:
 
 
 @pytest.mark.usefixtures("settings")
-async def test_disabled_without_configuration():
-    assert (await inventory.status()).enabled is False
-    with pytest.raises(DomainError, match="No spool inventory"):
-        await inventory.client()
+async def test_local_without_configuration():
+    status = await inventory.status()
+    assert (status.provider, status.enabled, status.reachable) == ("local", True, True)
+    assert await inventory.active() is None
+    assert await inventory.mode() == "local"
 
 
 def test_inventory_selection():
@@ -123,6 +124,9 @@ async def test_status_spools_and_library_import(
         "reachable": True,
         "version": "0.22.1",
         "error": None,
+        "last_sync_at": None,
+        "pending_usage": 0,
+        "foreign_references": 0,
     }
     spools = (await client.get(f"{url}/spools", headers=headers)).json()
     assert spools == [
@@ -144,6 +148,12 @@ async def test_status_spools_and_library_import(
             "threshold_g": 100.0,
             "low_stock_g": None,
             "tag_uids": [],
+            "status": None,
+            "status_label": None,
+            "price": None,
+            "url": "http://spoolman:7912/spool/show/7",
+            "pending_g": None,
+            "pending_count": 0,
         }
     ]
     # Own threshold needs printers:operate.
@@ -233,7 +243,16 @@ async def test_single_tool_usage_is_booked_once(
     await db.refresh(printer)
     stored = await db.get(PrintJob, job_id)
     assert stored.usage_recorded_at is not None
-    assert stored.filament_usage == [
+    assert stored.filament_usage[0]["attempts"] == 1
+    assert stored.filament_usage[0]["last_attempt_at"] is not None
+    assert [
+        {
+            key: value
+            for key, value in entry.items()
+            if key not in ("attempts", "last_attempt_at")
+        }
+        for entry in stored.filament_usage
+    ] == [
         {
             "tool": 0,
             "material": None,
@@ -246,10 +265,13 @@ async def test_single_tool_usage_is_booked_once(
             "reported": True,
             "error": None,
             "dismissed": False,
+            "price_per_kg": None,
+            "uncertain": False,
+            "auto_retry": True,
         }
     ]
 
-    # A failed booking keeps the error and is logged; it is not retried.
+    # A failed booking keeps the error and is logged (retried in the background).
     second = job_for(printer, "b.gcode", state="failed", filament_used_mm=10)
     db.add(second)
     await db.commit()
@@ -407,6 +429,12 @@ async def test_filaman_spools_import_and_consumption(
             "threshold_g": 100.0,
             "low_stock_g": None,
             "tag_uids": [],
+            "status": None,
+            "status_label": None,
+            "price": None,
+            "url": "http://filaman:8000/spools/21",
+            "pending_g": None,
+            "pending_count": 0,
         }
     ]
     imported = await client.post(f"{url}/import-filaments", headers=headers)
@@ -439,8 +467,14 @@ async def test_filaman_spools_import_and_consumption(
         await usage.record_usage(session, second.id)
     consumptions = [call[2]["json"] for call in fake_filaman.writes()]
     assert consumptions == [
-        {"delta_weight_g": 12.5, "note": "g.gcode (T0) on MK4"},
-        {"delta_weight_g": 2.98, "note": "m.gcode (T0) on MK4"},
+        {
+            "delta_weight_g": 12.5,
+            "note": f"g.gcode (T0) on MK4 {usage.booking_marker(first.id, 0)}",
+        },
+        {
+            "delta_weight_g": 2.98,
+            "note": f"m.gcode (T0) on MK4 {usage.booking_marker(second.id, 0)}",
+        },
     ]
 
     # Without density the weight is unknown and nothing is booked.
