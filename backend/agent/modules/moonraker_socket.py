@@ -16,6 +16,7 @@ from websockets.asyncio.client import connect
 from websockets.exceptions import WebSocketException
 
 from agent.modules.base import Emitter
+from agent.modules.retry import Retry
 from agent.schemas import StrictModel
 
 DEFAULT_EVENTS = [
@@ -531,9 +532,9 @@ class MoonrakerSocket:
             await self._flush(emit)
 
     async def run(self, emit: Emitter) -> None:
-        delay = 1
+        retry = Retry(self.logger, "Moonraker")
         while True:
-            started = time.monotonic()
+            delay = 0.0
             try:
                 headers = {"X-Api-Key": self.api_key} if self.api_key else {}
                 async with DirectConnect(
@@ -547,6 +548,7 @@ class MoonrakerSocket:
                     max_size=1048576,
                     max_queue=16,
                 ) as socket:
+                    retry.succeeded()
                     self.socket = socket
                     queue: asyncio.Queue = asyncio.Queue(maxsize=128)
                     tasks = [
@@ -565,10 +567,8 @@ class MoonrakerSocket:
                             task.cancel()
                         await asyncio.gather(*tasks, return_exceptions=True)
             except (WebSocketException, OSError, TimeoutError, RpcError) as exc:
-                self.logger.warning(
-                    "Moonraker WebSocket disconnected; retrying",
-                    extra={"error_type": type(exc).__name__},
-                )
+                # Warned once per outage (printer off: quiet, slower retries).
+                delay = retry.failed(type(exc).__name__)
             finally:
                 self.socket = None
                 self.snapshot = {}
@@ -583,7 +583,4 @@ class MoonrakerSocket:
                         "moonraker.connection",
                         {**self._envelope(), "state": "offline"},
                     )
-            if time.monotonic() - started > 60:
-                delay = 1
-            await asyncio.sleep(delay)
-            delay = min(delay * 2, 30)
+            await asyncio.sleep(delay or retry.first)

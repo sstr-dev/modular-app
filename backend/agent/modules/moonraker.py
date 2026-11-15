@@ -17,6 +17,7 @@ from agent.modules.moonraker_socket import (
     WebSocketConfig,
     is_temperature_object,
 )
+from agent.modules.retry import Retry
 from agent.printers import (
     PrinterConnection,
     PrinterHistory,
@@ -359,8 +360,14 @@ class MoonrakerModule:
             tasks.create_task(self.websocket.run(normalized))
             tasks.create_task(self._report_identity(emit))
 
+    def _socket_failing(self) -> bool:
+        return (
+            self.config.provider_parms.websocket.enabled
+            and not self.websocket.connected
+        )
+
     async def _report_identity(self, emit: Emitter) -> None:
-        backoff = 1
+        retry = Retry(self.context.logger, "Moonraker identity query")
         while True:
             try:
                 report = await self.info()
@@ -378,14 +385,13 @@ class MoonrakerModule:
                     if isinstance(exc, httpx.HTTPStatusError)
                     else ""
                 )
-                self.context.logger.warning(
-                    "Moonraker identity query failed",
-                    extra={"error_type": type(exc).__name__ + status},
+                # The WebSocket loop already reports an unreachable printer.
+                quiet = self._socket_failing()
+                await asyncio.sleep(
+                    retry.failed(type(exc).__name__ + status, quiet=quiet)
                 )
-                await asyncio.sleep(backoff)
-                backoff = min(backoff * 2, 30)
                 continue
-            backoff = 1
+            retry.succeeded(quiet=self._socket_failing())
             await emit("event", "moonraker.info", report)
             await asyncio.sleep(self.config.report_interval)
 

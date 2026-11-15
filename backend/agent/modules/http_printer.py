@@ -17,6 +17,7 @@ import httpx2 as httpx
 from pydantic import Field, HttpUrl, SecretStr, field_validator
 
 from agent.modules.base import Emitter, ModuleContext, Payload
+from agent.modules.retry import Retry
 from agent.printers import (
     PrinterConnection,
     PrinterIdentity,
@@ -190,9 +191,12 @@ class HttpPrinterModule:
     async def run(self, emit: Emitter) -> None:
         last_identity = 0.0
         loop = asyncio.get_running_loop()
+        retry = Retry(self.context.logger, self.plugin, first=self.status_interval)
         while True:
+            wait = self.status_interval
             try:
                 state = await self.read_state()
+                retry.succeeded()
                 await self._connection(emit, True)
                 await emit("event", f"{self.plugin}.status", state)
                 if loop.time() - last_identity >= self.report_interval:
@@ -200,10 +204,11 @@ class HttpPrinterModule:
                         "event", f"{self.plugin}.info", await self.read_identity()
                     )
                     last_identity = loop.time()
-            except httpx.HTTPError, ValueError, KeyError, TypeError, OSError:
-                self.context.logger.warning("%s poll failed", self.plugin)
+            except (httpx.HTTPError, ValueError, KeyError, TypeError, OSError) as exc:
+                # Warned once per outage; slower polls while the printer is off.
+                wait = max(wait, retry.failed(type(exc).__name__))
                 await self._connection(emit, False)
-            await asyncio.sleep(self.status_interval)
+            await asyncio.sleep(wait)
 
     # Commands ---------------------------------------------------------------
 
