@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test"
+import { mockApiFallback, mockUser } from "./utils/apiMocks"
 import { acceptConfirm, dismissConfirm } from "./utils/confirm"
 
 test.use({ storageState: { cookies: [], origins: [] } })
@@ -25,18 +26,18 @@ async function mockStore(page: Page, superuser = true) {
     const path = url.pathname
     if (path.endsWith("/users/me")) {
       await route.fulfill({
-        json: {
+        json: mockUser({
           id: "user",
           email: "admin@example.com",
           is_active: true,
           is_superuser: superuser,
           permissions: [],
-        },
+        }),
       })
       return
     }
     if (!path.includes("/datastore/")) {
-      await route.fulfill({ json: { data: [], count: 0 } })
+      await mockApiFallback(route)
       return
     }
     const namespace = url.searchParams.get("namespace") ?? ""

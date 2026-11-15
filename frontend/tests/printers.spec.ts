@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test"
+import { mockApiFallback, mockUser } from "./utils/apiMocks"
 import { rowAction } from "./utils/rowActions"
 
 test.use({ storageState: { cookies: [], origins: [] } })
@@ -35,13 +36,13 @@ async function mockPrinters(
     const url = new URL(request.url())
     if (url.pathname.endsWith("/users/me"))
       return route.fulfill({
-        json: {
+        json: mockUser({
           id: "user",
           email: "admin@example.com",
           is_active: true,
           is_superuser: superuser,
           permissions: [],
-        },
+        }),
       })
     if (url.pathname.endsWith("/printer-dashboard/groups"))
       return route.fulfill({
@@ -50,8 +51,7 @@ async function mockPrinters(
           { name: "Shop", printers: 0, active: 0 },
         ],
       })
-    if (!url.pathname.includes("/printers"))
-      return route.fulfill({ json: { data: [], count: 0 } })
+    if (!url.pathname.includes("/printers")) return mockApiFallback(route)
     if (request.method() === "GET") {
       reads++
       if (!url.pathname.endsWith("/printers/"))

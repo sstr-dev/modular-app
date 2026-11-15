@@ -63,7 +63,7 @@ function Dashboard() {
           Hi, {currentUser?.full_name || currentUser?.email} 👋
         </h1>
         <p data-page-description className="text-sm text-muted-foreground">
-          Welcome back, nice to see you again!!!
+          Welcome back, nice to see you again!
         </p>
       </div>
       {can("apps:read") && (

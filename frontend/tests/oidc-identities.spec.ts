@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test"
+import { mockApiFallback, mockUser } from "./utils/apiMocks"
 import { acceptConfirm } from "./utils/confirm"
 
 test.use({ storageState: { cookies: [], origins: [] } })
@@ -16,14 +17,14 @@ async function mockIdentities(page: Page, canUnlink = true) {
     const path = new URL(route.request().url()).pathname
     if (path.endsWith("/users/me"))
       return route.fulfill({
-        json: {
+        json: mockUser({
           id: "local-user",
           email: "local@example.com",
           is_active: true,
           is_superuser: false,
           is_service_account: false,
           permissions: [],
-        },
+        }),
       })
     if (path.endsWith("/app-settings/public-info"))
       return route.fulfill({
@@ -82,7 +83,7 @@ async function mockIdentities(page: Page, canUnlink = true) {
       expect(route.request().method()).toBe("DELETE")
       return route.fulfill({ json: { current_session_revoked: true } })
     }
-    return route.fulfill({ json: { data: [], count: 0 } })
+    return mockApiFallback(route)
   })
   return () => completed
 }

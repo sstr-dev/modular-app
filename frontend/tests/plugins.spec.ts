@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test"
+import { mockApiFallback, mockUser } from "./utils/apiMocks"
 import { acceptConfirm, dismissConfirm } from "./utils/confirm"
 
 test.use({ storageState: { cookies: [], origins: [] } })
@@ -35,13 +36,13 @@ async function mockPlugins(
     const path = new URL(request.url()).pathname
     if (path.endsWith("/users/me")) {
       await route.fulfill({
-        json: {
+        json: mockUser({
           id: "user",
           email: "test@example.com",
           is_active: true,
           is_superuser: options.superuser ?? true,
           permissions: [],
-        },
+        }),
       })
       return
     }
@@ -69,7 +70,7 @@ async function mockPlugins(
       return
     }
     if (!path.includes("/plugins")) {
-      await route.fulfill({ json: { data: [], count: 0 } })
+      await mockApiFallback(route)
       return
     }
     if (request.method() === "GET") {

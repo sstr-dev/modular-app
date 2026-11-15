@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test"
+import { mockApiFallback, mockUser } from "./utils/apiMocks"
 
 test.use({
   storageState: { cookies: [], origins: [] },
@@ -7,13 +8,13 @@ test.use({
     : {},
 })
 
-const user = {
+const user = mockUser({
   id: "a82f5594-2eaf-41e0-88ca-c243cb4a4d2d",
   email: "admin@example.com",
   is_active: true,
   is_superuser: true,
   full_name: "Test Admin",
-}
+})
 const rawKey = "test-only-api-key-shown-once"
 const corsHeaders = {
   "access-control-allow-origin": "*",
@@ -41,6 +42,8 @@ async function mockApi(page: import("@playwright/test").Page, admin = true) {
         json: { ...user, is_superuser: admin },
       })
     }
+    if (path === "/api/v1/users/")
+      return route.fulfill({ json: { data: [user], count: 1 } })
     if (path.startsWith("/api/v1/api-keys/")) {
       const method = request.method()
       const body = request.postDataJSON() as Record<string, unknown> | null
@@ -79,7 +82,7 @@ async function mockApi(page: import("@playwright/test").Page, admin = true) {
         json: { data: keys, count: keys.length },
       })
     }
-    return route.fulfill({ headers: corsHeaders, json: { data: [], count: 0 } })
+    return mockApiFallback(route)
   })
   return requests
 }
@@ -102,7 +105,7 @@ test("create, reveal once, edit and revoke an API key", async ({ page }) => {
       },
     })
   })
-  await page.goto("/keys")
+  await page.goto("/keys?breadcrumb=false")
   await expect(
     page.getByRole("heading", { name: "API Keys", exact: true }),
   ).toBeVisible()
@@ -180,7 +183,7 @@ test("creation errors keep the form available", async ({ page }) => {
     }
     return route.fallback()
   })
-  await page.goto("/keys")
+  await page.goto("/keys?breadcrumb=false")
   await page.getByRole("button", { name: "Add API Key" }).click()
   await page.getByLabel("Name", { exact: true }).fill("Retry me")
   await page.getByRole("button", { name: "Create", exact: true }).click()

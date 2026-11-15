@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test"
+import { mockApiFallback, mockUser } from "./utils/apiMocks"
 
 test.use({ storageState: { cookies: [], origins: [] } })
 
@@ -29,13 +30,13 @@ async function mockOIDC(page: Page, writable = true, failSave = false) {
     const path = new URL(request.url()).pathname
     if (path.endsWith("/users/me"))
       return route.fulfill({
-        json: {
+        json: mockUser({
           id: "oidc-user",
           email: "oidc@example.com",
           is_active: true,
           is_superuser: false,
           permissions: writable ? ["oidc:read", "oidc:write"] : ["oidc:read"],
-        },
+        }),
       })
     if (path.endsWith("/oidc/providers") && request.method() === "GET")
       return route.fulfill({
@@ -65,7 +66,7 @@ async function mockOIDC(page: Page, writable = true, failSave = false) {
       }
       return route.fulfill({ json: settings })
     }
-    return route.fulfill({ json: { data: [], count: 0 } })
+    return mockApiFallback(route)
   })
   await page.goto("/oidc")
   await page
@@ -85,7 +86,9 @@ test("saves group mappings without replacing the stored secret", async ({
   await page.getByLabel("Automatically create users on first sign-in").check()
   await page.getByRole("button", { name: "Add group mapping" }).click()
   await page.getByLabel("External group 1").fill("team")
-  await page.getByLabel("Reader", { exact: true }).check()
+  await page.getByRole("combobox", { name: "Roles for group 1" }).click()
+  await page.getByRole("option", { name: "Reader", exact: true }).click()
+  await page.keyboard.press("Escape")
   await page.getByRole("button", { name: "Save settings" }).click()
   await expect(page.getByText("OIDC settings saved")).toBeVisible()
   expect(writes[0].group_role_mapping).toEqual({ team: ["reader"] })

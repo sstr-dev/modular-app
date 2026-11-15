@@ -4,7 +4,7 @@ import { createUser } from "./utils/privateApi.ts"
 import { randomEmail, randomPassword } from "./utils/random"
 import { logInUser, logOutUser } from "./utils/user"
 
-const tabs = ["My profile", "Password", "Danger zone"]
+const tabs = ["My profile", "Password", "Sessions", "OIDC accounts", "API keys"]
 
 test("My profile tab is active by default", async ({ page }) => {
   await page.goto("/settings")
@@ -14,8 +14,11 @@ test("My profile tab is active by default", async ({ page }) => {
   )
 })
 
-test("All tabs are visible", async ({ page }) => {
+test("Superuser tabs are visible and account deletion is hidden", async ({
+  page,
+}) => {
   await page.goto("/settings")
+  await expect(page.getByRole("tab", { name: "Danger zone" })).toHaveCount(0)
   for (const tab of tabs) {
     await expect(page.getByRole("tab", { name: tab })).toBeVisible()
   }
@@ -142,9 +145,13 @@ test.describe("Change password", () => {
     await page.getByTestId("confirm-password-input").fill(newPassword)
     await page.getByRole("button", { name: "Update Password" }).click()
 
-    await expect(page.getByText("Password updated successfully")).toBeVisible()
-
-    await logOutUser(page)
+    await expect(
+      page.getByText("Password updated. Please sign in again."),
+    ).toBeVisible()
+    await expect(page).toHaveURL("/login")
+    expect(
+      await page.evaluate(() => localStorage.getItem("access_token")),
+    ).toBeNull()
     await logInUser(page, email, newPassword)
   })
 })

@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test"
+import { mockApiFallback, mockUser } from "./utils/apiMocks"
 
 test.use({ storageState: { cookies: [], origins: [] } })
 
@@ -50,13 +51,13 @@ async function setup(page: Page) {
     const url = new URL(request.url())
     if (url.pathname.endsWith("/users/me"))
       return route.fulfill({
-        json: {
+        json: mockUser({
           id: "admin",
           email: "admin@example.com",
           is_active: true,
           is_superuser: true,
           permissions: [],
-        },
+        }),
       })
     if (url.pathname.includes("/printers/")) {
       const skip = Number(url.searchParams.get("skip"))
@@ -91,7 +92,7 @@ async function setup(page: Page) {
     }
     if (url.pathname.endsWith("/agents/agent1"))
       return route.fulfill({ json: agent })
-    return route.fulfill({ json: { data: [], count: 0 } })
+    return mockApiFallback(route)
   })
   await page.goto("/agents")
   await page.getByRole("button", { name: "Details", exact: true }).click()
@@ -118,7 +119,9 @@ test("multi-select loads all pages and preserves existing instances and settings
   await assignments.getByLabel("Search printers").fill("Last")
   await expect(assignments.getByLabel(/Last/)).toBeVisible()
   expect(skips).toContain(100)
-  await assignments.getByRole("button", { name: "Select all shown" }).click()
+  await assignments
+    .getByRole("button", { name: "Select all shown", exact: true })
+    .click()
   await expect(
     assignments.getByText("2 selected", { exact: true }),
   ).toBeVisible()
@@ -159,7 +162,9 @@ test("conflict preserves multi-selection until confirmed reload", async ({
 }) => {
   const { assignments, fail } = await setup(page)
   await assignments.getByLabel("Search printers").fill("Last")
-  await assignments.getByRole("button", { name: "Select all shown" }).click()
+  await assignments
+    .getByRole("button", { name: "Select all shown", exact: true })
+    .click()
   fail()
   await assignments
     .getByRole("button", { name: "Save printer assignments" })

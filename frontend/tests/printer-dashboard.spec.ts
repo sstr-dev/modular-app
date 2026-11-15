@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test"
+import { mockApiFallback, mockPrinter, mockUser } from "./utils/apiMocks"
 
 test.use({ storageState: { cookies: [], origins: [] } })
 
 test("user opens printer overview and details without management access", async ({
   page,
 }) => {
-  const printer = {
+  const printer = mockPrinter({
     id: "printer",
     name: "Workshop",
     group: "Lab",
@@ -20,7 +21,7 @@ test("user opens printer overview and details without management access", async 
     progress: 0.42,
     print_duration: 3660,
     temperatures: [{ name: "extruder", current: 200, target: 210 }],
-  }
+  })
   let historyRequests = 0
   let sendHistory: (() => void) | undefined
   let sendUpdate: ((message: string) => void) | undefined
@@ -101,14 +102,16 @@ test("user opens printer overview and details without management access", async 
     const path = new URL(route.request().url()).pathname
     if (path.endsWith("/users/me"))
       return route.fulfill({
-        json: {
+        json: mockUser({
           id: "user",
           email: "reader@example.com",
           is_active: true,
           is_superuser: false,
           permissions: ["printers:read", "printers:details"],
-        },
+        }),
       })
+    if (path.endsWith("/printer-dashboard/printer/jobs"))
+      return route.fulfill({ json: { data: [], count: 0 } })
     if (path.endsWith("/printer-dashboard/"))
       return route.fulfill({
         json: {
@@ -119,21 +122,23 @@ test("user opens printer overview and details without management access", async 
       })
     if (path.endsWith("/printer-dashboard/groups"))
       return route.fulfill({ json: [] })
-    return route.fulfill({ json: { data: [], count: 0 } })
+    return mockApiFallback(route)
   })
   await page.goto("/printer-dashboard")
-  await expect(
-    page.getByRole("button", { name: "View Workshop" }),
-  ).toBeVisible()
+  await expect(page.getByLabel("View Workshop", { exact: true })).toBeVisible()
   await expect(page.getByText("Printing", { exact: true })).toBeVisible()
   await expect(page.getByText("42%", { exact: true })).toBeVisible()
   await expect(
     page.getByRole("link", { name: "Printer management", exact: true }),
   ).toHaveCount(0)
-  await page.getByRole("button", { name: "View Workshop" }).click()
-  const details = page.getByRole("dialog")
+  await page.getByLabel("View Workshop", { exact: true }).click()
+  await expect(page).toHaveURL("/printer-dashboard/printer")
+  const details = page.getByRole("tabpanel")
   expect(historyRequests).toBe(0)
-  await details.getByRole("tab", { name: "Job history", exact: true }).click()
+  await page.getByRole("tab", { name: "Job history", exact: true }).click()
+  await expect(details.getByText("No prints recorded yet.")).toBeVisible()
+  expect(historyRequests).toBe(0)
+  await page.getByText("Load history from the printer", { exact: true }).click()
   await expect(details.getByText("Loading job history…")).toBeVisible()
   await expect.poll(() => historyRequests).toBe(1)
   sendHistory?.()
@@ -141,11 +146,11 @@ test("user opens printer overview and details without management access", async 
     details.getByText("history.gcode", { exact: true }),
   ).toBeVisible()
   await expect(details.getByText("1.00 m", { exact: true })).toBeVisible()
-  await details.getByRole("tab", { name: "Printer info", exact: true }).click()
+  await page.getByRole("tab", { name: "Printer info", exact: true }).click()
   await expect(details.getByText("v1.2.3", { exact: true })).toBeVisible()
-  await details.getByRole("tab", { name: "Material", exact: true }).click()
+  await page.getByRole("tab", { name: "Material", exact: true }).click()
   await expect(details.getByText("Active tool", { exact: true })).toBeVisible()
-  await details.getByRole("tab", { name: "Status", exact: true }).click()
+  await page.getByRole("tab", { name: "Status", exact: true }).click()
   await expect(details.getByText("1h 1m", { exact: true })).toBeVisible()
   await expect(details.getByText("part.gcode", { exact: true })).toBeVisible()
   await expect(
@@ -174,9 +179,7 @@ test("user opens printer overview and details without management access", async 
       live_available: true,
     }),
   )
-  await expect(
-    details.getByText("This printer is no longer in the current overview."),
-  ).toBeVisible()
+  await expect(page.getByText("This printer no longer exists.")).toBeVisible()
 })
 
 for (const permissions of [[], ["printers:read"]]) {
@@ -190,13 +193,13 @@ for (const permissions of [[], ["printers:read"]]) {
       const path = new URL(route.request().url()).pathname
       if (path.endsWith("/users/me"))
         return route.fulfill({
-          json: {
+          json: mockUser({
             id: "reader",
             email: "reader@example.com",
             is_active: true,
             is_superuser: false,
             permissions,
-          },
+          }),
         })
       if (path.endsWith("/printer-dashboard/")) {
         overviewRequests++
@@ -205,29 +208,31 @@ for (const permissions of [[], ["printers:read"]]) {
             count: 1,
             live_available: true,
             data: [
-              {
+              mockPrinter({
                 id: "printer",
                 name: "Workshop",
                 connection: "unknown",
                 state: "unknown",
                 progress: null,
                 temperatures: [],
-              },
+              }),
             ],
           },
         })
       }
       if (path.endsWith("/printer-dashboard/groups"))
         return route.fulfill({ json: [] })
-      return route.fulfill({ json: { data: [], count: 0 } })
+      return mockApiFallback(route)
     })
     await page.goto("/printer-dashboard")
     if (permissions.length) {
       await expect(
-        page.getByRole("link", { name: "Printers", exact: true }),
+        page
+          .locator("[data-slot=sidebar]")
+          .getByRole("link", { name: "Printers", exact: true }),
       ).toBeVisible()
       await expect(
-        page.getByRole("button", { name: "View Workshop" }),
+        page.getByLabel("View Workshop", { exact: true }),
       ).toBeDisabled()
       await expect(page.getByRole("dialog")).toHaveCount(0)
     } else {
@@ -235,7 +240,9 @@ for (const permissions of [[], ["printers:read"]]) {
         page.getByText("You do not have permission to view printers."),
       ).toBeVisible()
       await expect(
-        page.getByRole("link", { name: "Printers", exact: true }),
+        page
+          .locator("[data-slot=sidebar]")
+          .getByRole("link", { name: "Printers", exact: true }),
       ).toHaveCount(0)
       expect(overviewRequests).toBe(0)
     }

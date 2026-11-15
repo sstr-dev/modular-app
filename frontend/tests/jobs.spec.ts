@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test"
+import { mockApiFallback, mockUser } from "./utils/apiMocks"
 import { rowAction } from "./utils/rowActions"
 
 test.use({ storageState: { cookies: [], origins: [] } })
@@ -30,13 +31,13 @@ async function setup(page: Page, superuser = true) {
     const method = request.method()
     if (path.endsWith("/users/me"))
       return route.fulfill({
-        json: {
+        json: mockUser({
           id: "admin",
           email: "admin@example.com",
           is_active: true,
           is_superuser: superuser,
           permissions: [],
-        },
+        }),
       })
     if (path.endsWith("/jobs/handlers"))
       return route.fulfill({ json: ["webhook", "maintenance.cleanup"] })
@@ -93,7 +94,7 @@ async function setup(page: Page, superuser = true) {
       return route.fulfill({ status: 201, json: job })
     }
     if (path.endsWith("/jobs/")) return route.fulfill({ json: [job] })
-    return route.fulfill({ json: { data: [], count: 0 } })
+    return mockApiFallback(route)
   })
   return {
     job,
@@ -179,7 +180,7 @@ test("deny non-superusers", async ({ page }) => {
 
 test("recoverable query error", async ({ page }) => {
   await setup(page)
-  await page.route("**/api/v1/jobs/", (route) =>
+  await page.route(/\/api\/v1\/jobs\/(?:\?.*)?$/, (route) =>
     route.fulfill({ status: 503, json: { detail: "Unavailable" } }),
   )
   await page.goto("/jobs")

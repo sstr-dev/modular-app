@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test"
+import { mockApiFallback, mockUser } from "./utils/apiMocks"
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() =>
@@ -8,40 +9,45 @@ test.beforeEach(async ({ page }) => {
     const url = new URL(route.request().url())
     if (url.pathname.endsWith("/users/me")) {
       await route.fulfill({
-        json: {
+        json: mockUser({
           id: "test-admin",
           email: "admin@example.com",
           full_name: "Test Admin",
           is_active: true,
           is_superuser: true,
-        },
+        }),
       })
-    } else if (url.pathname.includes("/items")) {
+    } else if (url.pathname.includes("/users/")) {
       await route.fulfill({
         json: {
           data: Array.from({ length: 23 }, (_, index) => ({
-            id: `item-${index + 1}`,
-            title: `Item ${index + 1}`,
-            description: "Pagination test",
+            ...mockUser({
+              id: `user-${index + 1}`,
+              full_name: `User ${index + 1}`,
+              email: `user${index + 1}@example.com`,
+            }),
           })),
           count: 23,
         },
       })
-    } else if (url.pathname.includes("/roles")) {
+    } else if (url.pathname.includes("/permissions")) {
       const skip = Number(url.searchParams.get("skip") ?? 0)
       const limit = Number(url.searchParams.get("limit") ?? 20)
-      const roles = Array.from({ length: 23 }, (_, index) => ({
-        id: `role-${index + 1}`,
-        key: `role_${index + 1}`,
-        name: `Role ${index + 1}`,
-        description: "Demo role",
+      const permissions = Array.from({ length: 23 }, (_, index) => ({
+        id: index + 1,
+        key: `permission_${index + 1}`,
+        category: "Test",
+        description: "Demo permission",
         is_system: false,
       }))
       await route.fulfill({
-        json: { data: roles.slice(skip, skip + limit), count: roles.length },
+        json: {
+          data: permissions.slice(skip, skip + limit),
+          count: permissions.length,
+        },
       })
     } else {
-      await route.fulfill({ json: { data: [], count: 0 } })
+      await mockApiFallback(route)
     }
   })
 })
@@ -49,17 +55,17 @@ test.beforeEach(async ({ page }) => {
 test("client pagination updates rows, page size and navigation", async ({
   page,
 }) => {
-  await page.goto("/items")
+  await page.goto("/admin")
   const rows = page.locator("tbody tr")
   await expect(rows).toHaveCount(10)
   await expect(
-    page.getByRole("cell", { name: "Item 1", exact: true }),
+    page.getByRole("cell", { name: "User 1", exact: true }),
   ).toBeVisible()
   await page
     .getByRole("button", { name: "Go to next page", exact: true })
     .click()
   await expect(
-    page.getByRole("cell", { name: "Item 11", exact: true }),
+    page.getByRole("cell", { name: "User 11", exact: true }),
   ).toBeVisible()
   await page
     .getByRole("button", { name: "Go to last page", exact: true })
@@ -79,26 +85,26 @@ test("client pagination updates rows, page size and navigation", async ({
   await page.getByRole("option", { name: "5", exact: true }).click()
   await expect(rows).toHaveCount(5)
   await expect(
-    page.getByRole("cell", { name: "Item 1", exact: true }),
+    page.getByRole("cell", { name: "User 1", exact: true }),
   ).toBeVisible()
   await page
     .getByRole("button", { name: "Go to next page", exact: true })
     .click()
   await expect(
-    page.getByRole("cell", { name: "Item 6", exact: true }),
+    page.getByRole("cell", { name: "User 6", exact: true }),
   ).toBeVisible()
 })
 
 test("manual pagination displays the complete server page", async ({
   page,
 }) => {
-  await page.goto("/admin?tab=roles")
+  await page.goto("/admin?tab=permissions")
   await expect(page.locator("tbody tr")).toHaveCount(20)
   await expect(page.getByText("Rows per page")).toHaveCount(0)
   await page.getByRole("button", { name: "Next", exact: true }).click()
   await expect(page.locator("tbody tr")).toHaveCount(3)
   await expect(
-    page.getByRole("cell", { name: "Role 21", exact: true }),
+    page.getByRole("cell", { name: "permission_21", exact: true }),
   ).toBeVisible()
   await expect(
     page.getByRole("button", { name: "Next", exact: true }),

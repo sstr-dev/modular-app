@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test"
+import { mockApiFallback, mockUser } from "./utils/apiMocks"
 
 test.use({ storageState: { cookies: [], origins: [] } })
 test("task panel follows state independently of list filters", async ({
@@ -19,13 +20,13 @@ test("task panel follows state independently of list filters", async ({
     const path = new URL(route.request().url()).pathname
     if (path.endsWith("/users/me"))
       return route.fulfill({
-        json: {
+        json: mockUser({
           id: "user",
           email: "test@example.com",
           is_active: true,
           is_superuser: true,
           permissions: [],
-        },
+        }),
       })
     if (path.endsWith("/workers/tasks/task"))
       return route.fulfill({
@@ -52,7 +53,7 @@ test("task panel follows state independently of list filters", async ({
           retention_seconds: 3600,
         },
       })
-    return route.fulfill({ json: { data: [], count: 0 } })
+    return mockApiFallback(route)
   })
   await page.goto("/workers")
   await page.getByLabel("Status", { exact: true }).selectOption("active")
@@ -77,14 +78,16 @@ test("application panel closes back to the catalog", async ({ page }) => {
     const path = new URL(route.request().url()).pathname
     if (path.endsWith("/users/me"))
       return route.fulfill({
-        json: {
+        json: mockUser({
           id: "user",
           email: "test@example.com",
           is_active: true,
           is_superuser: true,
           permissions: [],
-        },
+        }),
       })
+    if (path.endsWith("/apps/sample/jobs"))
+      return route.fulfill({ json: { data: [], count: 0 } })
     if (path.endsWith("/apps/"))
       return route.fulfill({
         json: {
@@ -102,7 +105,7 @@ test("application panel closes back to the catalog", async ({ page }) => {
           count: 1,
         },
       })
-    return route.fulfill({ json: { data: [], count: 0 } })
+    return mockApiFallback(route)
   })
   await page.goto("/apps")
   const card = page.getByRole("button", { name: /Sample app/ })
@@ -112,6 +115,12 @@ test("application panel closes back to the catalog", async ({ page }) => {
       .getByRole("dialog")
       .getByRole("heading", { name: "Jobs", exact: true }),
   ).toBeVisible()
+  // Focus a control without a tooltip, so Escape targets the panel itself.
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Close", exact: true })
+    .focus()
+  await expect(page.getByRole("tooltip")).toHaveCount(0)
   await page.keyboard.press("Escape")
   await expect(page.getByRole("dialog")).toHaveCount(0)
   await expect(card).toBeFocused()

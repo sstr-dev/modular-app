@@ -15,6 +15,7 @@ export async function acceptConfirm(
 export async function dismissConfirm(page: Page, title: string | RegExp) {
   const dialog = page.getByRole("alertdialog", { name: title })
   await expect(dialog).toBeVisible()
+  await expect(dialog.getByRole("button").first()).toBeFocused()
   await page.keyboard.press("Escape")
   await expect(dialog).toHaveCount(0)
 }

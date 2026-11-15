@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test"
+import { mockApiFallback, mockUser } from "./utils/apiMocks"
 
 test.use({ storageState: { cookies: [], origins: [] } })
 
@@ -39,6 +40,11 @@ async function mockLogin(
         },
       })
     }
+    if (path.endsWith("/oidc/authentik/start"))
+      return route.fulfill({
+        contentType: "text/html",
+        body: "Identity provider",
+      })
     if (path.endsWith("/oidc/complete")) {
       expect(new URL(route.request().url()).origin).toBe(
         new URL(page.url()).origin,
@@ -54,16 +60,16 @@ async function mockLogin(
     }
     if (path.endsWith("/users/me"))
       return route.fulfill({
-        json: {
+        json: mockUser({
           id: "oidc-user",
           email: "oidc@example.com",
           full_name: "SSO User",
           is_active: true,
           is_superuser: false,
           permissions: [],
-        },
+        }),
       })
-    return route.fulfill({ json: { data: [], count: 0 } })
+    return mockApiFallback(route)
   })
   return () => exchanges
 }
@@ -87,7 +93,7 @@ test("handoff is exchanged once, removed from URL and stored as local session", 
   const exchanges = await mockLogin(page)
   await page.goto("/login#oidc_code=test-handoff")
   await expect(page).toHaveURL(/\/$/)
-  await expect(page.getByRole("heading", { name: /SSO User/ })).toBeVisible()
+  await expect(page.getByTestId("user-menu")).toContainText("SSO User")
   expect(exchanges()).toBe(1)
   expect(await page.evaluate(() => localStorage.getItem("access_token"))).toBe(
     "local-session",
