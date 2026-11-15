@@ -51,6 +51,7 @@ from app.modules.printers.models import (
 )
 from app.modules.printers.schemas import PrinterPublic
 from app.modules.printers.service import notify_dashboard
+from app.modules.production.models import Dispatch, Part, PartFile, Project
 
 FORMAT = "modular-app.printers"
 # Restore order respects foreign keys.
@@ -68,6 +69,10 @@ TABLES: dict[str, type] = {
     "spool_thresholds": SpoolThreshold,
     "tag_bindings": TagBinding,
     "nfc_readers": NfcReaderSetting,
+    "production_projects": Project,
+    "production_parts": Part,
+    "production_part_files": PartFile,
+    "production_dispatches": Dispatch,
 }
 # Fields restored on overwrite of an existing printer (no connection settings).
 PRINTER_FIELDS = (
@@ -118,6 +123,10 @@ class Backup(BaseModel):
     spool_thresholds: list[dict[str, Any]] = Field(default_factory=list)
     tag_bindings: list[dict[str, Any]] = Field(default_factory=list)
     nfc_readers: list[dict[str, Any]] = Field(default_factory=list)
+    production_projects: list[dict[str, Any]] = Field(default_factory=list)
+    production_parts: list[dict[str, Any]] = Field(default_factory=list)
+    production_part_files: list[dict[str, Any]] = Field(default_factory=list)
+    production_dispatches: list[dict[str, Any]] = Field(default_factory=list)
     # Archive only: referenced contents that were not in storage at export.
     missing_files: list[str] = Field(default_factory=list)
 

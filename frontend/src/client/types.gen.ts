@@ -1030,6 +1030,30 @@ export type Backup = {
     [key: string]: unknown;
   }>;
   /**
+   * Production Projects
+   */
+  production_projects?: Array<{
+    [key: string]: unknown;
+  }>;
+  /**
+   * Production Parts
+   */
+  production_parts?: Array<{
+    [key: string]: unknown;
+  }>;
+  /**
+   * Production Part Files
+   */
+  production_part_files?: Array<{
+    [key: string]: unknown;
+  }>;
+  /**
+   * Production Dispatches
+   */
+  production_dispatches?: Array<{
+    [key: string]: unknown;
+  }>;
+  /**
    * Missing Files
    */
   missing_files?: Array<string>;
@@ -3054,6 +3078,60 @@ export type Message = {
    * Message
    */
   message: string;
+};
+
+/**
+ * NamespaceIntegrity
+ */
+export type NamespaceIntegrity = {
+  /**
+   * Namespace
+   */
+  namespace: string;
+  /**
+   * Registered
+   */
+  registered: boolean;
+  /**
+   * References Checked
+   */
+  references_checked: number;
+  /**
+   * Blobs Checked
+   */
+  blobs_checked: number;
+  /**
+   * Missing
+   */
+  missing: number;
+  /**
+   * Orphaned
+   */
+  orphaned: number;
+  /**
+   * Orphaned Bytes
+   */
+  orphaned_bytes: number;
+  /**
+   * Hashes Checked
+   */
+  hashes_checked: number;
+  /**
+   * Corrupt
+   */
+  corrupt: number;
+  /**
+   * Removed
+   */
+  removed: number;
+  /**
+   * Removed Bytes
+   */
+  removed_bytes: number;
+  /**
+   * Protected
+   */
+  protected: number;
 };
 
 /**
@@ -6709,6 +6787,28 @@ export type StatusUpdate = {
 };
 
 /**
+ * StorageIntegrity
+ */
+export type StorageIntegrity = {
+  /**
+   * Namespaces
+   */
+  namespaces: Array<NamespaceIntegrity>;
+  /**
+   * Truncated
+   */
+  truncated: boolean;
+  /**
+   * Hash Truncated
+   */
+  hash_truncated: boolean;
+  /**
+   * Error
+   */
+  error: string | null;
+};
+
+/**
  * StorageStatus
  */
 export type StorageStatus = {
@@ -10197,6 +10297,65 @@ export type settingsReadStorageResponses = {
 };
 
 export type settingsReadStorageResponse = settingsReadStorageResponses[keyof settingsReadStorageResponses];
+
+export type settingsReadStorageIntegrityData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Verify Hashes
+     */
+    verify_hashes?: boolean;
+  };
+  url: '/api/v1/app-settings/storage/integrity';
+};
+
+export type settingsReadStorageIntegrityErrors = {
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type settingsReadStorageIntegrityError = settingsReadStorageIntegrityErrors[keyof settingsReadStorageIntegrityErrors];
+
+export type settingsReadStorageIntegrityResponses = {
+  /**
+   * Successful Response
+   */
+  200: StorageIntegrity;
+};
+
+export type settingsReadStorageIntegrityResponse = settingsReadStorageIntegrityResponses[keyof settingsReadStorageIntegrityResponses];
+
+export type settingsCleanupStorageIntegrityData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/app-settings/storage/integrity/cleanup';
+};
+
+export type settingsCleanupStorageIntegrityErrors = {
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+};
+
+export type settingsCleanupStorageIntegrityError = settingsCleanupStorageIntegrityErrors[keyof settingsCleanupStorageIntegrityErrors];
+
+export type settingsCleanupStorageIntegrityResponses = {
+  /**
+   * Successful Response
+   */
+  200: StorageIntegrity;
+};
+
+export type settingsCleanupStorageIntegrityResponse = settingsCleanupStorageIntegrityResponses[keyof settingsCleanupStorageIntegrityResponses];
 
 export type datastoreListNamespacesData = {
   body?: never;

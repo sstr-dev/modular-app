@@ -9,6 +9,7 @@ from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
 from typing import BinaryIO, Literal
@@ -16,9 +17,13 @@ from typing import BinaryIO, Literal
 from pydantic import Field, SecretStr, model_validator
 
 from app.core.config import ModuleSettings
+from app.core.datetime import get_datetime_utc
 from app.core.exceptions import DomainError
 
 CHUNK = 1024 * 1024
+# Serialize uploads and explicit cleanup in the supported single API process.
+MAINTENANCE_LOCK = asyncio.Lock()
+BLOB_GRACE_PERIOD = timedelta(hours=1)
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 NAMESPACE = re.compile(r"^[a-z][a-z0-9-]{0,63}$")
 # Namespaces whose blobs may be restored from backups.
@@ -110,6 +115,10 @@ class BlobStore(ABC):
     async def check(self) -> None:
         """Raise when the backend is unreachable or not writable."""
 
+    async def modified_at(self, key: str) -> datetime | None:
+        """Last modification time; unknown timestamps are never cleanup candidates."""
+        return None
+
     def local_path(self, key: str) -> Path | None:
         """Filesystem path for efficient serving; None for remote backends."""
         return None
@@ -137,6 +146,13 @@ class LocalStore(BlobStore):
 
     def local_path(self, key: str) -> Path | None:
         return self._path(key)
+
+    async def modified_at(self, key: str) -> datetime | None:
+        try:
+            stat = await asyncio.to_thread(self._path(key).stat)
+        except FileNotFoundError:
+            return None
+        return datetime.fromtimestamp(stat.st_mtime, UTC)
 
     async def exists(self, key: str) -> bool:
         return await asyncio.to_thread(self._path(key).is_file)
@@ -270,9 +286,17 @@ async def stage(source: BinaryIO, max_bytes: int) -> AsyncIterator[Staged]:
 
 
 async def commit(namespace: str, staged: Staged) -> str:
-    """Store staged content under its hash unless the blob exists; returns key."""
+    """Store content under its hash and renew old blobs' grace period; returns key."""
     store = get_store()
     key = blob_key(namespace, staged.sha256)
-    if not await store.exists(key):
-        await store.write(key, staged.path)
+    async with MAINTENANCE_LOCK:
+        modified = await store.modified_at(key)
+        if (
+            not await store.exists(key)
+            or modified is None
+            or modified <= get_datetime_utc() - BLOB_GRACE_PERIOD
+        ):
+            # Reusing an old orphan must renew its grace period before the
+            # caller commits its database reference (e.g. camera captures).
+            await store.write(key, staged.path)
     return key

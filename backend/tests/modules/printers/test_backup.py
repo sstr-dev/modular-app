@@ -105,6 +105,10 @@ async def test_backup_export_and_additive_restore(
         "spool_thresholds": 1,
         "tag_bindings": 0,
         "nfc_readers": 0,
+        "production_projects": 0,
+        "production_parts": 0,
+        "production_part_files": 0,
+        "production_dispatches": 0,
     }
     db.expire_all()
     stored = (await db.exec(select(Printer))).one()
@@ -241,3 +245,71 @@ async def test_archive_with_file_contents(
         files={"file": ("x.zip", b"nope", "application/zip")},
     )
     assert not_zip.status_code == 422
+
+
+async def test_production_roundtrip(client, superuser_token_headers, db):
+    from app.modules.printers.backup import TABLES
+    from app.modules.printers.models import PrintFile
+    from app.modules.production.models import Dispatch, Part, PartFile, Project
+
+    printer = Printer(name="Production", provider="moonraker")
+    file = PrintFile(filename="part.gcode", size=1, sha256="a" * 64)
+    project = Project(name="Batch")
+    db.add_all([printer, file, project])
+    await db.flush()
+    now = get_datetime_utc()
+    job = PrintJob(
+        printer_id=printer.id,
+        filename=file.filename,
+        state="completed",
+        started_at=now,
+        last_observed_at=now,
+    )
+    part = Part(project_id=project.id, name="Part", target_qty=3)
+    db.add_all([part, job])
+    await db.flush()
+    db.add_all(
+        [
+            PartFile(part_id=part.id, file_id=file.id),
+            Dispatch(
+                part_id=part.id,
+                printer_id=printer.id,
+                file_id=file.id,
+                print_job_id=job.id,
+                filename=file.filename,
+                parts_per_plate=1,
+            ),
+        ]
+    )
+    await db.commit()
+    headers = superuser_token_headers
+    backup = (await client.get(BASE + "/", headers=headers)).json()
+    keys = [key for key in TABLES if key.startswith("production_")]
+    assert all(len(backup[key]) == 1 for key in keys)
+    for model in reversed(TABLES.values()):
+        for row in (await db.exec(select(model))).all():
+            await db.delete(row)
+        await db.flush()
+    await db.commit()
+    db.expunge_all()
+    for mode in ("created", "skipped", "updated"):
+        response = await client.post(
+            BASE + "/restore",
+            headers=headers,
+            json=backup,
+            params={"overwrite": mode == "updated"},
+        )
+        assert response.status_code == 200, response.text
+        assert all(response.json()["tables"][key][mode] == 1 for key in keys)
+    restored = (await db.exec(select(Dispatch))).one()
+    assert str(restored.file_id) == backup["print_files"][0]["id"]
+    assert str(restored.print_job_id) == backup["print_jobs"][0]["id"]
+    # Version 1 backups created before production support remain accepted.
+    for key in keys:
+        backup.pop(key)
+    response = await client.post(BASE + "/restore", headers=headers, json=backup)
+    assert response.status_code == 200
+    assert all(
+        response.json()["tables"][key] == {"created": 0, "updated": 0, "skipped": 0}
+        for key in keys
+    )

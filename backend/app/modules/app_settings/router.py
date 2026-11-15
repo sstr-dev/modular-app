@@ -4,12 +4,15 @@ from fastapi import APIRouter, Depends, Response
 
 from app.core.database import commit
 from app.core.dependencies import SessionDep
+from app.core.schemas import ErrorResponse
+from app.core.storage.integrity import StorageIntegrity, inspect_storage
 from app.core.storage.status import StorageStatus, storage_status
 from app.modules.app_settings import sections
 from app.modules.app_settings.models import AppSettings
 from app.modules.app_settings.schemas import AppSettingsValues
 from app.modules.app_settings.service import read_settings
 from app.modules.audit.models import AuditLog
+from app.modules.audit.service import write_audit_log
 from app.modules.auth.dependencies import get_current_active_superuser
 from app.modules.users.models import User
 
@@ -82,3 +85,39 @@ async def test_section(key: str, session: SessionDep, user: Admin):
 async def read_storage(_user: Admin) -> StorageStatus:
     """Storage backend, usage per namespace and free space (read-only)."""
     return await storage_status()
+
+
+@router.get(
+    "/storage/integrity",
+    response_model=StorageIntegrity,
+    summary="Check storage references and contents",
+    responses={403: {"model": ErrorResponse}},
+)
+async def read_storage_integrity(
+    session: SessionDep, _user: Admin, verify_hashes: bool = False
+) -> StorageIntegrity:
+    """Report missing and orphaned files; optionally verify bounded content hashes."""
+    return await inspect_storage(session, verify_hashes=verify_hashes)
+
+
+@router.post(
+    "/storage/integrity/cleanup",
+    response_model=StorageIntegrity,
+    summary="Remove old unreferenced storage blobs",
+    responses={403: {"model": ErrorResponse}},
+)
+async def cleanup_storage_integrity(
+    session: SessionDep, user: Admin
+) -> StorageIntegrity:
+    """Recheck references and remove orphans older than one hour; audit totals only."""
+    username = user.email
+    result = await inspect_storage(session, cleanup=True)
+    count = sum(item.removed for item in result.namespaces)
+    size = sum(item.removed_bytes for item in result.namespaces)
+    await write_audit_log(
+        session,
+        username,
+        "storage.orphans_removed",
+        message=f"Removed {count} orphaned blobs ({size} bytes)",
+    )
+    return result

@@ -195,7 +195,10 @@ connected and the equivalent HTTP API otherwise. File uploads always use HTTP.
 ## Backup and restore
 
 Superusers download a JSON backup under **Printer management → Backup**:
-printers, recorded prints, printer log, filament library and print file records.
+printers, recorded prints, printer log, filament library, print file records,
+and production projects, parts, part-file links and dispatches. Production
+records are restored after their printer, job and file dependencies; older
+version 1 backups without production records remain supported.
 Printer credentials are included only when chosen; the file then contains API
 keys in plain text. The JSON backup holds no file contents; the ZIP archive
 also contains the referenced print files and works with every storage backend.

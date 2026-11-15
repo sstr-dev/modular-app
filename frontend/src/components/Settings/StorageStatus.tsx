@@ -1,10 +1,20 @@
-import { useQuery } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useState } from "react"
 import type { Disk } from "@/client"
-import { settingsReadStorageOptions } from "@/client/@tanstack/react-query.gen"
+import {
+  settingsCleanupStorageIntegrityMutation,
+  settingsReadStorageIntegrityOptions,
+  settingsReadStorageIntegrityQueryKey,
+  settingsReadStorageOptions,
+  settingsReadStorageQueryKey,
+} from "@/client/@tanstack/react-query.gen"
+import { useConfirm } from "@/components/Common/ConfirmProvider"
 import { ErrorNotice } from "@/components/Common/Notice"
 import { QueryState } from "@/components/Common/QueryState"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
+import { LoadingButton } from "@/components/ui/loading-button"
 import {
   Table,
   TableBody,
@@ -13,7 +23,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import useCustomToast from "@/hooks/useCustomToast"
+import { allOf, invalidate } from "@/lib/queryKeys"
 import { formatBytes } from "@/lib/utils"
+import { handleError } from "@/utils"
 
 const BACKENDS: Record<string, string> = {
   local: "Local directory",
@@ -131,6 +144,7 @@ export function StorageStatus() {
           </Button>
         </>
       )}
+      <Integrity />
     </div>
   )
 }
@@ -146,5 +160,137 @@ function DiskRow({ label, disk }: { label: string; disk: Disk }) {
         </span>
       </dd>
     </>
+  )
+}
+
+function Integrity() {
+  const confirm = useConfirm()
+  const queryClient = useQueryClient()
+  const { showErrorToast, showSuccessToast } = useCustomToast()
+  const [verifyHashes, setVerifyHashes] = useState(false)
+  const query = useQuery({
+    ...settingsReadStorageIntegrityOptions({
+      query: { verify_hashes: verifyHashes },
+      timeout: 0,
+    }),
+    enabled: false,
+    retry: false,
+  })
+  const cleanup = useMutation({
+    ...settingsCleanupStorageIntegrityMutation({ timeout: 0 }),
+    onError: handleError.bind(showErrorToast),
+    onSuccess: async (result) => {
+      const removed = result.namespaces.reduce(
+        (sum, item) => sum + item.removed,
+        0,
+      )
+      if (result.error) showErrorToast(result.error)
+      else showSuccessToast(`Removed ${removed} orphaned files.`)
+      await invalidate(queryClient, [
+        allOf(settingsReadStorageQueryKey),
+        allOf(settingsReadStorageIntegrityQueryKey),
+      ])
+      await query.refetch()
+    },
+  })
+  const report = query.data
+  const busy = query.isFetching || cleanup.isPending
+  return (
+    <section className="space-y-4" aria-label="Integrity">
+      <h3 className="font-medium">Integrity</h3>
+      <p className="text-sm text-muted-foreground">
+        Check database references and stored contents. Cleanup rechecks
+        references and protects files modified within the last hour or without a
+        known modification time.
+      </p>
+      <label
+        htmlFor="storage-verify-hashes"
+        className="flex items-center gap-2 text-sm"
+      >
+        <Checkbox
+          id="storage-verify-hashes"
+          checked={verifyHashes}
+          disabled={busy}
+          onCheckedChange={(checked) => setVerifyHashes(checked === true)}
+        />
+        Verify content hashes (up to 256 MiB per check)
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <LoadingButton
+          loading={query.isFetching}
+          disabled={busy}
+          onClick={() => void query.refetch()}
+        >
+          Check
+        </LoadingButton>
+        <LoadingButton
+          variant="destructive"
+          loading={cleanup.isPending}
+          disabled={
+            busy ||
+            query.isError ||
+            !!report?.error ||
+            !report?.namespaces.some((item) => item.orphaned > 0)
+          }
+          onClick={async () => {
+            if (
+              await confirm({
+                title: "Remove orphaned files?",
+                description:
+                  "Permanently remove unreferenced files older than one hour. Recent files and namespaces without registered references are protected.",
+                confirmLabel: "Remove orphaned files",
+                destructive: true,
+              })
+            )
+              cleanup.mutate({})
+          }}
+        >
+          Remove orphaned files
+        </LoadingButton>
+      </div>
+      <QueryState
+        pending={query.isFetching}
+        error={query.isError}
+        loadingMessage="Checking storage…"
+        errorMessage="Unable to check storage integrity."
+        onRetry={() => void query.refetch()}
+      />
+      {report?.error && <ErrorNotice>{report.error}</ErrorNotice>}
+      {report && (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Namespace</TableHead>
+              <TableHead>Missing</TableHead>
+              <TableHead>Orphaned</TableHead>
+              <TableHead>Orphaned size</TableHead>
+              <TableHead>Corrupt / checked</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {report.namespaces.map((item) => (
+              <TableRow key={item.namespace}>
+                <TableCell>
+                  {item.namespace}
+                  {!item.registered && " (not registered; skipped)"}
+                </TableCell>
+                <TableCell>{item.missing}</TableCell>
+                <TableCell>{item.orphaned}</TableCell>
+                <TableCell>{formatBytes(item.orphaned_bytes)}</TableCell>
+                <TableCell>
+                  {item.corrupt} / {item.hashes_checked}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+      {(report?.truncated || report?.hash_truncated) && (
+        <p className="text-sm text-muted-foreground">
+          Scan limit reached. Results are partial; unchecked contents may still
+          contain errors.
+        </p>
+      )}
+    </section>
   )
 }

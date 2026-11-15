@@ -148,3 +148,27 @@ frontend build environment, not in API runtime configuration.
 container helper scripts; `COMPOSE_PROFILES` is a comma-separated profile list.
 They do not start API or worker processes automatically. Actual script defaults and
 examples are in the [container helper reference](../backend/README.md#configurable-container-commands).
+
+
+## Storage integrity
+
+Superusers can run **App settings → Storage → Integrity → Check** to count
+missing contents, orphaned blobs and orphaned bytes per registered namespace.
+Printer files and camera media register their references with the storage core.
+Unknown namespaces are reported as skipped and are never cleaned up.
+
+**Verify content hashes** additionally reads contents and compares SHA-256.
+Checks stop after 200,000 reference/blob checks; hashing reads at most 256 MiB.
+Partial results are marked explicitly and do not establish that storage is healthy.
+Checks do not repair missing or corrupt files; restore them from a valid archive.
+
+**Remove orphaned files** requires explicit confirmation. It re-reads committed
+references before each deletion and preserves blobs modified within the last
+hour. Local storage uses file modification time; S3 uses `LastModified`.
+Unknown modification times protect a blob. Reused old blobs renew their grace
+period, and uploads and cleanup are serialized within the supported single API
+process. Do not run cleanup alongside other processes writing to the same store;
+cross-process coordination remains part of the existing multi-process backlog.
+No background deletion is scheduled. Audit entries contain deleted counts and
+bytes, without file names. Backend failures show a partial report and still audit
+completed deletions. A fresh check updates the UI after cleanup.

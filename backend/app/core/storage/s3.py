@@ -6,6 +6,7 @@ the backend (agents in the LAN may not reach the bucket).
 
 import asyncio
 from collections.abc import AsyncIterator, Iterator
+from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -67,6 +68,17 @@ class S3Store(BlobStore):
 
     def _key(self, key: str) -> str:
         return self.prefix + key
+
+    async def modified_at(self, key: str) -> datetime | None:
+        try:
+            response = await asyncio.to_thread(
+                self.client.head_object, Bucket=self.bucket, Key=self._key(key)
+            )
+        except ClientError as exc:
+            if _missing(exc):
+                return None
+            raise
+        return response.get("LastModified")
 
     async def exists(self, key: str) -> bool:
         try:
