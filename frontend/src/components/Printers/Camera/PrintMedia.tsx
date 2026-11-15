@@ -99,13 +99,16 @@ function MjpegPlayer({ blob, name }: { blob: Blob; name: string }) {
   const [playing, setPlaying] = useState(true)
   useEffect(() => {
     let created: string[] = []
+    let cancelled = false
     void blob.arrayBuffer().then((buffer) => {
+      if (cancelled) return
       created = splitJpegs(new Uint8Array(buffer)).map((item) =>
         URL.createObjectURL(item),
       )
       setUrls(created)
     })
     return () => {
+      cancelled = true
       for (const url of created) URL.revokeObjectURL(url)
     }
   }, [blob])
@@ -175,16 +178,18 @@ function MediaDialog({
       ).data as unknown as Blob,
     staleTime: Number.POSITIVE_INFINITY,
   })
-  const url = useMemo(
-    () => (content.data ? URL.createObjectURL(content.data) : undefined),
-    [content.data],
-  )
-  useEffect(
-    () => () => {
-      if (url) URL.revokeObjectURL(url)
-    },
-    [url],
-  )
+  // Created and revoked by the same effect: a cached file (second opening)
+  // gets a fresh URL even when React re-runs the effect (StrictMode).
+  const [url, setUrl] = useState<string>()
+  useEffect(() => {
+    if (!content.data) return
+    const created = URL.createObjectURL(content.data)
+    setUrl(created)
+    return () => {
+      URL.revokeObjectURL(created)
+      setUrl(undefined)
+    }
+  }, [content.data])
   const remove = useMutation({
     mutationFn: async () => {
       const ok = await confirm({
