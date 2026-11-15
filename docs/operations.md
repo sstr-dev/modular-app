@@ -144,7 +144,8 @@ For an orderly shutdown, stop Beat first, stop accepting API traffic/stop the AP
 allow active worker requests to finish, stop the event monitor, and stop the
 broker/database last. Use Ctrl+C during development, or regular SIGTERM/the process
 manager's stop command in production. Forced termination cannot guarantee cleanup
-hooks. Stopping a plugin affects its local instance, not already started jobs.
+hooks. The event monitor exits cleanly on SIGTERM or SIGINT, including while
+waiting for events or reconnecting to an unavailable broker. Stopping a plugin affects its local instance, not already started jobs.
 
 Before schema/version updates, back up the database and required files. Stop APIs
 and workers using old models during incompatible migrations, install dependencies,

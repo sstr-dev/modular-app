@@ -1,4 +1,10 @@
+import os
+import signal
+import subprocess
+import sys
+import time
 from functools import partial
+from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
@@ -245,3 +251,76 @@ def test_heartbeat_does_not_recreate_scheduler_tracking(monkeypatch):
         attempt=0,
     )
     application.close()
+
+
+@pytest.mark.parametrize("signum", [signal.SIGTERM, signal.SIGINT])
+@pytest.mark.parametrize(
+    "blocked_method", ["_ensure_connection", "ensure_connection", "drain_events"]
+)
+def test_signal_interrupts_blocked_monitor_and_closes_connections(
+    tmp_path, signum, blocked_method
+):
+    ready = tmp_path / "ready"
+    closed = tmp_path / "closed"
+    script = """
+import sys
+import time
+from pathlib import Path
+from celery import Celery
+from kombu import Connection
+from app.workers import celery_app, event_monitor
+
+method, ready, closed = sys.argv[1:]
+celery_app.celery_app = Celery("shutdown-test", broker="memory://", set_as_current=False)
+release = Connection.release
+
+def record_release(self):
+    release(self)
+    with Path(closed).open("a") as output:
+        output.write("closed\\n")
+
+def block(self, *args, **kwargs):
+    Path(ready).touch()
+    time.sleep(60)
+
+Connection.release = record_release
+setattr(Connection, method, block)
+event_monitor.main()
+"""
+    environment = dict(os.environ, DEBUG="false")
+    for name in (
+        "CELERY_BROKER_URL",
+        "CELERY_BROKER_READ_URL",
+        "CELERY_BROKER_WRITE_URL",
+    ):
+        environment.pop(name, None)
+    process = subprocess.Popen(
+        [sys.executable, "-c", script, blocked_method, str(ready), str(closed)],
+        cwd=Path(__file__).resolve().parents[3],
+        env=environment,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        deadline = time.monotonic() + 15
+        while (
+            not ready.exists()
+            and process.poll() is None
+            and time.monotonic() < deadline
+        ):
+            time.sleep(0.02)
+        assert ready.exists(), "Monitor did not reach the blocking operation"
+        started = time.monotonic()
+        process.send_signal(signum)
+        stdout, stderr = process.communicate(timeout=3)
+        assert time.monotonic() - started < 3
+        assert process.returncode == 0, (stdout, stderr)
+        # Initial connection, plus the ConsumerMixin clone once run() starts.
+        assert closed.read_text().splitlines() == ["closed"] * (
+            1 if blocked_method == "_ensure_connection" else 2
+        )
+    finally:
+        if process.poll() is None:
+            process.kill()
+        process.communicate()

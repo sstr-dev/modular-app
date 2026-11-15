@@ -8,6 +8,7 @@ Arguments, results, exception text and tracebacks are never persisted here.
 import logging
 import math
 import signal
+from types import FrameType
 from typing import Any
 
 from celery import Celery
@@ -138,9 +139,14 @@ class EventMonitor(ConsumerMixin):
 
     def __init__(self, application: Celery) -> None:
         self.connection = application.connection_for_read()
-        self.receiver = application.events.Receiver(
-            self.connection, handlers={"*": EventAdapter(application).receive}
-        )
+        try:
+            self.receiver = application.events.Receiver(
+                self.connection, handlers={"*": EventAdapter(application).receive}
+            )
+        except BaseException:
+            # Receiver construction can connect before the consume loop starts.
+            self.connection.release()
+            raise
 
     def get_consumers(self, Consumer, channel):
         return self.receiver.get_consumers(Consumer, channel)
@@ -155,17 +161,23 @@ def main() -> None:
     from app.workers.celery_app import celery_app
 
     setup_logging()
-    monitor = EventMonitor(celery_app)
+    monitor: EventMonitor | None = None
 
-    def stop(_signum, _frame):
-        monitor.should_stop = True
+    def stop(_signum: int, _frame: FrameType | None) -> None:
+        # Interrupt socket waits and Kombu retries, unwinding connection contexts.
+        # Further stop signals must not interrupt connection cleanup.
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
+        raise SystemExit(0)
 
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
     try:
+        monitor = EventMonitor(celery_app)
         monitor.run()
     finally:
-        monitor.connection.release()
+        if monitor is not None:
+            monitor.connection.release()
 
 
 if __name__ == "__main__":
