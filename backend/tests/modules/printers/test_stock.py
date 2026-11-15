@@ -81,5 +81,5 @@ async def test_low_stock_is_reported_once_when_crossed(db, monkeypatch):
     notes = (await db.exec(select(PrinterLogEntry.note))).all()
     assert (
         notes[0]
-        == "Spoolman spool #7 Galaxy Black is low: 100 g left (threshold 100 g)"
+        == "Spoolman spool #7 PLA Galaxy Black is low: 100 g left (threshold 100 g)"
     )

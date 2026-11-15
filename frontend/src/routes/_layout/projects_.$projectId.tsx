@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/Common/EmptyState"
 import { IconButton } from "@/components/Common/IconButton"
 import { PageHeader } from "@/components/Common/PageHeader"
 import { QueryState } from "@/components/Common/QueryState"
+import { RowActionsMenu } from "@/components/Common/RowActionsMenu"
 import { formatMoney } from "@/components/Printers/Costs/format"
 import {
   projectStatuses,
@@ -201,7 +202,9 @@ function ProjectPage() {
                     <TableHead title="Estimated / actual cost per good piece">
                       Cost per piece
                     </TableHead>
-                    <TableHead>Actions</TableHead>
+                    <TableHead>
+                      <span className="sr-only">Actions</span>
+                    </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -270,7 +273,7 @@ function ProjectPage() {
                         </TableCell>
                         <TableCell>
                           {canOperate && (
-                            <div className="flex gap-1">
+                            <div className="flex items-center justify-end gap-1">
                               <IconButton
                                 label={`Print ${part.name} now`}
                                 disabled={
@@ -281,28 +284,32 @@ function ProjectPage() {
                               >
                                 <Send />
                               </IconButton>
-                              <IconButton
-                                label={`Edit ${part.name}`}
-                                onClick={() => setPartDialog(part)}
-                              >
-                                <Pencil />
-                              </IconButton>
-                              <IconButton
-                                label={`Delete ${part.name}`}
-                                disabled={removePart.isPending}
-                                onClick={async () => {
-                                  if (
-                                    await confirm({
-                                      title: `Delete ${part.name}?`,
-                                      confirmLabel: "Delete part",
-                                      destructive: true,
-                                    })
-                                  )
-                                    removePart.mutate(part.id)
-                                }}
-                              >
-                                <Trash2 />
-                              </IconButton>
+                              <RowActionsMenu
+                                label={`Actions for ${part.name}`}
+                                actions={[
+                                  {
+                                    label: "Edit",
+                                    icon: <Pencil />,
+                                    onSelect: () => setPartDialog(part),
+                                  },
+                                  {
+                                    label: "Delete",
+                                    icon: <Trash2 />,
+                                    destructive: true,
+                                    disabled: removePart.isPending,
+                                    onSelect: async () => {
+                                      if (
+                                        await confirm({
+                                          title: `Delete ${part.name}?`,
+                                          confirmLabel: "Delete part",
+                                          destructive: true,
+                                        })
+                                      )
+                                        removePart.mutate(part.id)
+                                    },
+                                  },
+                                ]}
+                              />
                             </div>
                           )}
                         </TableCell>

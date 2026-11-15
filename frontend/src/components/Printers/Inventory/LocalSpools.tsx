@@ -262,10 +262,7 @@ export function LocalSpoolDialog({
                     { value: "", label: "No profile" },
                     ...local.map((item) => ({
                       value: item.id,
-                      label: item.name,
-                      description: [item.material, item.manufacturer]
-                        .filter(Boolean)
-                        .join(" · "),
+                      label: item.title,
                       icon: <Swatch hex={item.color_hex ?? null} />,
                     })),
                   ]}

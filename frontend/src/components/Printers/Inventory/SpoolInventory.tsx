@@ -3,9 +3,11 @@ import { Link } from "@tanstack/react-router"
 import {
   Download,
   ExternalLink,
+  Nfc,
   Pencil,
   Plus,
   RefreshCw,
+  Scale,
   Wand2,
 } from "lucide-react"
 import { useState } from "react"
@@ -30,6 +32,7 @@ import {
 import { useConfirm } from "@/components/Common/ConfirmProvider"
 import { EmptyState } from "@/components/Common/EmptyState"
 import { QueryState } from "@/components/Common/QueryState"
+import { RowActionsMenu } from "@/components/Common/RowActionsMenu"
 import { SearchableSelect } from "@/components/Common/SearchableSelect"
 import type { Printer } from "@/components/Printers/Details/shared"
 import {
@@ -37,12 +40,12 @@ import {
   Swatch,
   useFilamentProfiles,
 } from "@/components/Printers/Filament/Filament"
-import { ProfileActions } from "@/components/Printers/Filament/FilamentProfiles"
+import { ProfileDialogs } from "@/components/Printers/Filament/FilamentProfiles"
 import {
   LocalSpoolDialog,
   refreshSpools,
 } from "@/components/Printers/Inventory/LocalSpools"
-import { WeighSpoolButton } from "@/components/Printers/Inventory/SpoolWeights"
+import { WeighSpoolDialog } from "@/components/Printers/Inventory/SpoolWeights"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -88,12 +91,10 @@ export function useSpools(enabled: boolean) {
   })
 }
 
-/** "PLA · Prusament · 640 g left · Shelf A" */
+/** State of a spool next to its title: "Opened · 640 g left · Shelf A". */
 export const spoolDetails = (spool: Spool) =>
   [
     spool.status && spool.status !== "active" ? spool.status_label : null,
-    spool.material,
-    spool.vendor,
     spool.remaining_weight != null
       ? `${Math.round(spool.remaining_weight)} g left${spool.low_stock ? " (low)" : ""}`
       : null,
@@ -103,7 +104,7 @@ export const spoolDetails = (spool: Spool) =>
     .join(" · ")
 
 const spoolLabel = (spool: Spool) =>
-  [`#${spool.id} ${spool.name}`, spoolDetails(spool)]
+  [`${spool.title} #${spool.id}`, spoolDetails(spool)]
     .filter(Boolean)
     .join(" · ")
 
@@ -156,7 +157,7 @@ function SpoolStatusCell({
   )
 }
 
-/** Matched profile with its NFC tag and edit buttons (saves a tab switch). */
+/** Name of the matched profile (its actions are in the row menu). */
 function ProfileCell({
   profile,
   missing,
@@ -164,18 +165,88 @@ function ProfileCell({
   profile: FilamentProfilePublic | undefined
   missing: string
 }) {
-  const { can } = useAuth()
   if (!profile)
     return (
       <span className="text-muted-foreground" title={missing}>
         —
       </span>
     )
+  return <span className="whitespace-nowrap">{profile.title}</span>
+}
+
+type MenuDialog = "weigh" | "tag" | "profile" | null
+
+/**
+ * Row actions of a spool (like the user list): edit (local), weigh, open in
+ * the leading inventory, and the matched profile's NFC tag and edit dialogs.
+ */
+function SpoolActionsMenu({
+  spool,
+  label,
+  profile,
+  onEdit,
+}: {
+  spool: Spool
+  label: string
+  profile: FilamentProfilePublic | undefined
+  onEdit?: () => void
+}) {
+  const { can } = useAuth()
+  const [dialog, setDialog] = useState<MenuDialog>(null)
+  const operate = can("printers:operate")
   return (
-    <span className="inline-flex items-center gap-1 whitespace-nowrap">
-      {profile.name}
-      {can("printers:operate") && <ProfileActions profile={profile} />}
-    </span>
+    <>
+      <RowActionsMenu
+        label={`Actions for spool ${spool.id}`}
+        actions={[
+          {
+            label: "Edit spool",
+            icon: <Pencil />,
+            onSelect: onEdit,
+            hidden: !onEdit,
+          },
+          {
+            label: "Weigh spool",
+            icon: <Scale />,
+            onSelect: () => setDialog("weigh"),
+            hidden: !operate,
+          },
+          {
+            label: `Open in ${label}`,
+            icon: <ExternalLink />,
+            href: spool.url ?? undefined,
+            hidden: !spool.url,
+          },
+          {
+            label: "NFC tag",
+            icon: <Nfc />,
+            group: profile ? `Profile ${profile.title}` : undefined,
+            onSelect: () => setDialog("tag"),
+            hidden: !operate || !profile,
+          },
+          {
+            label: "Edit profile",
+            icon: <Pencil />,
+            onSelect: () => setDialog("profile"),
+            hidden: !operate || !profile,
+          },
+        ]}
+      />
+      {dialog === "weigh" && (
+        <WeighSpoolDialog
+          spool={spool}
+          label={label}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {profile && (dialog === "tag" || dialog === "profile") && (
+        <ProfileDialogs
+          profile={profile}
+          dialog={dialog === "tag" ? "tag" : "edit"}
+          onClose={() => setDialog(null)}
+        />
+      )}
+    </>
   )
 }
 
@@ -364,7 +435,6 @@ export function SpoolInventoryPanel() {
                   <TableHead>Spool</TableHead>
                   {statuses.length > 0 && <TableHead>Status</TableHead>}
                   <TableHead>Material</TableHead>
-                  <TableHead>Vendor</TableHead>
                   <TableHead>Remaining</TableHead>
                   <TableHead title="Low-stock threshold in grams; empty uses the material or default value">
                     Low at (g)
@@ -376,11 +446,9 @@ export function SpoolInventoryPanel() {
                   <TableHead title="Synced filament profile of the spool's filament">
                     Profile
                   </TableHead>
-                  {editable && (
-                    <TableHead>
-                      <span className="sr-only">Actions</span>
-                    </TableHead>
-                  )}
+                  <TableHead>
+                    <span className="sr-only">Actions</span>
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -388,19 +456,11 @@ export function SpoolInventoryPanel() {
                   <TableRow key={spool.id}>
                     <TableCell>
                       <span className="inline-flex items-center gap-2">
-                        <Swatch hex={spool.color_hex} />#{spool.id} {spool.name}
-                        {spool.url && (
-                          <a
-                            href={spool.url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="text-muted-foreground hover:text-foreground"
-                            aria-label={`Open spool ${spool.id} in ${label}`}
-                            title={`Open in ${label}`}
-                          >
-                            <ExternalLink className="size-3.5" />
-                          </a>
-                        )}
+                        <Swatch hex={spool.color_hex} />
+                        <span className="font-medium">{spool.title}</span>
+                        <span className="text-xs text-muted-foreground">
+                          #{spool.id}
+                        </span>
                       </span>
                     </TableCell>
                     {statuses.length > 0 && (
@@ -409,7 +469,6 @@ export function SpoolInventoryPanel() {
                       </TableCell>
                     )}
                     <TableCell>{spool.material ?? "—"}</TableCell>
-                    <TableCell>{spool.vendor ?? "—"}</TableCell>
                     <TableCell>
                       {spool.remaining_weight != null
                         ? `${Math.round(spool.remaining_weight)} g`
@@ -433,7 +492,6 @@ export function SpoolInventoryPanel() {
                             : `${spool.pending_count} pending`}
                         </Badge>
                       )}
-                      <WeighSpoolButton spool={spool} label={label} />
                     </TableCell>
                     <TableCell>
                       <SpoolThreshold spool={spool} />
@@ -452,18 +510,18 @@ export function SpoolInventoryPanel() {
                         }
                       />
                     </TableCell>
-                    {editable && (
-                      <TableCell className="text-right">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          aria-label={`Edit spool ${spool.id}`}
-                          onClick={() => setEditing(spool as LocalSpoolPublic)}
-                        >
-                          <Pencil />
-                        </Button>
-                      </TableCell>
-                    )}
+                    <TableCell className="text-right">
+                      <SpoolActionsMenu
+                        spool={spool}
+                        label={label}
+                        profile={profileById.get(spool.profile_id ?? "")}
+                        onEdit={
+                          editable
+                            ? () => setEditing(spool as LocalSpoolPublic)
+                            : undefined
+                        }
+                      />
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -604,7 +662,7 @@ export function ToolSpool({
                 { value: "", label: "No spool" },
                 ...(spools.data ?? []).map((spool) => ({
                   value: String(spool.id),
-                  label: `#${spool.id} ${spool.name}`,
+                  label: `${spool.title} #${spool.id}`,
                   description: spoolDetails(spool),
                   icon: <Swatch hex={spool.color_hex} />,
                   keywords: [spool.location ?? "", spool.color_hex ?? ""],

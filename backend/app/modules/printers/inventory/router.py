@@ -114,7 +114,7 @@ async def assign_spool(
     if spool_id is not None:
         provider = await inventory.mode()
         spool = await inventory.provider(provider, session).get_spool(spool_id)
-        label = f"{LABELS[provider]} #{spool.id} {spool.name}"
+        label = f"{LABELS[provider]} #{spool.id} {spool.title}"
         profile = await profile_for_filament(session, provider, spool.filament_id)
     # The tool's profile follows the spool's filament (none until synced).
     printer.set_tool(

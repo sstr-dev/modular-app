@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test"
+import { rowAction } from "./utils/rowActions"
 
 test.use({ storageState: { cookies: [], origins: [] } })
 
@@ -112,7 +113,7 @@ test("create edit filter and delete", async ({ page }) => {
     page.getByRole("cell", { name: "New machine", exact: true }),
   ).toBeVisible()
   expect(api.writes[0].provider_parms).toEqual({ api_key: "secret" })
-  await page.getByRole("button", { name: "Details / Edit" }).click()
+  await rowAction(page, "Details / Edit")
   await expect(
     page.getByLabel("Edit connection settings", { exact: true }),
   ).not.toBeChecked()
@@ -139,12 +140,12 @@ test("create edit filter and delete", async ({ page }) => {
   await expect(
     page.getByRole("combobox", { name: "Filter by group" }),
   ).toHaveText("Lab")
-  await page.getByRole("button", { name: "Delete", exact: true }).click()
+  await rowAction(page, "Delete")
   await page.getByRole("button", { name: "Cancel", exact: true }).click()
   await expect(
     page.getByRole("cell", { name: "Renamed", exact: true }),
   ).toBeVisible()
-  await page.getByRole("button", { name: "Delete", exact: true }).click()
+  await rowAction(page, "Delete")
   await page
     .getByRole("button", { name: "Delete printer", exact: true })
     .click()
@@ -154,7 +155,7 @@ test("create edit filter and delete", async ({ page }) => {
 test("conflict preserves draft until confirmed reload", async ({ page }) => {
   const api = await mockPrinters(page)
   await page.goto("/printers")
-  await page.getByRole("button", { name: "Details / Edit" }).click()
+  await rowAction(page, "Details / Edit")
   await page.getByLabel("Name", { exact: true }).fill("My draft")
   api.conflict(true)
   await page.getByRole("button", { name: "Save printer" }).click()
@@ -272,7 +273,7 @@ test("prefills connection settings and preserves an unchanged key", async ({
     },
   })
   await page.goto("/printers")
-  await page.getByRole("button", { name: "Details / Edit" }).click()
+  await rowAction(page, "Details / Edit")
   await expect(page.getByLabel("Moonraker URL", { exact: true })).toHaveValue(
     "http://existing:7125",
   )

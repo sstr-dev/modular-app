@@ -97,7 +97,7 @@ export function WeighSpoolDialog({
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>
-            Weigh spool #{spool.id} {spool.name}
+            Weigh {spool.title} #{spool.id}
           </DialogTitle>
           <DialogDescription>
             Put the whole spool on the scale and enter the gross weight. {label}{" "}

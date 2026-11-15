@@ -283,14 +283,7 @@ export function LoadedFilamentEditor({
                 : []),
               ...profileList.map((profile) => ({
                 value: profile.id,
-                label: profile.name,
-                description: [
-                  profile.manufacturer,
-                  profile.material,
-                  profile.color_name,
-                ]
-                  .filter(Boolean)
-                  .join(" · "),
+                label: profile.title,
                 icon: <Swatch hex={profile.color_hex ?? null} />,
               })),
             ]}

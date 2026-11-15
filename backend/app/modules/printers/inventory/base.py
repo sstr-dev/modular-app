@@ -8,7 +8,7 @@ from datetime import datetime
 from typing import Any, Literal
 
 import httpx2 as httpx
-from pydantic import BaseModel
+from pydantic import BaseModel, computed_field
 
 from app.core.exceptions import DomainError
 from app.core.schemas import STRICT_RESPONSE_SCHEMA
@@ -32,6 +32,39 @@ SPOOL_STATUSES: dict[str, str] = {
 }
 # Statuses a booked print moves to "active" (the spool is in use).
 UNUSED_STATUSES = frozenset({"new", "opened", "drying"})
+
+
+def _words(value: str) -> list[str]:
+    return re.findall(r"[^\W_]+", value.lower())
+
+
+def display_name(vendor: str | None, material: str | None, name: str | None) -> str:
+    """ "Vendor Material Name" as on the spool label, e.g. "Prusament PLA Galaxy
+    Black"; parts the name already contains are left out ("Prusament PLA
+    Galaxy Black" with vendor "Prusa" stays as it is)."""
+    name = (name or "").strip()
+    lowered = name.lower()
+    parts: list[str] = []
+    vendor = (vendor or "").strip()
+    if vendor:
+        first = (_words(vendor) or [""])[0]
+        named = _words(name)
+        already = (
+            bool(
+                named
+                and first
+                and (named[0].startswith(first) or first.startswith(named[0]))
+            )
+            or vendor.lower() in lowered
+        )
+        if not already:
+            parts.append(vendor)
+    material = (material or "").strip()
+    if material and material.lower() not in lowered:
+        parts.append(material)
+    if name:
+        parts.append(name)
+    return " ".join(parts)
 
 
 class SpoolStatus(BaseModel):
@@ -105,6 +138,12 @@ class Spool(BaseModel):
     # possible) and number of entries (set by the API).
     pending_g: float | None = None
     pending_count: int = 0
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def title(self) -> str:
+        """Display name: vendor, material and name (see `display_name`)."""
+        return display_name(self.vendor, self.material, self.name)
 
 
 @dataclass

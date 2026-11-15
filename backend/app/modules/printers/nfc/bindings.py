@@ -126,7 +126,7 @@ async def assign(
             row = row or TagBinding(uid=uid)
             row.provider, row.spool_id, row.profile_id = provider, spool.id, None
             session.add(row)
-        target = f"spool {spool.id} ({spool.name})"
+        target = f"spool {spool.id} ({spool.title})"
     else:
         profile = await session.get(FilamentProfile, body.profile_id)
         if profile is None:

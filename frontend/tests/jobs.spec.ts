@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test"
+import { rowAction } from "./utils/rowActions"
 
 test.use({ storageState: { cookies: [], origins: [] } })
 
@@ -134,11 +135,11 @@ test("create disable delete rule", async ({ page }) => {
     page.getByRole("cell", { name: "New apps", exact: true }),
   ).toBeVisible()
   expect(mock.getRules()[0].conditions).toEqual({ app_id: "paintport" })
-  await page.getByRole("button", { name: "Edit", exact: true }).click()
+  await rowAction(page, "Edit")
   await page.getByLabel("Enabled", { exact: true }).uncheck()
   await page.getByRole("button", { name: "Save rule" }).click()
   await expect(page.getByText("disabled", { exact: true })).toBeVisible()
-  await page.getByRole("button", { name: "Delete", exact: true }).click()
+  await rowAction(page, "Delete")
   await page.getByRole("button", { name: "Delete rule", exact: true }).click()
   await expect(page.getByText("No event rules yet.")).toBeVisible()
 })
@@ -208,13 +209,15 @@ test("create pause and delete a cleanup schedule", async ({ page }) => {
     interval_seconds: 86400,
     payload: { config: { succeeded_days: 14, failed_days: 90 } },
   })
-  await page.getByRole("button", { name: "Pause", exact: true }).click()
+  await rowAction(page, "Pause")
   await expect(page.getByText("paused", { exact: true })).toBeVisible()
-  await page.getByRole("button", { name: "Resume", exact: true }).click()
+  await rowAction(page, "Resume")
+  await page.getByRole("button", { name: /^Actions for schedule/ }).click()
   await expect(
-    page.getByRole("button", { name: "Pause", exact: true }),
+    page.getByRole("menuitem", { name: "Pause", exact: true }),
   ).toBeVisible()
-  await page.getByRole("button", { name: "Delete", exact: true }).click()
+  await page.keyboard.press("Escape")
+  await rowAction(page, "Delete")
   await page
     .getByRole("button", { name: "Delete schedule", exact: true })
     .click()

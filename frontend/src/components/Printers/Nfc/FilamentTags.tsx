@@ -175,7 +175,7 @@ export function ProfileTagDialog({
     >
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>NFC tag: {profile.name}</DialogTitle>
+          <DialogTitle>NFC tag: {profile.title}</DialogTitle>
           <DialogDescription>
             {tagFormat?.description ?? "Profile fields for an NFC tag."}
           </DialogDescription>
@@ -373,7 +373,7 @@ function TagReadingDialog({
               )
             ) : match ? (
               <>
-                Matches profile <strong>{match.name}</strong>.
+                Matches profile <strong>{match.title}</strong>.
               </>
             ) : (
               "No matching filament profile."

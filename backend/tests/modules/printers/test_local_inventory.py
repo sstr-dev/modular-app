@@ -173,7 +173,7 @@ async def test_local_usage_weighing_and_tags(
     # 10 m of 1.75 mm PLA (1.24 g/cm³) is 29.83 g.
     assert booked.remaining_weight == pytest.approx(470.17, abs=0.01)
     notes = [e.note for e in (await db.exec(select(PrinterLogEntry))).all()]
-    assert f"Spool: Local inventory #{spool_id} Galaxy Black" in notes
+    assert f"Spool: Local inventory #{spool_id} Prusament PLA Galaxy Black" in notes
 
     # The first booked print puts the new spool in use.
     assert booked.status == "active"

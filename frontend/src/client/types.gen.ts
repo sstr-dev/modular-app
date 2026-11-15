@@ -1992,6 +1992,12 @@ export type FilamentProfilePublic = {
    * Locked Fields
    */
   locked_fields: Array<string>;
+  /**
+   * Title
+   *
+   * Display name: manufacturer, material, name and color name.
+   */
+  readonly title: string;
 };
 
 /**
@@ -2666,6 +2672,12 @@ export type LocalSpoolPublic = {
    */
   pending_count: number;
   stored: LocalSpoolValues;
+  /**
+   * Title
+   *
+   * Display name: vendor, material and name (see `display_name`).
+   */
+  readonly title: string;
 };
 
 /**
@@ -6348,6 +6360,12 @@ export type Spool = {
    * Pending Count
    */
   pending_count: number;
+  /**
+   * Title
+   *
+   * Display name: vendor, material and name (see `display_name`).
+   */
+  readonly title: string;
 };
 
 /**
@@ -6410,6 +6428,10 @@ export type SpoolReference = {
    * Suggestion
    */
   suggestion: number | null;
+  /**
+   * Title
+   */
+  readonly title: string | null;
 };
 
 /**
@@ -7673,6 +7695,312 @@ export type EnrollmentInputWritable = {
 };
 
 /**
+ * FilamentProfilePublic
+ */
+export type FilamentProfilePublicWritable = {
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Manufacturer
+   */
+  manufacturer: string | null;
+  /**
+   * Material
+   */
+  material: string;
+  /**
+   * Color Name
+   */
+  color_name: string | null;
+  /**
+   * Color Hex
+   */
+  color_hex: string | null;
+  /**
+   * Sku
+   */
+  sku: string | null;
+  /**
+   * Diameter Mm
+   */
+  diameter_mm: number;
+  /**
+   * Density
+   */
+  density: number | null;
+  /**
+   * Nozzle Temp Min
+   */
+  nozzle_temp_min: number | null;
+  /**
+   * Nozzle Temp Max
+   */
+  nozzle_temp_max: number | null;
+  /**
+   * Bed Temp Min
+   */
+  bed_temp_min: number | null;
+  /**
+   * Bed Temp Max
+   */
+  bed_temp_max: number | null;
+  /**
+   * Chamber Temp
+   */
+  chamber_temp: number | null;
+  /**
+   * Fan Min Percent
+   */
+  fan_min_percent: number | null;
+  /**
+   * Fan Max Percent
+   */
+  fan_max_percent: number | null;
+  /**
+   * Drying Temp
+   */
+  drying_temp: number | null;
+  /**
+   * Drying Hours
+   */
+  drying_hours: number | null;
+  /**
+   * Max Volumetric Speed
+   */
+  max_volumetric_speed: number | null;
+  /**
+   * Flow Ratio
+   */
+  flow_ratio: number | null;
+  /**
+   * Pressure Advance
+   */
+  pressure_advance: number | null;
+  /**
+   * Filament Weight G
+   */
+  filament_weight_g: number | null;
+  /**
+   * Spool Weight G
+   */
+  spool_weight_g: number | null;
+  /**
+   * Price Per Kg
+   */
+  price_per_kg: number | null;
+  /**
+   * Notes
+   */
+  notes: string;
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Provider
+   */
+  provider: string | null;
+  /**
+   * External Id
+   */
+  external_id: string | null;
+  /**
+   * Updated At
+   */
+  updated_at: string;
+  /**
+   * Synced At
+   */
+  synced_at: string | null;
+  /**
+   * Synced Fields
+   */
+  synced_fields: Array<string>;
+  /**
+   * Locked Fields
+   */
+  locked_fields: Array<string>;
+};
+
+/**
+ * LocalSpoolPublic
+ *
+ * A local spool as listed (`Spool`) plus its own stored values.
+ */
+export type LocalSpoolPublicWritable = {
+  /**
+   * Id
+   */
+  id: number;
+  /**
+   * Filament Id
+   */
+  filament_id: string | null;
+  /**
+   * Profile Id
+   */
+  profile_id: string | null;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Vendor
+   */
+  vendor: string | null;
+  /**
+   * Material
+   */
+  material: string | null;
+  /**
+   * Color Hex
+   */
+  color_hex: string | null;
+  /**
+   * Remaining Weight
+   */
+  remaining_weight: number | null;
+  /**
+   * Initial Weight
+   */
+  initial_weight: number | null;
+  /**
+   * Spool Weight
+   */
+  spool_weight: number | null;
+  /**
+   * Location
+   */
+  location: string | null;
+  /**
+   * Diameter Mm
+   */
+  diameter_mm: number | null;
+  /**
+   * Density
+   */
+  density: number | null;
+  /**
+   * Low Stock
+   */
+  low_stock: boolean;
+  /**
+   * Threshold G
+   */
+  threshold_g: number | null;
+  /**
+   * Low Stock G
+   */
+  low_stock_g: number | null;
+  /**
+   * Tag Uids
+   */
+  tag_uids: Array<string>;
+  /**
+   * Status
+   */
+  status: string | null;
+  /**
+   * Status Label
+   */
+  status_label: string | null;
+  /**
+   * Price
+   */
+  price: number | null;
+  /**
+   * Url
+   */
+  url: string | null;
+  /**
+   * Pending G
+   */
+  pending_g: number | null;
+  /**
+   * Pending Count
+   */
+  pending_count: number;
+  stored: LocalSpoolValues;
+};
+
+/**
+ * MeasurementResult
+ */
+export type MeasurementResultWritable = {
+  /**
+   * Spool Id
+   */
+  spool_id: number;
+  /**
+   * Gross Weight G
+   */
+  gross_weight_g: number;
+  /**
+   * Tare G
+   */
+  tare_g: number | null;
+  /**
+   * Remaining Before G
+   */
+  remaining_before_g: number | null;
+  /**
+   * Remaining After G
+   */
+  remaining_after_g: number | null;
+  /**
+   * Applied
+   */
+  applied: boolean;
+  spool: SpoolWritable | null;
+};
+
+/**
+ * NfcTag
+ */
+export type NfcTagWritable = {
+  /**
+   * Uid
+   */
+  uid: string;
+  /**
+   * Reader
+   */
+  reader: string | null;
+  /**
+   * Tag Type
+   */
+  tag_type: string | null;
+  /**
+   * Container
+   */
+  container: 'type2' | 'type5' | null;
+  /**
+   * Memory Bytes
+   */
+  memory_bytes: number;
+  /**
+   * Capacity
+   */
+  capacity: number;
+  /**
+   * Blank
+   */
+  blank: boolean;
+  reading: TagReading | null;
+  owner: TagOwnerWritable | null;
+  /**
+   * Format Error
+   */
+  format_error: string | null;
+  /**
+   * Written Blocks
+   */
+  written_blocks: Array<number> | null;
+};
+
+/**
  * OIDCUpdate
  */
 export type OIDCUpdateWritable = {
@@ -7730,6 +8058,228 @@ export type OIDCUpdateWritable = {
    * Clear Client Secret
    */
   clear_client_secret?: boolean;
+};
+
+/**
+ * ProfileList
+ */
+export type ProfileListWritable = {
+  /**
+   * Provider
+   */
+  provider: string | null;
+  /**
+   * Label
+   */
+  label: string | null;
+  /**
+   * Profiles
+   */
+  profiles: Array<FilamentProfilePublicWritable>;
+};
+
+/**
+ * Spool
+ */
+export type SpoolWritable = {
+  /**
+   * Id
+   */
+  id: number;
+  /**
+   * Filament Id
+   */
+  filament_id: string | null;
+  /**
+   * Profile Id
+   */
+  profile_id: string | null;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Vendor
+   */
+  vendor: string | null;
+  /**
+   * Material
+   */
+  material: string | null;
+  /**
+   * Color Hex
+   */
+  color_hex: string | null;
+  /**
+   * Remaining Weight
+   */
+  remaining_weight: number | null;
+  /**
+   * Initial Weight
+   */
+  initial_weight: number | null;
+  /**
+   * Spool Weight
+   */
+  spool_weight: number | null;
+  /**
+   * Location
+   */
+  location: string | null;
+  /**
+   * Diameter Mm
+   */
+  diameter_mm: number | null;
+  /**
+   * Density
+   */
+  density: number | null;
+  /**
+   * Low Stock
+   */
+  low_stock: boolean;
+  /**
+   * Threshold G
+   */
+  threshold_g: number | null;
+  /**
+   * Low Stock G
+   */
+  low_stock_g: number | null;
+  /**
+   * Tag Uids
+   */
+  tag_uids: Array<string>;
+  /**
+   * Status
+   */
+  status: string | null;
+  /**
+   * Status Label
+   */
+  status_label: string | null;
+  /**
+   * Price
+   */
+  price: number | null;
+  /**
+   * Url
+   */
+  url: string | null;
+  /**
+   * Pending G
+   */
+  pending_g: number | null;
+  /**
+   * Pending Count
+   */
+  pending_count: number;
+};
+
+/**
+ * SpoolReference
+ *
+ * One spool of another inventory and what refers to it.
+ */
+export type SpoolReferenceWritable = {
+  /**
+   * Provider
+   */
+  provider: string;
+  /**
+   * Provider Label
+   */
+  provider_label: string;
+  /**
+   * Spool Id
+   */
+  spool_id: number;
+  /**
+   * Name
+   */
+  name: string | null;
+  /**
+   * Material
+   */
+  material: string | null;
+  /**
+   * Color Hex
+   */
+  color_hex: string | null;
+  /**
+   * Tools
+   */
+  tools: Array<ToolReference>;
+  /**
+   * Tags
+   */
+  tags: Array<string>;
+  /**
+   * Threshold G
+   */
+  threshold_g: number | null;
+  /**
+   * Suggestion
+   */
+  suggestion: number | null;
+};
+
+/**
+ * TagOwner
+ */
+export type TagOwnerWritable = {
+  /**
+   * Uid
+   */
+  uid: string;
+  /**
+   * Source
+   */
+  source: 'inventory' | 'local' | null;
+  spool: SpoolWritable | null;
+  /**
+   * Profile Id
+   */
+  profile_id: string | null;
+  /**
+   * Error
+   */
+  error: string | null;
+};
+
+/**
+ * TagScan
+ */
+export type TagScanWritable = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * At
+   */
+  at: string;
+  /**
+   * Instance Id
+   */
+  instance_id: string;
+  /**
+   * Reader Name
+   */
+  reader_name: string | null;
+  /**
+   * Uid
+   */
+  uid: string;
+  owner: TagOwnerWritable | null;
+  /**
+   * Action
+   */
+  action: string | null;
+  /**
+   * Error
+   */
+  error: string | null;
 };
 
 export type agentsListingData = {

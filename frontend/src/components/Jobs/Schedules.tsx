@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { Pause, Pencil, Play, Trash2 } from "lucide-react"
 import { useState } from "react"
 import { JobsService, type SchedulePublic } from "@/client"
 import {
@@ -10,6 +11,7 @@ import { DataTable, type DataTableColumn } from "@/components/Common/DataTable"
 import { LiveFeedback } from "@/components/Common/DetailPanel"
 import { Pager } from "@/components/Common/Pager"
 import { QueryState } from "@/components/Common/QueryState"
+import { RowActionsMenu } from "@/components/Common/RowActionsMenu"
 import { StatusBadge } from "@/components/Common/StatusBadge"
 import { JobEditor } from "@/components/Jobs/JobEditor"
 import { Button } from "@/components/ui/button"
@@ -106,25 +108,31 @@ export function Schedules({
     },
     {
       id: "actions",
-      header: "Actions",
+      header: () => <span className="sr-only">Actions</span>,
       cell: ({ row }) => (
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={() => setEditing(row.original)}>
-            Edit
-          </Button>
-          <Button
-            variant="outline"
-            disabled={toggle.isPending}
-            onClick={() => toggle.mutate(row.original)}
-          >
-            {row.original.enabled ? "Pause" : "Resume"}
-          </Button>
-          <Button
-            variant="destructive"
-            onClick={() => setDeleting(row.original)}
-          >
-            Delete
-          </Button>
+        <div className="flex justify-end">
+          <RowActionsMenu
+            label={`Actions for schedule ${row.original.name}`}
+            actions={[
+              {
+                label: "Edit",
+                icon: <Pencil />,
+                onSelect: () => setEditing(row.original),
+              },
+              {
+                label: row.original.enabled ? "Pause" : "Resume",
+                icon: row.original.enabled ? <Pause /> : <Play />,
+                disabled: toggle.isPending,
+                onSelect: () => toggle.mutate(row.original),
+              },
+              {
+                label: "Delete",
+                icon: <Trash2 />,
+                destructive: true,
+                onSelect: () => setDeleting(row.original),
+              },
+            ]}
+          />
         </div>
       ),
     },

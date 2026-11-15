@@ -12,7 +12,7 @@ from datetime import datetime
 from typing import Any, Self
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import ConfigDict, Field, field_validator, model_validator
+from pydantic import ConfigDict, Field, computed_field, field_validator, model_validator
 from sqlmodel import col, func, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -24,7 +24,7 @@ from app.core.schemas import STRICT_RESPONSE_SCHEMA, ErrorResponse, Schema
 from app.modules.auth.dependencies import get_current_active_superuser
 from app.modules.printers import inventory
 from app.modules.printers.inventory import LOCAL, PROVIDERS
-from app.modules.printers.inventory.base import LABELS
+from app.modules.printers.inventory.base import LABELS, display_name
 from app.modules.printers.materials.colors import color_hex
 from app.modules.printers.models import FilamentProfile, LocalSpool
 from app.modules.rbac.dependencies import require_permission
@@ -148,6 +148,15 @@ class FilamentProfilePublic(ProfileValues):
     # Stored in the provider (overwritten by sync) and not editable here.
     synced_fields: list[str] = []
     locked_fields: list[str] = []
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def title(self) -> str:
+        """Display name: manufacturer, material, name and color name."""
+        name = self.name
+        if self.color_name and self.color_name.lower() not in name.lower():
+            name = f"{name} {self.color_name}"
+        return display_name(self.manufacturer, self.material, name)
 
 
 class ProfileList(Schema):

@@ -10,7 +10,7 @@ active inventory, or cleared; nothing is matched automatically.
 import uuid
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, computed_field
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -19,7 +19,7 @@ from app.core.exceptions import DomainError
 from app.core.schemas import STRICT_RESPONSE_SCHEMA
 from app.modules.audit.service import write_audit_log
 from app.modules.printers import inventory
-from app.modules.printers.inventory.base import LABELS, Spool
+from app.modules.printers.inventory.base import LABELS, Spool, display_name
 from app.modules.printers.models import (
     FilamentProfile,
     LocalSpool,
@@ -55,6 +55,11 @@ class SpoolReference(BaseModel):
     threshold_g: float | None = None
     # Spool of the active inventory with the same name or material and color.
     suggestion: int | None = None
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def title(self) -> str | None:
+        return display_name(None, self.material, self.name) or None
 
 
 class Remap(BaseModel):
@@ -215,7 +220,7 @@ async def remap(session: AsyncSession, body: RemapInput, actor: str) -> RemapRes
             profile = await profile_for_filament(session, active, target.filament_id)
             profile_id = profile.id if profile else None
         source = f"{LABELS.get(item.provider, item.provider)} #{item.spool_id}"
-        moved = f"{LABELS[active]} #{target.id} {target.name}" if target else "none"
+        moved = f"{LABELS[active]} #{target.id} {target.title}" if target else "none"
         for printer in printers:
             for tool in printer.tools:
                 if (tool["spool_provider"], tool["spool_id"]) != (

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, redirect } from "@tanstack/react-router"
-import { Plus, RefreshCw } from "lucide-react"
+import { Pencil, Plus, RefreshCw, Trash2 } from "lucide-react"
 import { useState } from "react"
 
 import { type PrinterPublic, PrintersService, UsersService } from "@/client"
@@ -14,6 +14,7 @@ import { DataTable, type DataTableColumn } from "@/components/Common/DataTable"
 import { PageHeader } from "@/components/Common/PageHeader"
 import { Pager } from "@/components/Common/Pager"
 import { QueryState } from "@/components/Common/QueryState"
+import { RowActionsMenu } from "@/components/Common/RowActionsMenu"
 import { StatusBadge } from "@/components/Common/StatusBadge"
 import { PrinterCosts } from "@/components/Printers/Costs/PrinterCosts"
 import { GroupSelect } from "@/components/Printers/Groups"
@@ -90,23 +91,25 @@ function Printers() {
     { accessorKey: "version", header: "Version" },
     {
       id: "actions",
-      header: "Actions",
+      header: () => <span className="sr-only">Actions</span>,
       cell: ({ row }) => (
-        <div className="flex gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setEditor(row.original)}
-          >
-            Details / Edit
-          </Button>
-          <Button
-            variant="destructive"
-            size="sm"
-            onClick={() => setDeleteTarget(row.original)}
-          >
-            Delete
-          </Button>
+        <div className="flex justify-end">
+          <RowActionsMenu
+            label={`Actions for ${row.original.name}`}
+            actions={[
+              {
+                label: "Details / Edit",
+                icon: <Pencil />,
+                onSelect: () => setEditor(row.original),
+              },
+              {
+                label: "Delete",
+                icon: <Trash2 />,
+                destructive: true,
+                onSelect: () => setDeleteTarget(row.original),
+              },
+            ]}
+          />
         </div>
       ),
     },

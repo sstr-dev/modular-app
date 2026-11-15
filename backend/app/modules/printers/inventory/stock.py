@@ -121,7 +121,7 @@ async def check_after_use(
     if used and remaining + used <= limit:
         return False  # already low before this print
     note = (
-        f"{LABELS.get(provider, provider)} spool #{spool.id} {spool.name} is low: "
+        f"{LABELS.get(provider, provider)} spool #{spool.id} {spool.title} is low: "
         f"{remaining:.0f} g left (threshold {limit:.0f} g)"
     )
     session.add(PrinterLogEntry(printer_id=printer.id, kind="spool", note=note))
@@ -134,7 +134,7 @@ async def check_after_use(
             group=printer.group,
             provider=provider,
             spool_id=spool.id,
-            spool_name=spool.name,
+            spool_name=spool.title,
             material=spool.material,
             tool=tool,
             remaining_g=round(remaining, 1),

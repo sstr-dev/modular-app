@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { Pencil, Trash2 } from "lucide-react"
 import { useState } from "react"
 import { JobsService, type RulePublic } from "@/client"
 import { jobsListRulesOptions } from "@/client/@tanstack/react-query.gen"
@@ -6,6 +7,7 @@ import { ConfirmDialog } from "@/components/Common/ConfirmDialog"
 import { DataTable, type DataTableColumn } from "@/components/Common/DataTable"
 import { Pager } from "@/components/Common/Pager"
 import { QueryState } from "@/components/Common/QueryState"
+import { RowActionsMenu } from "@/components/Common/RowActionsMenu"
 import { StatusBadge } from "@/components/Common/StatusBadge"
 import { Button } from "@/components/ui/button"
 import useCustomToast from "@/hooks/useCustomToast"
@@ -57,18 +59,25 @@ export function EventRules({
     },
     {
       id: "actions",
-      header: "Actions",
+      header: () => <span className="sr-only">Actions</span>,
       cell: ({ row }) => (
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={() => onEdit(row.original)}>
-            Edit
-          </Button>
-          <Button
-            variant="destructive"
-            onClick={() => setDeleting(row.original)}
-          >
-            Delete
-          </Button>
+        <div className="flex justify-end">
+          <RowActionsMenu
+            label={`Actions for rule ${row.original.name}`}
+            actions={[
+              {
+                label: "Edit",
+                icon: <Pencil />,
+                onSelect: () => onEdit(row.original),
+              },
+              {
+                label: "Delete",
+                icon: <Trash2 />,
+                destructive: true,
+                onSelect: () => setDeleting(row.original),
+              },
+            ]}
+          />
         </div>
       ),
     },

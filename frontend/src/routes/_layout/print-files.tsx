@@ -15,6 +15,7 @@ import { IconButton } from "@/components/Common/IconButton"
 import { PageHeader } from "@/components/Common/PageHeader"
 import { Pager } from "@/components/Common/Pager"
 import { QueryState } from "@/components/Common/QueryState"
+import { RowActionsMenu } from "@/components/Common/RowActionsMenu"
 import { CostValue } from "@/components/Printers/Costs/format"
 import { Swatch } from "@/components/Printers/Filament/Filament"
 import {
@@ -229,7 +230,9 @@ function PrintFiles() {
                 Est. cost
               </TableHead>
               <TableHead>Uploaded</TableHead>
-              <TableHead>Actions</TableHead>
+              <TableHead>
+                <span className="sr-only">Actions</span>
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -270,7 +273,7 @@ function PrintFiles() {
                   </div>
                 </TableCell>
                 <TableCell>
-                  <div className="flex gap-1">
+                  <div className="flex items-center justify-end gap-1">
                     {canOperate && (
                       <IconButton
                         label={`Send ${file.filename} to a printer`}
@@ -279,24 +282,27 @@ function PrintFiles() {
                         <Send />
                       </IconButton>
                     )}
-                    <IconButton
-                      label={`Download ${file.filename}`}
-                      onClick={() => void download(file)}
-                    >
-                      <Download />
-                    </IconButton>
-                    {canOperate && (
-                      <>
-                        <IconButton
-                          label={`Edit ${file.filename}`}
-                          onClick={() => setEditing(file)}
-                        >
-                          <Pencil />
-                        </IconButton>
-                        <IconButton
-                          label={`Delete ${file.filename}`}
-                          disabled={remove.isPending}
-                          onClick={async () => {
+                    <RowActionsMenu
+                      label={`Actions for ${file.filename}`}
+                      actions={[
+                        {
+                          label: "Download",
+                          icon: <Download />,
+                          onSelect: () => void download(file),
+                        },
+                        {
+                          label: "Edit",
+                          icon: <Pencil />,
+                          onSelect: () => setEditing(file),
+                          hidden: !canOperate,
+                        },
+                        {
+                          label: "Delete",
+                          icon: <Trash2 />,
+                          destructive: true,
+                          disabled: remove.isPending,
+                          hidden: !canOperate,
+                          onSelect: async () => {
                             if (
                               await confirm({
                                 title: `Delete ${file.filename}?`,
@@ -307,12 +313,10 @@ function PrintFiles() {
                               })
                             )
                               remove.mutate(file.id)
-                          }}
-                        >
-                          <Trash2 />
-                        </IconButton>
-                      </>
-                    )}
+                          },
+                        },
+                      ]}
+                    />
                   </div>
                 </TableCell>
               </TableRow>

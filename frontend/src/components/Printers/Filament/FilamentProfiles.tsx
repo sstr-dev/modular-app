@@ -14,9 +14,9 @@ import {
 } from "@/client/@tanstack/react-query.gen"
 import { useConfirm } from "@/components/Common/ConfirmProvider"
 import { EmptyState } from "@/components/Common/EmptyState"
-import { IconButton } from "@/components/Common/IconButton"
 import { ErrorNotice } from "@/components/Common/Notice"
 import { QueryState } from "@/components/Common/QueryState"
+import { RowActionsMenu } from "@/components/Common/RowActionsMenu"
 import {
   Swatch,
   useFilamentLibrary,
@@ -245,12 +245,12 @@ export function FilamentProfiles() {
                   <span className="inline-flex items-center gap-2">
                     <Swatch hex={profile.color_hex ?? null} />
                     <span>
-                      <span className="block font-medium">{profile.name}</span>
-                      <span className="block text-xs text-muted-foreground">
-                        {[profile.manufacturer, profile.color_name]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </span>
+                      <span className="block font-medium">{profile.title}</span>
+                      {profile.sku && (
+                        <span className="block text-xs text-muted-foreground">
+                          {profile.sku}
+                        </span>
+                      )}
                     </span>
                   </span>
                 </TableCell>
@@ -277,26 +277,25 @@ export function FilamentProfiles() {
                     .map((value) => value ?? "—")
                     .join(" / ")}
                 </TableCell>
-                <TableCell className="text-right whitespace-nowrap">
-                  <ProfileActions profile={profile} />
-                  {!profile.provider && (
-                    <IconButton
-                      label={`Delete ${profile.name}`}
-                      disabled={remove.isPending}
-                      onClick={async () => {
-                        if (
-                          await confirm({
-                            title: `Delete ${profile.name}?`,
-                            confirmLabel: "Delete profile",
-                            destructive: true,
-                          })
-                        )
-                          remove.mutate(profile.id)
-                      }}
-                    >
-                      <Trash2 />
-                    </IconButton>
-                  )}
+                <TableCell className="text-right">
+                  <ProfileActions
+                    profile={profile}
+                    onDelete={
+                      profile.provider
+                        ? undefined
+                        : async () => {
+                            if (
+                              await confirm({
+                                title: `Delete ${profile.name}?`,
+                                confirmLabel: "Delete profile",
+                                destructive: true,
+                              })
+                            )
+                              remove.mutate(profile.id)
+                          }
+                    }
+                    deleting={remove.isPending}
+                  />
                 </TableCell>
               </TableRow>
             ))}
@@ -327,47 +326,77 @@ export function FilamentProfiles() {
  * NFC tag and edit buttons of one profile with their dialogs; shown in the
  * profile list and next to the matched profile of a spool.
  */
-export function ProfileActions({
+/** Profile dialogs opened from elsewhere (e.g. a spool's action menu). */
+export function ProfileDialogs({
   profile,
+  dialog,
+  onClose,
 }: {
   profile: FilamentProfilePublic
+  dialog: "tag" | "edit" | null
+  onClose: () => void
 }) {
   const cache = useQueryClient()
   const profiles = useQuery(filamentsReadFilamentProfilesOptions())
+  if (dialog === "edit")
+    return (
+      <ProfileDialog
+        profile={profile}
+        providerLabel={profiles.data?.label ?? null}
+        onClose={onClose}
+        onSaved={() => {
+          onClose()
+          // Spools show profile values (local spools inherit them).
+          void invalidate(cache, [
+            filamentsReadFilamentProfilesQueryKey(),
+            allOf(spoolInventoryReadSpoolsQueryKey),
+            allOf(spoolInventoryReadLocalSpoolsQueryKey),
+          ])
+        }}
+      />
+    )
+  if (dialog === "tag")
+    return <ProfileTagDialog profile={profile} onClose={onClose} />
+  return null
+}
+
+/** Row actions of a profile: NFC tag, edit and (local profiles) delete. */
+export function ProfileActions({
+  profile,
+  onDelete,
+  deleting = false,
+}: {
+  profile: FilamentProfilePublic
+  onDelete?: () => void
+  deleting?: boolean
+}) {
   const [dialog, setDialog] = useState<"tag" | "edit" | null>(null)
   return (
     <>
-      <IconButton
-        label={`NFC tag for ${profile.name}`}
-        onClick={() => setDialog("tag")}
-      >
-        <Nfc />
-      </IconButton>
-      <IconButton
-        label={`Edit ${profile.name}`}
-        onClick={() => setDialog("edit")}
-      >
-        <Pencil />
-      </IconButton>
-      {dialog === "edit" && (
-        <ProfileDialog
-          profile={profile}
-          providerLabel={profiles.data?.label ?? null}
-          onClose={() => setDialog(null)}
-          onSaved={() => {
-            setDialog(null)
-            // Spools show profile values (local spools inherit them).
-            void invalidate(cache, [
-              filamentsReadFilamentProfilesQueryKey(),
-              allOf(spoolInventoryReadSpoolsQueryKey),
-              allOf(spoolInventoryReadLocalSpoolsQueryKey),
-            ])
-          }}
-        />
-      )}
-      {dialog === "tag" && (
-        <ProfileTagDialog profile={profile} onClose={() => setDialog(null)} />
-      )}
+      <RowActionsMenu
+        label={`Actions for ${profile.title}`}
+        actions={[
+          { label: "NFC tag", icon: <Nfc />, onSelect: () => setDialog("tag") },
+          {
+            label: "Edit",
+            icon: <Pencil />,
+            onSelect: () => setDialog("edit"),
+          },
+          {
+            label: "Delete",
+            icon: <Trash2 />,
+            destructive: true,
+            disabled: deleting,
+            onSelect: onDelete,
+            hidden: !onDelete,
+          },
+        ]}
+      />
+      <ProfileDialogs
+        profile={profile}
+        dialog={dialog}
+        onClose={() => setDialog(null)}
+      />
     </>
   )
 }

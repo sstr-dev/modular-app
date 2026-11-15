@@ -118,7 +118,7 @@ export function InventorySwitch() {
     { value: CLEAR, label: "Remove the assignment" },
     ...(spools.data ?? []).map((spool) => ({
       value: String(spool.id),
-      label: `#${spool.id} ${spool.name}`,
+      label: `${spool.title} #${spool.id}`,
       description: spoolDetails(spool),
       icon: <Swatch hex={spool.color_hex} />,
     })),
@@ -166,14 +166,13 @@ export function InventorySwitch() {
                   <TableCell>
                     <span className="inline-flex items-center gap-2">
                       <Swatch hex={ref.color_hex ?? null} />
-                      {ref.provider_label} #{ref.spool_id}
-                      {ref.name ? ` ${ref.name}` : ""}
+                      <span className="font-medium">
+                        {ref.title ?? "Unknown spool"}
+                      </span>
                     </span>
-                    {ref.material && (
-                      <div className="text-xs text-muted-foreground">
-                        {ref.material}
-                      </div>
-                    )}
+                    <div className="text-xs text-muted-foreground">
+                      {ref.provider_label} #{ref.spool_id}
+                    </div>
                   </TableCell>
                   <TableCell className="text-sm">
                     {ref.tools.map((tool) => (

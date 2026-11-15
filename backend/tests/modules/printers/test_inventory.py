@@ -154,6 +154,7 @@ async def test_status_spools_and_library_import(
             "url": "http://spoolman:7912/spool/show/7",
             "pending_g": None,
             "pending_count": 0,
+            "title": "Prusament PLA Galaxy Black",
         }
     ]
     # Own threshold needs printers:operate.
@@ -283,7 +284,7 @@ async def test_single_tool_usage_is_booked_once(
         assert await usage.record_usage(session, second.id) is None
     notes = [e.note for e in (await db.exec(select(PrinterLogEntry))).all()]
     assert any("not booked" in note for note in notes)
-    assert "Spool: Spoolman #7 Galaxy Black" in notes
+    assert "Spool: Spoolman #7 Prusament PLA Galaxy Black" in notes
     recording.close()
     assert await usage.record_usage(db, uuid.uuid4()) is None
 
@@ -356,7 +357,7 @@ async def test_multi_tool_usage_from_print_file(
         assert await usage.record_usage(session, unknown.id) == []
     notes = [e.note for e in (await db.exec(select(PrinterLogEntry))).all()]
     assert any("per-tool usage unknown" in note for note in notes)
-    assert "T2 Spool: Spoolman #8 Signal Red" in notes
+    assert "T2 Spool: Spoolman #8 PETG Signal Red" in notes
 
     # Reducing the tool count drops assignments of removed tools.
     printer_row = await db.get(Printer, printer.id)
@@ -435,6 +436,7 @@ async def test_filaman_spools_import_and_consumption(
             "url": "http://filaman:8000/spools/21",
             "pending_g": None,
             "pending_count": 0,
+            "title": "Prusament PLA Galaxy Black",
         }
     ]
     imported = await client.post(f"{url}/import-filaments", headers=headers)
@@ -536,3 +538,20 @@ async def test_http_request_errors(monkeypatch, settings):
         await filaman.request("GET", "/denied")
     with pytest.raises(DomainError, match="HTTP 500"):
         await spoolman.request("GET", "/other")
+
+
+@pytest.mark.parametrize(
+    ("vendor", "material", "name", "title"),
+    [
+        ("Prusament", "PLA", "Galaxy Black", "Prusament PLA Galaxy Black"),
+        # Parts the name already contains are not repeated.
+        ("Prusa", "PLA", "Prusament PLA Galaxy Black", "Prusament PLA Galaxy Black"),
+        ("eSUN", "PETG", "eSun PETG Black", "eSun PETG Black"),
+        ("Bambu Lab", "PLA", "PLA Basic Jade White", "Bambu Lab PLA Basic Jade White"),
+        (None, "PLA", "Galaxy Black", "PLA Galaxy Black"),
+        ("Sunlu", "PLA", "", "Sunlu PLA"),
+        (None, None, "", ""),
+    ],
+)
+def test_display_name(vendor, material, name, title):
+    assert base.display_name(vendor, material, name) == title

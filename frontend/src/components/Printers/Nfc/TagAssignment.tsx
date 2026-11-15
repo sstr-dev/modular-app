@@ -79,17 +79,14 @@ export function TagOwnerPanel({
   const options = [
     ...(spools.data ?? []).map((spool) => ({
       value: `spool:${spool.id}`,
-      label: `Spool #${spool.id} ${spool.name}`,
+      label: `${spool.title} #${spool.id}`,
       description: spoolDetails(spool),
       icon: <Swatch hex={spool.color_hex} />,
       keywords: [spool.location ?? "", spool.color_hex ?? ""],
     })),
     ...profiles.map((item) => ({
       value: `profile:${item.id}`,
-      label: `Profile ${item.name}`,
-      description: [item.material, item.manufacturer]
-        .filter(Boolean)
-        .join(" · "),
+      label: `Profile ${item.title}`,
       icon: <Swatch hex={item.color_hex} />,
     })),
   ]
@@ -101,7 +98,7 @@ export function TagOwnerPanel({
           <>
             <Swatch hex={owner.spool.color_hex} />
             <span>
-              Spool #{owner.spool.id} {owner.spool.name}
+              {owner.spool.title} #{owner.spool.id}
             </span>
             {owner.source === "inventory" && (
               <Badge variant="secondary">
@@ -113,7 +110,7 @@ export function TagOwnerPanel({
         ) : profile ? (
           <>
             <Swatch hex={profile.color_hex} />
-            <span>Profile {profile.name}</span>
+            <span>Profile {profile.title}</span>
           </>
         ) : (
           <span className="text-muted-foreground">nothing yet</span>
