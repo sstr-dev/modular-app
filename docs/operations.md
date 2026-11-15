@@ -66,11 +66,15 @@ All commands below run from `backend/`:
 
 | Process | Command | Purpose |
 | --- | --- | --- |
-| API, development | `uv run --locked fastapi dev app/main.py` | HTTP and optional built frontend; development reload |
-| API, regular operation | `uv run --locked fastapi run app/main.py` | HTTP without development reload; configure bind address/port for your environment |
+| API, development | `uv run --locked uvicorn app.main:app --reload` | HTTP and optional built frontend; development reload |
+| API, regular operation | `uv run --locked uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers` | HTTP without development reload; configure bind address/port for your environment |
 | Worker | `uv run --locked python -m app.workers.main` | Installations and general background jobs |
 | Scheduler | `uv run --locked python -m app.workers.beat` | Request a check of due database schedules every 30 seconds |
 | Event monitor, optional | `uv run --locked python -m app.workers.event_monitor` | Feed native Celery events into existing monitoring |
+
+Uvicorn trusts proxy headers only from `FORWARDED_ALLOW_IPS` (default:
+`127.0.0.1,::1`), as with the previous FastAPI CLI launch. Set this variable
+to the trusted proxy addresses when deploying behind a reverse proxy.
 
 Run Beat **exactly once per deployment**. Its PID protection applies only to the
 local state path `backend/data/celery/`; it does not replace deployment coordination.
@@ -186,7 +190,7 @@ and `compose.app.yml`: `bash scripts/build.sh --compose-file compose.app.yml all
 
 | Target | Process | Notes |
 | --- | --- | --- |
-| `api` | `fastapi run` | Default target; serves the built frontend; one process per deployment (background loops, agent sockets) |
+| `api` | `uvicorn app.main:app` | Default target; serves the built frontend; one process per deployment (background loops, agent sockets) |
 | `worker` | `app.workers.main` | Scale by adding containers |
 | `beat` | `app.workers.beat` | Exactly one |
 | `migrate` | `scripts/prestart.sh` | Migrations and initial data before api/worker start |

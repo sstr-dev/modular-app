@@ -30,7 +30,7 @@ Install dependencies, apply migrations, initialize the administrator and start F
 uv sync --locked
 uv run --locked alembic upgrade head
 uv run --locked python -m app.initial_data
-uv run --locked fastapi dev
+uv run --locked uvicorn app.main:app --reload
 ```
 
 Configure a reachable PostgreSQL instance or a SQLite file before preparing the

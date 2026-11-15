@@ -18,7 +18,7 @@ prefix. The backend reads the root `.env`, not `frontend/.env`. Include
 `http://localhost:5173` in its comma-separated `CORS_ORIGINS` setting.
 
 Prepare the database following the backend README and start the API from `backend/`
-with `uv run --locked fastapi dev app/main.py`. Then, from the repository root:
+with `uv run --locked uvicorn app.main:app --reload`. Then, from the repository root:
 
 ```bash
 bun run --filter frontend dev
