@@ -108,9 +108,12 @@ async def assign_spool(
         raise DomainError(status_code=404, detail="Printer not found")
     if tool >= printer.tool_count:
         raise DomainError(status_code=422, detail="Unknown tool")
+    from app.modules.printers.inventory.loading import follow
     from app.modules.printers.materials.profiles import profile_for_filament
 
-    provider, label, profile = None, "none", None
+    slot = printer.tools[tool]
+    previous = (slot["spool_provider"], slot["spool_id"])
+    provider, label, profile, spool = None, "none", None, None
     if spool_id is not None:
         provider = await inventory.mode()
         spool = await inventory.provider(provider, session).get_spool(spool_id)
@@ -134,6 +137,7 @@ async def assign_spool(
         )
     )
     await commit(session)
+    await follow(session, printer, tool, spool, previous, actor)
     await session.refresh(printer)
     return printer
 

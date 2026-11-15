@@ -208,6 +208,7 @@ async def remap(session: AsyncSession, body: RemapInput, actor: str) -> RemapRes
     client = inventory.provider(active, session)
     result = RemapResult()
     printers = (await session.exec(select(Printer))).all()
+    loaded: list[tuple[Printer, int, Spool, tuple[str, int]]] = []
     for item in body.items:
         if item.provider == active:
             raise DomainError(
@@ -235,6 +236,10 @@ async def remap(session: AsyncSession, body: RemapInput, actor: str) -> RemapRes
                     profile_id=profile_id,
                 )
                 session.add(printer)
+                if target is not None:
+                    loaded.append(
+                        (printer, tool["index"], target, (item.provider, item.spool_id))
+                    )
                 prefix = f"T{tool['index']} " if printer.tool_count > 1 else ""
                 session.add(
                     PrinterLogEntry(
@@ -296,4 +301,8 @@ async def remap(session: AsyncSession, body: RemapInput, actor: str) -> RemapRes
         f"{result.tools} tools, {result.tags} tags, {result.thresholds} thresholds",
     )
     await commit(session)
+    from app.modules.printers.inventory.loading import follow
+
+    for printer, index, spool, previous in loaded:
+        await follow(session, printer, index, spool, previous, actor)
     return result

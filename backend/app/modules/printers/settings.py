@@ -39,6 +39,12 @@ class InventoryConfig(BaseModel):
         description="Warn when a spool's remaining weight drops to this value; 0 "
         "disables. Materials can override it in the filament library.",
     )
+    activate_loaded_spools: bool = Field(
+        default=True,
+        title="Activate loaded spools",
+        description="Set a new, opened or drying spool to Active when it is "
+        "loaded on a printer (FilaMan and the local inventory).",
+    )
     spoolman_url: str | None = Field(
         default=None,
         title="Spoolman URL",
@@ -69,6 +75,13 @@ class InventoryConfig(BaseModel):
         description="Fill empty profile fields from FilaMan custom fields: "
         "`field=path` separated by `;`, e.g. nozzle_temp=spoolman_extra.default_temp_c "
         "(nozzle_temp/bed_temp take [min,max] or min-max; notes stays local).",
+    )
+    filaman_printer_locations: bool = Field(
+        default=True,
+        title="Printers as locations",
+        description="Move a spool loaded on a printer to a FilaMan location named "
+        "after the printer (created on first use) and back when it is removed. "
+        "Needs the key's location and move permissions.",
     )
 
     _urls = field_validator("spoolman_url", "filaman_url")(http_url)
@@ -161,12 +174,14 @@ INVENTORY = sections.register(
         groups={
             "provider": "General",
             "low_stock_g": "General",
+            "activate_loaded_spools": "General",
             "spoolman_url": "Spoolman",
             "spoolman_timeout_seconds": "Spoolman",
             "filaman_url": "FilaMan",
             "filaman_api_key": "FilaMan",
             "filaman_timeout_seconds": "FilaMan",
             "filaman_custom_fields": "FilaMan",
+            "filaman_printer_locations": "FilaMan",
         },
         check=_check_inventory,
         test=_test_inventory,

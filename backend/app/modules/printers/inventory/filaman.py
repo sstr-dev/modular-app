@@ -197,8 +197,102 @@ def web_url(base: str, spool_id: int) -> str:
     return f"{base}/spools/{spool_id}"
 
 
-# Newest spool events searched for a booking marker (2 pages).
+# Newest spool events searched for a booking marker or a move (2 pages).
 EVENT_PAGES = 2
+
+
+# Printers as FilaMan locations: found again by the identifier, so renaming
+# the printer renames the location.
+def printer_identifier(printer_id: Any) -> str:
+    return f"modular-app:{printer_id}"
+
+
+def _driver_managed(location: dict[str, Any] | None) -> bool:
+    """AMS/slot location of a FilaMan printer driver plugin; left to it."""
+    fields = (location or {}).get("custom_fields")
+    managed = fields.get("managed_by") if isinstance(fields, dict) else None
+    return isinstance(managed, str) and managed.endswith("_plugin")
+
+
+async def _location_rows() -> dict[int, dict[str, Any]]:
+    return {item["id"]: item for item in await pages("/locations") if "id" in item}
+
+
+async def printer_location(printer_id: Any, name: str, create: bool) -> int | None:
+    """Id of the printer's location; created (or renamed) when `create`."""
+    wanted = printer_identifier(printer_id)
+    for item in (await _location_rows()).values():
+        if item.get("identifier") != wanted:
+            continue
+        if create and item.get("name") != name:
+            await request("PATCH", f"/locations/{item['id']}", json={"name": name})
+        return int(item["id"])
+    if not create:
+        return None
+    created = await request(
+        "POST", "/locations", json={"name": name, "identifier": wanted}
+    )
+    return int(created["id"])
+
+
+async def move(spool_id: int, location_id: int | None, note: str) -> None:
+    """Move a spool (needs the key's `spool_events:create_move_location`)."""
+    await request(
+        "POST",
+        f"/spools/{spool_id}/move",
+        json={"location_id": location_id, "note": note[:500]},
+    )
+
+
+async def load_at(spool_id: int, location_id: int, note: str) -> bool:
+    """Move the spool to the printer's location; False when already there or
+    in a printer driver's slot."""
+    raw = await request("GET", f"/spools/{spool_id}")
+    current = raw.get("location_id")
+    if current == location_id:
+        return False
+    if current is not None and _driver_managed((await _location_rows()).get(current)):
+        return False
+    await move(spool_id, location_id, note)
+    return True
+
+
+async def unload_from(spool_id: int, location_id: int, note: str) -> str | None:
+    """Move the spool back to where it was before it came to the printer's
+    location. None when it is not there anymore; else the location's name
+    ("" for none)."""
+    raw = await request("GET", f"/spools/{spool_id}")
+    if raw.get("location_id") != location_id:
+        return None
+    previous: int | None = None
+    for page in range(1, EVENT_PAGES + 1):
+        body = await request(
+            "GET",
+            f"/spools/{spool_id}/events",
+            params={"page": page, "page_size": PAGE_SIZE},
+        )
+        items = body.get("items") if isinstance(body, dict) else None
+        if not isinstance(items, list):
+            break
+        found = next(
+            (
+                item
+                for item in items
+                if isinstance(item, dict)
+                and item.get("event_type") == "move_location"
+                and item.get("to_location_id") == location_id
+            ),
+            None,
+        )
+        if found is not None:
+            previous = found.get("from_location_id")
+            break
+        if len(items) < PAGE_SIZE:
+            break
+    await move(spool_id, previous, note)
+    if previous is None:
+        return ""
+    return str((await _location_rows()).get(previous, {}).get("name") or "")
 
 
 async def booked(spool_id: int, marker: str) -> bool:

@@ -467,7 +467,11 @@ async def test_filaman_spools_import_and_consumption(
     async with sessions() as session:
         await usage.record_usage(session, first.id)
         await usage.record_usage(session, second.id)
-    consumptions = [call[2]["json"] for call in fake_filaman.writes()]
+    consumptions = [
+        call[2]["json"]
+        for call in fake_filaman.writes()
+        if call[1].endswith("/consumptions")
+    ]
     assert consumptions == [
         {
             "delta_weight_g": 12.5,
@@ -490,7 +494,7 @@ async def test_filaman_spools_import_and_consumption(
     async with sessions() as session:
         result = await usage.record_usage(session, third.id)
     assert result[0].reported is False and "density" in result[0].error
-    assert len(fake_filaman.writes()) == 2
+    assert len([c for c in fake_filaman.writes() if "consumptions" in c[1]]) == 2
 
 
 def test_grams_conversion():
