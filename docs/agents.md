@@ -360,6 +360,11 @@ JSON logs go to stderr. Core logs omit credentials, configuration, message paylo
 and exception text. Printer WebSocket payloads have a separate explicit, redacted
 opt-in described above. Transport debug logging stays disabled at `DEBUG`.
 
+Rejected backend acknowledgements remain warnings and include structured
+`message_type`, `topic` and `revision` fields when available. Only metadata for
+the latest 256 unacknowledged messages is retained; older or unknown IDs produce
+a generic warning. Revision changes can cause expected rejections.
+
 Log destinations are local agent settings in `backend/agent/.env`, not printer
 provider parameters. Changes require an agent restart. Relative paths use the
 process working directory. Without file settings, logs still go to stderr only.

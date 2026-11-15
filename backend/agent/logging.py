@@ -26,6 +26,8 @@ class AgentFormatter(logging.Formatter):
             "printer_id",
             "direction",
             "event",
+            "message_type",
+            "topic",
         ):
             if hasattr(record, name):
                 entry[name] = str(getattr(record, name))

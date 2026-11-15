@@ -29,6 +29,7 @@ class AgentTransport:
             raw = json.dumps(message, ensure_ascii=False)
             if len(raw.encode()) > self.settings.max_message_bytes:
                 raise ValueError("Message exceeds configured size limit")
+            self.processor.track_message(message)
             await asyncio.wait_for(
                 self.socket.send(raw), self.settings.send_timeout_seconds
             )

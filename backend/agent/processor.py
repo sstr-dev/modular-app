@@ -3,6 +3,8 @@
 import asyncio
 import logging
 import uuid
+from collections import OrderedDict
+from typing import Any
 
 from pydantic import ValidationError
 
@@ -24,6 +26,8 @@ logger = logging.getLogger("agent.processor")
 
 
 class MessageProcessor:
+    MAX_PENDING_MESSAGES = 256
+
     def __init__(
         self,
         modules: ModuleManager,
@@ -34,6 +38,9 @@ class MessageProcessor:
         self.modules, self.commands = modules, commands
         self.config_cache, self.settings = config_cache, settings
         self.outgoing: asyncio.Queue[dict] = asyncio.Queue(maxsize=128)
+        self.pending_messages: OrderedDict[uuid.UUID, dict[str, str | int]] = (
+            OrderedDict()
+        )
         self.pending_results: dict[uuid.UUID, str] = {}
         self.refresh_id: uuid.UUID | None = None
         self.refresh_confirmed = asyncio.Event()
@@ -45,6 +52,17 @@ class MessageProcessor:
             {"version": 1, "id": uuid.uuid4(), "type": kind, **data},
             context={"max_message_bytes": self.settings.max_message_bytes},
         ).model_dump(mode="json", exclude_none=True)
+
+    def track_message(self, message: dict[str, Any]) -> None:
+        metadata = {"message_type": message["type"]}
+        for field in ("topic", "revision"):
+            if message.get(field) is not None:
+                metadata[field] = message[field]
+        message_id = uuid.UUID(message["id"])
+        self.pending_messages[message_id] = metadata
+        self.pending_messages.move_to_end(message_id)
+        if len(self.pending_messages) > self.MAX_PENDING_MESSAGES:
+            self.pending_messages.popitem(last=False)
 
     async def enqueue(self, kind: MessageType, **data) -> None:
         await self.outgoing.put(self.message(kind, **data))
@@ -115,6 +133,9 @@ class MessageProcessor:
 
     async def process(self, message: BackendMessage, tasks: asyncio.TaskGroup) -> None:
         if isinstance(message, Acknowledgement):
+            metadata = self.pending_messages.pop(message.reply_to, {})
+            if not message.accepted:
+                logger.warning("Backend rejected a message", extra=metadata)
             if message.reply_to == self.refresh_id:
                 if not message.accepted:
                     raise ValueError("Session refresh rejected")
@@ -122,8 +143,6 @@ class MessageProcessor:
             command_id = self.pending_results.pop(message.reply_to, None)
             if command_id and (cached := self.commands.results.get(command_id)):
                 cached["pending"] = False
-            if not message.accepted:
-                logger.warning("Backend rejected a message")
         elif isinstance(message, ConfigurationMessage):
             self.ready = False
             if self.config_task:

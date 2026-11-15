@@ -9,6 +9,7 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 
 from agent.commands import CommandProcessor
+from agent.logging import AgentFormatter, EventFilter
 from agent.processor import MessageProcessor
 from agent.schemas import (
     AgentConfiguration,
@@ -344,3 +345,79 @@ async def test_session_refresh_rejection_fails_connection():
             )
     finally:
         await commands.close()
+
+
+@pytest.mark.parametrize("accepted", [False, True])
+@pytest.mark.parametrize(
+    "kind, data",
+    [
+        ("event", {"topic": "printer.status", "revision": 3}),
+        ("heartbeat", {}),
+        ("command.result", {"command_id": str(uuid.uuid4()), "status": "failed"}),
+    ],
+)
+async def test_ack_metadata_and_sender(accepted, kind, data, caplog):
+    processor, commands, modules = setup()
+    sent = asyncio.Event()
+    socket = SimpleNamespace(send=AsyncMock(side_effect=lambda _: sent.set()))
+    transport = AgentTransport(
+        socket, modules, commands, AsyncMock(), processor.settings
+    )
+    processor = transport.processor
+    await processor.enqueue(kind, payload={"secret": "must-not-be-logged"}, **data)
+    sender = asyncio.create_task(transport.sender())
+    try:
+        await asyncio.wait_for(sent.wait(), 1)
+        raw = json.loads(socket.send.call_args.args[0])
+        message_id = uuid.UUID(raw["id"])
+        assert message_id in processor.pending_messages
+        async with asyncio.TaskGroup() as tasks:
+            await processor.process(
+                decode_backend_message(
+                    json.dumps(message("ack", reply_to=raw["id"], accepted=accepted)),
+                    65536,
+                ),
+                tasks,
+            )
+        assert not processor.pending_messages
+        if accepted:
+            assert not caplog.records
+        else:
+            (record,) = caplog.records
+            entry = json.loads(AgentFormatter().format(record))
+            assert entry["message"] == "Backend rejected a message"
+            assert entry["level"] == "WARNING"
+            assert entry["message_type"] == kind
+            for field in ("topic", "revision"):
+                if field in data:
+                    assert entry[field] == str(data[field])
+                else:
+                    assert field not in entry
+            assert "must-not-be-logged" not in str(record.__dict__)
+            assert "payload" not in entry
+            assert EventFilter(False).filter(record)
+    finally:
+        sender.cancel()
+        await asyncio.gather(sender, return_exceptions=True)
+
+
+async def test_pending_message_limit_and_unknown_ack(caplog):
+    processor, _, _ = setup()
+    first = processor.message("heartbeat")
+    processor.track_message(first)
+    for _ in range(processor.MAX_PENDING_MESSAGES):
+        latest = processor.message("heartbeat")
+        processor.track_message(latest)
+    assert len(processor.pending_messages) == processor.MAX_PENDING_MESSAGES
+    assert uuid.UUID(first["id"]) not in processor.pending_messages
+    assert uuid.UUID(latest["id"]) in processor.pending_messages
+    async with asyncio.TaskGroup() as tasks:
+        await processor.process(
+            decode_backend_message(
+                json.dumps(message("ack", reply_to=first["id"], accepted=False)), 65536
+            ),
+            tasks,
+        )
+    assert caplog.records[0].message == "Backend rejected a message"
+    assert not hasattr(caplog.records[0], "message_type")
+    assert len(processor.pending_messages) == processor.MAX_PENDING_MESSAGES
