@@ -8,7 +8,7 @@ import jwt
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import APIKeyHeader, OAuth2PasswordBearer
 from pydantic import ValidationError
-from sqlmodel import col, or_, select, update
+from sqlmodel import and_, col, or_, select, update
 
 from app.core import security
 from app.core.config import get_app_settings
@@ -87,13 +87,20 @@ async def get_current_user(
         if not user.is_active:
             raise HTTPException(status_code=400, detail="Inactive user")
         now = datetime.now(UTC)
+        token_hash = hashlib.sha256(token.encode()).hexdigest()
         valid_session = (
             await session.exec(
                 select(UserSession.id).where(
                     UserSession.id == token_data.sid,
                     UserSession.user_id == user.id,
-                    UserSession.token_hash
-                    == hashlib.sha256(token.encode()).hexdigest(),
+                    or_(
+                        UserSession.token_hash == token_hash,
+                        # Replaced by a refresh moments ago.
+                        and_(
+                            col(UserSession.previous_token_hash) == token_hash,
+                            col(UserSession.previous_valid_until) > now,
+                        ),
+                    ),
                     col(UserSession.revoked_at).is_(None),
                     UserSession.expires_at > now,
                 )

@@ -248,3 +248,65 @@ async def test_admin_session_endpoints_validate_owner_and_current_session(
     assert (
         await client.get(BASE + "/users/me", headers=superuser_token_headers)
     ).status_code == 200
+
+
+async def test_refresh_slides_the_session(
+    client, db, normal_user_token_headers, monkeypatch
+):
+    from app.modules.auth import service
+
+    headers = normal_user_token_headers
+    token = headers["Authorization"].split()[1]
+    # Younger than REFRESH_AFTER: the same token comes back.
+    same = await client.post(BASE + "/login/refresh", headers=headers)
+    assert same.status_code == 200 and same.json()["access_token"] == token
+
+    monkeypatch.setattr(service, "REFRESH_AFTER", timedelta(0))
+    sid = uuid.UUID(jwt.decode(token, options={"verify_signature": False})["sid"])
+    row = await db.get(UserSession, sid)
+    old_expiry = row.expires_at
+    fresh = (await client.post(BASE + "/login/refresh", headers=headers)).json()[
+        "access_token"
+    ]
+    assert fresh != token
+    claims = jwt.decode(fresh, options={"verify_signature": False})
+    assert uuid.UUID(claims["sid"]) == sid  # same session, listed once
+    db.expire_all()
+    row = await db.get(UserSession, sid)
+    assert row.expires_at.replace(tzinfo=UTC) >= old_expiry.replace(tzinfo=UTC)
+    assert row.token_hash == hashlib.sha256(fresh.encode()).hexdigest()
+    new_headers = {"Authorization": f"Bearer {fresh}"}
+    assert (
+        await client.get(BASE + "/users/me", headers=new_headers)
+    ).status_code == 200
+    # The previous token still works during the grace time (parallel requests),
+    # and refreshing with it returns it unchanged instead of rotating again.
+    assert (await client.get(BASE + "/users/me", headers=headers)).status_code == 200
+    again = await client.post(BASE + "/login/refresh", headers=headers)
+    assert again.json()["access_token"] == token
+    sessions = (await client.get(BASE + "/login/sessions", headers=new_headers)).json()
+    assert len(sessions) == 1 and sessions[0]["current"]
+
+    # After the grace time the previous token is rejected.
+    row.previous_valid_until = datetime.now(UTC) - timedelta(seconds=1)
+    db.add(row)
+    await db.commit()
+    assert (await client.get(BASE + "/users/me", headers=headers)).status_code == 403
+    assert (
+        await client.get(BASE + "/users/me", headers=new_headers)
+    ).status_code == 200
+
+
+async def test_refresh_does_not_revive_revoked_sessions(
+    client, normal_user_token_headers, monkeypatch
+):
+    from app.modules.auth import service
+
+    monkeypatch.setattr(service, "REFRESH_AFTER", timedelta(0))
+    headers = normal_user_token_headers
+    assert (
+        await client.post(BASE + "/login/logout", headers=headers)
+    ).status_code == 200
+    assert (
+        await client.post(BASE + "/login/refresh", headers=headers)
+    ).status_code == 403

@@ -1,4 +1,4 @@
-import { useIsFetching, useQueryClient } from "@tanstack/react-query"
+import { useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   createFileRoute,
   Link,
@@ -44,6 +44,7 @@ import {
 import { readPublicAppSettings } from "@/hooks/useAppSettings"
 import useAppsMenu from "@/hooks/useAppsMenu"
 import useAuth, { isLoggedIn } from "@/hooks/useAuth"
+import { refreshSession } from "@/lib/session"
 
 declare module "@tanstack/react-router" {
   interface StaticDataRouteOption {
@@ -96,6 +97,20 @@ export const Route = createFileRoute("/_layout")({
 function Layout() {
   const queryClient = useQueryClient()
   const { user } = useAuth()
+  // Sliding session: a fresh token while the app is used (hourly, on focus);
+  // a session that ended signs out via the query error handler.
+  useQuery({
+    queryKey: ["session-refresh"],
+    queryFn: async () => {
+      await refreshSession()
+      return Date.now()
+    },
+    enabled: isLoggedIn(),
+    refetchInterval: 60 * 60 * 1000,
+    refetchOnWindowFocus: true,
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  })
   const contentRef = useRef<HTMLElement>(null)
   const [frames, setFrames] = useState<{ url: string; title: string }[]>([])
   const refreshFrames = (open: boolean) => {

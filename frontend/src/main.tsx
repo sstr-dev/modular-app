@@ -5,7 +5,6 @@ import {
   QueryClientProvider,
 } from "@tanstack/react-query"
 import { createRouter, RouterProvider } from "@tanstack/react-router"
-import { AxiosError } from "axios"
 import { StrictMode } from "react"
 import ReactDOM from "react-dom/client"
 import { client } from "./client/client.gen"
@@ -13,6 +12,8 @@ import { ConfirmProvider } from "./components/Common/ConfirmProvider"
 import { ThemeProvider } from "./components/theme-provider"
 import { Toaster } from "./components/ui/sonner"
 import "./index.css"
+import { closeRpcClient } from "./lib/rpc"
+import { sessionEnded } from "./lib/session"
 import { routeTree } from "./routeTree.gen"
 
 client.setConfig({
@@ -24,12 +25,15 @@ client.setConfig({
 })
 
 const handleApiError = (error: Error) => {
-  if (!(error instanceof AxiosError) || error.response?.status !== 401) return
-  // Parallel queries can all fail with 401; only act on the first one.
+  if (!sessionEnded(error)) return
+  // Parallel queries can all fail; only act on the first one.
   if (localStorage.getItem("access_token") === null) return
+  // Drop the token and everything cached with it, so the login page opens
+  // (it redirects away while a token is stored) and nothing stale remains.
   localStorage.removeItem("access_token")
   queryClient.clear()
-  void router.navigate({ to: "/login" })
+  closeRpcClient()
+  void router.navigate({ to: "/login", search: { expired: true } })
 }
 const queryClient = new QueryClient({
   queryCache: new QueryCache({

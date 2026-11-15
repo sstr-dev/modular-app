@@ -158,6 +158,24 @@ async def revoke_session(
     return {"message": "Session revoked"}
 
 
+@router.post(
+    "/login/refresh",
+    response_model=Token,
+    summary="Refresh session",
+    description="Sliding session: a fresh token for the current session once "
+    "the token is older than an hour (else the same token). The previous token "
+    "stays valid for two minutes.",
+)
+async def refresh_session(
+    session: SessionDep, current_user: CurrentUser, token: TokenDep
+) -> Any:
+    if not token:
+        raise HTTPException(400, "Bearer token required")
+    return {
+        "access_token": await service.refresh_user_session(session, current_user, token)
+    }
+
+
 @router.post("/login/logout", response_model=Message)
 async def logout(session: SessionDep, current_user: CurrentUser, token: TokenDep):
     if not token:

@@ -64,7 +64,8 @@ export class RpcClient {
             this.delay = 1000
             this.ping = setInterval(() => {
               if (this.token() !== credential) {
-                socket.close(4001)
+                // Refreshed token: reconnect with it; logged out: stop.
+                socket.close(this.token() ? 4002 : 4001)
                 return
               }
               void this.request("system.ping", {}).catch(() => socket.close())
@@ -254,6 +255,12 @@ export class RpcClient {
 }
 
 let shared: { owner: string; client: RpcClient } | undefined
+
+/** Close the shared connection (session ended). */
+export function closeRpcClient() {
+  shared?.client.close()
+  shared = undefined
+}
 export function getRpcClient(owner: string) {
   if (shared?.owner === owner) return shared.client
   shared?.client.close()

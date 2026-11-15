@@ -9656,6 +9656,22 @@ export type loginRevokeSessionResponses = {
 
 export type loginRevokeSessionResponse = loginRevokeSessionResponses[keyof loginRevokeSessionResponses];
 
+export type loginRefreshSessionData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/login/refresh';
+};
+
+export type loginRefreshSessionResponses = {
+  /**
+   * Successful Response
+   */
+  200: Token;
+};
+
+export type loginRefreshSessionResponse = loginRefreshSessionResponses[keyof loginRefreshSessionResponses];
+
 export type loginLogoutData = {
   body?: never;
   path?: never;

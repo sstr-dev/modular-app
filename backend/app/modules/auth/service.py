@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import jwt
-from sqlmodel import col, select, update
+from sqlmodel import col, or_, select, update
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core import domain_events, security
@@ -213,10 +213,14 @@ async def handle_recover_password_html_content(
 def create_access_token(
     subject: object, expires_delta: timedelta, *, session_id: uuid.UUID
 ) -> str:
-    expires = datetime.now(UTC) + expires_delta
+    now = datetime.now(UTC)
+    expires = now + expires_delta
     return jwt.encode(
         {
+            "iat": now,
             "exp": expires,
+            # Unique per token: a refresh never yields the same token string.
+            "jti": uuid.uuid4().hex,
             "sub": str(subject),
             "sid": str(session_id),
             "purpose": "access",
@@ -263,6 +267,52 @@ async def create_user_session(
     return token
 
 
+# A refreshed token is issued once the current one is this old; the old one
+# stays valid for REFRESH_GRACE.
+REFRESH_AFTER = timedelta(hours=1)
+REFRESH_GRACE = timedelta(minutes=2)
+
+
+async def refresh_user_session(
+    session: AsyncSession, user: users_models.User, token: str
+) -> str:
+    """Sliding session: a fresh token with the full lifetime for the same
+    session. Returns the given token while it is younger than REFRESH_AFTER
+    (and when it was already replaced, so a second tab keeps its newer one)."""
+    now = datetime.now(UTC)
+    token_hash = hashlib.sha256(token.encode()).hexdigest()
+    row = (
+        await session.exec(
+            select(UserSession).where(
+                UserSession.user_id == user.id,
+                UserSession.token_hash == token_hash,
+            )
+        )
+    ).first()
+    if row is None:
+        return token  # an older token in its grace time
+    try:
+        issued = jwt.decode(
+            token,
+            get_settings().SECRET_KEY.get_secret_value(),
+            algorithms=[security.ALGORITHM],
+        ).get("iat")
+    except jwt.PyJWTError:
+        issued = None
+    if issued is not None and now - datetime.fromtimestamp(issued, UTC) < REFRESH_AFTER:
+        return token
+    lifetime = timedelta(minutes=get_settings().ACCESS_TOKEN_EXPIRE_MINUTES)
+    fresh = create_access_token(user.id, lifetime, session_id=row.id)
+    row.previous_token_hash = token_hash
+    row.previous_valid_until = now + REFRESH_GRACE
+    row.token_hash = hashlib.sha256(fresh.encode()).hexdigest()
+    row.expires_at = now + lifetime
+    row.last_used_at = now
+    session.add(row)
+    await commit(session)
+    return fresh
+
+
 async def list_user_sessions(
     session: AsyncSession, user: users_models.User, token: str | None
 ):
@@ -303,11 +353,15 @@ async def revoke_user_session(
 
 
 async def logout(session: AsyncSession, user: users_models.User, token: str):
+    token_hash = hashlib.sha256(token.encode()).hexdigest()
     row = (
         await session.exec(
             select(UserSession).where(
                 UserSession.user_id == user.id,
-                UserSession.token_hash == hashlib.sha256(token.encode()).hexdigest(),
+                or_(
+                    UserSession.token_hash == token_hash,
+                    UserSession.previous_token_hash == token_hash,
+                ),
             )
         )
     ).first()

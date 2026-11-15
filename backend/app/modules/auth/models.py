@@ -131,6 +131,14 @@ class UserSession(ORMModel, table=True):
         default=None, foreign_key="oauth_identity.id", ondelete="SET NULL", index=True
     )
     token_hash: str = Field(max_length=64, unique=True, exclude=True, repr=False)
+    # After a refresh the previous token stays valid until previous_valid_until,
+    # so requests already sent with it (other tabs, parallel calls) succeed.
+    previous_token_hash: str | None = Field(
+        default=None, max_length=64, index=True, exclude=True, repr=False
+    )
+    previous_valid_until: datetime | None = Field(
+        default=None, sa_column=Column(DateTime(timezone=True)), exclude=True
+    )
     created_at: datetime = Field(
         default_factory=get_datetime_utc,
         sa_column=Column(DateTime(timezone=True), nullable=False),

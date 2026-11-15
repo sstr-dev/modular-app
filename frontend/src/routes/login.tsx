@@ -47,8 +47,10 @@ export const Route = createFileRoute("/login")({
   component: Login,
   validateSearch: (
     search: Record<string, unknown>,
-  ): { admin?: boolean; error?: string } => ({
+  ): { admin?: boolean; error?: string; expired?: boolean } => ({
     error: search.error === "oidc_failed" ? "oidc_failed" : undefined,
+    expired:
+      search.expired === true || search.expired === "true" ? true : undefined,
     admin: search.admin === true || search.admin === "true" ? true : undefined,
   }),
   beforeLoad: async () => {
@@ -128,7 +130,7 @@ function OIDCLoginButtons() {
 function Login() {
   const { loginMutation } = useAuth()
   const settings = useAppSettings()
-  const { admin = false, error: oidcError } = Route.useSearch()
+  const { admin = false, error: oidcError, expired } = Route.useSearch()
   const [oidcCode] = useState(() =>
     new URLSearchParams(window.location.hash.slice(1)).get("oidc_code"),
   )
@@ -170,6 +172,9 @@ function Login() {
     admin || (config.auth_mode !== "disabled" && config.password_login_enabled)
   return (
     <AuthLayout>
+      {expired && !oidcError && (
+        <ErrorNotice>Your session has ended. Please sign in again.</ErrorNotice>
+      )}
       {oidcError && (
         <ErrorNotice>
           SSO login failed. Please try again or contact your administrator.
