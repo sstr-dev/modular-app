@@ -201,10 +201,19 @@ def web_url(base: str, spool_id: int) -> str:
 EVENT_PAGES = 2
 
 
-# Printers as FilaMan locations: found again by the identifier, so renaming
-# the printer renames the location.
-def printer_identifier(printer_id: Any) -> str:
-    return f"modular-app:{printer_id}"
+# Every printer tool is a FilaMan location (one per tool, e.g. 8 for an INDX),
+# found again by its identifier, so renaming the printer renames them. Tool 0
+# keeps the printer's identifier whatever the tool count.
+IDENTIFIER_PREFIX = "modular-app:"
+
+
+def printer_identifier(printer_id: Any, tool: int = 0) -> str:
+    suffix = f":T{tool}" if tool else ""
+    return f"{IDENTIFIER_PREFIX}{printer_id}{suffix}"
+
+
+def _ours(location: dict[str, Any] | None) -> bool:
+    return str((location or {}).get("identifier") or "").startswith(IDENTIFIER_PREFIX)
 
 
 def _driver_managed(location: dict[str, Any] | None) -> bool:
@@ -218,9 +227,11 @@ async def _location_rows() -> dict[int, dict[str, Any]]:
     return {item["id"]: item for item in await pages("/locations") if "id" in item}
 
 
-async def printer_location(printer_id: Any, name: str, create: bool) -> int | None:
-    """Id of the printer's location; created (or renamed) when `create`."""
-    wanted = printer_identifier(printer_id)
+async def tool_location(
+    printer_id: Any, tool: int, name: str, create: bool
+) -> int | None:
+    """Id of a printer tool's location; created (or renamed) when `create`."""
+    wanted = printer_identifier(printer_id, tool)
     for item in (await _location_rows()).values():
         if item.get("identifier") != wanted:
             continue
@@ -245,8 +256,8 @@ async def move(spool_id: int, location_id: int | None, note: str) -> None:
 
 
 async def load_at(spool_id: int, location_id: int, note: str) -> bool:
-    """Move the spool to the printer's location; False when already there or
-    in a printer driver's slot."""
+    """Move the spool to the tool's location; False when already there or in
+    a printer driver's slot."""
     raw = await request("GET", f"/spools/{spool_id}")
     current = raw.get("location_id")
     if current == location_id:
@@ -258,12 +269,13 @@ async def load_at(spool_id: int, location_id: int, note: str) -> bool:
 
 
 async def unload_from(spool_id: int, location_id: int, note: str) -> str | None:
-    """Move the spool back to where it was before it came to the printer's
-    location. None when it is not there anymore; else the location's name
-    ("" for none)."""
+    """Move the spool back to where it was before it came to a printer tool
+    (moves between tools are skipped). None when it is not at the tool's
+    location anymore; else the name of the location ("" for none)."""
     raw = await request("GET", f"/spools/{spool_id}")
     if raw.get("location_id") != location_id:
         return None
+    rows = await _location_rows()
     previous: int | None = None
     for page in range(1, EVENT_PAGES + 1):
         body = await request(
@@ -280,7 +292,8 @@ async def unload_from(spool_id: int, location_id: int, note: str) -> str | None:
                 for item in items
                 if isinstance(item, dict)
                 and item.get("event_type") == "move_location"
-                and item.get("to_location_id") == location_id
+                and _ours(rows.get(item.get("to_location_id")))  # type: ignore[arg-type]
+                and not _ours(rows.get(item.get("from_location_id")))  # type: ignore[arg-type]
             ),
             None,
         )
@@ -292,7 +305,7 @@ async def unload_from(spool_id: int, location_id: int, note: str) -> str | None:
     await move(spool_id, previous, note)
     if previous is None:
         return ""
-    return str((await _location_rows()).get(previous, {}).get("name") or "")
+    return str(rows.get(previous, {}).get("name") or "")
 
 
 async def booked(spool_id: int, marker: str) -> bool:

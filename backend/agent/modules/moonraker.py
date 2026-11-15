@@ -372,8 +372,16 @@ class MoonrakerModule:
                 OSError,
                 TimeoutError,
                 RpcError,
-            ):
-                self.context.logger.warning("Moonraker identity query failed")
+            ) as exc:
+                status = (
+                    f" {exc.response.status_code}"
+                    if isinstance(exc, httpx.HTTPStatusError)
+                    else ""
+                )
+                self.context.logger.warning(
+                    "Moonraker identity query failed",
+                    extra={"error_type": type(exc).__name__ + status},
+                )
                 await asyncio.sleep(backoff)
                 backoff = min(backoff * 2, 30)
                 continue

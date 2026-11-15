@@ -352,10 +352,11 @@ async def test_switch_power_and_offline_printers(
     online_item, offline_item = data[str(printer_id)], data[str(offline_id)]
     assert (online_item["switch_state"], online_item["power_w"]) == ("on", 250)
     assert online_item["switchable"] and online_item["printer_online"]
-    # Offline printers are not queried at all.
+    # Offline printers: only the switch is read (powered off or not), no power.
     assert offline_item["printer_online"] is False
-    assert offline_item["switchable"] and offline_item["switch_state"] is None
-    assert len(ha) == 2
+    assert offline_item["switchable"] and offline_item["switch_state"] == "on"
+    assert offline_item["power_w"] is None
+    assert len(ha) == 3
 
     url = f"/api/v1/printer-dashboard/{printer_id}/power/off"
     assert (await client.post(url, headers=headers)).status_code == 403

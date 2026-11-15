@@ -564,8 +564,11 @@ class MoonrakerSocket:
                         for task in tasks:
                             task.cancel()
                         await asyncio.gather(*tasks, return_exceptions=True)
-            except WebSocketException, OSError, TimeoutError, RpcError:
-                self.logger.warning("Moonraker WebSocket disconnected; retrying")
+            except (WebSocketException, OSError, TimeoutError, RpcError) as exc:
+                self.logger.warning(
+                    "Moonraker WebSocket disconnected; retrying",
+                    extra={"error_type": type(exc).__name__},
+                )
             finally:
                 self.socket = None
                 self.snapshot = {}

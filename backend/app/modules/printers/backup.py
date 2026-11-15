@@ -45,6 +45,7 @@ from app.modules.printers.models import (
     PrinterLogEntry,
     PrintFile,
     PrintJob,
+    PrintMedia,
     SpoolThreshold,
     TagBinding,
 )
@@ -61,6 +62,7 @@ TABLES: dict[str, type] = {
     "local_spools": LocalSpool,
     "printers": Printer,
     "print_jobs": PrintJob,
+    "print_media": PrintMedia,
     "printer_log": PrinterLogEntry,
     "print_files": PrintFile,
     "spool_thresholds": SpoolThreshold,
@@ -110,6 +112,7 @@ class Backup(BaseModel):
     local_spools: list[dict[str, Any]] = Field(default_factory=list)
     printers: list[dict[str, Any]] = Field(default_factory=list)
     print_jobs: list[dict[str, Any]] = Field(default_factory=list)
+    print_media: list[dict[str, Any]] = Field(default_factory=list)
     printer_log: list[dict[str, Any]] = Field(default_factory=list)
     print_files: list[dict[str, Any]] = Field(default_factory=list)
     spool_thresholds: list[dict[str, Any]] = Field(default_factory=list)
@@ -140,6 +143,9 @@ def export_printer(printer: Printer, credentials: bool) -> dict:
     if not credentials:
         # Keep non-secret connection settings (URL, WebSocket options) only.
         data["provider_parms"] = PrinterPublic.editable_settings(printer.provider_parms)
+        data["cameras"] = [
+            {**camera, "password": None} for camera in data.get("cameras") or []
+        ]
     return data
 
 
@@ -292,8 +298,12 @@ INDEX_MAX_BYTES = 256 * 1024 * 1024
 def referenced_files(backup: Backup) -> set[tuple[str, str]]:
     """(namespace, sha256) of every file content the records reference."""
     return {
-        (print_files.NAMESPACE, item["sha256"])
-        for item in backup.print_files
+        (namespace, item["sha256"])
+        for namespace, items in (
+            (print_files.NAMESPACE, backup.print_files),
+            ("print-media", backup.print_media),
+        )
+        for item in items
         if isinstance(item.get("sha256"), str)
         and storage.base.SHA256.match(item["sha256"])
     }

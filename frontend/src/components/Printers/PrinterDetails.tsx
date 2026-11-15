@@ -1,4 +1,12 @@
-import { Activity, History, Info, NotebookPen, Spool } from "lucide-react"
+import {
+  Activity,
+  History,
+  Info,
+  NotebookPen,
+  Spool,
+  Video,
+} from "lucide-react"
+import { CameraTab } from "@/components/Printers/Camera/PrinterCamera"
 import { HistoryTab } from "@/components/Printers/Details/HistoryTab"
 import { PrinterLog } from "@/components/Printers/Details/LogTab"
 import { MaterialTab } from "@/components/Printers/Details/MaterialTab"
@@ -8,6 +16,7 @@ import {
   PrinterFields,
 } from "@/components/Printers/Details/shared"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import useAuth from "@/hooks/useAuth"
 
 /** Printer detail page: one tab per area (files in `Details/`). */
 export function PrinterDetails({
@@ -17,6 +26,9 @@ export function PrinterDetails({
   printer: Printer
   userId: string
 }) {
+  const { user } = useAuth()
+  // Superusers see the tab to add a camera.
+  const showCameras = printer.cameras.length > 0 || user?.is_superuser === true
   return (
     <Tabs key={printer.id} defaultValue="status" className="gap-4">
       <TabsList
@@ -29,6 +41,12 @@ export function PrinterDetails({
         <TabsTrigger value="material">
           <Spool aria-hidden="true" className="size-4" /> Material
         </TabsTrigger>
+        {showCameras && (
+          <TabsTrigger value="camera">
+            <Video aria-hidden="true" className="size-4" /> Camera
+            {printer.cameras.length > 1 && ` (${printer.cameras.length})`}
+          </TabsTrigger>
+        )}
         <TabsTrigger value="history">
           <History aria-hidden="true" className="size-4" /> Job history
         </TabsTrigger>
@@ -45,6 +63,11 @@ export function PrinterDetails({
       <TabsContent value="material">
         <MaterialTab printer={printer} />
       </TabsContent>
+      {showCameras && (
+        <TabsContent value="camera">
+          <CameraTab printer={printer} />
+        </TabsContent>
+      )}
       <TabsContent value="history">
         <HistoryTab printer={printer} userId={userId} />
       </TabsContent>

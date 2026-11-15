@@ -10,6 +10,10 @@ import { PageHeader } from "@/components/Common/PageHeader"
 import { Pager } from "@/components/Common/Pager"
 import { QueryState } from "@/components/Common/QueryState"
 import { SearchableSelect } from "@/components/Common/SearchableSelect"
+import {
+  PrintMediaButtons,
+  usePrintMedia,
+} from "@/components/Printers/Camera/PrintMedia"
 import { CostValue, formatMoney } from "@/components/Printers/Costs/format"
 import { GroupSelect } from "@/components/Printers/Groups"
 import { Input } from "@/components/ui/input"
@@ -136,6 +140,7 @@ function PrintJobs() {
     enabled: allowed,
     refetchInterval: 30_000,
   })
+  const media = usePrintMedia(jobs.data?.data.map((job) => job.id) ?? [])
   if (!allowed) return <p>You do not have permission to view print history.</p>
   const totals = jobs.data?.totals
   return (
@@ -342,6 +347,7 @@ function PrintJobs() {
               <TableHead>Filament</TableHead>
               <TableHead>Energy</TableHead>
               <TableHead>Cost</TableHead>
+              {media.size > 0 && <TableHead>Camera</TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -389,6 +395,11 @@ function PrintJobs() {
                 <TableCell>
                   <CostValue cost={job.cost} />
                 </TableCell>
+                {media.size > 0 && (
+                  <TableCell>
+                    <PrintMediaButtons media={media.get(job.id)} />
+                  </TableCell>
+                )}
               </TableRow>
             ))}
           </TableBody>

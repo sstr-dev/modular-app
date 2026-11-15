@@ -79,9 +79,10 @@ class InventoryConfig(BaseModel):
     filaman_printer_locations: bool = Field(
         default=True,
         title="Printers as locations",
-        description="Move a spool loaded on a printer to a FilaMan location named "
-        "after the printer (created on first use) and back when it is removed. "
-        "Needs the key's location and move permissions.",
+        description="Move a spool loaded on a printer to the tool's FilaMan "
+        "location (one per tool, named after the printer, created on first use) "
+        "and back when it is removed. Needs the key's location and move "
+        "permissions.",
     )
 
     _urls = field_validator("spoolman_url", "filaman_url")(http_url)

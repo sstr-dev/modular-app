@@ -929,6 +929,8 @@ export type Assumptions = {
   timezone: string;
 };
 
+export type AuthScheme = 'basic' | 'digest';
+
 /**
  * Backup
  */
@@ -989,6 +991,12 @@ export type Backup = {
    * Print Jobs
    */
   print_jobs?: Array<{
+    [key: string]: unknown;
+  }>;
+  /**
+   * Print Media
+   */
+  print_media?: Array<{
     [key: string]: unknown;
   }>;
   /**
@@ -1125,6 +1133,168 @@ export type Body_printers_upload_archive = {
    * File
    */
   file: Blob | File;
+};
+
+/**
+ * CameraInput
+ */
+export type CameraInput = {
+  rotation?: Rotation;
+  /**
+   * Flip Horizontal
+   */
+  flip_horizontal?: boolean;
+  /**
+   * Flip Vertical
+   */
+  flip_vertical?: boolean;
+  /**
+   * Name
+   */
+  name?: string;
+  /**
+   * Stream Url
+   */
+  stream_url?: string | null;
+  /**
+   * Snapshot Url
+   */
+  snapshot_url?: string | null;
+  /**
+   * Username
+   */
+  username?: string | null;
+  auth?: AuthScheme;
+  /**
+   * Snapshot On Finish
+   */
+  snapshot_on_finish?: boolean;
+  /**
+   * Timelapse
+   */
+  timelapse?: boolean;
+  /**
+   * Timelapse Mode
+   */
+  timelapse_mode?: 'interval' | 'layer';
+  /**
+   * Timelapse Interval S
+   */
+  timelapse_interval_s?: number;
+  /**
+   * Password
+   */
+  password?: string | null;
+};
+
+/**
+ * CameraPublic
+ */
+export type CameraPublic = {
+  rotation: Rotation;
+  /**
+   * Flip Horizontal
+   */
+  flip_horizontal: boolean;
+  /**
+   * Flip Vertical
+   */
+  flip_vertical: boolean;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Stream Url
+   */
+  stream_url: string | null;
+  /**
+   * Snapshot Url
+   */
+  snapshot_url: string | null;
+  /**
+   * Username
+   */
+  username: string | null;
+  auth: AuthScheme;
+  /**
+   * Snapshot On Finish
+   */
+  snapshot_on_finish: boolean;
+  /**
+   * Timelapse
+   */
+  timelapse: boolean;
+  /**
+   * Timelapse Mode
+   */
+  timelapse_mode: 'interval' | 'layer';
+  /**
+   * Timelapse Interval S
+   */
+  timelapse_interval_s: number;
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Has Password
+   */
+  has_password: boolean;
+};
+
+/**
+ * CameraSuggestion
+ *
+ * A webcam the printer announces (Moonraker).
+ */
+export type CameraSuggestion = {
+  rotation: Rotation;
+  /**
+   * Flip Horizontal
+   */
+  flip_horizontal: boolean;
+  /**
+   * Flip Vertical
+   */
+  flip_vertical: boolean;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Stream Url
+   */
+  stream_url: string | null;
+  /**
+   * Snapshot Url
+   */
+  snapshot_url: string | null;
+};
+
+/**
+ * CameraView
+ *
+ * What viewers need: which cameras exist and their orientation.
+ */
+export type CameraView = {
+  rotation: Rotation;
+  /**
+   * Flip Horizontal
+   */
+  flip_horizontal: boolean;
+  /**
+   * Flip Vertical
+   */
+  flip_vertical: boolean;
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Name
+   */
+  name: string;
 };
 
 /**
@@ -4446,6 +4616,48 @@ export type PrintJobsPublic = {
 };
 
 /**
+ * PrintMediaPublic
+ */
+export type PrintMediaPublic = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Job Id
+   */
+  job_id: string;
+  /**
+   * Camera Id
+   */
+  camera_id: string;
+  /**
+   * Camera Name
+   */
+  camera_name: string;
+  /**
+   * Kind
+   */
+  kind: string;
+  /**
+   * Media Type
+   */
+  media_type: string;
+  /**
+   * Size
+   */
+  size: number;
+  /**
+   * Frames
+   */
+  frames: number | null;
+  /**
+   * Created At
+   */
+  created_at: string;
+};
+
+/**
  * PrinterCostInput
  *
  * Null uses the default of the cost settings; no meter estimates energy.
@@ -4825,6 +5037,10 @@ export type PrinterOverview = {
    * Temperatures
    */
   temperatures: Array<Temperature>;
+  /**
+   * Cameras
+   */
+  cameras: Array<CameraView>;
 };
 
 /**
@@ -5821,6 +6037,8 @@ export type RolesPublic = {
    */
   count: number;
 };
+
+export type Rotation = 0 | 90 | 180 | 270;
 
 /**
  * RuleInput
@@ -15212,6 +15430,507 @@ export type printersSetSpoolResponses = {
 };
 
 export type printersSetSpoolResponse = printersSetSpoolResponses[keyof printersSetSpoolResponses];
+
+export type printersReadCamerasData = {
+  body?: never;
+  path: {
+    /**
+     * Printer Id
+     */
+    printer_id: string;
+  };
+  query?: never;
+  url: '/api/v1/printer-cameras/{printer_id}';
+};
+
+export type printersReadCamerasErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+  /**
+   * Bad Gateway
+   */
+  502: ErrorResponse;
+};
+
+export type printersReadCamerasError = printersReadCamerasErrors[keyof printersReadCamerasErrors];
+
+export type printersReadCamerasResponses = {
+  /**
+   * Response Printers-Read Cameras
+   *
+   * Successful Response
+   */
+  200: Array<CameraPublic>;
+};
+
+export type printersReadCamerasResponse = printersReadCamerasResponses[keyof printersReadCamerasResponses];
+
+export type printersCreateCameraData = {
+  body: CameraInput;
+  path: {
+    /**
+     * Printer Id
+     */
+    printer_id: string;
+  };
+  query?: never;
+  url: '/api/v1/printer-cameras/{printer_id}';
+};
+
+export type printersCreateCameraErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+  /**
+   * Bad Gateway
+   */
+  502: ErrorResponse;
+};
+
+export type printersCreateCameraError = printersCreateCameraErrors[keyof printersCreateCameraErrors];
+
+export type printersCreateCameraResponses = {
+  /**
+   * Successful Response
+   */
+  201: CameraPublic;
+};
+
+export type printersCreateCameraResponse = printersCreateCameraResponses[keyof printersCreateCameraResponses];
+
+export type printersDeleteCameraData = {
+  body?: never;
+  path: {
+    /**
+     * Printer Id
+     */
+    printer_id: string;
+    /**
+     * Camera Id
+     */
+    camera_id: string;
+  };
+  query?: never;
+  url: '/api/v1/printer-cameras/{printer_id}/{camera_id}';
+};
+
+export type printersDeleteCameraErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+  /**
+   * Bad Gateway
+   */
+  502: ErrorResponse;
+};
+
+export type printersDeleteCameraError = printersDeleteCameraErrors[keyof printersDeleteCameraErrors];
+
+export type printersDeleteCameraResponses = {
+  /**
+   * Successful Response
+   */
+  204: void;
+};
+
+export type printersDeleteCameraResponse = printersDeleteCameraResponses[keyof printersDeleteCameraResponses];
+
+export type printersUpdateCameraData = {
+  body: CameraInput;
+  path: {
+    /**
+     * Printer Id
+     */
+    printer_id: string;
+    /**
+     * Camera Id
+     */
+    camera_id: string;
+  };
+  query?: never;
+  url: '/api/v1/printer-cameras/{printer_id}/{camera_id}';
+};
+
+export type printersUpdateCameraErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+  /**
+   * Bad Gateway
+   */
+  502: ErrorResponse;
+};
+
+export type printersUpdateCameraError = printersUpdateCameraErrors[keyof printersUpdateCameraErrors];
+
+export type printersUpdateCameraResponses = {
+  /**
+   * Successful Response
+   */
+  200: CameraPublic;
+};
+
+export type printersUpdateCameraResponse = printersUpdateCameraResponses[keyof printersUpdateCameraResponses];
+
+export type printersTestCameraData = {
+  body: CameraInput;
+  path: {
+    /**
+     * Printer Id
+     */
+    printer_id: string;
+  };
+  query?: {
+    /**
+     * Camera Id
+     */
+    camera_id?: string | null;
+  };
+  url: '/api/v1/printer-cameras/{printer_id}/test';
+};
+
+export type printersTestCameraErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+  /**
+   * Bad Gateway
+   */
+  502: ErrorResponse;
+};
+
+export type printersTestCameraError = printersTestCameraErrors[keyof printersTestCameraErrors];
+
+export type printersTestCameraResponses = {
+  /**
+   * Camera image
+   */
+  200: unknown;
+};
+
+export type printersMoonrakerWebcamsData = {
+  body?: never;
+  path: {
+    /**
+     * Printer Id
+     */
+    printer_id: string;
+  };
+  query?: never;
+  url: '/api/v1/printer-cameras/{printer_id}/moonraker';
+};
+
+export type printersMoonrakerWebcamsErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+  /**
+   * Bad Gateway
+   */
+  502: ErrorResponse;
+};
+
+export type printersMoonrakerWebcamsError = printersMoonrakerWebcamsErrors[keyof printersMoonrakerWebcamsErrors];
+
+export type printersMoonrakerWebcamsResponses = {
+  /**
+   * Response Printers-Moonraker Webcams
+   *
+   * Successful Response
+   */
+  200: Array<CameraSuggestion>;
+};
+
+export type printersMoonrakerWebcamsResponse = printersMoonrakerWebcamsResponses[keyof printersMoonrakerWebcamsResponses];
+
+export type printersSnapshotData = {
+  body?: never;
+  path: {
+    /**
+     * Printer Id
+     */
+    printer_id: string;
+    /**
+     * Camera Id
+     */
+    camera_id: string;
+  };
+  query?: never;
+  url: '/api/v1/printer-cameras/{printer_id}/{camera_id}/snapshot';
+};
+
+export type printersSnapshotErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+  /**
+   * Bad Gateway
+   */
+  502: ErrorResponse;
+};
+
+export type printersSnapshotError = printersSnapshotErrors[keyof printersSnapshotErrors];
+
+export type printersSnapshotResponses = {
+  /**
+   * Camera image
+   */
+  200: unknown;
+};
+
+export type printersStreamData = {
+  body?: never;
+  path: {
+    /**
+     * Printer Id
+     */
+    printer_id: string;
+    /**
+     * Camera Id
+     */
+    camera_id: string;
+  };
+  query?: never;
+  url: '/api/v1/printer-cameras/{printer_id}/{camera_id}/stream';
+};
+
+export type printersStreamErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+  /**
+   * Bad Gateway
+   */
+  502: ErrorResponse;
+};
+
+export type printersStreamError = printersStreamErrors[keyof printersStreamErrors];
+
+export type printersStreamResponses = {
+  /**
+   * MJPEG stream (one connection to the camera for all viewers)
+   */
+  200: unknown;
+};
+
+export type printersListMediaData = {
+  body?: never;
+  path?: never;
+  query: {
+    /**
+     * Job Id
+     */
+    job_id: Array<string>;
+  };
+  url: '/api/v1/print-media';
+};
+
+export type printersListMediaErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type printersListMediaError = printersListMediaErrors[keyof printersListMediaErrors];
+
+export type printersListMediaResponses = {
+  /**
+   * Response Printers-List Media
+   *
+   * Successful Response
+   */
+  200: Array<PrintMediaPublic>;
+};
+
+export type printersListMediaResponse = printersListMediaResponses[keyof printersListMediaResponses];
+
+export type printersDeleteMediaData = {
+  body?: never;
+  path: {
+    /**
+     * Media Id
+     */
+    media_id: string;
+  };
+  query?: never;
+  url: '/api/v1/print-media/{media_id}';
+};
+
+export type printersDeleteMediaErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type printersDeleteMediaError = printersDeleteMediaErrors[keyof printersDeleteMediaErrors];
+
+export type printersDeleteMediaResponses = {
+  /**
+   * Successful Response
+   */
+  204: void;
+};
+
+export type printersDeleteMediaResponse = printersDeleteMediaResponses[keyof printersDeleteMediaResponses];
+
+export type printersDownloadMediaData = {
+  body?: never;
+  path: {
+    /**
+     * Media Id
+     */
+    media_id: string;
+  };
+  query?: never;
+  url: '/api/v1/print-media/{media_id}';
+};
+
+export type printersDownloadMediaErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type printersDownloadMediaError = printersDownloadMediaErrors[keyof printersDownloadMediaErrors];
+
+export type printersDownloadMediaResponses = {
+  /**
+   * Successful Response
+   */
+  200: unknown;
+};
 
 export type productionListProjectsData = {
   body?: never;

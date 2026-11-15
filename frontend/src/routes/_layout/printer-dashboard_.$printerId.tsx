@@ -11,6 +11,7 @@ import { PrinterDetails } from "@/components/Printers/PrinterDetails"
 import { DispatchList } from "@/components/Production/Dispatches"
 import { cardVariants } from "@/components/ui/card"
 import useAuth from "@/hooks/useAuth"
+import { usePrinterEnergy } from "@/hooks/usePrinterEnergy"
 import { usePrinterOverview } from "@/hooks/usePrinterOverview"
 
 export const Route = createFileRoute("/_layout/printer-dashboard_/$printerId")({
@@ -45,6 +46,7 @@ function PrinterDetailPage() {
   const { printerId } = Route.useParams()
   const { user, can } = useAuth()
   const { overview, connected } = usePrinterOverview(0, "", printerId)
+  const energy = usePrinterEnergy()
   if (!can("printers:read") || !can("printers:details"))
     return <p>You do not have permission to view printer details.</p>
   const printer = overview.data?.data[0]
@@ -81,7 +83,11 @@ function PrinterDetailPage() {
       {printer && user && (
         <>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <Status printer={printer} unavailable={unavailable} />
+            <Status
+              printer={printer}
+              unavailable={unavailable}
+              energy={energy.get(printer.id)}
+            />
             {can("printers:operate") && <PrinterActions printer={printer} />}
           </div>
           <DispatchList

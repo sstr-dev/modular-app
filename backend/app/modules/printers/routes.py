@@ -7,6 +7,8 @@ JSON-RPC methods of the live dashboard and NFC scans.
 from fastapi import APIRouter
 
 from app.modules.printers import backup, operations, router
+from app.modules.printers.camera import media as print_media
+from app.modules.printers.camera import router as camera
 from app.modules.printers.dashboard import fleet, live, overview
 from app.modules.printers.files import router as files
 from app.modules.printers.history import export
@@ -37,4 +39,6 @@ ROUTERS: tuple[APIRouter, ...] = (
     files.router,
     inventory.router,
     operations.router,
+    camera.router,
+    print_media.router,
 )

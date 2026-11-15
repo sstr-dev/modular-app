@@ -21,6 +21,8 @@ class PrinterSettings(ModuleSettings):
 
     # Relative paths resolve against the API working directory (backend/).
     PRINT_FILES_DIR: Path = Path("../data/print-files")
+    # Timelapse frames of running prints (local disk, removed once rendered).
+    TIMELAPSE_DIR: Path = Path("../data/timelapse")
     PRINT_FILE_MAX_BYTES: int = Field(default=512 * 1024 * 1024, ge=1024)
     # Base URL agents use to download print files, e.g. http://192.168.1.10:8000.
     # Defaults to the URL of the request that sent the file.

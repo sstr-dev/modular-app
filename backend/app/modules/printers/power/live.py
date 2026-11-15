@@ -64,10 +64,11 @@ class PrinterEnergy(BaseModel):
     job_energy_kwh: float | None = None
     job_energy_cost: float | None = None
     currency: str | None = None
-    # Whether a switch is configured; its state is read for online printers.
+    # Whether a switch is configured; its state is read for every printer
+    # (an offline printer with the switch off is shown as powered off).
     switchable: bool = False
     switch_state: Literal["on", "off"] | None = None
-    # Printers that are not online are not queried (no values).
+    # Only the switch is read for printers that are not online.
     printer_online: bool = False
     error: str | None = None
 
@@ -120,12 +121,12 @@ async def live_energy(session: AsyncSession) -> list[PrinterEnergy]:
             switchable=bool(meter.switch_entity),
             printer_online=printer.id in online,
         )
-        if not item.printer_online:
-            return item
         try:
             if meter.switch_entity:
                 state = (await ha.state(meter.switch_entity)).get("state")
                 item.switch_state = state if state in ("on", "off") else None
+            if not item.printer_online:
+                return item
             reading = await current_reading(ha, meter)
             item.power_w, item.meter_kwh = reading.power_w, reading.energy_kwh
             job = jobs.get(printer.id)

@@ -38,11 +38,11 @@ def filaman_on(fake_filaman, settings, monkeypatch):
     return fake_filaman
 
 
-async def _assign(client, headers, printer, spool_id):
+async def _assign(client, headers, printer, spool_id, tool=0):
     response = await client.put(
         f"/api/v1/printer-dashboard/{printer.id}/spool",
         headers=headers,
-        json={"spool_id": spool_id},
+        json={"spool_id": spool_id, "tool": tool},
     )
     assert response.status_code == 200, response.text
     return response.json()
@@ -109,6 +109,57 @@ async def test_filaman_spool_follows_the_printer(
     filaman_on.calls.clear()
     await _assign(client, superuser_token_headers, printer, 21)
     assert filaman_on.writes() == []
+
+
+async def test_one_location_per_tool(client, superuser_token_headers, db, filaman_on):
+    printer = Printer(name="INDX", provider="prusalink", tool_count=8)
+    db.add(printer)
+    await db.commit()
+    await _assign(client, superuser_token_headers, printer, 21, tool=3)
+    writes = [(path, call["json"]) for _m, path, call in filaman_on.writes()]
+    assert writes[1:] == [
+        (
+            "/locations",
+            {"name": "INDX T3", "identifier": f"modular-app:{printer.id}:T3"},
+        ),
+        ("/spools/21/move", {"location_id": 9, "note": "Loaded on INDX T3"}),
+    ]
+
+    # Moved T3 -> T0 meanwhile; removing it from T0 skips the tool-to-tool move.
+    filaman_on.calls.clear()
+    await db.refresh(printer)
+    printer.set_tool(0, spool_provider="filaman", spool_id=21)
+    printer.set_tool(3, spool_provider=None, spool_id=None)
+    db.add(printer)
+    await db.commit()
+    tool0 = {"id": 10, "name": "INDX T0", "identifier": f"modular-app:{printer.id}"}
+    tool3 = {"id": 9, "name": "INDX T3", "identifier": f"modular-app:{printer.id}:T3"}
+    filaman_on.routes.update(
+        {
+            ("GET", "/locations"): {**PAGE, "items": [DRY_BOX, tool0, tool3]},
+            ("GET", "/spools/21"): {**FILAMAN_SPOOL, "location_id": 10, "status_id": 4},
+            ("GET", "/spools/21/events"): {
+                **PAGE,
+                "items": [
+                    {
+                        "event_type": "move_location",
+                        "from_location_id": 9,
+                        "to_location_id": 10,
+                    },
+                    {
+                        "event_type": "move_location",
+                        "from_location_id": 2,
+                        "to_location_id": 9,
+                    },
+                ],
+            },
+        }
+    )
+    await _assign(client, superuser_token_headers, printer, None, tool=0)
+    writes = [(path, call["json"]) for _m, path, call in filaman_on.writes()]
+    assert writes == [
+        ("/spools/21/move", {"location_id": 2, "note": "Removed from INDX T0"}),
+    ]
 
 
 async def test_driver_slots_and_failures_keep_the_assignment(

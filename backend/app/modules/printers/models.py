@@ -76,6 +76,12 @@ class Printer(ORMModel, table=True):
     # Smart plug measuring this printer (energy.EnergyMeter), read by the
     # backend; not part of the agent configuration.
     energy_meter: dict | None = Field(default=None, sa_column=Column(JSON))
+    # Cameras read by the backend's proxy (camera.config.CameraStored; the
+    # passwords are DB_ENC_KEY tokens). Not part of the agent configuration.
+    cameras: list = Field(
+        default_factory=list,
+        sa_column=Column(JSON, nullable=False, server_default="[]"),
+    )
     created_at: datetime = Field(
         default_factory=get_datetime_utc,
         sa_column=Column(DateTime(timezone=True), nullable=False),
@@ -456,6 +462,34 @@ class PrintFile(ORMModel, table=True):
     notes: str = Field(default="", sa_column=Column(Text, nullable=False))
     uploaded_by: str | None = Field(default=None, max_length=255)
     uploaded_at: datetime = Field(
+        default_factory=get_datetime_utc,
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+    )
+
+
+class PrintMedia(ORMModel, table=True):
+    """Camera image or timelapse of a print (content in blob storage)."""
+
+    __tablename__ = "print_media"
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    job_id: uuid.UUID = Field(
+        sa_column=Column(
+            Uuid(),
+            ForeignKey("print_job.id", ondelete="CASCADE"),
+            nullable=False,
+            index=True,
+        )
+    )
+    camera_id: str = Field(max_length=32)
+    camera_name: str = Field(max_length=64)
+    # snapshot (print end) or timelapse
+    kind: str = Field(max_length=16)
+    media_type: str = Field(max_length=64)
+    sha256: str = Field(max_length=64)
+    size: int
+    frames: int | None = None
+    created_at: datetime = Field(
         default_factory=get_datetime_utc,
         sa_column=Column(DateTime(timezone=True), nullable=False),
     )

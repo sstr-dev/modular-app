@@ -23,6 +23,8 @@ from app.modules.plugins.config import get_settings as get_plugin_settings
 from app.modules.plugins.registry import INSTALLED_PLUGINS
 from app.modules.plugins.router import dynamic_routes
 from app.modules.plugins.service import PluginManager
+from app.modules.printers.camera.capture import PrintCapture
+from app.modules.printers.camera.feed import hub as camera_hub
 from app.modules.printers.config import get_settings as get_printer_settings
 from app.modules.printers.files.service import migrate_legacy_files
 from app.modules.printers.history.tracking import PrintTracker
@@ -120,6 +122,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         event_examples = register_event_handlers(manager.events)
         print_tracker = PrintTracker(manager.events, session_factory)
         usage_recorder = UsageRecorder(manager.events, session_factory)
+        print_capture = PrintCapture(manager.events, session_factory)
         scan_watcher = ScanWatcher(manager.events, session_factory)
         notifier = NotificationDispatcher(manager.events, session_factory)
         auto_power = AutoPowerOff(session_factory)
@@ -135,6 +138,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             auto_power.start()
             usage_retry.start()
             offline_watch.start()
+            print_capture.start()
             yield
         finally:
             try:
@@ -148,6 +152,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 await auto_power.close()
                 await usage_retry.close()
                 await offline_watch.close()
+                await print_capture.close()
+                camera_hub.close()
                 await production_runner.close()
                 del app.state.production_runner
                 del app.state.job_rules

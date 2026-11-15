@@ -17,6 +17,8 @@ from app.modules.agents.models import Agent
 from app.modules.agents.schemas import AgentConfiguration
 from app.modules.agents.store import communication_store
 from app.modules.auth.dependencies import CurrentUser
+from app.modules.printers.camera.config import CameraView
+from app.modules.printers.camera.config import views as camera_views
 from app.modules.printers.materials.colors import color_hex, material_name
 from app.modules.printers.models import Printer
 from app.modules.printers.schemas import ToolSlot
@@ -89,6 +91,8 @@ class PrinterOverview(BaseModel):
     material_slots: list[MaterialSlotView] = Field(default_factory=list)
     material_units: list[PrinterMaterialUnit] = Field(default_factory=list)
     temperatures: list[Temperature] = Field(default_factory=list)
+    # The printer's cameras (name, orientation); empty without details.
+    cameras: list[CameraView] = Field(default_factory=list)
 
 
 class Dashboard(BaseModel):
@@ -251,7 +255,8 @@ async def overview(
                     "tool_count",
                     "tools",
                 )
-            }
+            },
+            cameras=camera_views(printer.cameras),
         )
         for key, printer in printers.items()
     }
@@ -338,6 +343,7 @@ def visible_dashboard(result: Dashboard, details: bool) -> Dashboard:
             printer.last_material_slot = None
             printer.material_slots = []
             printer.material_units = []
+            printer.cameras = []
     return result
 
 

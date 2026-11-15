@@ -10,6 +10,10 @@ import { Disclosure } from "@/components/Common/Disclosure"
 import { EmptyState } from "@/components/Common/EmptyState"
 import { Pager } from "@/components/Common/Pager"
 import { QueryState } from "@/components/Common/QueryState"
+import {
+  PrintMediaButtons,
+  usePrintMedia,
+} from "@/components/Printers/Camera/PrintMedia"
 import { CostValue } from "@/components/Printers/Costs/format"
 import {
   formatDuration,
@@ -117,9 +121,18 @@ const jobStates: Record<string, string> = {
   interrupted: "Interrupted",
 }
 
-function JobsTable({ jobs }: { jobs: JobRow[] }) {
+function JobsTable({
+  jobs,
+  withMedia = false,
+}: {
+  jobs: JobRow[]
+  /** Camera snapshots and timelapses (prints recorded by this app). */
+  withMedia?: boolean
+}) {
   const totals = jobs.some((job) => job.total_duration !== undefined)
   const costs = jobs.some((job) => job.cost !== undefined)
+  const media = usePrintMedia(withMedia ? jobs.map((job) => job.id) : [])
+  const showMedia = withMedia && media.size > 0
   return (
     <Table>
       <TableHeader>
@@ -130,6 +143,7 @@ function JobsTable({ jobs }: { jobs: JobRow[] }) {
           <TableHead>{totals ? "Print / total time" : "Print time"}</TableHead>
           <TableHead>Filament</TableHead>
           {costs && <TableHead>Cost</TableHead>}
+          {showMedia && <TableHead>Camera</TableHead>}
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -168,6 +182,11 @@ function JobsTable({ jobs }: { jobs: JobRow[] }) {
                 <CostValue cost={job.cost} />
               </TableCell>
             )}
+            {showMedia && (
+              <TableCell>
+                <PrintMediaButtons media={media.get(job.id)} />
+              </TableCell>
+            )}
           </TableRow>
         ))}
       </TableBody>
@@ -203,7 +222,9 @@ function RecordedPrints({ printerId }: { printerId: string }) {
       {jobs.data?.count === 0 && (
         <EmptyState compact icon={History} title="No prints recorded yet." />
       )}
-      {!!jobs.data?.data.length && <JobsTable jobs={jobs.data.data} />}
+      {!!jobs.data?.data.length && (
+        <JobsTable jobs={jobs.data.data} withMedia />
+      )}
       {jobs.data && (
         <Pager
           label="Recorded print pages"

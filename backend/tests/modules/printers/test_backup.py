@@ -99,6 +99,7 @@ async def test_backup_export_and_additive_restore(
         "local_spools": 1,
         "printers": 1,
         "print_jobs": 1,
+        "print_media": 0,
         "printer_log": 1,
         "print_files": 0,
         "spool_thresholds": 1,

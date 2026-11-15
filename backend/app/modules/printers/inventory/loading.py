@@ -5,8 +5,9 @@ stays when the inventory refuses (e.g. the API key lacks a permission); the
 printer log notes what failed.
 
 - Loaded: a new, opened or drying spool becomes Active (FilaMan, local).
-- FilaMan: the spool moves to a location named after the printer, and back
-  to its previous location when it is removed (unless it was moved since).
+- FilaMan: the spool moves to the tool's location (named after the printer,
+  plus " T<n>" on multi-tool printers), and back to its previous location
+  when it is removed (unless it was moved since).
 """
 
 import logging
@@ -78,12 +79,12 @@ async def follow(
         if provider == "filaman" and config.filaman_printer_locations:
 
             async def load() -> None:
-                location = await filaman.printer_location(
-                    printer.id, printer.name, create=True
+                location = await filaman.tool_location(
+                    printer.id, tool, where, create=True
                 )
                 assert location is not None
                 if await filaman.load_at(spool.id, location, f"Loaded on {where}"):
-                    notes.append(f"FilaMan #{spool.id} moved to {printer.name}")
+                    notes.append(f"FilaMan #{spool.id} moved to {where}")
 
             await attempt("Moving to the printer", load)
 
@@ -100,8 +101,8 @@ async def follow(
     ):
 
         async def unload() -> None:
-            location = await filaman.printer_location(
-                printer.id, printer.name, create=False
+            location = await filaman.tool_location(
+                printer.id, tool, where, create=False
             )
             if location is None:
                 return

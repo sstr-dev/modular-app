@@ -7,8 +7,10 @@ import { WarningNotice } from "@/components/Common/Notice"
 import { PageHeader } from "@/components/Common/PageHeader"
 import { Pager } from "@/components/Common/Pager"
 import { LoadingState } from "@/components/Common/QueryState"
+import { CameraFrame } from "@/components/Printers/Camera/PrinterCamera"
 import { PowerReading } from "@/components/Printers/Costs/format"
 import {
+  isPoweredOff,
   Progress,
   Readings,
   Status,
@@ -136,7 +138,19 @@ function PrinterDashboard() {
                 </p>
               </div>
             </div>
-            <Status printer={item} unavailable={unavailable} />
+            <Status
+              printer={item}
+              unavailable={unavailable}
+              energy={energy.get(item.id)}
+            />
+            {item.cameras[0] && !isPoweredOff(item, energy.get(item.id)) && (
+              <CameraFrame
+                printer={item}
+                camera={item.cameras[0]}
+                mode="snapshot"
+                compact
+              />
+            )}
             <p className="truncate text-sm" title={item.filename ?? undefined}>
               {item.filename || "No current file"}
             </p>

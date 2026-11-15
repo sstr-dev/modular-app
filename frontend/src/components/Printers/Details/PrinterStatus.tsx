@@ -1,4 +1,5 @@
-import { Thermometer, Wifi, WifiOff } from "lucide-react"
+import { PowerOff, Thermometer, Wifi, WifiOff } from "lucide-react"
+import type { PrinterEnergy } from "@/client"
 import { statusVariant } from "@/components/Common/StatusBadge"
 import {
   PRINTER_STATES,
@@ -14,24 +15,38 @@ const connections = {
   offline: "Offline",
   stale: "Outdated data",
 }
+/** The smart plug is off and the printer does not report (not an error). */
+export const isPoweredOff = (
+  printer: Printer,
+  energy: PrinterEnergy | undefined,
+) => energy?.switch_state === "off" && printer.connection !== "online"
+
 export function Status({
   printer,
   unavailable,
+  energy,
 }: {
   printer: Printer
   unavailable: boolean
+  /** Live smart-plug values; a switched-off plug shows "Powered off". */
+  energy?: PrinterEnergy
 }) {
   const live = !unavailable && printer.connection === "online"
-  const ConnectionIcon = live ? Wifi : WifiOff
+  const off = isPoweredOff(printer, energy)
+  const ConnectionIcon = off ? PowerOff : live ? Wifi : WifiOff
   return (
     <div className="flex flex-wrap gap-2">
       <Badge
-        variant={unavailable ? "secondary" : statusVariant(printer.connection)}
+        variant={
+          unavailable || off ? "secondary" : statusVariant(printer.connection)
+        }
       >
         <ConnectionIcon aria-hidden="true" className="size-3" />
-        {unavailable
-          ? "Live data unavailable"
-          : connections[printer.connection]}
+        {off
+          ? "Powered off"
+          : unavailable
+            ? "Live data unavailable"
+            : connections[printer.connection]}
       </Badge>
       <Badge variant={printer.state === "error" && live ? "danger" : "outline"}>
         {PRINTER_STATES[printer.state] ?? "Unknown"}
