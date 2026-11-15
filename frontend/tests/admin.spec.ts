@@ -5,10 +5,20 @@ import { randomEmail, randomPassword } from "./utils/random"
 import { logInUser } from "./utils/user"
 
 test("Admin page is accessible and shows correct title", async ({ page }) => {
-  await page.goto("/admin?breadcrumb=false")
-  await expect(page.getByRole("heading", { name: "Users" })).toBeVisible()
+  await page.goto("/admin")
   await expect(
-    page.getByText("Manage users, roles and permissions"),
+    page.getByRole("heading", { level: 2, name: "Users", exact: true }),
+  ).toBeVisible()
+  await expect(page.locator("[data-page-title]")).toHaveText("Administration")
+  await expect(page.locator("[data-page-description]")).toHaveText(
+    "Manage users, roles and permissions",
+  )
+  await expect(
+    page.getByRole("navigation", { name: "breadcrumb" }).getByRole("link", {
+      name: "Users",
+      exact: true,
+      current: "page",
+    }),
   ).toBeVisible()
 })
 
@@ -63,7 +73,12 @@ test.describe("Admin user management", () => {
     await expect(page.getByRole("dialog")).not.toBeVisible()
 
     const userRow = page.getByRole("row").filter({ hasText: email })
-    await expect(userRow.getByRole("cell").nth(3)).toHaveText("Yes")
+    const superuserColumn = await page
+      .getByRole("columnheader", { name: "Superuser", exact: true })
+      .evaluate((header) => (header as HTMLTableCellElement).cellIndex)
+    await expect(userRow.getByRole("cell").nth(superuserColumn)).toHaveText(
+      "Yes",
+    )
   })
 
   test("Edit a user successfully", async ({ page }) => {
@@ -191,7 +206,9 @@ test.describe("Admin page access control", () => {
 
     await page.goto("/admin")
 
-    await expect(page.getByRole("heading", { name: "Users" })).not.toBeVisible()
+    await expect(
+      page.getByRole("heading", { level: 2, name: "Users", exact: true }),
+    ).not.toBeVisible()
     await expect(page).not.toHaveURL(/\/admin/)
   })
 
@@ -200,6 +217,16 @@ test.describe("Admin page access control", () => {
 
     await page.goto("/admin")
 
-    await expect(page.getByRole("heading", { name: "Users" })).toBeVisible()
+    await expect(
+      page.getByRole("heading", { level: 2, name: "Users", exact: true }),
+    ).toBeVisible()
+    await expect(page.locator("[data-page-title]")).toHaveText("Administration")
+    await expect(
+      page.getByRole("navigation", { name: "breadcrumb" }).getByRole("link", {
+        name: "Users",
+        exact: true,
+        current: "page",
+      }),
+    ).toBeVisible()
   })
 })

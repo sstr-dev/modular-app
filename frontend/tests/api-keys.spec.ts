@@ -105,9 +105,14 @@ test("create, reveal once, edit and revoke an API key", async ({ page }) => {
       },
     })
   })
-  await page.goto("/keys?breadcrumb=false")
+  await page.goto("/keys")
+  await expect(page.locator("[data-page-title]")).toHaveText("API Keys")
   await expect(
-    page.getByRole("heading", { name: "API Keys", exact: true }),
+    page.getByRole("navigation", { name: "breadcrumb" }).getByRole("link", {
+      name: "API Keys",
+      exact: true,
+      current: "page",
+    }),
   ).toBeVisible()
   await page.getByRole("button", { name: "Add API Key" }).click()
   await page.getByLabel("Name", { exact: true }).fill("Test integration")
@@ -183,7 +188,7 @@ test("creation errors keep the form available", async ({ page }) => {
     }
     return route.fallback()
   })
-  await page.goto("/keys?breadcrumb=false")
+  await page.goto("/keys")
   await page.getByRole("button", { name: "Add API Key" }).click()
   await page.getByLabel("Name", { exact: true }).fill("Retry me")
   await page.getByRole("button", { name: "Create", exact: true }).click()
