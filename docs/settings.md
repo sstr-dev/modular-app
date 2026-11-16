@@ -160,15 +160,18 @@ Unknown namespaces are reported as skipped and are never cleaned up.
 **Verify content hashes** additionally reads contents and compares SHA-256.
 Checks stop after 200,000 reference/blob checks; hashing reads at most 256 MiB.
 Partial results are marked explicitly and do not establish that storage is healthy.
+Files that disappear during hashing are skipped without stopping other checks.
 Checks do not repair missing or corrupt files; restore them from a valid archive.
 
 **Remove orphaned files** requires explicit confirmation. It re-reads committed
-references before each deletion and preserves blobs modified within the last
-hour. Local storage uses file modification time; S3 uses `LastModified`.
+references under the maintenance lock in batches of up to 500 candidates and
+preserves blobs modified within the last hour. Local storage uses file
+modification time; S3 uses `LastModified`.
 Unknown modification times protect a blob. Reused old blobs renew their grace
 period, and uploads and cleanup are serialized within the supported single API
 process. Do not run cleanup alongside other processes writing to the same store;
 cross-process coordination remains part of the existing multi-process backlog.
 No background deletion is scheduled. Audit entries contain deleted counts and
 bytes, without file names. Backend failures show a partial report and still audit
-completed deletions. A fresh check updates the UI after cleanup.
+completed deletions. The completion message includes removed bytes and protected
+files; the table retains the last cleanup counts alongside a fresh check.

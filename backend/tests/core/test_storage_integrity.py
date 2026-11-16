@@ -249,3 +249,53 @@ async def test_upload_and_cleanup_are_serialized(db, blob_storage, monkeypatch):
         await upload
         report = await cleanup
     assert path.exists() and report.namespaces[0].protected == 1
+
+
+async def test_cleanup_reads_references_once_per_batch(db, blob_storage, monkeypatch):
+    from app.core.storage.base import MAINTENANCE_LOCK
+
+    paths = [put_blob(blob_storage, str(i).encode())[0] for i in range(1001)]
+    young, _ = put_blob(blob_storage, b"young", old=False)
+    calls = 0
+
+    async def references(session):
+        nonlocal calls
+        calls += 1
+        if calls > 1:
+            assert MAINTENANCE_LOCK.locked()
+            assert not session.in_transaction()
+        return set((await session.exec(select(PrintFile.sha256))).all())
+
+    monkeypatch.setitem(integrity.REFERENCES, "print-files", references)
+    report = await integrity.inspect_storage(db, cleanup=True)
+    files = next(item for item in report.namespaces if item.namespace == "print-files")
+    assert calls == 4  # Initial scan and three batches of at most 500 candidates.
+    assert (files.orphaned, files.removed, files.protected) == (1002, 1001, 1)
+    assert files.removed_bytes == sum(len(str(i)) for i in range(1001))
+    assert young.exists() and not any(path.exists() for path in paths)
+
+
+async def test_hash_check_continues_after_blob_vanishes(db, blob_storage, monkeypatch):
+    from app.core.storage.base import BlobMissingError, LocalStore
+
+    put_blob(blob_storage, b"first")
+    put_blob(blob_storage, b"second")
+    put_blob(blob_storage, b"media", namespace="print-media", sha256="b" * 64)
+    original_read = LocalStore.read
+    calls = 0
+
+    async def vanish_first(store, key):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise BlobMissingError(key)
+        async for chunk in original_read(store, key):
+            yield chunk
+
+    monkeypatch.setattr(LocalStore, "read", vanish_first)
+    report = await integrity.inspect_storage(db, verify_hashes=True)
+    files, media = report.namespaces
+    assert calls == 3
+    assert files.hashes_checked == 1
+    assert media.hashes_checked == 1 and media.corrupt == 1
+    assert not report.truncated and not report.hash_truncated

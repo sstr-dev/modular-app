@@ -180,12 +180,22 @@ function Integrity() {
     ...settingsCleanupStorageIntegrityMutation({ timeout: 0 }),
     onError: handleError.bind(showErrorToast),
     onSuccess: async (result) => {
-      const removed = result.namespaces.reduce(
-        (sum, item) => sum + item.removed,
-        0,
+      const totals = result.namespaces.reduce(
+        (sum, item) => ({
+          removed: sum.removed + item.removed,
+          bytes: sum.bytes + item.removed_bytes,
+          protected: sum.protected + item.protected,
+        }),
+        { removed: 0, bytes: 0, protected: 0 },
       )
       if (result.error) showErrorToast(result.error)
-      else showSuccessToast(`Removed ${removed} orphaned files.`)
+      else
+        showSuccessToast(
+          `Removed ${totals.removed} orphaned ${totals.removed === 1 ? "file" : "files"} (${formatBytes(totals.bytes)}).` +
+            (totals.protected > 0
+              ? ` ${totals.protected} ${totals.protected === 1 ? "was" : "were"} kept: changed within the last hour, without a known modification time, or newly referenced.`
+              : ""),
+        )
       await invalidate(queryClient, [
         allOf(settingsReadStorageQueryKey),
         allOf(settingsReadStorageIntegrityQueryKey),
@@ -275,7 +285,20 @@ function Integrity() {
                   {!item.registered && " (not registered; skipped)"}
                 </TableCell>
                 <TableCell>{item.missing}</TableCell>
-                <TableCell>{item.orphaned}</TableCell>
+                <TableCell>
+                  {item.orphaned}
+                  {cleanup.data?.namespaces
+                    .filter((result) => result.namespace === item.namespace)
+                    .map((result) => (
+                      <span
+                        key={result.namespace}
+                        className="block text-xs text-muted-foreground"
+                      >
+                        Last cleanup: {result.removed} removed,{" "}
+                        {result.protected} protected
+                      </span>
+                    ))}
+                </TableCell>
                 <TableCell>{formatBytes(item.orphaned_bytes)}</TableCell>
                 <TableCell>
                   {item.corrupt} / {item.hashes_checked}

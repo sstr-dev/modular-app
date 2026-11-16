@@ -21,6 +21,7 @@ from app.core.storage.status import SCAN_LIMIT
 ReferenceReader = Callable[[AsyncSession], Awaitable[set[str]]]
 REFERENCES: dict[str, ReferenceReader] = {}
 HASH_BYTE_LIMIT = 256 * 1024**2
+CLEANUP_BATCH_SIZE = 500
 
 
 class NamespaceIntegrity(BaseModel):
@@ -52,7 +53,7 @@ async def inspect_storage(
 ) -> StorageIntegrity:
     """Unknown namespaces are reported but never considered orphaned.
 
-    Re-read references in a fresh transaction before every deletion. A missing
+    Re-read references in a fresh transaction before every cleanup batch. A missing
     timestamp protects the blob, as does a modification within the last hour.
     """
     report = StorageIntegrity(namespaces=[])
@@ -91,6 +92,7 @@ async def _inspect_storage(
             item.references_checked += 1
             if not await store.exists(blob_key(namespace, sha256)):
                 item.missing += 1
+        candidates: list[tuple[str, str, int]] = []
         async for key, size in store.blobs(namespace):
             if remaining <= 0:
                 report.truncated = True
@@ -102,21 +104,7 @@ async def _inspect_storage(
                 item.orphaned += 1
                 item.orphaned_bytes += size
                 if cleanup:
-                    async with MAINTENANCE_LOCK:
-                        # End the read snapshot before checking current references.
-                        await session.rollback()
-                        modified = await store.modified_at(key)
-                        current = await reader(session)
-                        if (
-                            sha256 in current
-                            or modified is None
-                            or modified > get_datetime_utc() - BLOB_GRACE_PERIOD
-                        ):
-                            item.protected += 1
-                        else:
-                            await store.delete(key)
-                            item.removed += 1
-                            item.removed_bytes += size
+                    candidates.append((key, sha256, size))
                     continue
             if verify_hashes:
                 if hash_bytes + size > HASH_BYTE_LIMIT:
@@ -135,6 +123,23 @@ async def _inspect_storage(
                         item.corrupt += digest.hexdigest() != sha256
                 except BlobMissingError:
                     # A concurrent deletion must not turn a report into a 404.
-                    report.truncated = True
+                    continue
+        for start in range(0, len(candidates), CLEANUP_BATCH_SIZE):
+            async with MAINTENANCE_LOCK:
+                # End the read snapshot before checking current references.
+                await session.rollback()
+                current = await reader(session)
+                for key, sha256, size in candidates[start : start + CLEANUP_BATCH_SIZE]:
+                    modified = await store.modified_at(key)
+                    if (
+                        sha256 in current
+                        or modified is None
+                        or modified > get_datetime_utc() - BLOB_GRACE_PERIOD
+                    ):
+                        item.protected += 1
+                    else:
+                        await store.delete(key)
+                        item.removed += 1
+                        item.removed_bytes += size
         if report.truncated:
             break
