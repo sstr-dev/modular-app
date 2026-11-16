@@ -169,6 +169,88 @@
         "reveal": "always",
         "panel": "dedicated"
       }
+    },
+    {
+      "label": "Firmware: test (native)",
+      "type": "process",
+      "command": "pio",
+      "args": [
+        "test",
+        "-e",
+        "native"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}/firmware/station"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Firmware: build (esp32s3)",
+      "type": "process",
+      "command": "pio",
+      "args": [
+        "run",
+        "-e",
+        "esp32s3"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}/firmware/station"
+      },
+      "problemMatcher": [
+        "$gcc"
+      ],
+      "group": "build"
+    },
+    {
+      "label": "Firmware: upload (esp32s3)",
+      "type": "process",
+      "command": "pio",
+      "args": [
+        "run",
+        "-e",
+        "esp32s3",
+        "-t",
+        "upload"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}/firmware/station"
+      },
+      "problemMatcher": [
+        "$gcc"
+      ]
+    },
+    {
+      "label": "Firmware: serial monitor",
+      "type": "process",
+      "command": "pio",
+      "args": [
+        "device",
+        "monitor"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}/firmware/station"
+      },
+      "problemMatcher": [],
+      "isBackground": true,
+      "presentation": {
+        "panel": "dedicated"
+      }
+    },
+    {
+      "label": "Firmware: refresh compile_commands.json",
+      "type": "process",
+      "command": "pio",
+      "args": [
+        "run",
+        "-e",
+        "esp32s3",
+        "-t",
+        "compiledb"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}/firmware/station"
+      },
+      "problemMatcher": []
     }
   ]
 }

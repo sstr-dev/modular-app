@@ -40,6 +40,20 @@
     "frontend/src/client": true,
     "frontend/src/routeTree.gen.ts": true,
     "backend/app/frontend": true,
-    "frontend/dist": true
+    "frontend/dist": true,
+    "**/.pio": true
+  },
+  "clangd.arguments": [
+    "--query-driver=**/.platformio/packages/toolchain-*/bin/*",
+    "--header-insertion=never"
+  ],
+  "[cpp]": {
+    "editor.defaultFormatter": "llvm-vs-code-extensions.vscode-clangd"
+  },
+  "[c]": {
+    "editor.defaultFormatter": "llvm-vs-code-extensions.vscode-clangd"
+  },
+  "files.watcherExclude": {
+    "**/.pio/**": true
   }
 }

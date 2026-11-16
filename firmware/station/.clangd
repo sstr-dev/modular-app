@@ -1,0 +1,13 @@
+# clangd settings for the ESP32 firmware (VSCodium clangd extension).
+# Firmware sources use compile_commands.json from `pio run -e esp32s3 -t compiledb`;
+# native tests use test/compile_flags.txt.
+If:
+  PathExclude: test/.*
+CompileFlags:
+  # picolibc's limits.h expects glibc's __GLIBC_USE macro, which only GCC
+  # provides implicitly; define it so clangd parses the Arduino headers.
+  Add: ["-D__GLIBC_USE(F)=0"]
+---
+Diagnostics:
+  # GCC-only flags from the ESP-IDF toolchain are unknown to clang.
+  Suppress: ["drv_unknown_argument", "drv_unsupported_opt_for_target"]

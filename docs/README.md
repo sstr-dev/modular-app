@@ -33,6 +33,7 @@ Menu names match the English interface.
 | Add a domain module with its own tables and API | [Adding a domain module](plugins.md#adding-a-domain-module) |
 | Develop React, generate the client, and run tests | [Frontend reference](../frontend/README.md) |
 | Backend scripts, migrations, and tests | [Backend reference](../backend/README.md) |
+| Build, flash and test the ESP32 spool station firmware | [Spool station firmware](../firmware/station/README.md) |
 
 ## Scope and historical documentation
 
