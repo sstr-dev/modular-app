@@ -1,5 +1,7 @@
 #include <unity.h>
 
+#include <cstring>
+
 #include "scale_core.h"
 
 void setUp() {}
@@ -71,6 +73,194 @@ static void test_format_grams_small_buffer() {
   TEST_ASSERT_EQUAL_STRING("", text);
 }
 
+static void test_check_samples_ok_with_noise() {
+  const int32_t values[] = {84213, 84230, 84198, 84221, 84207};
+  TEST_ASSERT_EQUAL(scale::Status::kOk, scale::check_samples(values, 5));
+}
+
+static void test_check_samples_stuck_low() {
+  const int32_t zeros[] = {0, 0, 0, 0, 0};
+  TEST_ASSERT_EQUAL(scale::Status::kStuck, scale::check_samples(zeros, 5));
+  const int32_t ones[] = {-1, -1, 0, -1, 12};
+  TEST_ASSERT_EQUAL(scale::Status::kStuck, scale::check_samples(ones, 5));
+}
+
+static void test_check_samples_single_zero_is_ok() {
+  const int32_t values[] = {3, 0, -2, 1, 0};  // tared cell near zero: noise, two exact zeros
+  TEST_ASSERT_EQUAL(scale::Status::kOk, scale::check_samples(values, 5));
+}
+
+static void test_check_samples_saturated() {
+  const int32_t high[] = {scale::kRawMax, scale::kRawMax, scale::kRawMax, 8000000, scale::kRawMax};
+  TEST_ASSERT_EQUAL(scale::Status::kSaturated, scale::check_samples(high, 5));
+  const int32_t low[] = {scale::kRawMin, scale::kRawMin, scale::kRawMin, 1, 2};
+  TEST_ASSERT_EQUAL(scale::Status::kSaturated, scale::check_samples(low, 5));
+}
+
+static void test_check_samples_empty_is_not_ready() {
+  TEST_ASSERT_EQUAL(scale::Status::kNotReady, scale::check_samples(nullptr, 0));
+}
+
+static void test_status_text_fits_display() {
+  const scale::Status all[] = {scale::Status::kOk, scale::Status::kNotReady, scale::Status::kStuck,
+                               scale::Status::kSaturated};
+  for (const auto status : all) {
+    TEST_ASSERT_TRUE(std::strlen(scale::status_text(status)) <= 31);
+  }
+}
+
+static scale::Calibration calibrated() {
+  scale::Calibration cal;
+  cal.offset = 10000;
+  cal.factor = 100.0f;  // 100 raw units per gram
+  return cal;
+}
+
+// Feeds `count` readings of `grams`; returns true if one of them triggered.
+static bool feed(scale::AutoTare& tare, const scale::Calibration& cal, float grams, int count,
+                 int32_t& offset) {
+  bool fired = false;
+  for (int i = 0; i < count; ++i) {
+    const auto raw = static_cast<int32_t>(cal.offset + grams * cal.factor);
+    fired = tare.update(raw, cal, offset) || fired;
+  }
+  return fired;
+}
+
+static void test_auto_tare_corrects_drift_after_run() {
+  const scale::Calibration cal = calibrated();
+  scale::AutoTare tare;
+  int32_t offset = 0;
+  TEST_ASSERT_FALSE(feed(tare, cal, 3.0f, 9, offset));
+  TEST_ASSERT_TRUE(feed(tare, cal, 3.0f, 1, offset));
+  TEST_ASSERT_EQUAL_INT32(10300, offset);
+}
+
+static void test_auto_tare_corrects_negative_drift() {
+  const scale::Calibration cal = calibrated();
+  scale::AutoTare tare;
+  int32_t offset = 0;
+  TEST_ASSERT_TRUE(feed(tare, cal, -4.0f, 10, offset));
+  TEST_ASSERT_EQUAL_INT32(9600, offset);
+}
+
+static void test_auto_tare_ignores_spool() {
+  const scale::Calibration cal = calibrated();
+  scale::AutoTare tare;
+  int32_t offset = 0;
+  TEST_ASSERT_FALSE(feed(tare, cal, 250.0f, 30, offset));  // empty spool on the scale
+  TEST_ASSERT_FALSE(feed(tare, cal, 10.5f, 30, offset));   // just outside the window
+}
+
+static void test_auto_tare_leaves_small_deviation() {
+  const scale::Calibration cal = calibrated();
+  scale::AutoTare tare;
+  int32_t offset = 0;
+  TEST_ASSERT_FALSE(feed(tare, cal, 0.3f, 30, offset));
+}
+
+static void test_auto_tare_needs_steady_readings() {
+  const scale::Calibration cal = calibrated();
+  scale::AutoTare tare;
+  int32_t offset = 0;
+  // Alternating 1 g / 6 g (spread 5 g > 2 g): never a steady run.
+  for (int i = 0; i < 30; ++i) {
+    TEST_ASSERT_FALSE(feed(tare, cal, (i % 2 == 0) ? 1.0f : 6.0f, 1, offset));
+  }
+}
+
+static void test_auto_tare_restarts_after_load() {
+  const scale::Calibration cal = calibrated();
+  scale::AutoTare tare;
+  int32_t offset = 0;
+  TEST_ASSERT_FALSE(feed(tare, cal, 3.0f, 9, offset));
+  TEST_ASSERT_FALSE(feed(tare, cal, 800.0f, 1, offset));  // spool put on, run is lost
+  TEST_ASSERT_FALSE(feed(tare, cal, 3.0f, 9, offset));
+  TEST_ASSERT_TRUE(feed(tare, cal, 3.0f, 1, offset));
+}
+
+static void test_auto_tare_off_without_calibration() {
+  scale::Calibration cal;  // factor 1: never calibrated
+  cal.offset = 10000;
+  scale::AutoTare tare;
+  int32_t offset = 0;
+  TEST_ASSERT_FALSE(scale::is_calibrated(cal));
+  TEST_ASSERT_FALSE(feed(tare, cal, 3.0f, 30, offset));
+}
+
+using Event = scale::StableWeight::Event;
+
+// Feeds the readings; returns the last event other than kNone.
+static Event feed_weights(scale::StableWeight& scale_state, const float* grams, size_t count) {
+  Event last = Event::kNone;
+  for (size_t i = 0; i < count; ++i) {
+    const Event event = scale_state.update(grams[i]);
+    if (event != Event::kNone) {
+      last = event;
+    }
+  }
+  return last;
+}
+
+static void test_stable_settles_once_per_spool() {
+  scale::StableWeight scale_state;
+  const float placing[] = {0.0f, 640.0f, 1180.0f, 1251.0f, 1250.2f, 1250.6f};
+  TEST_ASSERT_EQUAL(Event::kNone, feed_weights(scale_state, placing, 6));
+  TEST_ASSERT_EQUAL(Event::kSettled, scale_state.update(1250.4f));  // 4th steady reading
+  TEST_ASSERT_FLOAT_WITHIN(0.1f, 1250.55f, scale_state.settled_weight());
+  TEST_ASSERT_TRUE(scale_state.settled());
+  const float resting[] = {1250.4f, 1250.9f, 1250.1f, 1250.7f, 1250.3f, 1250.5f};
+  TEST_ASSERT_EQUAL(Event::kNone, feed_weights(scale_state, resting, 6));  // no repeats
+}
+
+static void test_stable_needs_steady_window() {
+  scale::StableWeight scale_state;
+  const float wobbling[] = {800.0f, 803.0f, 799.0f, 804.0f, 800.0f, 802.5f, 798.0f};
+  TEST_ASSERT_EQUAL(Event::kNone, feed_weights(scale_state, wobbling, 7));
+  TEST_ASSERT_FALSE(scale_state.stable());
+  TEST_ASSERT_FALSE(scale_state.settled());
+}
+
+static void test_stable_clears_when_lifted() {
+  scale::StableWeight scale_state;
+  const float spool[] = {500.0f, 500.2f, 499.9f, 500.1f};
+  TEST_ASSERT_EQUAL(Event::kSettled, feed_weights(scale_state, spool, 4));
+  TEST_ASSERT_EQUAL(Event::kCleared, scale_state.update(2.0f));
+  TEST_ASSERT_FALSE(scale_state.settled());
+  TEST_ASSERT_EQUAL(Event::kNone, scale_state.update(0.0f));
+}
+
+static void test_stable_settles_again_after_change() {
+  scale::StableWeight scale_state;
+  const float first[] = {500.0f, 500.0f, 500.0f, 500.0f};
+  TEST_ASSERT_EQUAL(Event::kSettled, feed_weights(scale_state, first, 4));
+  const float small_change[] = {501.5f, 501.5f, 501.5f, 501.5f};  // < 3 g: same spool
+  TEST_ASSERT_EQUAL(Event::kNone, feed_weights(scale_state, small_change, 4));
+  const float swapped[] = {900.0f, 900.0f, 900.0f, 900.0f};  // spool swapped without lifting
+  TEST_ASSERT_EQUAL(Event::kSettled, feed_weights(scale_state, swapped, 4));
+  TEST_ASSERT_FLOAT_WITHIN(0.01f, 900.0f, scale_state.settled_weight());
+}
+
+static void test_stable_ignores_empty_scale() {
+  scale::StableWeight scale_state;
+  const float empty[] = {0.2f, -0.1f, 0.0f, 0.3f, 0.1f, 0.0f, 5.0f, 5.0f, 5.0f, 5.0f};
+  TEST_ASSERT_EQUAL(Event::kNone, feed_weights(scale_state, empty, 10));
+  TEST_ASSERT_TRUE(scale_state.stable());  // steady, but nothing on it
+  TEST_ASSERT_FALSE(scale_state.settled());
+}
+
+static void test_stable_reset_forgets_readings() {
+  scale::StableWeight scale_state;
+  const float spool[] = {500.0f, 500.0f, 500.0f, 500.0f};
+  TEST_ASSERT_EQUAL(Event::kSettled, feed_weights(scale_state, spool, 4));
+  scale_state.reset();
+  TEST_ASSERT_FALSE(scale_state.settled());
+  TEST_ASSERT_FALSE(scale_state.stable());
+  const float again[] = {500.0f, 500.0f, 500.0f};
+  TEST_ASSERT_EQUAL(Event::kNone, feed_weights(scale_state, again, 3));
+  TEST_ASSERT_EQUAL(Event::kSettled, scale_state.update(500.0f));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_median_odd_ignores_spike);
@@ -83,5 +273,24 @@ int main(int, char**) {
   RUN_TEST(test_remaining_grams);
   RUN_TEST(test_format_grams);
   RUN_TEST(test_format_grams_small_buffer);
+  RUN_TEST(test_check_samples_ok_with_noise);
+  RUN_TEST(test_check_samples_stuck_low);
+  RUN_TEST(test_check_samples_single_zero_is_ok);
+  RUN_TEST(test_check_samples_saturated);
+  RUN_TEST(test_check_samples_empty_is_not_ready);
+  RUN_TEST(test_status_text_fits_display);
+  RUN_TEST(test_auto_tare_corrects_drift_after_run);
+  RUN_TEST(test_auto_tare_corrects_negative_drift);
+  RUN_TEST(test_auto_tare_ignores_spool);
+  RUN_TEST(test_auto_tare_leaves_small_deviation);
+  RUN_TEST(test_auto_tare_needs_steady_readings);
+  RUN_TEST(test_auto_tare_restarts_after_load);
+  RUN_TEST(test_auto_tare_off_without_calibration);
+  RUN_TEST(test_stable_settles_once_per_spool);
+  RUN_TEST(test_stable_needs_steady_window);
+  RUN_TEST(test_stable_clears_when_lifted);
+  RUN_TEST(test_stable_settles_again_after_change);
+  RUN_TEST(test_stable_ignores_empty_scale);
+  RUN_TEST(test_stable_reset_forgets_readings);
   return UNITY_END();
 }

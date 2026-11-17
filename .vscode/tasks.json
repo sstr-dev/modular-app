@@ -220,6 +220,30 @@
       ]
     },
     {
+      "label": "Firmware: upload + monitor (esp32s3)",
+      "type": "process",
+      "command": "pio",
+      "args": [
+        "run",
+        "-e",
+        "esp32s3",
+        "-t",
+        "upload",
+        "-t",
+        "monitor"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}/firmware/station"
+      },
+      "problemMatcher": [
+        "$gcc"
+      ],
+      "isBackground": true,
+      "presentation": {
+        "panel": "dedicated"
+      }
+    },
+    {
       "label": "Firmware: serial monitor",
       "type": "process",
       "command": "pio",

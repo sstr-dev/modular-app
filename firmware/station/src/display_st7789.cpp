@@ -1,5 +1,11 @@
 // ST7789 SPI display (1.69", 240 x 280, portrait) on its own SPI bus, so
 // display refreshes do not interfere with the NFC reader.
+//
+// Layout, top to bottom: title bar, status pills (scale, NFC), weight card,
+// tag card, reader info. Each dynamic area is drawn into an off-screen canvas
+// and copied in one go (no flicker), and only when its content changed.
+// Text uses the built-in GFX font (BSD, part of Adafruit GFX); the FreeFonts
+// shipped with the library are GPL-licensed and therefore not used here.
 #include "display.h"
 
 #if defined(STATION_DISPLAY_ST7789)
@@ -11,128 +17,226 @@
 
 #include <cstring>
 
+#include "nfc_core.h"
 #include "scale_core.h"
 
 namespace display {
 namespace {
 
 constexpr uint32_t kSpiHz = 40000000;
-constexpr int16_t kMargin = 12;  // keeps text off the rounded panel corners
+constexpr uint32_t kBacklightPwmHz = 5000;
+constexpr uint8_t kBacklightBits = 8;
+constexpr uint8_t kBacklightOn = 255;
+constexpr uint8_t kBacklightDim = 24;
+constexpr int16_t kMargin = 12;  // keeps content off the rounded panel corners
+constexpr int16_t kContentWidth = TFT_WIDTH - 2 * kMargin;
+constexpr int16_t kRadius = 8;
 
 // RGB565 colours.
 constexpr uint16_t kBackground = 0x0000;
 constexpr uint16_t kHeader = 0x10A6;  // dark blue
+constexpr uint16_t kCard = 0x18E3;    // dark grey
+constexpr uint16_t kBorder = 0x4208;  // mid grey
 constexpr uint16_t kText = 0xFFFF;
-constexpr uint16_t kMuted = 0x8410;  // grey
-constexpr uint16_t kOk = 0x07E0;     // green
-constexpr uint16_t kWarn = 0xFD20;   // orange
+constexpr uint16_t kMuted = 0x8410;   // grey
+constexpr uint16_t kOk = 0x07E0;      // green
+constexpr uint16_t kOkCard = 0x0160;  // dark green
+constexpr uint16_t kWarn = 0xFD20;    // orange
 
-// Layout (y positions in pixels).
-constexpr int16_t kHeaderHeight = 36;
-constexpr int16_t kWeightLabelY = 52;
-constexpr int16_t kWeightY = 72;
-constexpr int16_t kWeightHeight = 32;  // text size 4 = 32 px
-constexpr int16_t kRawY = 112;
-constexpr int16_t kNfcLabelY = 152;
-constexpr int16_t kReaderY = 172;
-constexpr int16_t kTagY = 196;
+// Layout: y position and height of each area.
+constexpr int16_t kHeaderHeight = 34;
+constexpr int16_t kStatusY = 42;
+constexpr int16_t kStatusHeight = 20;
+constexpr int16_t kWeightY = 70;
+constexpr int16_t kWeightHeight = 84;
+constexpr int16_t kTagY = 162;
+constexpr int16_t kTagHeight = 86;
+constexpr int16_t kFooterY = 256;
+constexpr int16_t kFooterHeight = 8;
+
+// Built-in font: 6 x 8 pixels per character (including spacing) at size 1.
+constexpr int16_t kCharWidth = 6;
+constexpr int16_t kCharHeight = 8;
 
 SPIClass display_spi(HSPI);
 Adafruit_ST7789 tft(&display_spi, TFT_CS_PIN, TFT_DC_PIN, TFT_RST_PIN);
-// Off-screen buffer for the large weight value: drawn in one go, no flicker.
-GFXcanvas16 weight_canvas(TFT_WIDTH - 2 * kMargin, kWeightHeight);
 
 bool ready = false;
+screen::Level power = screen::Level::kOn;
 bool drawn = false;  // first update draws everything
 State shown;
 char shown_weight[16] = "";
 char shown_reader[24] = "";
-char shown_uid[24] = "";
+char shown_uid[nfc::kUidTextSize] = "";
 
-void draw_label(int16_t y, const char* text) {
-  tft.setTextSize(1);
-  tft.setTextColor(kMuted, kBackground);
-  tft.setCursor(kMargin, y);
-  tft.print(text);
+int16_t text_width(const char* text, uint8_t size) {
+  const auto length = static_cast<int16_t>(std::strlen(text));
+  return length == 0 ? 0 : length * kCharWidth * size - size;  // no trailing gap
 }
 
-// Clears one text line and prints `text` in it.
-void draw_line(int16_t y, uint8_t size, uint16_t color, const char* text) {
-  tft.fillRect(kMargin, y, TFT_WIDTH - 2 * kMargin, 8 * size, kBackground);
-  tft.setTextSize(size);
-  tft.setTextColor(color, kBackground);
-  tft.setCursor(kMargin, y);
-  tft.print(text);
+void print_at(Adafruit_GFX& gfx, int16_t x, int16_t y, uint8_t size, uint16_t color,
+              const char* text) {
+  gfx.setTextWrap(false);
+  gfx.setTextSize(size);
+  gfx.setTextColor(color);
+  gfx.setCursor(x, y);
+  gfx.print(text);
+}
+
+void print_centered(Adafruit_GFX& gfx, int16_t y, uint8_t size, uint16_t color, const char* text) {
+  print_at(gfx, (gfx.width() - text_width(text, size)) / 2, y, size, color, text);
+}
+
+// Copies a finished canvas to the screen at (kMargin, y).
+void blit(GFXcanvas16& canvas, int16_t y) {
+  if (canvas.getBuffer() != nullptr) {  // allocation can fail; skip the frame then
+    tft.drawRGBBitmap(kMargin, y, canvas.getBuffer(), canvas.width(), canvas.height());
+  }
 }
 
 void draw_static() {
   tft.fillScreen(kBackground);
   tft.fillRect(0, 0, TFT_WIDTH, kHeaderHeight, kHeader);
-  tft.setTextSize(2);
-  tft.setTextColor(kText, kHeader);
-  tft.setCursor(kMargin + 20, 11);  // header text clear of the rounded corners
-  tft.print("Spool station");
-  draw_label(kWeightLabelY, "WEIGHT");
-  draw_label(kNfcLabelY, "NFC");
+  print_centered(tft, (kHeaderHeight - 2 * kCharHeight) / 2 + 1, 2, kText, "Spool station");
 }
 
+// One status pill: coloured dot and label.
+void draw_pill(GFXcanvas16& canvas, int16_t x, int16_t width, uint16_t dot, const char* label) {
+  const int16_t mid = kStatusHeight / 2;
+  canvas.drawRoundRect(x, 0, width, kStatusHeight, mid, kBorder);
+  canvas.fillCircle(x + mid, mid, 4, dot);
+  print_at(canvas, x + kStatusHeight, mid - kCharHeight / 2, 1, kText, label);
+}
+
+void draw_status(const State& state) {
+  if (drawn && state.scale_ok == shown.scale_ok && state.nfc_ready == shown.nfc_ready &&
+      state.tag_present == shown.tag_present) {
+    return;
+  }
+  GFXcanvas16 canvas(kContentWidth, kStatusHeight);
+  canvas.fillScreen(kBackground);
+  const int16_t pill = (kContentWidth - 8) / 2;
+  draw_pill(canvas, 0, pill, state.scale_ok ? kOk : kWarn, state.scale_ok ? "Scale" : "Scale off");
+  const char* nfc_label = !state.nfc_ready ? "NFC off" : state.tag_present ? "NFC: tag" : "NFC";
+  draw_pill(canvas, pill + 8, pill, state.nfc_ready ? kOk : kWarn, nfc_label);
+  blit(canvas, kStatusY);
+}
+
+// Large weight, centred, with a smaller unit; raw value or error below.
 void draw_weight(const State& state) {
   char text[16];
   scale::format_grams(state.grams, state.scale_ok, text, sizeof(text));
-  if (drawn && std::strcmp(text, shown_weight) == 0) {
+  if (drawn && state.scale_ok == shown.scale_ok && state.raw == shown.raw &&
+      state.stable == shown.stable && state.settling == shown.settling &&
+      std::strcmp(state.scale_error, shown.scale_error) == 0 &&
+      std::strcmp(text, shown_weight) == 0) {
     return;
   }
   std::strncpy(shown_weight, text, sizeof(shown_weight) - 1);
-  weight_canvas.fillScreen(kBackground);
-  weight_canvas.setTextSize(4);
-  weight_canvas.setTextColor(state.scale_ok ? kText : kMuted);
-  weight_canvas.setCursor(0, 0);
-  weight_canvas.print(text);
-  tft.drawRGBBitmap(kMargin, kWeightY, weight_canvas.getBuffer(), weight_canvas.width(),
-                    weight_canvas.height());
-}
-
-void draw_raw(const State& state) {
-  if (drawn && state.scale_ok == shown.scale_ok && state.raw == shown.raw) {
-    return;
+  char* unit = std::strchr(text, ' ');  // "1234.5 g" -> number + unit
+  if (unit != nullptr) {
+    *unit = '\0';
   }
-  char text[32];
+
+  GFXcanvas16 canvas(kContentWidth, kWeightHeight);
+  canvas.fillScreen(kBackground);
+  canvas.fillRoundRect(0, 0, kContentWidth, kWeightHeight, kRadius, kCard);
+  print_at(canvas, 10, 8, 1, kMuted, "WEIGHT");
+  if (state.scale_ok && (state.stable || state.settling)) {
+    const char* tag = state.stable ? "STABLE" : "SETTLING...";
+    print_at(canvas, kContentWidth - 10 - text_width(tag, 1), 8, 1, state.stable ? kOk : kWarn,
+             tag);
+  }
+
+  // Size 5 fits "1234.5"; longer values ("-1234.5", "12345.6") drop to size 4.
+  constexpr uint8_t kUnitSize = 2;
+  constexpr int16_t kGap = 6;
+  const int16_t unit_width = text_width("g", kUnitSize);
+  uint8_t size = 5;
+  if (text_width(text, size) + kGap + unit_width > kContentWidth - 16) {
+    size = 4;
+  }
+  const int16_t number_width = text_width(text, size);
+  const int16_t x = (kContentWidth - number_width - kGap - unit_width) / 2;
+  const int16_t y = 22 + (5 - size) * kCharHeight / 2;  // same vertical centre for both sizes
+  const uint16_t color = state.scale_ok ? kText : kMuted;
+  print_at(canvas, x, y, size, color, text);
+  // Unit on the baseline of the number.
+  print_at(canvas, x + number_width + kGap, y + (size - kUnitSize) * kCharHeight, kUnitSize, kMuted,
+           "g");
+
   if (state.scale_ok) {
-    snprintf(text, sizeof(text), "raw %ld", static_cast<long>(state.raw));
-    draw_line(kRawY, 1, kMuted, text);
+    char raw[24];
+    snprintf(raw, sizeof(raw), "raw %ld", static_cast<long>(state.raw));
+    print_centered(canvas, kWeightHeight - 14, 1, kMuted, raw);
   } else {
-    draw_line(kRawY, 1, kWarn, "HX711 not ready");
+    print_centered(canvas, kWeightHeight - 14, 1, kWarn, state.scale_error);
   }
+  blit(canvas, kWeightY);
 }
 
-void draw_nfc(const State& state) {
-  if (!drawn || state.nfc_ready != shown.nfc_ready ||
-      std::strcmp(state.nfc_reader, shown_reader) != 0) {
-    std::strncpy(shown_reader, state.nfc_reader, sizeof(shown_reader) - 1);
-    char text[40];
-    snprintf(text, sizeof(text), "%s%s", state.nfc_reader, state.nfc_ready ? "" : " - off");
-    draw_line(kReaderY, 1, state.nfc_ready ? kMuted : kWarn, text);
-  }
+// Tag card: reader missing, waiting for a tag, or the UID of the tag.
+void draw_tag(const State& state) {
   const char* uid = state.tag_present ? state.tag_uid : "";
-  if (drawn && state.tag_present == shown.tag_present && std::strcmp(uid, shown_uid) == 0) {
+  if (drawn && state.nfc_ready == shown.nfc_ready && state.tag_present == shown.tag_present &&
+      std::strcmp(uid, shown_uid) == 0) {
     return;
   }
   std::strncpy(shown_uid, uid, sizeof(shown_uid) - 1);
+
+  GFXcanvas16 canvas(kContentWidth, kTagHeight);
+  canvas.fillScreen(kBackground);
   if (!state.nfc_ready) {
-    draw_line(kTagY, 2, kMuted, "");
+    canvas.fillRoundRect(0, 0, kContentWidth, kTagHeight, kRadius, kCard);
+    canvas.drawRoundRect(0, 0, kContentWidth, kTagHeight, kRadius, kWarn);
+    print_centered(canvas, 24, 2, kWarn, "No NFC reader");
+    print_centered(canvas, 52, 1, kMuted, "check wiring and I2C switches");
   } else if (!state.tag_present) {
-    draw_line(kTagY, 2, kMuted, "no tag");
+    canvas.drawRoundRect(0, 0, kContentWidth, kTagHeight, kRadius, kBorder);
+    print_centered(canvas, 22, 2, kMuted, "Place a spool");
+    print_centered(canvas, 46, 2, kMuted, "on the reader");
   } else {
-    // Size 2 fits 18 characters (7-byte UID); longer UIDs use size 1.
-    draw_line(kTagY, std::strlen(uid) <= 18 ? 2 : 1, kOk, uid);
+    canvas.fillRoundRect(0, 0, kContentWidth, kTagHeight, kRadius, kOkCard);
+    canvas.drawRoundRect(0, 0, kContentWidth, kTagHeight, kRadius, kOk);
+    print_at(canvas, 10, 8, 1, kOk, "TAG");
+    // Size 2 fits 17 characters; 10-byte UIDs (20 hex digits) take two lines.
+    const size_t length = std::strlen(uid);
+    if (length <= 17) {
+      print_centered(canvas, 30, 2, kText, uid);
+    } else {
+      char first[nfc::kUidTextSize];
+      const size_t half = length / 2;
+      std::memcpy(first, uid, half);
+      first[half] = '\0';
+      print_centered(canvas, 22, 2, kText, first);
+      print_centered(canvas, 42, 2, kText, uid + half);
+    }
+    char bytes[24];
+    snprintf(bytes, sizeof(bytes), "%u-byte UID", static_cast<unsigned>(length / 2));
+    print_centered(canvas, kTagHeight - 14, 1, kMuted, bytes);
   }
+  blit(canvas, kTagY);
+}
+
+void draw_footer(const State& state) {
+  if (drawn && std::strcmp(state.nfc_reader, shown_reader) == 0) {
+    return;
+  }
+  std::strncpy(shown_reader, state.nfc_reader, sizeof(shown_reader) - 1);
+  GFXcanvas16 canvas(kContentWidth, kFooterHeight);
+  canvas.fillScreen(kBackground);
+  char text[40];
+  snprintf(text, sizeof(text), "Reader: %s", state.nfc_reader);
+  print_centered(canvas, 0, 1, kMuted, text);
+  blit(canvas, kFooterY);
 }
 
 }  // namespace
 
 bool begin() {
-  pinMode(TFT_BL_PIN, OUTPUT);
-  digitalWrite(TFT_BL_PIN, HIGH);  // backlight on
+  // Backlight via PWM (BLK: high = on, low = off), so it can be dimmed.
+  ledcAttach(TFT_BL_PIN, kBacklightPwmHz, kBacklightBits);
+  ledcWrite(TFT_BL_PIN, kBacklightOn);
   display_spi.begin(TFT_SCK_PIN, -1, TFT_MOSI_PIN, TFT_CS_PIN);
   tft.init(TFT_WIDTH, TFT_HEIGHT);
   tft.setSPISpeed(kSpiHz);
@@ -143,13 +247,36 @@ bool begin() {
   return true;
 }
 
+void set_power(screen::Level level) {
+  if (!ready || level == power) {
+    return;
+  }
+  if (power == screen::Level::kOff) {
+    tft.enableDisplay(true);
+  }
+  switch (level) {
+    case screen::Level::kOn:
+      ledcWrite(TFT_BL_PIN, kBacklightOn);
+      break;
+    case screen::Level::kDim:
+      ledcWrite(TFT_BL_PIN, kBacklightDim);
+      break;
+    case screen::Level::kOff:
+      ledcWrite(TFT_BL_PIN, 0);
+      tft.enableDisplay(false);
+      break;
+  }
+  power = level;
+}
+
 void update(const State& state) {
   if (!ready) {
     return;
   }
+  draw_status(state);
   draw_weight(state);
-  draw_raw(state);
-  draw_nfc(state);
+  draw_tag(state);
+  draw_footer(state);
   shown = state;
   drawn = true;
 }
@@ -163,6 +290,8 @@ namespace display {
 bool begin() { return false; }
 
 void update(const State&) {}
+
+void set_power(screen::Level) {}
 
 }  // namespace display
 

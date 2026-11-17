@@ -19,6 +19,7 @@ serial; it does not talk to the backend yet.
 | `lib/scale_core/` | Hardware-free scale logic (median, calibration, remaining weight), shared with the tests |
 | `src/display.h`, `src/display_st7789.cpp` | Display (build flag `STATION_DISPLAY_ST7789`; without it the functions do nothing) |
 | `lib/nfc_core/` | Hardware-free NFC logic (UID format, tag arrived/removed) |
+| `lib/screen_core/` | Hardware-free display power logic (dim/off after inactivity) |
 | `test/test_native_*/` | Unity tests run on the PC (`pio test -e native`) |
 | `test/test_esp32_*/` | Unity tests run on the device (`pio test -e esp32s3`), none yet |
 
@@ -32,7 +33,7 @@ Keep logic that does not need hardware in `lib/` so it can be tested natively.
 3. Editor: any with clangd. VSCodium/VS Code: install the recommended extension
    `llvm-vs-code-extensions.vscode-clangd`; the workspace settings pass
    `--query-driver` for the ESP toolchain, and `.vscode/tasks.json` has
-   `Firmware: …` tasks (test, build, upload, serial monitor).
+   `Firmware: …` tasks (test, build, upload, upload + monitor, serial monitor).
 4. Once after cloning (and after changing libraries or build flags):
    `pio run -e esp32s3 -t compiledb` (writes `compile_commands.json`, ignored by git)
    and `pio test -e native` (fetches Unity, used by `test/compile_flags.txt`).
@@ -71,15 +72,31 @@ At boot the firmware prints chip, flash and PSRAM size; an N16R8 should report
 
 | HX711 | ESP32 |
 |---|---|
-| VCC | 3V3 (logic levels then match the ESP32) |
+| VCC | 3V3 (see below) |
 | GND | GND |
 | DT (DOUT) | `esp32s3`: GPIO 4, `esp32`: GPIO 32 (`HX711_DOUT_PIN`) |
 | SCK | `esp32s3`: GPIO 5, `esp32`: GPIO 33 (`HX711_SCK_PIN`) |
 
-Load cell to HX711: E+/E- (excitation, usually red/black), A+/A- (signal, usually
-green/white). Colours vary between cells; if the weight goes negative when loaded,
-swap A+ and A-. Pins are set per environment in `platformio.ini` (`build_flags`).
-Set the HX711 RATE pin to 10 Hz if the board exposes it (less noise).
+Load cell to HX711 (header `J1`/`P2`, channel A):
+
+| Load cell wire | HX711 |
+|---|---|
+| red | E+ (excitation) |
+| black | E- |
+| white | A- (signal) |
+| green | A+ |
+
+B-/B+ stay unconnected. Colours vary between cells; if the weight goes negative
+when loaded, swap A+ and A-. Pins are set per environment in `platformio.ini`
+(`build_flags`).
+
+The common green HX711 boards have a single VCC pin that powers both the analog
+part and the logic, so DT is driven at VCC level. Power them from **3V3**: at 5 V,
+DT would carry 5 V into an ESP32 input, which is not 5 V tolerant. The load cell
+then runs below its recommended 5 V excitation; the signal is smaller but the
+24-bit ADC should still give sub-gram resolution. These boards tie RATE to GND (10 Hz,
+less noise), so there is nothing to set. Boards with a separate VDD pin may take
+5 V on VCC and 3V3 on VDD.
 
 ## Wiring: PN532 (I2C)
 
@@ -112,19 +129,43 @@ separators, as stored by the backend.
 | CS | GPIO 41 (`TFT_CS_PIN`) |
 | DC | GPIO 42 (`TFT_DC_PIN`) |
 | RST | GPIO 2 (`TFT_RST_PIN`) |
-| BL | GPIO 1 (`TFT_BL_PIN`, switched on at boot) |
+| BL | GPIO 1 (`TFT_BL_PIN`, PWM: full, dimmed or off) |
 
-The screen shows the weight, the raw value (or "HX711 not ready"), the NFC reader
-and the UID of the tag on the reader. At boot the firmware prints
+The screen shows, top to bottom: status pills for scale and NFC reader (green =
+working, orange = no data / no reader), the weight in large digits with the raw
+value (or the scale connection problem), a tag card ("Place a spool on the reader", the UID
+of the tag on the reader, or "No NFC reader") and the reader name. Only areas
+whose content changed are redrawn. Text uses the built-in GFX font (BSD); the
+FreeFonts in Adafruit GFX are GPL-licensed and not used. At boot the firmware prints
 `# display: ST7789 240x280`. If colours look inverted, the panel needs
 `invertDisplay(false)`; if the picture is shifted, the panel offset differs from
 the library default (20 rows for 280-row panels).
 
+**Display timeout:** without activity the backlight dims after half the timeout
+and the display goes off after the full timeout (default 60 s: dim after 30 s,
+off after 60 s). It wakes on a tag arriving or leaving, a weight change of 5 g or
+more (placing or lifting a spool; drift and noise do not count), a scale status
+change and any serial command. The screen keeps being drawn while off, so it is
+current when it wakes. Set the timeout with `d <seconds>`; `d 0` keeps it on.
+
 ## Scale bring-up and calibration
 
-The firmware prints `raw:<value>,grams:<value>` up to twice per second (median of
+The firmware prints `raw:<value>,grams:<value>` (unfiltered) up to twice per second (median of
 five readings). This format works in `pio device monitor` and in the Arduino IDE 2
 serial plotter.
+
+The connection is checked with every reading. `# scale: <status>` is printed at
+boot and whenever it changes, and the display shows the reason:
+
+| Status | Meaning |
+|---|---|
+| `ok` | HX711 answers with plausible readings |
+| `HX711 not connected` | DT never goes low within 300 ms: HX711 missing, unpowered or DT not wired (DT uses the internal pull-up) |
+| `HX711 DT stuck - check wiring` | Most readings are exactly 0 or -1: DT shorted to GND or SCK not wired |
+| `Load cell missing or overload` | Most readings sit at the ADC limit: load cell (E+/E-/A+/A-) not connected or overloaded |
+
+Plugging the HX711 or the load cell in while running is detected at the next
+reading (twice per second). `t` and `c` refuse to run while the status is not `ok`.
 
 Commands over serial (with newline):
 
@@ -134,10 +175,37 @@ Commands over serial (with newline):
 | `c <grams>` | Calibrate with a known weight on the scale, e.g. `c 500` |
 | `p` | Print offset and factor |
 | `s` | Serial scale output on/off (e.g. to watch NFC events only); the display keeps updating |
+| `a` | Auto-tare on/off (default on, stored in flash) |
+| `d <seconds>` | Display timeout (default 60, `0` = always on, max 3600, stored in flash) |
 
 Order: empty scale → `t` → put a known weight on it → `c <grams>`. Tare and factor
 are stored in flash (NVS) and survive a reboot. Use a weight in the range of a
 spool (500–1000 g) and let the reading settle before calibrating.
+
+### Stable weight
+
+A spool counts once its weight stops moving: when the last 4 readings (2 s) vary
+by at most 1.5 g and their average is at least 20 g, the firmware prints
+`# scale: stable <grams> g` once. Lifting the spool (below 20 g) prints
+`# scale: cleared`; the same spool settles again only after its weight changed by
+3 g or more (pressed on, swapped without lifting). The display marks the weight
+`SETTLING...` (orange) or `STABLE` (green) and shows the 2-second average while
+steady, so the last digit does not flicker. This is the trigger for sending a
+weight to the backend later.
+
+### Auto-tare
+
+Load cells drift a few grams with temperature and over time. While the scale is
+empty, auto-tare moves the zero point back: when 10 readings in a row (5 s) all
+lie within ±10 g of zero and vary by at most 2 g, their average becomes the new
+zero, unless it is below 0.5 g. Serial prints `# auto-tare: corrected <n> g drift`.
+
+- A spool (far above 10 g) never triggers it; a reading above the window starts
+  the run over.
+- Small items below 10 g left on the scale for 5 s are zeroed away.
+- Only active after a calibration (`c`); the correction stays in RAM, so a
+  reboot starts from the stored tare again. `t` still sets and stores the zero
+  point by hand.
 
 ## Libraries
 
