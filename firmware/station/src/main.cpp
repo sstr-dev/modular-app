@@ -234,6 +234,17 @@ void poll_scale() {
   }
   screen.raw = raw;
   const float grams = scale::to_grams(raw, cal);
+  screen.calibrated = scale::is_calibrated(cal);
+  if (!screen.calibrated) {
+    // Without a factor the "grams" are raw counts: no settle events, no weight on screen.
+    stable_weight.reset();
+    screen.stable = false;
+    screen.settling = false;
+    if (scale_output) {
+      Serial.printf("raw:%ld,grams:%.1f\n", static_cast<long>(raw), grams);
+    }
+    return;
+  }
   switch (stable_weight.update(grams)) {
     case scale::StableWeight::Event::kSettled:
       Serial.printf("# scale: stable %.1f g\n", stable_weight.settled_weight());

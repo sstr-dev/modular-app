@@ -125,9 +125,10 @@ void draw_status(const State& state) {
 // Large weight, centred, with a smaller unit; raw value or error below.
 void draw_weight(const State& state) {
   char text[16];
-  scale::format_grams(state.grams, state.scale_ok, text, sizeof(text));
-  if (drawn && state.scale_ok == shown.scale_ok && state.raw == shown.raw &&
-      state.stable == shown.stable && state.settling == shown.settling &&
+  const bool valid = state.scale_ok && state.calibrated;
+  scale::format_grams(state.grams, valid, text, sizeof(text));
+  if (drawn && state.scale_ok == shown.scale_ok && state.calibrated == shown.calibrated &&
+      state.raw == shown.raw && state.stable == shown.stable && state.settling == shown.settling &&
       std::strcmp(state.scale_error, shown.scale_error) == 0 &&
       std::strcmp(text, shown_weight) == 0) {
     return;
@@ -142,7 +143,7 @@ void draw_weight(const State& state) {
   canvas.fillScreen(kBackground);
   canvas.fillRoundRect(0, 0, kContentWidth, kWeightHeight, kRadius, kCard);
   print_at(canvas, 10, 8, 1, kMuted, "WEIGHT");
-  if (state.scale_ok && (state.stable || state.settling)) {
+  if (valid && (state.stable || state.settling)) {
     const char* tag = state.stable ? "STABLE" : "SETTLING...";
     print_at(canvas, kContentWidth - 10 - text_width(tag, 1), 8, 1, state.stable ? kOk : kWarn,
              tag);
@@ -159,13 +160,17 @@ void draw_weight(const State& state) {
   const int16_t number_width = text_width(text, size);
   const int16_t x = (kContentWidth - number_width - kGap - unit_width) / 2;
   const int16_t y = 22 + (5 - size) * kCharHeight / 2;  // same vertical centre for both sizes
-  const uint16_t color = state.scale_ok ? kText : kMuted;
+  const uint16_t color = valid ? kText : kMuted;
   print_at(canvas, x, y, size, color, text);
   // Unit on the baseline of the number.
   print_at(canvas, x + number_width + kGap, y + (size - kUnitSize) * kCharHeight, kUnitSize, kMuted,
            "g");
 
-  if (state.scale_ok) {
+  if (state.scale_ok && !state.calibrated) {
+    char hint[40];
+    snprintf(hint, sizeof(hint), "not calibrated - raw %ld", static_cast<long>(state.raw));
+    print_centered(canvas, kWeightHeight - 14, 1, kWarn, hint);
+  } else if (state.scale_ok) {
     char raw[24];
     snprintf(raw, sizeof(raw), "raw %ld", static_cast<long>(state.raw));
     print_centered(canvas, kWeightHeight - 14, 1, kMuted, raw);

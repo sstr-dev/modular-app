@@ -12,6 +12,7 @@ namespace display {
 struct State {
   bool scale_ok = false;         // HX711 answered with plausible readings
   const char* scale_error = "";  // reason when not ok, e.g. "HX711 not connected"
+  bool calibrated = false;       // false: grams mean nothing, show a hint instead
   float grams = 0.0f;
   int32_t raw = 0;
   bool stable = false;    // a load lies on the scale and has settled

@@ -182,6 +182,11 @@ Order: empty scale → `t` → put a known weight on it → `c <grams>`. Tare an
 are stored in flash (NVS) and survive a reboot. Use a weight in the range of a
 spool (500–1000 g) and let the reading settle before calibrating.
 
+Until a factor is set (`c`), the display shows `-- g` with `not calibrated - raw
+<value>` below, and no `stable`/`cleared` events are printed: with the default
+factor of 1 the "weight" would just be the raw HX711 reading (e.g. ~117800 on an
+empty scale). The flash is erased on a full chip erase, so calibrate again after one.
+
 ### Stable weight
 
 A spool counts once its weight stops moving: when the last 4 readings (2 s) vary
