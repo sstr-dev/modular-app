@@ -1,11 +1,11 @@
 // ST7789 SPI display (1.69", 240 x 280, portrait) on its own SPI bus, so
 // display refreshes do not interfere with the NFC reader.
 //
-// Layout, top to bottom: title bar, status pills (scale, NFC), weight card,
-// tag card, reader info. Each dynamic area is drawn into an off-screen canvas
-// and copied in one go (no flicker), and only when its content changed.
-// Text uses the built-in GFX font (BSD, part of Adafruit GFX); the FreeFonts
-// shipped with the library are GPL-licensed and therefore not used here.
+// Layout, top to bottom: title bar, status pills (scale, NFC, Wi-Fi), weight
+// card, tag card, footer (Wi-Fi state, reader info). Each dynamic area is drawn into an off-screen
+// canvas and copied in one go (no flicker), and only when its content changed. Text uses the
+// built-in GFX font (BSD, part of Adafruit GFX); the FreeFonts shipped with the library are
+// GPL-licensed and therefore not used here.
 #include "display.h"
 
 #if defined(STATION_DISPLAY_ST7789)
@@ -19,6 +19,7 @@
 
 #include "nfc_core.h"
 #include "scale_core.h"
+#include "wifi_core.h"
 
 namespace display {
 namespace {
@@ -51,8 +52,9 @@ constexpr int16_t kWeightY = 70;
 constexpr int16_t kWeightHeight = 84;
 constexpr int16_t kTagY = 162;
 constexpr int16_t kTagHeight = 86;
-constexpr int16_t kFooterY = 256;
-constexpr int16_t kFooterHeight = 8;
+constexpr int16_t kFooterY = 254;
+constexpr int16_t kFooterLineGap = 2;
+constexpr int16_t kFooterHeight = 8 + kFooterLineGap + 8;  // two lines
 
 // Built-in font: 6 x 8 pixels per character (including spacing) at size 1.
 constexpr int16_t kCharWidth = 6;
@@ -67,6 +69,7 @@ bool drawn = false;  // first update draws everything
 State shown;
 char shown_weight[16] = "";
 char shown_reader[24] = "";
+char shown_wifi[kContentWidth / 6 + 1] = "";  // one footer line
 char shown_uid[nfc::kUidTextSize] = "";
 
 int16_t text_width(const char* text, uint8_t size) {
@@ -108,17 +111,25 @@ void draw_pill(GFXcanvas16& canvas, int16_t x, int16_t width, uint16_t dot, cons
   print_at(canvas, x + kStatusHeight, mid - kCharHeight / 2, 1, kText, label);
 }
 
+// Pill dot colour: green = working, orange = problem, grey = not set up.
 void draw_status(const State& state) {
   if (drawn && state.scale_ok == shown.scale_ok && state.nfc_ready == shown.nfc_ready &&
-      state.tag_present == shown.tag_present) {
+      state.tag_present == shown.tag_present && state.wifi == shown.wifi) {
     return;
   }
   GFXcanvas16 canvas(kContentWidth, kStatusHeight);
   canvas.fillScreen(kBackground);
-  const int16_t pill = (kContentWidth - 8) / 2;
-  draw_pill(canvas, 0, pill, state.scale_ok ? kOk : kWarn, state.scale_ok ? "Scale" : "Scale off");
-  const char* nfc_label = !state.nfc_ready ? "NFC off" : state.tag_present ? "NFC: tag" : "NFC";
-  draw_pill(canvas, pill + 8, pill, state.nfc_ready ? kOk : kWarn, nfc_label);
+  // Three pills; labels up to 7 characters fit. Details are in the cards and
+  // the footer.
+  constexpr int16_t kGap = 6;
+  const int16_t pill = (kContentWidth - 2 * kGap) / 3;
+  draw_pill(canvas, 0, pill, state.scale_ok ? kOk : kWarn, "Scale");
+  draw_pill(canvas, pill + kGap, pill, state.nfc_ready ? kOk : kWarn,
+            state.nfc_ready && state.tag_present ? "NFC tag" : "NFC");
+  const uint16_t wifi_dot = state.wifi == wifi::LinkState::kConnected    ? kOk
+                            : state.wifi == wifi::LinkState::kConnecting ? kWarn
+                                                                         : kMuted;
+  draw_pill(canvas, 2 * (pill + kGap), pill, wifi_dot, "Wi-Fi");
   blit(canvas, kStatusY);
 }
 
@@ -223,16 +234,23 @@ void draw_tag(const State& state) {
   blit(canvas, kTagY);
 }
 
+// Footer: Wi-Fi state (IP, failure reason) and the NFC reader.
 void draw_footer(const State& state) {
-  if (drawn && std::strcmp(state.nfc_reader, shown_reader) == 0) {
+  char wifi_line[sizeof(shown_wifi)];
+  wifi::format_status_line(state.wifi, state.wifi_detail, wifi_line, sizeof(wifi_line));
+  if (drawn && std::strcmp(state.nfc_reader, shown_reader) == 0 &&
+      std::strcmp(wifi_line, shown_wifi) == 0) {
     return;
   }
   std::strncpy(shown_reader, state.nfc_reader, sizeof(shown_reader) - 1);
+  std::strncpy(shown_wifi, wifi_line, sizeof(shown_wifi) - 1);
   GFXcanvas16 canvas(kContentWidth, kFooterHeight);
   canvas.fillScreen(kBackground);
-  char text[40];
-  snprintf(text, sizeof(text), "Reader: %s", state.nfc_reader);
-  print_centered(canvas, 0, 1, kMuted, text);
+  const uint16_t wifi_color = state.wifi == wifi::LinkState::kConnecting ? kWarn : kMuted;
+  print_centered(canvas, 0, 1, wifi_color, wifi_line);
+  char reader[40];
+  snprintf(reader, sizeof(reader), "Reader: %s", state.nfc_reader);
+  print_centered(canvas, kCharHeight + kFooterLineGap, 1, kMuted, reader);
   blit(canvas, kFooterY);
 }
 

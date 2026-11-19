@@ -20,6 +20,8 @@ serial; it does not talk to the backend yet.
 | `src/display.h`, `src/display_st7789.cpp` | Display (build flag `STATION_DISPLAY_ST7789`; without it the functions do nothing) |
 | `lib/nfc_core/` | Hardware-free NFC logic (UID format, tag arrived/removed) |
 | `lib/screen_core/` | Hardware-free display power logic (dim/off after inactivity) |
+| `src/wifi_link.h`, `src/wifi_link.cpp` | Wi-Fi connection with the credentials stored in NVS (command `w`) |
+| `lib/wifi_core/` | Hardware-free Wi-Fi logic (parsing and checking `w` arguments) |
 | `test/test_native_*/` | Unity tests run on the PC (`pio test -e native`) |
 | `test/test_esp32_*/` | Unity tests run on the device (`pio test -e esp32s3`), none yet |
 
@@ -138,10 +140,13 @@ with `-D ARDUINO_USB_CDC_ON_BOOT=1`.
 | RST | GPIO 2 (`TFT_RST_PIN`) |
 | BL | GPIO 1 (`TFT_BL_PIN`, PWM: full, dimmed or off) |
 
-The screen shows, top to bottom: status pills for scale and NFC reader (green =
-working, orange = no data / no reader), the weight in large digits with the raw
+The screen shows, top to bottom: status pills for scale, NFC reader and Wi-Fi
+(green = working, orange = no data / no reader / not connected, grey = Wi-Fi not
+set up), the weight in large digits with the raw
 value (or the scale connection problem), a tag card ("Place a spool on the reader", the UID
-of the tag on the reader, or "No NFC reader") and the reader name. Only areas
+of the tag on the reader, or "No NFC reader") and a footer with the Wi-Fi state
+(`Wi-Fi: <ip>`, `Wi-Fi: <ssid>...` or the failure reason in orange while
+connecting, `Wi-Fi: not set up`) and the reader name. Only areas
 whose content changed are redrawn. Text uses the built-in GFX font (BSD); the
 FreeFonts in Adafruit GFX are GPL-licensed and not used. At boot the firmware prints
 `# display: ST7789 240x280`. If colours look inverted, the panel needs
@@ -184,6 +189,9 @@ Commands over serial (with newline):
 | `s` | Serial scale output on/off (e.g. to watch NFC events only); the display keeps updating |
 | `a` | Auto-tare on/off (default on, stored in flash) |
 | `d <seconds>` | Display timeout (default 60, `0` = always on, max 3600, stored in flash) |
+| `w` | Wi-Fi status (stored SSID, connected, IP, signal) |
+| `w <ssid> [<password>]` | Store Wi-Fi credentials and connect, see [Wi-Fi](#wi-fi) |
+| `w -` | Remove the stored Wi-Fi credentials |
 
 Order: empty scale → `t` → put a known weight on it → `c <grams>`. Tare and factor
 are stored in flash (NVS) and survive a reboot. Use a weight in the range of a
@@ -218,6 +226,31 @@ zero, unless it is below 0.5 g. Serial prints `# auto-tare: corrected <n> g drif
 - Only active after a calibration (`c`); the correction stays in RAM, so a
   reboot starts from the stored tare again. `t` still sets and stores the zero
   point by hand.
+
+## Wi-Fi
+
+The station connects to Wi-Fi with credentials set over serial; nothing is
+built into the firmware:
+
+```
+w HomeNet my-passphrase
+w "My Home Net" "pass phrase with spaces"
+w CafeOpen                 # open network, no password
+```
+
+Arguments with spaces go in double quotes; inside quotes `\"` and `\\` stand for
+`"` and `\`. The SSID has 1–32 bytes, the password 8–63 characters or 64 hex
+digits (raw PSK). The firmware prints `# wifi: saved "<ssid>" (password set)`,
+`# wifi: connecting to "<ssid>"` and then `# wifi: connected, ip …, rssi … dBm`
+or `# wifi: not connected (<reason>)`, e.g. `NO_AP_FOUND` (wrong SSID, out of
+range, 5 GHz only: the ESP32 uses 2.4 GHz) or `AUTH_FAIL` (wrong password).
+It keeps retrying in the background.
+
+The credentials are stored in NVS (namespace `wifi`, apart from the scale
+settings; the Wi-Fi driver keeps no extra copy). They survive `pio run -t
+upload` and reboots and are lost on a full flash erase. The password is never
+printed. NVS is not encrypted: with physical access to the board the
+credentials can be read out.
 
 ## Libraries
 

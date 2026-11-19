@@ -20,8 +20,13 @@
 //   d <seconds>  display timeout: dim after half, off after the full time,
 //                0 = always on (default 60); a tag, a weight change, a scale
 //                status change or a serial command wake it
+//   w            Wi-Fi status
+//   w <ssid> [<password>]  store Wi-Fi credentials and connect; quote an
+//                argument with spaces ("My Net"), no password = open network
+//   w -          remove the stored Wi-Fi credentials
 // Tare, calibration, the auto-tare switch and the display timeout are stored in flash (NVS) and
-// survive a reboot. Auto-tare corrections stay in RAM (no flash wear).
+// survive a reboot. Auto-tare corrections stay in RAM (no flash wear). Wi-Fi
+// credentials have their own NVS namespace; the password is never printed.
 
 #include <Arduino.h>
 #include <HX711.h>
@@ -32,6 +37,7 @@
 #include "nfc_reader.h"
 #include "scale_core.h"
 #include "screen_core.h"
+#include "wifi_link.h"
 
 namespace {
 
@@ -41,7 +47,11 @@ constexpr size_t kSamples = 5;  // median over 5 readings (~0.5 s at 10 Hz)
 constexpr uint32_t kReadyTimeoutMs = 300;
 constexpr char kPrefsNamespace[] = "scale";
 constexpr uint32_t kScaleIntervalMs = 500;
-constexpr char kCommands[] = "# commands: t | c <grams> | p | s | a | d <seconds>";
+constexpr char kCommands[] =
+    "# commands: t | c <grams> | p | s | a | d <seconds> | w [<ssid> [<password>] | -]";
+// Longest serial line: "w " + quoted 32-byte SSID + quoted 64-character
+// password with escapes fits.
+constexpr unsigned kMaxLineLength = 200;
 
 HX711 hx711;
 Preferences prefs;
@@ -101,8 +111,32 @@ scale::Status read_raw(int32_t& out) {
   return status;
 }
 
+void handle_wifi_command(const String& line) {
+  if (line == "w") {
+    wifi::print_status();
+    return;
+  }
+  if (line == "w -") {
+    wifi::forget();
+    return;
+  }
+  wifi::Credentials credentials;
+  const wifi::ParseError error = wifi::parse_credentials(line.c_str() + 2, credentials);
+  if (error != wifi::ParseError::kNone) {
+    Serial.printf("# error: %s\n", wifi::parse_error_text(error));
+    return;
+  }
+  if (!wifi::save(credentials)) {
+    Serial.println("# error: could not store the Wi-Fi credentials");
+  }
+}
+
 void handle_command(const String& line) {
   int32_t raw = 0;
+  if (line == "w" || line.startsWith("w ")) {
+    handle_wifi_command(line);
+    return;
+  }
   if (line == "p") {
     print_calibration();
     return;
@@ -170,7 +204,7 @@ void poll_serial() {
       idle.activity(millis());
       handle_command(buffer);
       buffer = "";
-    } else if (buffer.length() < 32) {
+    } else if (buffer.length() < kMaxLineLength) {
       buffer += ch;
     }
   }
@@ -270,6 +304,8 @@ void refresh_display() {
   screen.nfc_reader = nfc::reader_info();
   screen.tag_present = tag_presence.present();
   screen.tag_uid = tag_uid;
+  screen.wifi = wifi::state();
+  screen.wifi_detail = wifi::detail();
   display::update(screen);
   display::set_power(idle.level(millis()));
 }
@@ -293,12 +329,14 @@ void setup() {
   nfc_ready = nfc::begin();
   Serial.printf("# nfc: %s%s\n", nfc::reader_info(), nfc_ready ? "" : " (disabled)");
   Serial.printf("# display: %s\n", display::begin() ? "ST7789 240x280" : "none configured");
+  wifi::begin();
   refresh_display();
   Serial.println(kCommands);
 }
 
 void loop() {
   poll_serial();
+  wifi::poll();
   poll_nfc();
   poll_scale();
   refresh_display();

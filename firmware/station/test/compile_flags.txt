@@ -4,3 +4,4 @@
 -I../.pio/libdeps/native/Unity/src
 -I../lib/nfc_core
 -I../lib/screen_core
+-I../lib/wifi_core

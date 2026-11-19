@@ -5,6 +5,7 @@
 #include <cstdint>
 
 #include "screen_core.h"
+#include "wifi_core.h"
 
 namespace display {
 
@@ -21,6 +22,8 @@ struct State {
   const char* nfc_reader = "";  // e.g. "PN532 v1.6"
   bool tag_present = false;
   const char* tag_uid = "";  // upper-case hex
+  wifi::LinkState wifi = wifi::LinkState::kNotConfigured;
+  const char* wifi_detail = "";  // IP, failure reason or SSID (see wifi::detail())
 };
 
 bool begin();
