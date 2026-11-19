@@ -23,6 +23,9 @@ void print_status();
 // and updates state() and detail().
 void poll();
 
+// The stored SSID ("" when not configured).
+const char* ssid();
+
 // Connection state as of the last poll().
 LinkState state();
 

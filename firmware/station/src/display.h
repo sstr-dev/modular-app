@@ -4,6 +4,7 @@
 
 #include <cstdint>
 
+#include "backend_core.h"
 #include "screen_core.h"
 #include "wifi_core.h"
 
@@ -24,6 +25,14 @@ struct State {
   const char* tag_uid = "";  // upper-case hex
   wifi::LinkState wifi = wifi::LinkState::kNotConfigured;
   const char* wifi_detail = "";  // IP, failure reason or SSID (see wifi::detail())
+  backend::LinkState server = backend::LinkState::kNoUrl;
+  const char* server_detail = "";  // e.g. "HTTP 500"
+  const char* pairing_code = "";   // 6 digits while pairing
+  // Server lookup of the tag on the reader (shown while `scan_uid` == tag_uid).
+  backend::ScanState scan_state = backend::ScanState::kNone;
+  const char* scan_uid = "";
+  const backend::ScanReply* scan = nullptr;
+  const char* scan_failure = "";
 };
 
 bool begin();

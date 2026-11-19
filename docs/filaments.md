@@ -166,6 +166,18 @@ profile as loaded filament. Without Redis the action still runs, but scans are
 not shown. API: `GET /nfc/scans?after=`, `GET /nfc/reader-actions`,
 `PUT /nfc/reader-actions/{instance_id}`.
 
+A paired [spool station](devices.md) reports tags the same way
+(`POST /nfc/device-scans` with its device token): the scan opens the same
+dialog, with the station's name as reader, and the station shows the answer on its
+display (spool or profile with colour, material and remaining weight, or
+*Unknown tag*). Stations have no scan action; assign unknown tags from the scan
+dialog. The app listens for scans while an agent reader **or** a station is
+online (`GET /nfc/stations`).
+
+**Recent scans** in the filament library lists the scans of the last 24 hours
+(readers and stations, newest first) with owner, reader, time and UID; **Open**
+shows the same dialog as a live scan, e.g. to assign or weigh a missed one.
+
 
 ## Spool inventory (Spoolman or FilaMan)
 

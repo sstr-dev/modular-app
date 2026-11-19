@@ -11,6 +11,7 @@ from app.modules.audit import router as audit
 from app.modules.auth import oidc
 from app.modules.auth import router as auth
 from app.modules.datastore import router as datastore
+from app.modules.devices import router as devices
 from app.modules.jobs import router as jobs
 from app.modules.notes import router as notes
 from app.modules.notifications import router as notifications
@@ -24,6 +25,7 @@ from app.modules.workers import router as workers
 
 api_router = APIRouter()
 api_router.include_router(agents.router)
+api_router.include_router(devices.router)
 api_router.include_router(plugins.router)
 api_router.include_router(plugins.menu_router)
 plugins.register_plugin_routes(api_router, INSTALLED_PLUGINS)

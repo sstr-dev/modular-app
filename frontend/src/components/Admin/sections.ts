@@ -9,6 +9,7 @@ import {
   type LucideIcon,
   PrinterCheck,
   Puzzle,
+  RadioTower,
   ScrollText,
   Server,
   Settings,
@@ -39,6 +40,7 @@ export const ADMIN_PATHS = [
   "/plugins",
   "/workers",
   "/agents",
+  "/devices",
   "/jobs",
   "/printers",
   "/filaments",
@@ -142,6 +144,12 @@ export function useAdminSections(): AdminSection[] {
             title: "Agents",
             description: "Remote agents, their modules and assigned printers",
             path: "/agents",
+          },
+          {
+            icon: RadioTower,
+            title: "Devices",
+            description: "Spool stations and other LAN devices, pairing codes",
+            path: "/devices",
           },
           {
             icon: Server,

@@ -102,6 +102,8 @@ void forget() {
   Serial.println("# wifi: credentials removed");
 }
 
+const char* ssid() { return configured ? stored.ssid : ""; }
+
 void print_status() {
   if (!configured) {
     Serial.println("# wifi: not configured (w <ssid> <password>)");

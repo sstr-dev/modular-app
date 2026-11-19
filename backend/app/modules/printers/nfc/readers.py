@@ -1,16 +1,18 @@
-"""NFC readers on agents (module `nfc`): read tags, write filament profiles.
+"""NFC readers on agents and spool stations: read tags, write filament profiles.
 
 An agent instance with plugin `nfc` and the actions `nfc.read` / `nfc.write`
 in its allowed_actions drives a PC/SC reader next to the agent (e.g. an
 OMNIKEY 5422 at the workstation). The backend owns the tag format: it detects
 the memory layout (Type 5 / Type 2, see `ndef`), decodes every known format
 (`nfc.formats`) and writes complete images; the agent only writes blocks whose
-content changes, bound to the UID it read before.
+content changes, bound to the UID it read before. Spool stations (paired
+devices) get the same requests as signed calls to their local API
+(`devices.remote`).
 """
 
 import uuid
 from datetime import UTC, datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends
 from pydantic import ConfigDict
@@ -50,7 +52,11 @@ class NfcReader(Schema):
     model_config = STRICT_RESPONSE_SCHEMA
     instance_id: uuid.UUID
     name: str
-    agent_id: uuid.UUID
+    # "agent": instance of an agent's nfc plugin; "station": a paired device
+    # (spool station) whose id is the instance id.
+    kind: Literal["agent", "station"] = "agent"
+    agent_id: uuid.UUID | None = None
+    # Agent name, or "Spool station".
     agent_name: str
     online: bool
     can_read: bool
@@ -118,11 +124,59 @@ def _problem(agent: Agent, instance: Any, action: str) -> str | None:
     return None
 
 
+# Spool stations ---------------------------------------------------------------
+
+STATION_LABEL = "Spool station"
+
+
+async def _stations(session: AsyncSession) -> list[Any]:
+    from app.modules.devices.models import Device
+
+    rows = await session.exec(
+        select(Device).where(
+            Device.enabled == True,  # noqa: E712
+            Device.token_hash != None,  # noqa: E711
+        )
+    )
+    return list(rows.all())
+
+
+def _station_problem(device: Any, action: str) -> str | None:
+    """Why the station cannot `action` (read/write), from its inventory."""
+    from app.modules.devices.schemas import DevicePublic
+
+    if not DevicePublic.model_validate(device).online:
+        return "The station is offline"
+    inventory = device.inventory or {}
+    if not inventory.get("nfc_reader"):
+        return "The station has no working NFC reader"
+    actions = str(inventory.get("actions") or "").split(",")
+    if f"{PLUGIN}.{action}" not in actions:
+        return f"Update the station firmware to {action} tags"
+    return None
+
+
+def _station_reader(device: Any) -> NfcReader:
+    read_problem = _station_problem(device, "read")
+    write_problem = _station_problem(device, "write")
+    return NfcReader(
+        instance_id=device.id,
+        name=device.name,
+        kind="station",
+        agent_name=STATION_LABEL,
+        online=read_problem != "The station is offline",
+        can_read=read_problem is None,
+        can_write=write_problem is None,
+        problem=read_problem,
+    )
+
+
 async def list_readers(session: AsyncSession) -> list[NfcReader]:
+    stations = [_station_reader(device) for device in await _stations(session)]
     agents = (await session.exec(select(Agent).where(Agent.enabled == True))).all()  # noqa: E712
     pairs = [(agent, instance) for agent in agents for instance in _instances(agent)]
     if not pairs:
-        return []
+        return stations
     async with communication_store() as store:
         presence = await store.presence([agent.id for agent, _ in pairs])
     result = []
@@ -142,7 +196,7 @@ async def list_readers(session: AsyncSession) -> list[NfcReader]:
                 problem=read_problem or (None if online else "Agent is offline"),
             )
         )
-    return result
+    return result + stations
 
 
 async def _target(session: AsyncSession, instance_id: uuid.UUID, action: str) -> Agent:
@@ -164,6 +218,16 @@ async def call(
     payload: dict[str, Any],
     timeout: int,
 ) -> dict[str, Any]:
+    from app.modules.devices import remote
+    from app.modules.devices.models import Device
+
+    device = await session.get(Device, instance_id)
+    if device is not None and device.enabled and device.token_hash is not None:
+        problem = _station_problem(device, action)
+        if problem:
+            raise DomainError(status_code=409, detail=problem)
+        # Signed request to the station's local API (it answers right away).
+        return await remote.call(device, f"/api/v1/{PLUGIN}/{action}", payload, timeout)
     agent = await _target(session, instance_id, action)
     result = await agent_call(
         agent,
@@ -234,6 +298,9 @@ async def _scan(session: AsyncSession, instance_id: uuid.UUID) -> tuple[NfcTag, 
             status_code=502, detail="NFC reader returned invalid data"
         ) from None
     label, family = tag_type(result.get("atr"))
+    if result.get("atr") is None:  # stations name the tag and its layout
+        label = str(result["tag_type"]) if result.get("tag_type") else None
+        family = "type2" if result.get("container") == "type2" else None
     uid = str(result.get("uid") or "")
     owner = await resolve(session, uid) if uid else None
     if not memory:

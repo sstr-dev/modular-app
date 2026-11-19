@@ -13,6 +13,7 @@ Menu names match the English interface.
 5. [Printers](printers.md): live status, print history, operations and fleet overview;
    [filaments, spools and NFC tags](filaments.md); [print files](print-files.md).
 6. [Production](production.md): projects, parts and automatic dispatch with operator sign-off.
+7. [Devices](devices.md): pair spool stations and other LAN devices, tokens and offline state.
 
 ## I install or operate the application
 

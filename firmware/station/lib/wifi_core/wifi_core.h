@@ -32,6 +32,10 @@ enum class ParseError {
 // filled on success.
 ParseError parse_credentials(const char* args, Credentials& out);
 
+// The same checks for an SSID and password given separately (local settings
+// page); an empty password means an open network.
+ParseError check_credentials(const char* ssid, const char* password, Credentials& out);
+
 // Short English message for the serial log ("" for kNone).
 const char* parse_error_text(ParseError error);
 

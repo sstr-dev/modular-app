@@ -2,7 +2,8 @@
 // display refreshes do not interfere with the NFC reader.
 //
 // Layout, top to bottom: title bar, status pills (scale, NFC, Wi-Fi), weight
-// card, tag card, footer (Wi-Fi state, reader info). Each dynamic area is drawn into an off-screen
+// card, tag card (or the pairing code while pairing), footer (Wi-Fi, server,
+// reader). Each dynamic area is drawn into an off-screen
 // canvas and copied in one go (no flicker), and only when its content changed. Text uses the
 // built-in GFX font (BSD, part of Adafruit GFX); the FreeFonts shipped with the library are
 // GPL-licensed and therefore not used here.
@@ -17,6 +18,7 @@
 
 #include <cstring>
 
+#include "backend_core.h"
 #include "nfc_core.h"
 #include "scale_core.h"
 #include "wifi_core.h"
@@ -51,10 +53,11 @@ constexpr int16_t kStatusHeight = 20;
 constexpr int16_t kWeightY = 70;
 constexpr int16_t kWeightHeight = 84;
 constexpr int16_t kTagY = 162;
-constexpr int16_t kTagHeight = 86;
-constexpr int16_t kFooterY = 254;
+constexpr int16_t kTagHeight = 78;
+constexpr int16_t kFooterY = 246;
 constexpr int16_t kFooterLineGap = 2;
-constexpr int16_t kFooterHeight = 8 + kFooterLineGap + 8;  // two lines
+constexpr int16_t kFooterLines = 3;
+constexpr int16_t kFooterHeight = kFooterLines * 8 + (kFooterLines - 1) * kFooterLineGap;
 
 // Built-in font: 6 x 8 pixels per character (including spacing) at size 1.
 constexpr int16_t kCharWidth = 6;
@@ -70,7 +73,8 @@ State shown;
 char shown_weight[16] = "";
 char shown_reader[24] = "";
 char shown_wifi[kContentWidth / 6 + 1] = "";  // one footer line
-char shown_uid[nfc::kUidTextSize] = "";
+char shown_server[kContentWidth / 6 + 1] = "";
+char shown_tag[256] = "";  // signature of the tag card (see tag_signature)
 
 int16_t text_width(const char* text, uint8_t size) {
   const auto length = static_cast<int16_t>(std::strlen(text));
@@ -191,18 +195,123 @@ void draw_weight(const State& state) {
   blit(canvas, kWeightY);
 }
 
+// Pairing card: the code to enter under Administration > Devices.
+void draw_pairing(GFXcanvas16& canvas, const char* code) {
+  canvas.fillRoundRect(0, 0, kContentWidth, kTagHeight, kRadius, kCard);
+  canvas.drawRoundRect(0, 0, kContentWidth, kTagHeight, kRadius, kWarn);
+  print_at(canvas, 10, 8, 1, kWarn, "PAIRING CODE");
+  char spaced[backend::kCodeBytes + 2];  // "123 456" reads easier
+  snprintf(spaced, sizeof(spaced), "%.3s %s", code, std::strlen(code) > 3 ? code + 3 : "");
+  print_centered(canvas, 24, 4, kText, spaced);
+  print_centered(canvas, kTagHeight - 14, 1, kMuted, "Enter under Admin > Devices");
+}
+
 // Tag card: reader missing, waiting for a tag, or the UID of the tag.
+// Text that fits `width` at the largest size up to `max_size`; cut with ".."
+// at size 1 if even that is too long.
+uint8_t fit_size(const char* text, int16_t width, uint8_t max_size) {
+  for (uint8_t size = max_size; size > 1; --size) {
+    if (text_width(text, size) <= width) {
+      return size;
+    }
+  }
+  return 1;
+}
+
+void print_fitted(GFXcanvas16& canvas, int16_t x, int16_t y, int16_t width, uint8_t max_size,
+                  uint16_t color, const char* text) {
+  const uint8_t size = fit_size(text, width, max_size);
+  char cut[64];
+  snprintf(cut, sizeof(cut), "%s", text);
+  const auto max_chars = static_cast<size_t>((width + size) / (kCharWidth * size));
+  if (std::strlen(cut) > max_chars && max_chars > 2) {
+    cut[max_chars - 2] = '.';
+    cut[max_chars - 1] = '.';
+    cut[max_chars] = '\0';
+  }
+  print_at(canvas, x, y, size, color, cut);
+}
+
+// UID in large digits (two lines for 10-byte UIDs) with a status line below.
+void draw_uid_card(GFXcanvas16& canvas, const char* uid, uint16_t status_color,
+                   const char* status) {
+  canvas.fillRoundRect(0, 0, kContentWidth, kTagHeight, kRadius, kOkCard);
+  canvas.drawRoundRect(0, 0, kContentWidth, kTagHeight, kRadius, kOk);
+  print_at(canvas, 10, 8, 1, kOk, "TAG");
+  // Size 2 fits 17 characters; 10-byte UIDs (20 hex digits) take two lines.
+  const size_t length = std::strlen(uid);
+  if (length <= 17) {
+    print_centered(canvas, 28, 2, kText, uid);
+  } else {
+    char first[nfc::kUidTextSize];
+    const size_t half = length / 2;
+    std::memcpy(first, uid, half);
+    first[half] = '\0';
+    print_centered(canvas, 20, 2, kText, first);
+    print_centered(canvas, 38, 2, kText, uid + half);
+  }
+  print_centered(canvas, kTagHeight - 14, 1, status_color, status);
+}
+
+// Spool or profile of the tag: colour dot, name, material and remaining weight.
+void draw_owner_card(GFXcanvas16& canvas, const backend::ScanReply& scan, const char* uid) {
+  const uint16_t accent = scan.has_color ? backend::rgb565(scan.color_rgb) : kOk;
+  canvas.fillRoundRect(0, 0, kContentWidth, kTagHeight, kRadius, kOkCard);
+  canvas.drawRoundRect(0, 0, kContentWidth, kTagHeight, kRadius, kOk);
+  int16_t x = 10;
+  if (scan.has_color) {
+    constexpr int16_t kDot = 13;
+    canvas.fillCircle(10 + kDot, kTagHeight / 2 - 4, kDot, accent);
+    canvas.drawCircle(10 + kDot, kTagHeight / 2 - 4, kDot, kText);  // visible on black filament
+    x = 10 + 2 * kDot + 10;
+  }
+  const int16_t width = kContentWidth - x - 10;
+  print_at(canvas, x, 8, 1, kOk, scan.kind == backend::ScanKind::kSpool ? "SPOOL" : "PROFILE");
+  print_fitted(canvas, x, 22, width, 2, kText, scan.title[0] != '\0' ? scan.title : "(no name)");
+  char detail[48];
+  backend::format_scan_detail(scan, detail, sizeof(detail));
+  print_fitted(canvas, x, 44, width, 2, kText, detail);
+  print_at(canvas, x, kTagHeight - 14, 1, kMuted, uid);
+}
+
+void draw_unknown_card(GFXcanvas16& canvas, const char* uid) {
+  canvas.fillRoundRect(0, 0, kContentWidth, kTagHeight, kRadius, kCard);
+  canvas.drawRoundRect(0, 0, kContentWidth, kTagHeight, kRadius, kWarn);
+  print_at(canvas, 10, 8, 1, kWarn, "UNKNOWN TAG");
+  print_centered(canvas, 26, 2, kText, uid);
+  print_centered(canvas, kTagHeight - 14, 1, kMuted, "Assign it in the scan list");
+}
+
+// Card signature: redraw only when what the card shows changes.
+void tag_signature(const State& state, char* out, size_t out_size) {
+  const bool relevant = state.tag_present && std::strcmp(state.scan_uid, state.tag_uid) == 0;
+  const backend::ScanReply* scan = relevant ? state.scan : nullptr;
+  snprintf(out, out_size, "%d|%d|%d|%s|%s|%d|%s|%s|%lu|%d|%.0f|%s|%s", state.nfc_ready ? 1 : 0,
+           state.server == backend::LinkState::kPairing ? 1 : 0, state.tag_present ? 1 : 0,
+           state.tag_present ? state.tag_uid : "",
+           state.server == backend::LinkState::kPairing ? state.pairing_code : "",
+           relevant ? static_cast<int>(state.scan_state) : -1, scan ? scan->title : "",
+           scan ? scan->material : "", scan ? static_cast<unsigned long>(scan->color_rgb) : 0UL,
+           scan ? static_cast<int>(scan->kind) : -1,
+           scan && scan->has_remaining ? static_cast<double>(scan->remaining_g) : -1.0,
+           relevant ? state.scan_failure : "", scan ? scan->error : "");
+}
+
+// Tag card: pairing code, reader missing, waiting for a tag, or the tag with
+// what the server knows about it.
 void draw_tag(const State& state) {
-  const char* uid = state.tag_present ? state.tag_uid : "";
-  if (drawn && state.nfc_ready == shown.nfc_ready && state.tag_present == shown.tag_present &&
-      std::strcmp(uid, shown_uid) == 0) {
+  char signature[sizeof(shown_tag)];
+  tag_signature(state, signature, sizeof(signature));
+  if (drawn && std::strcmp(signature, shown_tag) == 0) {
     return;
   }
-  std::strncpy(shown_uid, uid, sizeof(shown_uid) - 1);
+  std::memcpy(shown_tag, signature, sizeof(shown_tag));
 
   GFXcanvas16 canvas(kContentWidth, kTagHeight);
   canvas.fillScreen(kBackground);
-  if (!state.nfc_ready) {
+  if (state.server == backend::LinkState::kPairing) {
+    draw_pairing(canvas, state.pairing_code);
+  } else if (!state.nfc_ready) {
     canvas.fillRoundRect(0, 0, kContentWidth, kTagHeight, kRadius, kCard);
     canvas.drawRoundRect(0, 0, kContentWidth, kTagHeight, kRadius, kWarn);
     print_centered(canvas, 24, 2, kWarn, "No NFC reader");
@@ -212,45 +321,65 @@ void draw_tag(const State& state) {
     print_centered(canvas, 22, 2, kMuted, "Place a spool");
     print_centered(canvas, 46, 2, kMuted, "on the reader");
   } else {
-    canvas.fillRoundRect(0, 0, kContentWidth, kTagHeight, kRadius, kOkCard);
-    canvas.drawRoundRect(0, 0, kContentWidth, kTagHeight, kRadius, kOk);
-    print_at(canvas, 10, 8, 1, kOk, "TAG");
-    // Size 2 fits 17 characters; 10-byte UIDs (20 hex digits) take two lines.
-    const size_t length = std::strlen(uid);
-    if (length <= 17) {
-      print_centered(canvas, 30, 2, kText, uid);
+    const char* uid = state.tag_uid;
+    const bool relevant = std::strcmp(state.scan_uid, uid) == 0;
+    const backend::ScanState lookup = relevant ? state.scan_state : backend::ScanState::kNone;
+    if (lookup == backend::ScanState::kDone && state.scan != nullptr) {
+      const backend::ScanReply& scan = *state.scan;
+      switch (scan.kind) {
+        case backend::ScanKind::kSpool:
+        case backend::ScanKind::kProfile:
+          draw_owner_card(canvas, scan, uid);
+          break;
+        case backend::ScanKind::kUnknown:
+          draw_unknown_card(canvas, uid);
+          break;
+        case backend::ScanKind::kError:
+          draw_uid_card(canvas, uid, kWarn, scan.error[0] != '\0' ? scan.error : "lookup failed");
+          break;
+      }
+    } else if (lookup == backend::ScanState::kFailed) {
+      char status[40];
+      snprintf(status, sizeof(status), "Not looked up: %s", state.scan_failure);
+      draw_uid_card(canvas, uid, kWarn, status);
+    } else if (lookup == backend::ScanState::kPending) {
+      draw_uid_card(canvas, uid, kMuted, "Looking up...");
     } else {
-      char first[nfc::kUidTextSize];
-      const size_t half = length / 2;
-      std::memcpy(first, uid, half);
-      first[half] = '\0';
-      print_centered(canvas, 22, 2, kText, first);
-      print_centered(canvas, 42, 2, kText, uid + half);
+      char bytes[24];
+      snprintf(bytes, sizeof(bytes), "%u-byte UID", static_cast<unsigned>(std::strlen(uid) / 2));
+      draw_uid_card(canvas, uid, kMuted, bytes);
     }
-    char bytes[24];
-    snprintf(bytes, sizeof(bytes), "%u-byte UID", static_cast<unsigned>(length / 2));
-    print_centered(canvas, kTagHeight - 14, 1, kMuted, bytes);
   }
   blit(canvas, kTagY);
 }
 
-// Footer: Wi-Fi state (IP, failure reason) and the NFC reader.
+// Footer: Wi-Fi state (IP, failure reason), server state and the NFC reader.
 void draw_footer(const State& state) {
   char wifi_line[sizeof(shown_wifi)];
   wifi::format_status_line(state.wifi, state.wifi_detail, wifi_line, sizeof(wifi_line));
+  char server_line[sizeof(shown_server)];
+  backend::format_status_line(state.server, state.server_detail, server_line, sizeof(server_line));
   if (drawn && std::strcmp(state.nfc_reader, shown_reader) == 0 &&
-      std::strcmp(wifi_line, shown_wifi) == 0) {
+      std::strcmp(wifi_line, shown_wifi) == 0 && std::strcmp(server_line, shown_server) == 0) {
     return;
   }
   std::strncpy(shown_reader, state.nfc_reader, sizeof(shown_reader) - 1);
   std::strncpy(shown_wifi, wifi_line, sizeof(shown_wifi) - 1);
+  std::strncpy(shown_server, server_line, sizeof(shown_server) - 1);
   GFXcanvas16 canvas(kContentWidth, kFooterHeight);
   canvas.fillScreen(kBackground);
+  constexpr int16_t kLine = kCharHeight + kFooterLineGap;
   const uint16_t wifi_color = state.wifi == wifi::LinkState::kConnecting ? kWarn : kMuted;
   print_centered(canvas, 0, 1, wifi_color, wifi_line);
+  const bool server_problem =
+      state.server == backend::LinkState::kOffline || state.server == backend::LinkState::kDisabled;
+  const uint16_t server_color = state.server == backend::LinkState::kOnline ? kOk
+                                : server_problem                            ? kWarn
+                                                                            : kMuted;
+  print_centered(canvas, kLine, 1, server_color, server_line);
   char reader[40];
   snprintf(reader, sizeof(reader), "Reader: %s", state.nfc_reader);
-  print_centered(canvas, kCharHeight + kFooterLineGap, 1, kMuted, reader);
+  print_centered(canvas, 2 * kLine, 1, kMuted, reader);
   blit(canvas, kFooterY);
 }
 

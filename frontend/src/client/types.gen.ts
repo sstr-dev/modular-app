@@ -1575,6 +1575,212 @@ export type DeviceConfig_Output = {
 };
 
 /**
+ * DeviceJobPoll
+ */
+export type DeviceJobPoll = {
+  /**
+   * Wait S
+   *
+   * Seconds to wait for a job (long poll).
+   */
+  wait_s?: number;
+};
+
+/**
+ * DeviceJobPublic
+ */
+export type DeviceJobPublic = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Action
+   */
+  action: string;
+  /**
+   * Params
+   */
+  params: {
+    [key: string]: unknown;
+  };
+};
+
+/**
+ * DeviceJobResult
+ */
+export type DeviceJobResult = {
+  /**
+   * Ok
+   */
+  ok: boolean;
+  /**
+   * Result
+   */
+  result?: {
+    [key: string]: unknown;
+  };
+  /**
+   * Error
+   */
+  error?: string | null;
+};
+
+/**
+ * DevicePin
+ */
+export type DevicePin = {
+  /**
+   * Pin
+   *
+   * 4-8 digits; unlocks the settings on the device's local page.
+   */
+  pin: string;
+};
+
+/**
+ * DevicePublic
+ */
+export type DevicePublic = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Kind
+   */
+  kind: string;
+  /**
+   * Enabled
+   */
+  enabled: boolean;
+  /**
+   * Firmware
+   */
+  firmware: string | null;
+  /**
+   * Last Ip
+   */
+  last_ip: string | null;
+  /**
+   * Status
+   */
+  status: {
+    [key: string]: unknown;
+  };
+  /**
+   * Last Seen At
+   */
+  last_seen_at: string | null;
+  /**
+   * Created At
+   */
+  created_at: string;
+  /**
+   * Rotation Requested At
+   */
+  rotation_requested_at: string | null;
+  /**
+   * Inventory
+   */
+  inventory: {
+    [key: string]: unknown;
+  };
+  /**
+   * Inventory At
+   */
+  inventory_at: string | null;
+  /**
+   * Has Token
+   *
+   * False until the device fetched its token after the code was entered.
+   */
+  readonly has_token: boolean;
+  /**
+   * Online
+   */
+  readonly online: boolean;
+};
+
+/**
+ * DeviceScanInput
+ */
+export type DeviceScanInput = {
+  /**
+   * Uid
+   *
+   * Tag UID as hex without separators (4, 7 or 10 bytes).
+   */
+  uid: string;
+};
+
+/**
+ * DeviceScanResult
+ *
+ * What a device shows for a scanned tag (kept small for microcontrollers).
+ */
+export type DeviceScanResult = {
+  /**
+   * Uid
+   */
+  uid: string;
+  /**
+   * Kind
+   */
+  kind: 'spool' | 'profile' | 'unknown' | 'error';
+  /**
+   * Title
+   */
+  title: string | null;
+  /**
+   * Vendor
+   */
+  vendor: string | null;
+  /**
+   * Material
+   */
+  material: string | null;
+  /**
+   * Color Hex
+   */
+  color_hex: string | null;
+  /**
+   * Remaining G
+   */
+  remaining_g: number | null;
+  /**
+   * Spool Id
+   */
+  spool_id: number | null;
+  /**
+   * Profile Id
+   */
+  profile_id: string | null;
+  /**
+   * Error
+   */
+  error: string | null;
+};
+
+/**
+ * DeviceUpdate
+ */
+export type DeviceUpdate = {
+  /**
+   * Name
+   */
+  name?: string | null;
+  /**
+   * Enabled
+   */
+  enabled?: boolean | null;
+};
+
+/**
  * Disk
  */
 export type Disk = {
@@ -2509,6 +2715,82 @@ export type HTTPValidationError = {
 };
 
 /**
+ * Heartbeat
+ */
+export type Heartbeat = {
+  /**
+   * Firmware
+   */
+  firmware?: string | null;
+  /**
+   * Rssi
+   */
+  rssi?: number | null;
+  /**
+   * Uptime S
+   */
+  uptime_s?: number | null;
+  /**
+   * Free Heap
+   */
+  free_heap?: number | null;
+  /**
+   * Inventory
+   *
+   * Hardware/software details (chip, flash, reader, ...); send after start and when they change. Replaces the stored inventory.
+   */
+  inventory?: {
+    [key: string]: string | number | number | boolean | null;
+  } | null;
+  /**
+   * Has Command Key
+   *
+   * Whether the device holds a key for signed server requests; false asks for a new one. Omitted by firmware without a local API.
+   */
+  has_command_key?: boolean | null;
+};
+
+/**
+ * HeartbeatPublic
+ */
+export type HeartbeatPublic = {
+  /**
+   * Device Id
+   */
+  device_id: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Heartbeat Seconds
+   */
+  heartbeat_seconds: number;
+  /**
+   * Server Time
+   */
+  server_time: string;
+  /**
+   * Server Epoch
+   *
+   * Server time in Unix seconds; the clock for signed requests.
+   */
+  server_epoch: number;
+  /**
+   * Token
+   *
+   * New token after a rotation; use it from the next request on.
+   */
+  token: string | null;
+  /**
+   * Command Key
+   *
+   * New key (64 hex characters) for signed server requests; replaces the stored one.
+   */
+  command_key: string | null;
+};
+
+/**
  * HistoryImportResult
  */
 export type HistoryImportResult = {
@@ -3189,9 +3471,13 @@ export type NfcReader = {
    */
   name: string;
   /**
+   * Kind
+   */
+  kind: 'agent' | 'station';
+  /**
    * Agent Id
    */
-  agent_id: string;
+  agent_id: string | null;
   /**
    * Agent Name
    */
@@ -3759,6 +4045,106 @@ export type OwnApiKeyCreate = {
 };
 
 /**
+ * PairingClaim
+ */
+export type PairingClaim = {
+  /**
+   * Code
+   *
+   * Code shown on the device.
+   */
+  code: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Pin
+   *
+   * 4-8 digits; unlocks the settings on the device's local page.
+   */
+  pin: string;
+};
+
+/**
+ * PairingPoll
+ */
+export type PairingPoll = {
+  /**
+   * Secret
+   */
+  secret: string;
+};
+
+/**
+ * PairingRequest
+ */
+export type PairingRequest = {
+  /**
+   * Kind
+   */
+  kind?: 'station';
+  /**
+   * Firmware
+   */
+  firmware?: string | null;
+};
+
+/**
+ * PairingStarted
+ */
+export type PairingStarted = {
+  /**
+   * Pairing Id
+   */
+  pairing_id: string;
+  /**
+   * Secret
+   *
+   * Keep on the device; needed to fetch the token.
+   */
+  secret: string;
+  /**
+   * Code
+   *
+   * 6 digits to show on the device display.
+   */
+  code: string;
+  /**
+   * Expires At
+   */
+  expires_at: string;
+  /**
+   * Poll Seconds
+   */
+  poll_seconds: number;
+};
+
+/**
+ * PairingStatus
+ */
+export type PairingStatus = {
+  /**
+   * Status
+   */
+  status: 'pending' | 'approved';
+  /**
+   * Device Id
+   */
+  device_id: string | null;
+  /**
+   * Token
+   *
+   * Long-lived device token, once approved. Store it; it has no expiry.
+   */
+  token: string | null;
+  /**
+   * Local page PIN set by the admin, once approved.
+   */
+  pin: PinHash | null;
+};
+
+/**
  * PartCreate
  */
 export type PartCreate = {
@@ -4044,6 +4430,31 @@ export type PermissionsPublic = {
    * Count
    */
   count: number;
+};
+
+/**
+ * PinHash
+ *
+ * PBKDF2-HMAC-SHA256 of the PIN for the device's local settings page;
+ * the device stores only this, never the PIN.
+ */
+export type PinHash = {
+  /**
+   * Salt
+   *
+   * Hex.
+   */
+  salt: string;
+  /**
+   * Hash
+   *
+   * Hex, 32 bytes.
+   */
+  hash: string;
+  /**
+   * Iterations
+   */
+  iterations: number;
 };
 
 /**
@@ -6199,6 +6610,27 @@ export type RulePublic = {
 };
 
 /**
+ * ScanStation
+ *
+ * A paired device that reports scans (spool station); no reading/writing
+ * through the app yet, so it is not one of the NFC readers.
+ */
+export type ScanStation = {
+  /**
+   * Device Id
+   */
+  device_id: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Online
+   */
+  online: boolean;
+};
+
+/**
  * Schedule
  */
 export type Schedule = {
@@ -7999,6 +8431,64 @@ export type CredentialInputWritable = {
 };
 
 /**
+ * DevicePublic
+ */
+export type DevicePublicWritable = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Kind
+   */
+  kind: string;
+  /**
+   * Enabled
+   */
+  enabled: boolean;
+  /**
+   * Firmware
+   */
+  firmware: string | null;
+  /**
+   * Last Ip
+   */
+  last_ip: string | null;
+  /**
+   * Status
+   */
+  status: {
+    [key: string]: unknown;
+  };
+  /**
+   * Last Seen At
+   */
+  last_seen_at: string | null;
+  /**
+   * Created At
+   */
+  created_at: string;
+  /**
+   * Rotation Requested At
+   */
+  rotation_requested_at: string | null;
+  /**
+   * Inventory
+   */
+  inventory: {
+    [key: string]: unknown;
+  };
+  /**
+   * Inventory At
+   */
+  inventory_at: string | null;
+};
+
+/**
  * EnrollmentInput
  */
 export type EnrollmentInputWritable = {
@@ -9057,6 +9547,512 @@ export type agentsCommandResponses = {
 };
 
 export type agentsCommandResponse = agentsCommandResponses[keyof agentsCommandResponses];
+
+export type devicesStartPairingData = {
+  body: PairingRequest;
+  path?: never;
+  query?: never;
+  url: '/api/v1/devices/pairing';
+};
+
+export type devicesStartPairingErrors = {
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+  /**
+   * Too many open requests
+   */
+  429: ErrorResponse;
+};
+
+export type devicesStartPairingError = devicesStartPairingErrors[keyof devicesStartPairingErrors];
+
+export type devicesStartPairingResponses = {
+  /**
+   * Successful Response
+   */
+  201: PairingStarted;
+};
+
+export type devicesStartPairingResponse = devicesStartPairingResponses[keyof devicesStartPairingResponses];
+
+export type devicesPollPairingData = {
+  body: PairingPoll;
+  path: {
+    /**
+     * Pairing Id
+     */
+    pairing_id: string;
+  };
+  query?: never;
+  url: '/api/v1/devices/pairing/{pairing_id}/poll';
+};
+
+export type devicesPollPairingErrors = {
+  /**
+   * Unknown or expired
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type devicesPollPairingError = devicesPollPairingErrors[keyof devicesPollPairingErrors];
+
+export type devicesPollPairingResponses = {
+  /**
+   * Successful Response
+   */
+  200: PairingStatus;
+};
+
+export type devicesPollPairingResponse = devicesPollPairingResponses[keyof devicesPollPairingResponses];
+
+export type devicesHeartbeatData = {
+  body: Heartbeat;
+  headers?: {
+    /**
+     * Authorization
+     */
+    authorization?: string | null;
+  };
+  path?: never;
+  query?: never;
+  url: '/api/v1/devices/heartbeat';
+};
+
+export type devicesHeartbeatErrors = {
+  /**
+   * Missing or invalid device token
+   */
+  401: ErrorResponse;
+  /**
+   * Device disabled
+   */
+  403: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type devicesHeartbeatError = devicesHeartbeatErrors[keyof devicesHeartbeatErrors];
+
+export type devicesHeartbeatResponses = {
+  /**
+   * Successful Response
+   */
+  200: HeartbeatPublic;
+};
+
+export type devicesHeartbeatResponse = devicesHeartbeatResponses[keyof devicesHeartbeatResponses];
+
+export type devicesNextJobData = {
+  body: DeviceJobPoll;
+  headers?: {
+    /**
+     * Authorization
+     */
+    authorization?: string | null;
+  };
+  path?: never;
+  query?: never;
+  url: '/api/v1/devices/jobs/next';
+};
+
+export type devicesNextJobErrors = {
+  /**
+   * Missing or invalid device token
+   */
+  401: ErrorResponse;
+  /**
+   * Device disabled
+   */
+  403: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type devicesNextJobError = devicesNextJobErrors[keyof devicesNextJobErrors];
+
+export type devicesNextJobResponses = {
+  /**
+   * Response Devices-Next Job
+   *
+   * Successful Response
+   */
+  200: DeviceJobPublic | null;
+};
+
+export type devicesNextJobResponse = devicesNextJobResponses[keyof devicesNextJobResponses];
+
+export type devicesReportJobResultData = {
+  body: DeviceJobResult;
+  headers?: {
+    /**
+     * Authorization
+     */
+    authorization?: string | null;
+  };
+  path: {
+    /**
+     * Job Id
+     */
+    job_id: string;
+  };
+  query?: never;
+  url: '/api/v1/devices/jobs/{job_id}/result';
+};
+
+export type devicesReportJobResultErrors = {
+  /**
+   * Missing or invalid device token
+   */
+  401: ErrorResponse;
+  /**
+   * Device disabled
+   */
+  403: ErrorResponse;
+  /**
+   * Job not found
+   */
+  404: ErrorResponse;
+  /**
+   * Job expired or finished
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type devicesReportJobResultError = devicesReportJobResultErrors[keyof devicesReportJobResultErrors];
+
+export type devicesReportJobResultResponses = {
+  /**
+   * Successful Response
+   */
+  204: void;
+};
+
+export type devicesReportJobResultResponse = devicesReportJobResultResponses[keyof devicesReportJobResultResponses];
+
+export type devicesClaimPairingData = {
+  body: PairingClaim;
+  path?: never;
+  query?: never;
+  url: '/api/v1/devices/pairing/claim';
+};
+
+export type devicesClaimPairingErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Superuser access required
+   */
+  403: ErrorResponse;
+  /**
+   * Unknown or expired code
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type devicesClaimPairingError = devicesClaimPairingErrors[keyof devicesClaimPairingErrors];
+
+export type devicesClaimPairingResponses = {
+  /**
+   * Successful Response
+   */
+  201: DevicePublic;
+};
+
+export type devicesClaimPairingResponse = devicesClaimPairingResponses[keyof devicesClaimPairingResponses];
+
+export type devicesListDevicesData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Skip
+     */
+    skip?: number;
+    /**
+     * Limit
+     */
+    limit?: number;
+  };
+  url: '/api/v1/devices/';
+};
+
+export type devicesListDevicesErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Superuser access required
+   */
+  403: ErrorResponse;
+  /**
+   * Device not found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type devicesListDevicesError = devicesListDevicesErrors[keyof devicesListDevicesErrors];
+
+export type devicesListDevicesResponses = {
+  /**
+   * Response Devices-List Devices
+   *
+   * Successful Response
+   */
+  200: Array<DevicePublic>;
+};
+
+export type devicesListDevicesResponse = devicesListDevicesResponses[keyof devicesListDevicesResponses];
+
+export type devicesDeleteDeviceData = {
+  body?: never;
+  path: {
+    /**
+     * Device Id
+     */
+    device_id: string;
+  };
+  query?: never;
+  url: '/api/v1/devices/{device_id}';
+};
+
+export type devicesDeleteDeviceErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Superuser access required
+   */
+  403: ErrorResponse;
+  /**
+   * Device not found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type devicesDeleteDeviceError = devicesDeleteDeviceErrors[keyof devicesDeleteDeviceErrors];
+
+export type devicesDeleteDeviceResponses = {
+  /**
+   * Successful Response
+   */
+  204: void;
+};
+
+export type devicesDeleteDeviceResponse = devicesDeleteDeviceResponses[keyof devicesDeleteDeviceResponses];
+
+export type devicesReadDeviceData = {
+  body?: never;
+  path: {
+    /**
+     * Device Id
+     */
+    device_id: string;
+  };
+  query?: never;
+  url: '/api/v1/devices/{device_id}';
+};
+
+export type devicesReadDeviceErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Superuser access required
+   */
+  403: ErrorResponse;
+  /**
+   * Device not found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type devicesReadDeviceError = devicesReadDeviceErrors[keyof devicesReadDeviceErrors];
+
+export type devicesReadDeviceResponses = {
+  /**
+   * Successful Response
+   */
+  200: DevicePublic;
+};
+
+export type devicesReadDeviceResponse = devicesReadDeviceResponses[keyof devicesReadDeviceResponses];
+
+export type devicesUpdateDeviceData = {
+  body: DeviceUpdate;
+  path: {
+    /**
+     * Device Id
+     */
+    device_id: string;
+  };
+  query?: never;
+  url: '/api/v1/devices/{device_id}';
+};
+
+export type devicesUpdateDeviceErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Superuser access required
+   */
+  403: ErrorResponse;
+  /**
+   * Device not found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type devicesUpdateDeviceError = devicesUpdateDeviceErrors[keyof devicesUpdateDeviceErrors];
+
+export type devicesUpdateDeviceResponses = {
+  /**
+   * Successful Response
+   */
+  200: DevicePublic;
+};
+
+export type devicesUpdateDeviceResponse = devicesUpdateDeviceResponses[keyof devicesUpdateDeviceResponses];
+
+export type devicesRotateDeviceTokenData = {
+  body?: never;
+  path: {
+    /**
+     * Device Id
+     */
+    device_id: string;
+  };
+  query?: never;
+  url: '/api/v1/devices/{device_id}/rotate-token';
+};
+
+export type devicesRotateDeviceTokenErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Superuser access required
+   */
+  403: ErrorResponse;
+  /**
+   * Device not found
+   */
+  404: ErrorResponse;
+  /**
+   * Device has no token yet
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type devicesRotateDeviceTokenError = devicesRotateDeviceTokenErrors[keyof devicesRotateDeviceTokenErrors];
+
+export type devicesRotateDeviceTokenResponses = {
+  /**
+   * Successful Response
+   */
+  200: DevicePublic;
+};
+
+export type devicesRotateDeviceTokenResponse = devicesRotateDeviceTokenResponses[keyof devicesRotateDeviceTokenResponses];
+
+export type devicesSetDevicePinData = {
+  body: DevicePin;
+  path: {
+    /**
+     * Device Id
+     */
+    device_id: string;
+  };
+  query?: never;
+  url: '/api/v1/devices/{device_id}/pin';
+};
+
+export type devicesSetDevicePinErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Superuser access required
+   */
+  403: ErrorResponse;
+  /**
+   * Device not found
+   */
+  404: ErrorResponse;
+  /**
+   * Device cannot be asked
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+  /**
+   * Device unreachable
+   */
+  502: ErrorResponse;
+  /**
+   * Device did not answer
+   */
+  504: ErrorResponse;
+};
+
+export type devicesSetDevicePinError = devicesSetDevicePinErrors[keyof devicesSetDevicePinErrors];
+
+export type devicesSetDevicePinResponses = {
+  /**
+   * Successful Response
+   */
+  200: DevicePublic;
+};
+
+export type devicesSetDevicePinResponse = devicesSetDevicePinResponses[keyof devicesSetDevicePinResponses];
 
 export type pluginsReadPluginSettingsData = {
   body?: never;
@@ -13115,6 +14111,88 @@ export type nfcReadScansResponses = {
 };
 
 export type nfcReadScansResponse = nfcReadScansResponses[keyof nfcReadScansResponses];
+
+export type nfcReportDeviceScanData = {
+  body: DeviceScanInput;
+  headers?: {
+    /**
+     * Authorization
+     */
+    authorization?: string | null;
+  };
+  path?: never;
+  query?: never;
+  url: '/api/v1/nfc/device-scans';
+};
+
+export type nfcReportDeviceScanErrors = {
+  /**
+   * Missing or invalid device token
+   */
+  401: ErrorResponse;
+  /**
+   * Device disabled
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Unprocessable Content
+   */
+  422: ErrorResponse;
+};
+
+export type nfcReportDeviceScanError = nfcReportDeviceScanErrors[keyof nfcReportDeviceScanErrors];
+
+export type nfcReportDeviceScanResponses = {
+  /**
+   * Successful Response
+   */
+  200: DeviceScanResult;
+};
+
+export type nfcReportDeviceScanResponse = nfcReportDeviceScanResponses[keyof nfcReportDeviceScanResponses];
+
+export type nfcReadScanStationsData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/nfc/stations';
+};
+
+export type nfcReadScanStationsErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Unprocessable Content
+   */
+  422: ErrorResponse;
+};
+
+export type nfcReadScanStationsError = nfcReadScanStationsErrors[keyof nfcReadScanStationsErrors];
+
+export type nfcReadScanStationsResponses = {
+  /**
+   * Response Nfc-Read Scan Stations
+   *
+   * Successful Response
+   */
+  200: Array<ScanStation>;
+};
+
+export type nfcReadScanStationsResponse = nfcReadScanStationsResponses[keyof nfcReadScanStationsResponses];
 
 export type nfcReadReaderActionsData = {
   body?: never;

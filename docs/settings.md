@@ -99,6 +99,18 @@ Sources: [Printer settings](../backend/app/modules/printers/config.py),
 | `PRODUCTION_STAFFED_HOURS` | `06:00-22:00` | Server-local hours when plates are confirmed; empty means always |
 | `PRODUCTION_DEFAULT_PRINT_MINUTES` | `60` | Assumed duration for files without a slicer estimate |
 
+## Devices
+
+Source: [Device settings](../backend/app/modules/devices/config.py). See [Devices](devices.md).
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| `DEVICE_HEARTBEAT_SECONDS` | `60` | Heartbeat interval sent to devices; 10–3600 seconds |
+| `DEVICE_OFFLINE_AFTER_HEARTBEATS` | `3` | Missed heartbeats until a device shows as offline; 1–20 |
+| `DEVICE_PAIRING_MINUTES` | `10` | Lifetime of a pairing code; 1–60 minutes |
+| `DEVICE_PAIRING_POLL_SECONDS` | `3` | How often a device asks for its token while pairing |
+| `DEVICE_MAX_PENDING_PAIRINGS` | `20` | Open pairing requests at once; further requests get `429` |
+
 ## Celery and monitoring
 
 Source: [workers/config.py](../backend/app/workers/config.py).

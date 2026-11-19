@@ -1,4 +1,5 @@
-"""Scan actions: tags placed on an agent's NFC reader (`nfc.tag` events).
+"""Scan actions: tags placed on an agent's NFC reader (`nfc.tag` events) or
+reported by a paired device (`POST /nfc/device-scans`, e.g. the spool station).
 
 Each scan resolves the tag's owner (spool or profile, see `nfc.bindings`) and
 is kept in Redis (last 50, one day) so every API process sees it. Clients
@@ -14,12 +15,12 @@ import uuid
 from collections.abc import Callable
 from contextlib import suppress
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import ConfigDict, Field, ValidationError
 from redis.exceptions import RedisError
-from sqlmodel import select
+from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.api.rpc import Connection, Params, register
@@ -34,6 +35,7 @@ from app.modules.agents import events as agent_events
 from app.modules.agents.models import Agent
 from app.modules.agents.schemas import AgentConfiguration
 from app.modules.agents.store import AgentStore, communication_store
+from app.modules.devices.dependencies import CurrentDevice
 from app.modules.printers.materials import service as filament_service
 from app.modules.printers.models import FilamentProfile, NfcReaderSetting, Printer
 from app.modules.printers.nfc.bindings import TagOwner, resolve
@@ -56,6 +58,107 @@ class TagScan(Schema):
     # What the reader's scan action did, or why it failed.
     action: str | None = None
     error: str | None = None
+
+
+class DeviceScanInput(Schema):
+    model_config = ConfigDict(extra="forbid")
+    uid: str = Field(
+        pattern=r"^[0-9A-Fa-f]{8,32}$",
+        description="Tag UID as hex without separators (4, 7 or 10 bytes).",
+    )
+
+
+class DeviceScanResult(Schema):
+    """What a device shows for a scanned tag (kept small for microcontrollers)."""
+
+    model_config = ConfigDict(**STRICT_RESPONSE_SCHEMA)
+    uid: str
+    kind: Literal["spool", "profile", "unknown", "error"]
+    title: str | None = None
+    vendor: str | None = None
+    material: str | None = None
+    # Always "#RRGGBB" or None.
+    color_hex: str | None = None
+    remaining_g: float | None = None
+    spool_id: int | None = None
+    profile_id: uuid.UUID | None = None
+    error: str | None = None
+
+
+def _hex_color(value: str | None) -> str | None:
+    if not value:
+        return None
+    value = value.strip().lstrip("#")
+    if len(value) == 8:  # RRGGBBAA
+        value = value[:6]
+    if len(value) != 6 or any(c not in "0123456789abcdefABCDEF" for c in value):
+        return None
+    return f"#{value.upper()}"
+
+
+async def device_scan_result(session: AsyncSession, scan: TagScan) -> DeviceScanResult:
+    owner = scan.owner
+    if owner is None or owner.error or scan.error:
+        return DeviceScanResult(
+            uid=scan.uid,
+            kind="error",
+            error=scan.error or (owner.error if owner else None) or "Lookup failed",
+        )
+    if owner.spool is not None:
+        spool = owner.spool
+        return DeviceScanResult(
+            uid=scan.uid,
+            kind="spool",
+            title=spool.title,
+            vendor=spool.vendor,
+            material=spool.material,
+            color_hex=_hex_color(spool.color_hex),
+            remaining_g=spool.remaining_weight,
+            spool_id=spool.id,
+            profile_id=spool.profile_id,
+        )
+    if owner.profile_id is not None:
+        profile = await session.get(FilamentProfile, owner.profile_id)
+        if profile is not None:
+            return DeviceScanResult(
+                uid=scan.uid,
+                kind="profile",
+                title=profile.name,
+                vendor=profile.manufacturer,
+                material=profile.material,
+                color_hex=_hex_color(profile.color_hex),
+                profile_id=profile.id,
+            )
+    return DeviceScanResult(uid=scan.uid, kind="unknown")
+
+
+class ScanStation(Schema):
+    """A paired device that reports scans (spool station); no reading/writing
+    through the app yet, so it is not one of the NFC readers."""
+
+    model_config = ConfigDict(**STRICT_RESPONSE_SCHEMA)
+    device_id: uuid.UUID
+    name: str
+    online: bool
+
+
+async def scan_stations(session: AsyncSession) -> list[ScanStation]:
+    from app.modules.devices.models import Device
+    from app.modules.devices.schemas import DevicePublic
+
+    rows = await session.exec(
+        select(Device)
+        .where(col(Device.enabled).is_(True), col(Device.token_hash).is_not(None))
+        .order_by(col(Device.name))
+    )
+    return [
+        ScanStation(
+            device_id=row.id,
+            name=row.name,
+            online=DevicePublic.model_validate(row).online,
+        )
+        for row in rows.all()
+    ]
 
 
 class ReaderAction(Schema):
@@ -151,12 +254,19 @@ async def _run_action(
 
 
 async def handle_scan(
-    session: AsyncSession, instance_id: uuid.UUID, uid: str
+    session: AsyncSession,
+    instance_id: uuid.UUID,
+    uid: str,
+    reader_name: str | None = None,
 ) -> TagScan:
-    """Resolve, run the reader's action and remember the scan."""
+    """Resolve, run the reader's action and remember the scan.
+
+    `reader_name` names readers that are not agent instances (devices such as
+    the spool station, whose device id is the instance id).
+    """
     from app.modules.printers.service import notify_dashboard
 
-    name = await _reader_name(session, instance_id)
+    name = reader_name or await _reader_name(session, instance_id)
     scan = TagScan(
         id=uuid.uuid4(),
         at=get_datetime_utc(),
@@ -251,6 +361,37 @@ async def read_scans(
 ) -> list[TagScan]:
     """Recent tag scans on agents' NFC readers, newest first."""
     return await recent(after)
+
+
+@router.post(
+    "/device-scans",
+    response_model=DeviceScanResult,
+    summary="Report a tag scan from a device",
+    responses={
+        401: {"model": ErrorResponse, "description": "Missing or invalid device token"},
+        403: {"model": ErrorResponse, "description": "Device disabled"},
+    },
+)
+async def report_device_scan(
+    body: DeviceScanInput, device: CurrentDevice, session: SessionDep
+) -> DeviceScanResult:
+    """A paired device (spool station) read a tag. The scan shows up in the
+    live scan list like agent scans; the answer is what the device displays.
+    Devices have no scan action (no automatic assignment to printers)."""
+    scan = await handle_scan(session, device.id, body.uid, reader_name=device.name)
+    return await device_scan_result(session, scan)
+
+
+@router.get(
+    "/stations",
+    response_model=list[ScanStation],
+    dependencies=[Reader],
+    summary="List scan stations",
+)
+async def read_scan_stations(session: SessionDep) -> list[ScanStation]:
+    """Paired, enabled devices that report tag scans, with their online state;
+    the app listens for scans while a reader or a station is online."""
+    return await scan_stations(session)
 
 
 @router.get(

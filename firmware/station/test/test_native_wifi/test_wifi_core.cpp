@@ -98,6 +98,23 @@ static void test_status_line() {
   TEST_ASSERT_FALSE(wifi::format_status_line(wifi::LinkState::kConnected, "x", line, 0));
 }
 
+static void test_check_credentials() {
+  Credentials c;
+  TEST_ASSERT_TRUE(wifi::check_credentials("Home Net", "secret123", c) == ParseError::kNone);
+  TEST_ASSERT_EQUAL_STRING("Home Net", c.ssid);
+  TEST_ASSERT_EQUAL_STRING("secret123", c.password);
+  TEST_ASSERT_TRUE(wifi::check_credentials("Open", "", c) == ParseError::kNone);
+  TEST_ASSERT_EQUAL_STRING("", c.password);
+  TEST_ASSERT_TRUE(wifi::check_credentials("", "secret123", c) == ParseError::kSsidLength);
+  TEST_ASSERT_TRUE(wifi::check_credentials(std::string(33, 'a').c_str(), "", c) ==
+                   ParseError::kSsidLength);
+  TEST_ASSERT_TRUE(wifi::check_credentials("x", "short", c) == ParseError::kPasswordLength);
+  TEST_ASSERT_TRUE(wifi::check_credentials("x", std::string(64, 'g').c_str(), c) ==
+                   ParseError::kPasswordLength);
+  TEST_ASSERT_TRUE(wifi::check_credentials("x", std::string(64, 'a').c_str(), c) ==
+                   ParseError::kNone);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_ssid_and_password);
@@ -108,5 +125,6 @@ int main(int, char**) {
   RUN_TEST(test_length_limits);
   RUN_TEST(test_error_texts);
   RUN_TEST(test_status_line);
+  RUN_TEST(test_check_credentials);
   return UNITY_END();
 }

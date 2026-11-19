@@ -24,19 +24,33 @@
 //   w <ssid> [<password>]  store Wi-Fi credentials and connect; quote an
 //                argument with spaces ("My Net"), no password = open network
 //   w -          remove the stored Wi-Fi credentials
+//   u            server status
+//   u <url>      server URL, e.g. "u https://farm.example.org" or
+//                "u http://192.168.1.10:8000" (https: public CA certificates)
+//   u -          remove the server URL
+//   u unpair     forget the device token and pair again
 // Tare, calibration, the auto-tare switch and the display timeout are stored in flash (NVS) and
 // survive a reboot. Auto-tare corrections stay in RAM (no flash wear). Wi-Fi
 // credentials have their own NVS namespace; the password is never printed.
 
 #include <Arduino.h>
+#include <ArduinoJson.h>
 #include <HX711.h>
 #include <Preferences.h>
+#include <WiFi.h>
+#include <esp_arduino_version.h>
+#include <esp_idf_version.h>
+#include <esp_system.h>
 
+#include "backend_link.h"
+#include "local_pin.h"
 #include "display.h"
 #include "nfc_core.h"
 #include "nfc_reader.h"
 #include "scale_core.h"
 #include "screen_core.h"
+#include "station_api.h"
+#include "version.h"
 #include "wifi_link.h"
 
 namespace {
@@ -48,7 +62,8 @@ constexpr uint32_t kReadyTimeoutMs = 300;
 constexpr char kPrefsNamespace[] = "scale";
 constexpr uint32_t kScaleIntervalMs = 500;
 constexpr char kCommands[] =
-    "# commands: t | c <grams> | p | s | a | d <seconds> | w [<ssid> [<password>] | -]";
+    "# commands: t | c <grams> | p | s | a | d <seconds> | n | w [<ssid> [<password>] | -] | u "
+    "[<url> | - | unpair]";
 // Longest serial line: "w " + quoted 32-byte SSID + quoted 64-character
 // password with escapes fits.
 constexpr unsigned kMaxLineLength = 200;
@@ -66,6 +81,7 @@ bool nfc_ready = false;
 nfc::TagPresence tag_presence;
 char tag_uid[nfc::kUidTextSize] = "";
 display::State screen;
+const char* display_name = nullptr;  // e.g. "ST7789 240x280", null without display
 screen::IdleTimer idle;
 
 void load_calibration() {
@@ -131,14 +147,48 @@ void handle_wifi_command(const String& line) {
   }
 }
 
+void handle_server_command(const String& line) {
+  if (line == "u") {
+    backend::print_status();
+    return;
+  }
+  if (line == "u -") {
+    backend::clear_url();
+    return;
+  }
+  if (line == "u unpair") {
+    backend::unpair();
+    return;
+  }
+  char url[backend::kMaxUrlBytes + 1];
+  const backend::UrlError error = backend::normalize_url(line.c_str() + 2, url, sizeof(url));
+  if (error != backend::UrlError::kNone) {
+    Serial.printf("# error: %s\n", backend::url_error_text(error));
+    return;
+  }
+  if (!backend::set_url(url)) {
+    Serial.println("# error: could not store the server URL");
+  }
+}
+
 void handle_command(const String& line) {
   int32_t raw = 0;
   if (line == "w" || line.startsWith("w ")) {
     handle_wifi_command(line);
     return;
   }
+  if (line == "u" || line.startsWith("u ")) {
+    handle_server_command(line);
+    return;
+  }
   if (line == "p") {
     print_calibration();
+    return;
+  }
+  if (line == "n") {
+    char report[96];
+    nfc::check(report, sizeof(report));
+    Serial.printf("# nfc: %s\n", report);
     return;
   }
   if (line == "s") {
@@ -220,6 +270,7 @@ void poll_nfc() {
     case nfc::TagPresence::Event::kArrived: {
       idle.activity(millis());
       nfc::format_uid(tag_presence.current(), tag_uid, sizeof(tag_uid));
+      backend::submit_scan(tag_uid);
       Serial.printf("# nfc: tag %s (%u bytes)\n", tag_uid,
                     static_cast<unsigned>(tag_presence.current().length));
       break;
@@ -299,6 +350,151 @@ void poll_scale() {
   }
 }
 
+const char* reset_reason_text(esp_reset_reason_t reason) {
+  switch (reason) {
+    case ESP_RST_POWERON:
+      return "power on";
+    case ESP_RST_EXT:
+      return "reset pin";
+    case ESP_RST_SW:
+      return "software";
+    case ESP_RST_PANIC:
+      return "crash";
+    case ESP_RST_INT_WDT:
+    case ESP_RST_TASK_WDT:
+    case ESP_RST_WDT:
+      return "watchdog";
+    case ESP_RST_DEEPSLEEP:
+      return "deep sleep";
+    case ESP_RST_BROWNOUT:
+      return "brownout";
+    case ESP_RST_USB:
+      return "USB";
+    default:
+      return "other";
+  }
+}
+
+// Hardware and software details for the server's device page; sent only when
+// they change (e.g. the HX711 is plugged in or the scale gets calibrated).
+void update_inventory() {
+  static uint32_t last_ms = 0;
+  const uint32_t now = millis();
+  if (last_ms != 0 && now - last_ms < 5000) {
+    return;
+  }
+  last_ms = now;
+  JsonDocument doc;
+  doc["firmware"] = STATION_FIRMWARE_VERSION;
+  doc["build"] = __DATE__ " " __TIME__;
+#ifdef ARDUINO_BOARD
+  doc["board"] = ARDUINO_BOARD;
+#endif
+  doc["chip"] = ESP.getChipModel();
+  doc["chip_revision"] = ESP.getChipRevision();
+  doc["cores"] = ESP.getChipCores();
+  doc["cpu_mhz"] = ESP.getCpuFreqMHz();
+  doc["flash_bytes"] = ESP.getFlashChipSize();
+  doc["psram_bytes"] = ESP.getPsramSize();
+  doc["heap_bytes"] = ESP.getHeapSize();
+  doc["mac"] = WiFi.macAddress();
+  char core[16];
+  snprintf(core, sizeof(core), "%d.%d.%d", ESP_ARDUINO_VERSION_MAJOR, ESP_ARDUINO_VERSION_MINOR,
+           ESP_ARDUINO_VERSION_PATCH);
+  doc["arduino_core"] = core;
+  doc["esp_idf"] = esp_get_idf_version();
+  doc["reset_reason"] = reset_reason_text(esp_reset_reason());
+  if (nfc_ready) {
+    doc["nfc_reader"] = nfc::reader_info();
+    doc["actions"] = "nfc.read";  // served by the local API (station_api.h)
+  } else {
+    doc["nfc_reader"] = nullptr;
+  }
+  // Where the server reaches the local API.
+  if (WiFi.status() == WL_CONNECTED) {
+    doc["ip"] = WiFi.localIP().toString();
+    doc["api_port"] = api::kPort;
+  }
+  if (display_name != nullptr) {
+    doc["display"] = display_name;
+  } else {
+    doc["display"] = nullptr;
+  }
+  doc["local_pin"] = local_pin::is_set();
+  doc["scale"] = scale::status_text(scale_status);
+  doc["scale_calibrated"] = scale::is_calibrated(cal);
+  char json[backend::kMaxInventoryBytes + 1];
+  if (serializeJson(doc, json, sizeof(json)) < sizeof(json) - 1) {
+    backend::set_inventory(json);
+  }
+}
+
+// Rows of the local status page (station_api.h); the texts live in static
+// buffers until the next call (loop task only).
+size_t status_rows(page::Row* rows, size_t max) {
+  static char uptime[24];
+  static char heap[24];
+  static char rssi[16];
+  static char ip[20];
+  static char server_url[backend::kMaxUrlBytes + 1];
+  static char server_state[48];
+  static char weight[24];
+  static char mac[20];
+  static backend::Snapshot server;
+  server = backend::snapshot();
+  const uint32_t seconds = millis() / 1000;
+  std::snprintf(uptime, sizeof(uptime), "%lu h %02lu min", static_cast<unsigned long>(seconds / 3600),
+                static_cast<unsigned long>(seconds / 60 % 60));
+  std::snprintf(heap, sizeof(heap), "%lu bytes", static_cast<unsigned long>(ESP.getFreeHeap()));
+  const bool connected = WiFi.status() == WL_CONNECTED;
+  std::snprintf(rssi, sizeof(rssi), "%d dBm", connected ? WiFi.RSSI() : 0);
+  std::snprintf(ip, sizeof(ip), "%s", connected ? WiFi.localIP().toString().c_str() : "-");
+  std::snprintf(mac, sizeof(mac), "%s", WiFi.macAddress().c_str());
+  backend::url(server_url, sizeof(server_url));
+  std::snprintf(server_state, sizeof(server_state), "%s%s%s%s", backend::state_name(server.state),
+                server.detail[0] != '\0' ? " (" : "", server.detail,
+                server.detail[0] != '\0' ? ")" : "");
+  if (!screen.scale_ok) {
+    std::snprintf(weight, sizeof(weight), "-");
+  } else if (!screen.calibrated) {
+    std::snprintf(weight, sizeof(weight), "not calibrated");
+  } else {
+    std::snprintf(weight, sizeof(weight), "%.0f g%s", screen.grams,
+                  screen.stable ? " (stable)" : "");
+  }
+  const page::Row all[] = {
+      {"Station", nullptr},
+      {"Firmware", STATION_FIRMWARE_VERSION},
+      {"Uptime", uptime},
+      {"Free memory", heap},
+      {"Last reset", reset_reason_text(esp_reset_reason())},
+      {"Wi-Fi", nullptr},
+      {"Network", wifi::ssid()[0] != '\0' ? wifi::ssid() : "not set up"},
+      {"IP address", ip},
+      {"Signal", connected ? rssi : "-"},
+      {"MAC", mac},
+      {"Server", nullptr},
+      {"URL", server_url[0] != '\0' ? server_url : "not set up"},
+      {"State", server_state},
+      {"Pairing code", server.state == backend::LinkState::kPairing ? server.code : "-"},
+      {"Settings PIN", local_pin::is_set() ? "set" : "not set"},
+      {"NFC", nullptr},
+      {"Reader", nfc_ready ? nfc::reader_info() : "not found"},
+      {"Tag", tag_uid[0] != '\0' ? tag_uid : "none"},
+      {"Scale", nullptr},
+      {"Status", scale::status_text(scale_status)},
+      {"Weight", weight},
+  };
+  size_t count = 0;
+  for (const page::Row& row : all) {
+    if (count == max) {
+      break;
+    }
+    rows[count++] = row;
+  }
+  return count;
+}
+
 void refresh_display() {
   screen.nfc_ready = nfc_ready;
   screen.nfc_reader = nfc::reader_info();
@@ -306,6 +502,16 @@ void refresh_display() {
   screen.tag_uid = tag_uid;
   screen.wifi = wifi::state();
   screen.wifi_detail = wifi::detail();
+  // Copied: the strings must stay valid while the display compares them.
+  static backend::Snapshot server;
+  server = backend::snapshot();
+  screen.server = server.state;
+  screen.server_detail = server.detail;
+  screen.pairing_code = server.code;
+  screen.scan_state = server.scan_state;
+  screen.scan_uid = server.scan_uid;
+  screen.scan = &server.scan;
+  screen.scan_failure = server.scan_failure;
   display::update(screen);
   display::set_power(idle.level(millis()));
 }
@@ -328,8 +534,12 @@ void setup() {
   print_calibration();
   nfc_ready = nfc::begin();
   Serial.printf("# nfc: %s%s\n", nfc::reader_info(), nfc_ready ? "" : " (disabled)");
-  Serial.printf("# display: %s\n", display::begin() ? "ST7789 240x280" : "none configured");
+  display_name = display::begin() ? "ST7789 240x280" : nullptr;
+  Serial.printf("# display: %s\n", display_name != nullptr ? display_name : "none configured");
   wifi::begin();
+  local_pin::begin();
+  backend::begin();
+  station_api::begin(status_rows);
   refresh_display();
   Serial.println(kCommands);
 }
@@ -338,6 +548,8 @@ void loop() {
   poll_serial();
   wifi::poll();
   poll_nfc();
+  station_api::poll();
   poll_scale();
+  update_inventory();
   refresh_display();
 }

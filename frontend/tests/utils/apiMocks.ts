@@ -10,6 +10,7 @@ import type {
   PrinterEnergy,
   PrinterOverview,
   PrintMediaPublic,
+  ScanStation,
   Token,
   UserMePublic,
   UserWithRolesPublic,
@@ -131,6 +132,8 @@ export async function mockApiFallback(route: Route): Promise<void> {
         return route.fulfill({ json: [] satisfies PrintMediaPublic[] })
       case "/nfc/readers":
         return route.fulfill({ json: [] satisfies NfcReader[] })
+      case "/nfc/stations":
+        return route.fulfill({ json: [] satisfies ScanStation[] })
       case "/printer-dashboard/energy":
         return route.fulfill({ json: [] satisfies PrinterEnergy[] })
       case "/apps/menu":

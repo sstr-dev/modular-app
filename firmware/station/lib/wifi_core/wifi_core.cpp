@@ -125,6 +125,20 @@ ParseError parse_credentials(const char* args, Credentials& out) {
   return ParseError::kNone;
 }
 
+ParseError check_credentials(const char* ssid, const char* password, Credentials& out) {
+  const size_t ssid_length = ssid != nullptr ? std::strlen(ssid) : 0;
+  if (ssid_length == 0 || ssid_length > kMaxSsidBytes) {
+    return ParseError::kSsidLength;
+  }
+  const size_t password_length = password != nullptr ? std::strlen(password) : 0;
+  if (password_length > 0 && !valid_password(password, password_length)) {
+    return ParseError::kPasswordLength;
+  }
+  std::memcpy(out.ssid, ssid, ssid_length + 1);
+  std::memcpy(out.password, password_length > 0 ? password : "", password_length + 1);
+  return ParseError::kNone;
+}
+
 const char* parse_error_text(ParseError error) {
   switch (error) {
     case ParseError::kNone:

@@ -23,6 +23,7 @@ import { Route as LayoutAppSettingsRouteImport } from './routes/_layout/app-sett
 import { Route as LayoutApplicationsRouteImport } from './routes/_layout/applications'
 import { Route as LayoutAppsRouteImport } from './routes/_layout/apps'
 import { Route as LayoutDatastoreRouteImport } from './routes/_layout/datastore'
+import { Route as LayoutDevicesRouteImport } from './routes/_layout/devices'
 import { Route as LayoutFilamentsRouteImport } from './routes/_layout/filaments'
 import { Route as LayoutFleetRouteImport } from './routes/_layout/fleet'
 import { Route as LayoutJobsRouteImport } from './routes/_layout/jobs'
@@ -109,6 +110,11 @@ const LayoutAppsRoute = LayoutAppsRouteImport.update({
 const LayoutDatastoreRoute = LayoutDatastoreRouteImport.update({
   id: '/datastore',
   path: '/datastore',
+  getParentRoute: () => LayoutRoute,
+} as any)
+const LayoutDevicesRoute = LayoutDevicesRouteImport.update({
+  id: '/devices',
+  path: '/devices',
   getParentRoute: () => LayoutRoute,
 } as any)
 const LayoutFilamentsRoute = LayoutFilamentsRouteImport.update({
@@ -217,6 +223,7 @@ export interface FileRoutesByFullPath {
   '/applications': typeof LayoutApplicationsRoute
   '/apps': typeof LayoutAppsRoute
   '/datastore': typeof LayoutDatastoreRoute
+  '/devices': typeof LayoutDevicesRoute
   '/filaments': typeof LayoutFilamentsRoute
   '/fleet': typeof LayoutFleetRoute
   '/jobs': typeof LayoutJobsRoute
@@ -249,6 +256,7 @@ export interface FileRoutesByTo {
   '/applications': typeof LayoutApplicationsRoute
   '/apps': typeof LayoutAppsRoute
   '/datastore': typeof LayoutDatastoreRoute
+  '/devices': typeof LayoutDevicesRoute
   '/filaments': typeof LayoutFilamentsRoute
   '/fleet': typeof LayoutFleetRoute
   '/jobs': typeof LayoutJobsRoute
@@ -284,6 +292,7 @@ export interface FileRoutesById {
   '/_layout/applications': typeof LayoutApplicationsRoute
   '/_layout/apps': typeof LayoutAppsRoute
   '/_layout/datastore': typeof LayoutDatastoreRoute
+  '/_layout/devices': typeof LayoutDevicesRoute
   '/_layout/filaments': typeof LayoutFilamentsRoute
   '/_layout/fleet': typeof LayoutFleetRoute
   '/_layout/jobs': typeof LayoutJobsRoute
@@ -320,6 +329,7 @@ export interface FileRouteTypes {
     | '/applications'
     | '/apps'
     | '/datastore'
+    | '/devices'
     | '/filaments'
     | '/fleet'
     | '/jobs'
@@ -352,6 +362,7 @@ export interface FileRouteTypes {
     | '/applications'
     | '/apps'
     | '/datastore'
+    | '/devices'
     | '/filaments'
     | '/fleet'
     | '/jobs'
@@ -386,6 +397,7 @@ export interface FileRouteTypes {
     | '/_layout/applications'
     | '/_layout/apps'
     | '/_layout/datastore'
+    | '/_layout/devices'
     | '/_layout/filaments'
     | '/_layout/fleet'
     | '/_layout/jobs'
@@ -513,6 +525,13 @@ declare module '@tanstack/react-router' {
       path: '/datastore'
       fullPath: '/datastore'
       preLoaderRoute: typeof LayoutDatastoreRouteImport
+      parentRoute: typeof LayoutRoute
+    }
+    '/_layout/devices': {
+      id: '/_layout/devices'
+      path: '/devices'
+      fullPath: '/devices'
+      preLoaderRoute: typeof LayoutDevicesRouteImport
       parentRoute: typeof LayoutRoute
     }
     '/_layout/filaments': {
@@ -653,6 +672,7 @@ interface LayoutRouteChildren {
   LayoutApplicationsRoute: typeof LayoutApplicationsRoute
   LayoutAppsRoute: typeof LayoutAppsRoute
   LayoutDatastoreRoute: typeof LayoutDatastoreRoute
+  LayoutDevicesRoute: typeof LayoutDevicesRoute
   LayoutFilamentsRoute: typeof LayoutFilamentsRoute
   LayoutFleetRoute: typeof LayoutFleetRoute
   LayoutJobsRoute: typeof LayoutJobsRoute
@@ -683,6 +703,7 @@ const LayoutRouteChildren: LayoutRouteChildren = {
   LayoutApplicationsRoute: LayoutApplicationsRoute,
   LayoutAppsRoute: LayoutAppsRoute,
   LayoutDatastoreRoute: LayoutDatastoreRoute,
+  LayoutDevicesRoute: LayoutDevicesRoute,
   LayoutFilamentsRoute: LayoutFilamentsRoute,
   LayoutFleetRoute: LayoutFleetRoute,
   LayoutJobsRoute: LayoutJobsRoute,

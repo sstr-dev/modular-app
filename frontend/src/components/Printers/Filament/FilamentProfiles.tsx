@@ -26,7 +26,10 @@ import {
   ProfileTagDialog,
   ReadTagButton,
 } from "@/components/Printers/Nfc/FilamentTags"
-import { ReaderActionsButton } from "@/components/Printers/Nfc/TagScans"
+import {
+  ReaderActionsButton,
+  RecentScansButton,
+} from "@/components/Printers/Nfc/TagScans"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -174,6 +177,7 @@ export function FilamentProfiles() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <RecentScansButton />
           <ReaderActionsButton />
           <NfcReadButton
             profiles={query.data?.profiles ?? []}

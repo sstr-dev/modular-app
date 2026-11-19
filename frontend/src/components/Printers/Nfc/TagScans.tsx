@@ -1,12 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Nfc, Settings2 } from "lucide-react"
+import { History, Nfc, Settings2 } from "lucide-react"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { NfcService, type ReaderActionPublic, type TagScan } from "@/client"
 import {
   nfcReadReaderActionsOptions,
   nfcReadReaderActionsQueryKey,
+  nfcReadScanStationsOptions,
+  nfcReadScansOptions,
   printersListPrintersOptions,
 } from "@/client/@tanstack/react-query.gen"
+import { EmptyState } from "@/components/Common/EmptyState"
 import { ErrorNotice } from "@/components/Common/Notice"
 import { useFilamentProfiles } from "@/components/Printers/Filament/Filament"
 import { useNfcReaders } from "@/components/Printers/Nfc/FilamentTags"
@@ -72,17 +75,34 @@ function ScanDialog({ scan, onClose }: { scan: TagScan; onClose: () => void }) {
   )
 }
 
+/** Paired devices that report scans (spool stations), with online state. */
+function useScanStations() {
+  const { can } = useAuth()
+  return useQuery({
+    ...nfcReadScanStationsOptions(),
+    enabled: can("printers:read"),
+    staleTime: 30_000,
+    // A station coming online should start the watcher without a reload.
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
+  })
+}
+
 /**
- * App-wide: while an NFC reader is online, new scans arrive over the live
- * connection (JSON-RPC `nfc.scans.subscribe`) and open a dialog; without the
- * connection the app polls every few seconds. Scans from before the page was
- * opened, and scans during an explicit read/write, are not shown.
+ * App-wide: while an NFC reader or a spool station is online, new scans arrive
+ * over the live connection (JSON-RPC `nfc.scans.subscribe`) and open a dialog;
+ * without the connection the app polls every few seconds. Scans from before
+ * the page was opened, and scans during an explicit read/write, are not shown
+ * (see the recent scans list instead).
  */
 export function TagScanWatcher() {
   const { user, can } = useAuth()
   const readers = useNfcReaders()
+  const stations = useScanStations()
   const active =
-    can("printers:read") && !!readers.data?.some((reader) => reader.online)
+    can("printers:read") &&
+    (!!readers.data?.some((reader) => reader.online) ||
+      !!stations.data?.some((station) => station.online))
   const [connected, setConnected] = useState(false)
   const [shown, setShown] = useState<TagScan | null>(null)
   // Time of the newest scan already handled; undefined until primed.
@@ -220,7 +240,11 @@ export function ReaderActionsButton() {
     ...nfcReadReaderActionsOptions(),
     enabled: open,
   })
-  if (!can("printers:operate") || !readers.data?.length) return null
+  // Stations only show scans; scan actions are for agent readers.
+  const agentReaders = (readers.data ?? []).filter(
+    (reader) => reader.kind === "agent",
+  )
+  if (!can("printers:operate") || !agentReaders.length) return null
   return (
     <>
       <Button variant="outline" onClick={() => setOpen(true)}>
@@ -240,7 +264,7 @@ export function ReaderActionsButton() {
             </DialogHeader>
             {actions.data && (
               <ul className="divide-y">
-                {readers.data.map((reader) => (
+                {agentReaders.map((reader) => (
                   <ReaderActionRow
                     key={reader.instance_id}
                     instanceId={reader.instance_id}
@@ -255,6 +279,105 @@ export function ReaderActionsButton() {
           </DialogContent>
         </Dialog>
       )}
+    </>
+  )
+}
+
+function ownerSummary(
+  scan: TagScan,
+  profileName: (id: string) => string | undefined,
+) {
+  const owner = scan.owner
+  if (scan.error || owner?.error) return scan.error ?? owner?.error ?? ""
+  if (owner?.spool) return `Spool: ${owner.spool.title}`
+  if (owner?.profile_id)
+    return `Profile: ${profileName(owner.profile_id) ?? "unknown profile"}`
+  return "Not assigned"
+}
+
+/** The last scans of readers and stations (one day, newest first). */
+export function RecentScansButton() {
+  const { can } = useAuth()
+  const readers = useNfcReaders()
+  const stations = useScanStations()
+  const profiles = useFilamentProfiles()
+  const [open, setOpen] = useState(false)
+  const [shown, setShown] = useState<TagScan | null>(null)
+  const scans = useQuery({
+    ...nfcReadScansOptions(),
+    enabled: open,
+    refetchInterval: open ? POLL_MS : false,
+  })
+  if (
+    !can("printers:read") ||
+    (!readers.data?.length && !stations.data?.length)
+  )
+    return null
+  const profileName = (id: string) =>
+    profiles.data?.profiles.find((profile) => profile.id === id)?.name
+  return (
+    <>
+      <Button variant="outline" onClick={() => setOpen(true)}>
+        <History /> Recent scans
+      </Button>
+      {open && !shown && (
+        <Dialog open onOpenChange={setOpen}>
+          <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+            <DialogHeader>
+              <DialogTitle>Recent scans</DialogTitle>
+              <DialogDescription>
+                Tags placed on NFC readers and spool stations in the last 24
+                hours, newest first. Open a scan to assign or weigh its spool.
+              </DialogDescription>
+            </DialogHeader>
+            {scans.isError && (
+              <ErrorNotice>Unable to load the scans.</ErrorNotice>
+            )}
+            {scans.data && scans.data.length === 0 && (
+              <EmptyState
+                compact
+                icon={Nfc}
+                title="No scans yet"
+                description="Scans are kept for one day (needs Redis)."
+              />
+            )}
+            {scans.data && scans.data.length > 0 && (
+              <ul className="divide-y">
+                {scans.data.map((scan) => (
+                  <li
+                    key={scan.id}
+                    className="flex flex-wrap items-center justify-between gap-2 py-2"
+                  >
+                    <div className="min-w-0 text-sm">
+                      <p className="font-medium">
+                        {ownerSummary(scan, profileName)}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {scan.reader_name ?? "NFC reader"} ·{" "}
+                        {formatTimestamp(scan.at)} ·{" "}
+                        <span className="font-mono">{scan.uid}</span>
+                      </p>
+                      {scan.action && (
+                        <Badge variant="success" className="mt-1">
+                          {scan.action}
+                        </Badge>
+                      )}
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setShown(scan)}
+                    >
+                      Open
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </DialogContent>
+        </Dialog>
+      )}
+      {shown && <ScanDialog scan={shown} onClose={() => setShown(null)} />}
     </>
   )
 }

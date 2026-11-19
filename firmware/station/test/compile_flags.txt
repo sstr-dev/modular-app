@@ -5,3 +5,6 @@
 -I../lib/nfc_core
 -I../lib/screen_core
 -I../lib/wifi_core
+-I../lib/backend_core
+-I../lib/api_core
+-I../lib/page_core

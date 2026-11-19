@@ -2,12 +2,13 @@
 
 ESP32 firmware for the spool station: scale (HX711 + load cell), NFC tag
 detection (PN532 for now; PN5180 for ISO 15693 tags follows) and an ST7789
-display; the connection to the backend follows. Built with
+display, connected to the server over Wi-Fi (pairing and heartbeat, see
+[Devices](../../docs/devices.md)). Built with
 [PlatformIO](https://platformio.org/); the Arduino framework keeps sketches from
 the Arduino IDE portable.
 
-Current state: **bring-up only.** The firmware prints measurements over
-serial; it does not talk to the backend yet.
+Current state: **bring-up.** The firmware prints measurements over serial and
+pairs with the server; weighing spools through the server follows.
 
 ## Layout
 
@@ -22,6 +23,13 @@ serial; it does not talk to the backend yet.
 | `lib/screen_core/` | Hardware-free display power logic (dim/off after inactivity) |
 | `src/wifi_link.h`, `src/wifi_link.cpp` | Wi-Fi connection with the credentials stored in NVS (command `w`) |
 | `lib/wifi_core/` | Hardware-free Wi-Fi logic (parsing and checking `w` arguments) |
+| `src/backend_link.h`, `src/backend_link.cpp` | Server connection in its own task: pairing, token, heartbeat (command `u`) |
+| `lib/backend_core/` | Hardware-free server logic (URL check, device API JSON, retry delays) |
+| `src/station_api.h`, `src/station_api.cpp` | Local HTTP server (port 80): status page, PIN-protected settings, signed server requests |
+| `lib/api_core/` | Hardware-free logic of the signed requests (signature text, clock, replay protection, tag read answer) |
+| `lib/page_core/` | Hardware-free logic of the local page (HTML, PIN lockout, sessions, cookies) |
+| `src/local_pin.h`, `src/local_pin.cpp` | PBKDF2 hash of the settings PIN in NVS |
+| `src/version.h` | Firmware version sent with each heartbeat |
 | `test/test_native_*/` | Unity tests run on the PC (`pio test -e native`) |
 | `test/test_esp32_*/` | Unity tests run on the device (`pio test -e esp32s3`), none yet |
 
@@ -144,9 +152,12 @@ The screen shows, top to bottom: status pills for scale, NFC reader and Wi-Fi
 (green = working, orange = no data / no reader / not connected, grey = Wi-Fi not
 set up), the weight in large digits with the raw
 value (or the scale connection problem), a tag card ("Place a spool on the reader", the UID
-of the tag on the reader, or "No NFC reader") and a footer with the Wi-Fi state
+of the tag on the reader, "No NFC reader", or the pairing code while the
+station pairs with the server) and a footer with the Wi-Fi state
 (`Wi-Fi: <ip>`, `Wi-Fi: <ssid>...` or the failure reason in orange while
-connecting, `Wi-Fi: not set up`) and the reader name. Only areas
+connecting, `Wi-Fi: not set up`), the server state (`Server: online` in green,
+`offline (<reason>)` or `device disabled` in orange, `pairing`, `waiting for
+Wi-Fi`, `not set up`) and the reader name. Only areas
 whose content changed are redrawn. Text uses the built-in GFX font (BSD); the
 FreeFonts in Adafruit GFX are GPL-licensed and not used. At boot the firmware prints
 `# display: ST7789 240x280`. If colours look inverted, the panel needs
@@ -192,6 +203,11 @@ Commands over serial (with newline):
 | `w` | Wi-Fi status (stored SSID, connected, IP, signal) |
 | `w <ssid> [<password>]` | Store Wi-Fi credentials and connect, see [Wi-Fi](#wi-fi) |
 | `w -` | Remove the stored Wi-Fi credentials |
+| `u` | Server status (URL, paired, online/offline, pairing code) |
+| `u <url>` | Server URL, e.g. `u https://farm.example.org`, see [Server](#server) |
+| `u -` | Remove the server URL |
+| `u unpair` | Forget the device token, command key and page PIN; pair again |
+| `n` | NFC check: whether the reader answers and a tag is in the field |
 
 Order: empty scale → `t` → put a known weight on it → `c <grams>`. Tare and factor
 are stored in flash (NVS) and survive a reboot. Use a weight in the range of a
@@ -252,6 +268,80 @@ upload` and reboots and are lost on a full flash erase. The password is never
 printed. NVS is not encrypted: with physical access to the board the
 credentials can be read out.
 
+## Server
+
+The station talks to the server's device API ([Devices](../../docs/devices.md))
+in a task of its own, so a slow or missing server never stalls scale, NFC or
+display.
+
+```
+u https://farm.example.org      # or u http://192.168.1.10:8000
+```
+
+The URL is the server root (a trailing `/` or `/api/v1` is removed). `https`
+certificates are checked against the CA bundle built into ESP-IDF (public CAs
+such as Let's Encrypt); self-signed certificates fail. Over plain `http` the
+device token travels unencrypted, so use it only in your own LAN. The server
+must be reachable from the station's network, not only on `localhost`.
+
+1. Without a token the station asks the server for a pairing code, prints
+   `# server: pairing code 123456 ...` and shows it on the display.
+2. Enter the code under **Administration → Devices → Pair device**.
+3. The station fetches its token (`# server: paired, token stored`) and sends
+   a heartbeat every minute (firmware, signal, uptime, free RAM): `# server: online`.
+
+With the first heartbeat after start or pairing, and whenever something
+changes, the heartbeat carries the **inventory**: firmware and build time,
+board, chip and revision, cores and clock, flash/PSRAM/heap size, MAC address,
+Arduino core and ESP-IDF versions, last reset reason, NFC reader, display and
+scale state (connected, calibrated). The server shows it under Devices →
+Details.
+
+When a tag arrives on the reader the station looks it up right away
+(`POST /api/v1/nfc/device-scans`; the app opens its scan dialog and lists the
+scan under Recent scans): `# server: tag <UID> = <name> - PLA, 742 g left` or `# server: tag
+<UID> is not assigned`. The tag card then shows the spool or profile with a
+dot in its colour, name, material and remaining weight, or **UNKNOWN TAG**
+(assign it in the app's scan dialog). Without server, Wi-Fi or pairing it shows
+the UID with the reason (`Not looked up: no Wi-Fi`). Umlauts are spelled out
+(`ae`, `oe`, `ue`, `ss`); the built-in font has no other non-ASCII characters.
+
+Codes expire after 10 minutes; the station then asks for a new one. When the
+server is unreachable the station keeps working and retries after 2, 4, 8, …
+up to 60 seconds (`# server: offline (no answer)` or `(HTTP <status>)`). A
+rotated token arrives with a heartbeat and is stored right away (`# server:
+new token stored`). If the server rejects the token (`401`, e.g. the device was
+deleted) the station drops it and pairs again; a disabled device shows `device
+disabled` and keeps asking every minute.
+
+URL and token are stored in NVS (namespace `backend`) and survive uploads and
+reboots; the token is never printed. `u unpair` drops it.
+
+## Local page
+
+Once Wi-Fi is connected the station listens on port 80
+(`# api: listening on http://<ip>:80`):
+
+- `http://<ip>/` shows the status (firmware, Wi-Fi, server, NFC, scale) to
+  anyone in the LAN.
+- `http://<ip>/settings` asks for the PIN, then changes Wi-Fi or the server
+  URL, unpairs or restarts the station.
+
+The PIN is set on the server when pairing or with **Set PIN** under
+Administration → Devices ([Devices](../../docs/devices.md#local-page)). The
+station stores only its PBKDF2 hash (NVS namespace `localpin`, `# page: PIN
+set`); unpairing removes it. Sessions live in RAM and end after 15 idle
+minutes or a restart; 5 wrong PINs lock the login for 1 minute, doubling up to
+15 minutes (`# page: wrong PIN`).
+
+The same server answers signed requests from the server (`/api/v1/…`, see
+[Server requests to the device](../../docs/devices.md#server-requests-to-the-device)).
+The command key arrives with a heartbeat (`# server: command key stored`) and
+is kept in NVS next to the token; the server time from each heartbeat is the
+clock for the 30-second window. Rejected requests print `# api: … rejected
+(<reason>)`. The station reports its IP and port in the inventory, and sends
+a heartbeat right away when they change (e.g. after connecting).
+
 ## Libraries
 
 | Library | License |
@@ -261,5 +351,6 @@ credentials can be read out.
 | `adafruit/Adafruit BusIO` 1.17 (dependency) | MIT |
 | `adafruit/Adafruit GFX Library` 1.13 | BSD |
 | `adafruit/Adafruit ST7735 and ST7789 Library` 1.12 | MIT |
+| `bblanchon/ArduinoJson` 7.4 | MIT |
 
 Check the license of every new library before adding it (the repository is MIT).
