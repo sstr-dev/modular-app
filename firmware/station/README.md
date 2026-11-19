@@ -116,6 +116,13 @@ The PN532 reads ISO 14443A tags only (NTAG, MIFARE UID); ICODE SLIX/SLIX2
 `# nfc: removed` when it is taken away. The UID is upper-case hex without
 separators, as stored by the backend.
 
+If the reader is "not found": swapped SDA/SCL wires are the most common cause
+(the PN532 answers at I2C address 0x24 only with the right order). A PN532 that
+was left mid-command can hold SCL low across an ESP reset; then only unplugging
+the power helps. Serial output goes to the COM/UART port; on the native USB port
+(`/dev/ttyACM*`, "USB JTAG/serial") nothing appears unless the firmware is built
+with `-D ARDUINO_USB_CDC_ON_BOOT=1`.
+
 ## Wiring: display (ST7789, 240 x 280)
 
 1.69" SPI display on its own SPI bus, separate from the NFC reader.
