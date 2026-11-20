@@ -1,18 +1,17 @@
-#include "local_pin.h"
+#include "web/local_pin.h"
 
 #include <Arduino.h>
-#include <Preferences.h>
 #include <mbedtls/md.h>
 #include <mbedtls/pkcs5.h>
 
 #include <cstring>
 
 #include "api_core.h"
+#include "store/settings.h"
 
 namespace local_pin {
 namespace {
 
-constexpr char kPrefsNamespace[] = "localpin";
 constexpr size_t kMaxSaltBytes = 32;
 constexpr size_t kHashBytes = 32;
 constexpr size_t kMaxPinBytes = 8;
@@ -44,17 +43,10 @@ bool decode(const backend::PinHash& pin, uint8_t* salt_out, size_t& salt_out_len
 
 void begin() {
   lock = xSemaphoreCreateMutex();
-  Preferences prefs;
-  if (!prefs.begin(kPrefsNamespace, true)) {
+  backend::PinHash pin;
+  if (!store::load_pin(pin)) {
     return;  // nothing stored yet
   }
-  backend::PinHash pin;
-  if (prefs.isKey("salt") && prefs.isKey("hash")) {
-    prefs.getString("salt", pin.salt, sizeof(pin.salt));
-    prefs.getString("hash", pin.hash, sizeof(pin.hash));
-    pin.iterations = prefs.getUInt("iter", 0);
-  }
-  prefs.end();
   Guard guard;
   stored = decode(pin, salt, salt_length, hash);
   iterations = pin.iterations;
@@ -67,14 +59,7 @@ bool set(const backend::PinHash& pin) {
   if (!decode(pin, new_salt, new_salt_length, new_hash)) {
     return false;
   }
-  Preferences prefs;
-  if (!prefs.begin(kPrefsNamespace, false)) {
-    return false;
-  }
-  const bool ok = prefs.putString("salt", pin.salt) > 0 && prefs.putString("hash", pin.hash) > 0 &&
-                  prefs.putUInt("iter", pin.iterations) > 0;
-  prefs.end();
-  if (!ok) {
+  if (!store::save_pin(pin)) {
     return false;
   }
   Guard guard;
@@ -89,11 +74,7 @@ bool set(const backend::PinHash& pin) {
 }
 
 void clear() {
-  Preferences prefs;
-  if (prefs.begin(kPrefsNamespace, false)) {
-    prefs.clear();
-    prefs.end();
-  }
+  store::clear_pin();
   Guard guard;
   if (stored) {
     Serial.println("# page: PIN removed");
@@ -133,8 +114,8 @@ bool verify(const char* pin) {
   }
   uint8_t derived[kHashBytes];
   if (mbedtls_pkcs5_pbkdf2_hmac_ext(MBEDTLS_MD_SHA256, reinterpret_cast<const uint8_t*>(pin),
-                                    length, local_salt, local_salt_length, rounds,
-                                    sizeof(derived), derived) != 0) {
+                                    length, local_salt, local_salt_length, rounds, sizeof(derived),
+                                    derived) != 0) {
     return false;
   }
   uint8_t difference = 0;

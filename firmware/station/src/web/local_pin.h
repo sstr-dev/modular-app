@@ -1,6 +1,6 @@
 // PIN of the local settings page. The server sets it at pairing or with "Set
 // PIN" (signed request); the station keeps only the PBKDF2-HMAC-SHA256 hash
-// in NVS (namespace "localpin"). Unpairing removes it.
+// in NVS (store/settings.h, namespace "localpin"). Unpairing removes it.
 #pragma once
 
 #include <cstdint>

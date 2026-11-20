@@ -11,11 +11,12 @@ devices) get the same requests as signed calls to their local API
 """
 
 import uuid
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends
-from pydantic import ConfigDict
+from pydantic import ConfigDict, Field, model_validator
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -29,11 +30,14 @@ from app.modules.agents.schemas import AgentConfiguration
 from app.modules.agents.service import action_allowed
 from app.modules.agents.store import communication_store
 from app.modules.audit.models import AuditLog
+from app.modules.printers import inventory
 from app.modules.printers.control import agent_call
+from app.modules.printers.inventory.base import Spool
 from app.modules.printers.models import FilamentProfile
 from app.modules.printers.nfc import ndef
-from app.modules.printers.nfc.bindings import TagOwner, resolve
+from app.modules.printers.nfc.bindings import TagAssignment, TagOwner, assign, resolve
 from app.modules.printers.nfc.formats import (
+    FILAMAN,
     FORMATS,
     TagFormatKey,
     TagReading,
@@ -87,12 +91,24 @@ class NfcTag(Schema):
 
 class WriteRequest(Schema):
     model_config = ConfigDict(extra="forbid")
-    profile_id: uuid.UUID
+    # The profile to write (OpenPrintTag, OpenSpool) ...
+    profile_id: uuid.UUID | None = None
+    # ... or the FilaMan spool (`tag_format` "filaman").
+    spool_id: int | None = Field(default=None, ge=1)
     tag_format: TagFormatKey = TagFormatKey.OPENPRINTTAG
     # UID read before; the write fails when another tag is on the reader.
     expect_uid: str | None = None
     # Required when the tag already holds data.
     overwrite: bool = False
+
+    @model_validator(mode="after")
+    def target_fits_format(self) -> WriteRequest:
+        if self.tag_format == TagFormatKey.FILAMAN:
+            if self.spool_id is None or self.profile_id is not None:
+                raise ValueError("FilaMan tags are written for a spool: set spool_id")
+        elif self.profile_id is None or self.spool_id is not None:
+            raise ValueError("Profile tag formats need profile_id")
+        return self
 
 
 def _instances(agent: Agent) -> list[Any]:
@@ -362,7 +378,31 @@ async def _scan(session: AsyncSession, instance_id: uuid.UUID) -> tuple[NfcTag, 
             )
         except TagError as exc:
             tag.format_error = str(exc.detail)
+    if tag.reading is not None and tag.reading.spool_id is not None:
+        tag.reading.spool = await _tag_spool(session, tag.reading.spool_id)
     return tag, block_size if isinstance(block_size, int) else ndef.BLOCK
+
+
+async def _filaman_spool(session: AsyncSession, spool_id: int) -> Spool:
+    """A FilaMan spool with its synced profile; 409 if FilaMan is not in use."""
+    from app.modules.printers.materials.profiles import link_spools
+
+    if await inventory.mode() != "filaman":
+        raise DomainError(
+            status_code=409,
+            detail="FilaMan spool tags need FilaMan as spool inventory",
+        )
+    spool = await inventory.provider("filaman", session).get_spool(spool_id)
+    linked: list[Spool] = await link_spools(session, "filaman", [spool])
+    return linked[0]
+
+
+async def _tag_spool(session: AsyncSession, spool_id: int) -> Spool | None:
+    """The spool a FilaMan tag names, when FilaMan is in use and reachable."""
+    try:
+        return await _filaman_spool(session, spool_id)
+    except DomainError:
+        return None  # other inventory, unknown spool or FilaMan unreachable
 
 
 async def read_tag(session: AsyncSession, instance_id: uuid.UUID) -> NfcTag:
@@ -372,10 +412,37 @@ async def read_tag(session: AsyncSession, instance_id: uuid.UUID) -> NfcTag:
 async def write_profile(
     session: AsyncSession, instance_id: uuid.UUID, body: WriteRequest, actor: str
 ) -> NfcTag:
-    profile = await session.get(FilamentProfile, body.profile_id)
-    if profile is None:
-        raise DomainError(status_code=404, detail="Filament profile not found")
-    tag_format = FORMATS[body.tag_format]
+    """Write a profile (OpenPrintTag, OpenSpool) or a FilaMan spool tag."""
+    spool: Spool | None = None
+    build: Callable[[NfcTag], bytes]
+    if body.tag_format == TagFormatKey.FILAMAN:
+        assert body.spool_id is not None  # checked by WriteRequest
+        spool = await _filaman_spool(session, body.spool_id)
+        spool_profile = (
+            await session.get(FilamentProfile, spool.profile_id)
+            if spool.profile_id is not None
+            else None
+        )
+        spool_id = spool.id
+        label = FILAMAN.label
+        target = f"spool {spool.id} ({spool.title})"
+
+        def build(tag: NfcTag) -> bytes:
+            assert tag.container is not None
+            return FILAMAN.image(spool_id, spool_profile, tag.container, tag.capacity)
+
+    else:
+        profile = await session.get(FilamentProfile, body.profile_id)
+        if profile is None:
+            raise DomainError(status_code=404, detail="Filament profile not found")
+        tag_format = FORMATS[body.tag_format]
+        label = tag_format.label
+        target = f"profile {profile.name}"
+
+        def build(tag: NfcTag) -> bytes:
+            assert tag.container is not None and profile is not None
+            return tag_format.image(profile, tag.container, tag.capacity)
+
     current, block_size = await _scan(session, instance_id)
     if body.expect_uid and current.uid != body.expect_uid.upper():
         raise DomainError(
@@ -398,9 +465,7 @@ async def write_profile(
             status_code=422,
             detail="NTAG tags need block_size 4 in the reader configuration",
         )
-    image = ndef.pad_blocks(
-        tag_format.image(profile, current.container, current.capacity), block_size
-    )
+    image = ndef.pad_blocks(build(current), block_size)
     start_block = (
         0 if current.container == "type5" else ndef.TYPE2_DATA_OFFSET // block_size
     )
@@ -415,10 +480,19 @@ async def write_profile(
         AuditLog(
             username=actor,
             action="nfc.tag_written",
-            message=f"{tag_format.label} {current.uid}: profile {profile.name}",
+            message=f"{label} {current.uid}: {target}",
         )
     )
     await commit(session)
+    if spool is not None:
+        # Also by UID, like FilaMan stations do (FilaMan moves it off other spools).
+        try:
+            await assign(session, current.uid, TagAssignment(spool_id=spool.id), actor)
+        except DomainError as exc:
+            raise DomainError(
+                status_code=502,
+                detail=f"The tag was written, but FilaMan did not take its UID: {exc.detail}",
+            ) from None
     written = await read_tag(session, instance_id)
     blocks = result.get("written_blocks")
     written.written_blocks = (
@@ -463,5 +537,6 @@ async def read(instance_id: uuid.UUID, session: SessionDep) -> NfcTag:
 async def write(
     instance_id: uuid.UUID, body: WriteRequest, session: SessionDep, user: Operator
 ) -> NfcTag:
-    """Write a filament profile in a tag format to the tag on the reader."""
+    """Write a filament profile in a tag format, or a FilaMan spool tag
+    (`tag_format` "filaman" with `spool_id`), to the tag on the reader."""
     return await write_profile(session, instance_id, body, user.email)

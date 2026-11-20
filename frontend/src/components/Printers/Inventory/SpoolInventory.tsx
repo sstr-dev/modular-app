@@ -46,6 +46,7 @@ import {
   refreshSpools,
 } from "@/components/Printers/Inventory/LocalSpools"
 import { WeighSpoolDialog } from "@/components/Printers/Inventory/SpoolWeights"
+import { SpoolTagDialog } from "@/components/Printers/Nfc/FilamentTags"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -174,7 +175,7 @@ function ProfileCell({
   return <span className="whitespace-nowrap">{profile.title}</span>
 }
 
-type MenuDialog = "weigh" | "tag" | "profile" | null
+type MenuDialog = "weigh" | "tag" | "spool-tag" | "profile" | null
 
 /**
  * Row actions of a spool (like the user list): edit (local), weigh, open in
@@ -194,6 +195,8 @@ function SpoolActionsMenu({
   const { can } = useAuth()
   const [dialog, setDialog] = useState<MenuDialog>(null)
   const operate = can("printers:operate")
+  const status = useInventoryStatus()
+  const filaman = status.data?.provider === "filaman"
   return (
     <>
       <RowActionsMenu
@@ -218,6 +221,12 @@ function SpoolActionsMenu({
             hidden: !spool.url,
           },
           {
+            label: "Write spool tag",
+            icon: <Nfc />,
+            onSelect: () => setDialog("spool-tag"),
+            hidden: !operate || !filaman,
+          },
+          {
             label: "NFC tag",
             icon: <Nfc />,
             group: profile ? `Profile ${profile.title}` : undefined,
@@ -238,6 +247,9 @@ function SpoolActionsMenu({
           label={label}
           onClose={() => setDialog(null)}
         />
+      )}
+      {dialog === "spool-tag" && (
+        <SpoolTagDialog spool={spool} onClose={() => setDialog(null)} />
       )}
       {profile && (dialog === "tag" || dialog === "profile") && (
         <ProfileDialogs

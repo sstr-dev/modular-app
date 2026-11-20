@@ -5,6 +5,7 @@
 #include <cstdint>
 
 #include "backend_core.h"
+#include "board.h"
 #include "screen_core.h"
 #include "wifi_core.h"
 

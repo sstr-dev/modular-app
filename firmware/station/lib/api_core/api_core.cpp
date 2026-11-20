@@ -11,11 +11,6 @@ namespace {
 
 constexpr size_t kMinNonceBytes = 8;
 constexpr size_t kMaxTimeDigits = 10;
-constexpr uint8_t kNullTlv = 0x00;
-constexpr uint8_t kNdefTlv = 0x03;
-constexpr uint8_t kTerminatorTlv = 0xFE;
-constexpr uint8_t kLongLength = 0xFF;
-constexpr size_t kType2DataOffset = 16;
 
 int hex_value(char c) {
   if (c >= '0' && c <= '9') {
@@ -192,38 +187,6 @@ Reject ReplayGuard::check(const char* time, const char* nonce, const Clock& cloc
   return Reject::kNone;
 }
 
-size_t type2_read_length(const uint8_t* memory, size_t have, size_t total) {
-  size_t position = kType2DataOffset;
-  while (position < have) {
-    const uint8_t kind = memory[position];
-    if (kind == kNullTlv) {
-      ++position;
-      continue;
-    }
-    if (kind == kTerminatorTlv) {
-      return position + 1 < total ? position + 1 : total;
-    }
-    if (position + 1 >= have) {
-      return 0;
-    }
-    size_t header = 2;
-    size_t length = memory[position + 1];
-    if (length == kLongLength) {
-      if (position + 3 >= have) {
-        return 0;
-      }
-      header = 4;
-      length = static_cast<size_t>(memory[position + 2]) << 8 | memory[position + 3];
-    }
-    const size_t end = position + header + length;
-    if (kind == kNdefTlv) {
-      return end + 1 < total ? end + 1 : total;
-    }
-    position = end;
-  }
-  return position >= total ? total : 0;
-}
-
 bool build_read_answer(const TagRead& tag, char* out, size_t out_size) {
   // The hex memory is the bulk (up to ~1.9 KB): write it straight into `out`
   // instead of copying it through the JSON document. "memory" is the last
@@ -259,6 +222,111 @@ bool build_error(const char* message, char* out, size_t out_size) {
   JsonDocument doc;
   doc["error"] = message;
   return serialize(doc, out, out_size);
+}
+
+bool parse_ota_request(const char* json, size_t length, OtaRequest& out) {
+  JsonDocument doc;
+  if (json == nullptr || deserializeJson(doc, json, length) != DeserializationError::Ok ||
+      !doc.is<JsonObject>()) {
+    return false;
+  }
+  const char* path = doc["path"].as<const char*>();
+  const char* sha256 = doc["sha256"].as<const char*>();
+  const char* version = doc["version"].as<const char*>();
+  if (path == nullptr || sha256 == nullptr || version == nullptr || !doc["size"].is<uint32_t>()) {
+    return false;
+  }
+  const size_t prefix = std::strlen(kOtaPathPrefix);
+  const size_t path_length = std::strlen(path);
+  if (path_length <= prefix || path_length > kMaxOtaPathBytes ||
+      std::strncmp(path, kOtaPathPrefix, prefix) != 0 || std::strstr(path, "..") != nullptr ||
+      std::strstr(path, "//") != nullptr || std::strpbrk(path, "?#%\\ ") != nullptr) {
+    return false;
+  }
+  for (const char* p = path; *p != '\0'; ++p) {
+    if (*p < 0x21 || *p > 0x7e) {
+      return false;
+    }
+  }
+  if (std::strlen(sha256) != 64) {
+    return false;
+  }
+  for (size_t i = 0; i < 64; ++i) {
+    if (hex_value(sha256[i]) < 0) {
+      return false;
+    }
+  }
+  const uint32_t size = doc["size"].as<uint32_t>();
+  if (size == 0 || std::strlen(version) == 0 || std::strlen(version) >= sizeof(out.version)) {
+    return false;
+  }
+  OtaRequest parsed;
+  std::memcpy(parsed.path, path, path_length + 1);
+  for (size_t i = 0; i < 64; ++i) {
+    parsed.sha256[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(sha256[i])));
+  }
+  parsed.sha256[64] = '\0';
+  parsed.size = size;
+  std::snprintf(parsed.version, sizeof(parsed.version), "%s", version);
+  out = parsed;
+  return true;
+}
+
+bool parse_write_request(const char* json, size_t length, WriteRequest& out) {
+  JsonDocument doc;
+  if (json == nullptr || deserializeJson(doc, json, length) != DeserializationError::Ok ||
+      !doc.is<JsonObject>()) {
+    return false;
+  }
+  const char* hex = doc["data"].as<const char*>();
+  if (hex == nullptr || !doc["start_block"].is<int>()) {
+    return false;
+  }
+  const int start = doc["start_block"].as<int>();
+  const size_t digits = std::strlen(hex);
+  if (start < 0 || start > 255 || digits == 0 || digits % 8 != 0 || digits / 2 > kMaxWriteBytes) {
+    return false;
+  }
+  const char* uid = doc["expect_uid"].isNull() ? "" : doc["expect_uid"].as<const char*>();
+  if (uid == nullptr || std::strlen(uid) >= sizeof(out.expect_uid) || std::strlen(uid) % 2 != 0) {
+    return false;
+  }
+  for (const char* p = uid; *p != '\0'; ++p) {
+    if (hex_value(*p) < 0) {
+      return false;
+    }
+  }
+  if (from_hex(hex, out.data, sizeof(out.data)) != digits / 2) {
+    return false;
+  }
+  out.length = digits / 2;
+  out.start_page = static_cast<uint16_t>(start);
+  std::snprintf(out.expect_uid, sizeof(out.expect_uid), "%s", uid);
+  for (char* p = out.expect_uid; *p != '\0'; ++p) {
+    *p = static_cast<char>(std::toupper(static_cast<unsigned char>(*p)));
+  }
+  return true;
+}
+
+bool build_write_answer(const char* uid, const uint16_t* written, size_t count, char* out,
+                        size_t out_size) {
+  JsonDocument doc;
+  doc["uid"] = uid;
+  JsonArray blocks = doc["written_blocks"].to<JsonArray>();
+  for (size_t i = 0; i < count; ++i) {
+    blocks.add(written[i]);
+  }
+  return serialize(doc, out, out_size);
+}
+
+uint8_t percent(uint32_t done, uint32_t total) {
+  if (total == 0) {
+    return 0;
+  }
+  if (done >= total) {
+    return 100;
+  }
+  return static_cast<uint8_t>(static_cast<uint64_t>(done) * 100 / total);
 }
 
 }  // namespace api

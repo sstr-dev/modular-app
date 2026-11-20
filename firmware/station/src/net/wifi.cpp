@@ -1,17 +1,17 @@
-#include "wifi_link.h"
+#include "net/wifi.h"
 
 #include <Arduino.h>
-#include <Preferences.h>
 #include <WiFi.h>
 
 #include <atomic>
 #include <cstdio>
 #include <cstring>
 
+#include "store/settings.h"
+
 namespace wifi {
 namespace {
 
-constexpr char kPrefsNamespace[] = "wifi";
 constexpr char kHostname[] = "spool-station";
 
 Credentials stored;
@@ -52,15 +52,7 @@ void begin() {
   WiFi.setAutoReconnect(true);
   WiFi.onEvent(on_disconnected, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
 
-  Preferences prefs;
-  prefs.begin(kPrefsNamespace, true);
-  const size_t ssid_length =
-      prefs.isKey("ssid") ? prefs.getString("ssid", stored.ssid, sizeof(stored.ssid)) : 0;
-  if (prefs.isKey("pass")) {
-    prefs.getString("pass", stored.password, sizeof(stored.password));
-  }
-  prefs.end();
-  configured = ssid_length > 0 && stored.ssid[0] != '\0';
+  configured = store::load_wifi(stored);
   if (!configured) {
     Serial.println("# wifi: not configured (w <ssid> <password>)");
     return;
@@ -69,18 +61,7 @@ void begin() {
 }
 
 bool save(const Credentials& credentials) {
-  Preferences prefs;
-  if (!prefs.begin(kPrefsNamespace, false)) {
-    return false;
-  }
-  bool ok = prefs.putString("ssid", credentials.ssid) > 0;
-  if (credentials.password[0] == '\0') {
-    prefs.remove("pass");  // open network
-  } else {
-    ok = ok && prefs.putString("pass", credentials.password) > 0;
-  }
-  prefs.end();
-  if (!ok) {
+  if (!store::save_wifi(credentials)) {
     return false;
   }
   stored = credentials;
@@ -92,10 +73,7 @@ bool save(const Credentials& credentials) {
 }
 
 void forget() {
-  Preferences prefs;
-  prefs.begin(kPrefsNamespace, false);
-  prefs.clear();
-  prefs.end();
+  store::clear_wifi();
   stored = Credentials{};
   configured = false;
   WiFi.disconnect();

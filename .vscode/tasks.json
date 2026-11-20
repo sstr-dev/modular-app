@@ -220,6 +220,47 @@
       ]
     },
     {
+      "label": "Firmware: upload to server (esp32s3)",
+      "detail": "Build and upload firmware.bin to the server (firmware/station/.env.server)",
+      "type": "process",
+      "command": "pio",
+      "args": [
+        "run",
+        "-e",
+        "esp32s3",
+        "-t",
+        "upload_server"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}/firmware/station"
+      },
+      "problemMatcher": [
+        "$gcc"
+      ]
+    },
+    {
+      "label": "Firmware: upload to server + update stations (esp32s3)",
+      "detail": "Upload, then install over the air on the given stations and wait for the result",
+      "type": "process",
+      "command": "pio",
+      "args": [
+        "run",
+        "-e",
+        "esp32s3",
+        "-t",
+        "upload_server"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}/firmware/station",
+        "env": {
+          "STATION_UPDATE": "${input:stationUpdate}"
+        }
+      },
+      "problemMatcher": [
+        "$gcc"
+      ]
+    },
+    {
       "label": "Firmware: upload + monitor (esp32s3)",
       "type": "process",
       "command": "pio",
@@ -275,6 +316,14 @@
         "cwd": "${workspaceFolder}/firmware/station"
       },
       "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "stationUpdate",
+      "type": "promptString",
+      "description": "Stations to update: names or ids (comma separated) or \"all\"",
+      "default": "all"
     }
   ]
 }

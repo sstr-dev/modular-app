@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import Response
 
 from app.core.dependencies import SessionDep
+from app.core.exceptions import DomainError
 from app.core.schemas import ErrorResponse
 from app.modules.printers.models import FilamentProfile
 from app.modules.printers.nfc import ndef
@@ -61,6 +62,17 @@ async def _profile(session: SessionDep, profile_id: uuid.UUID) -> FilamentProfil
 ProfileDep = Annotated[FilamentProfile, Depends(_profile)]
 
 
+def _profile_format(key: TagFormatKey) -> TagFormat:
+    """A format a profile can be written as (FilaMan tags name a spool)."""
+    item = FORMATS.get(key)
+    if item is None:
+        raise DomainError(
+            status_code=422,
+            detail="FilaMan tags name a spool; write them from the spool list",
+        )
+    return item
+
+
 @router.get("/tag-formats", response_model=list[TagFormatInfo])
 async def list_tag_formats() -> list[TagFormatInfo]:
     """Tag formats a profile can be written as, with typical tag sizes."""
@@ -72,7 +84,7 @@ async def preview_tag(
     profile: ProfileDep, tag_format: TagFormatKey, capacity: Capacity = None
 ) -> TagPreview:
     """Fields of the profile in a tag format and whether they fit the tag."""
-    item: TagFormat = FORMATS[tag_format]
+    item = _profile_format(tag_format)
     return item.preview(profile, capacity or item.default_capacity)
 
 
@@ -88,7 +100,7 @@ async def download_tag(
 ) -> Response:
     """Tag image (OpenPrintTag: from the CC) or record payload (OpenSpool JSON)
     for NFC writing tools."""
-    item = FORMATS[tag_format]
+    item = _profile_format(tag_format)
     content = item.download(profile, capacity or item.default_capacity)
     name = f"{file_name(profile)}.{item.download_extension}"
     return Response(

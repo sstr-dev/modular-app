@@ -60,8 +60,8 @@ struct HeartbeatReply {
   uint32_t heartbeat_seconds = 60;
   bool has_token = false;  // a rotated token to store and use from now on
   char token[kMaxTokenBytes + 1] = "";
-  char name[33] = "";  // device name, cut for the display
-  uint32_t server_epoch = 0;  // server time (Unix seconds), 0 if missing
+  char name[33] = "";            // device name, cut for the display
+  uint32_t server_epoch = 0;     // server time (Unix seconds), 0 if missing
   bool has_command_key = false;  // a new key for signed requests to store
   char command_key[65] = "";     // 64 hex characters
 };
@@ -75,9 +75,10 @@ bool build_poll_request(const char* secret, char* out, size_t out_size);
 // `inventory_json` is a JSON object (hardware/software details) or null; the
 // server stores it, so it is only sent after start and when it changed.
 // `has_command_key` false asks the server for a (new) command key.
+// `update_error` (optional) tells why the last firmware update failed.
 bool build_heartbeat(const char* firmware, int rssi, uint32_t uptime_s, uint32_t free_heap,
-                     bool has_command_key, const char* inventory_json, char* out,
-                     size_t out_size);
+                     bool has_command_key, const char* inventory_json, char* out, size_t out_size,
+                     const char* update_error = nullptr);
 
 // Tag scans (POST /nfc/device-scans) ----------------------------------------
 
@@ -140,6 +141,7 @@ enum class LinkState {
   kOnline,    // last heartbeat answered
   kOffline,   // server unreachable or error, retrying
   kDisabled,  // server answered 403
+  kUpdating,  // downloading/flashing a firmware update (detail: "42%")
 };
 
 const char* state_name(LinkState state);

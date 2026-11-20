@@ -1070,6 +1070,24 @@ export type Body_apps_upload_application = {
 };
 
 /**
+ * Body_devices-upload_firmware
+ */
+export type Body_devices_upload_firmware = {
+  /**
+   * File
+   */
+  file: Blob | File;
+  /**
+   * Version
+   */
+  version?: string | null;
+  /**
+   * Notes
+   */
+  notes?: string | null;
+};
+
+/**
  * Body_filaments-read_tag_dump
  */
 export type Body_filaments_read_tag_dump = {
@@ -1575,6 +1593,56 @@ export type DeviceConfig_Output = {
 };
 
 /**
+ * DeviceFirmwarePublic
+ */
+export type DeviceFirmwarePublic = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Kind
+   */
+  kind: string;
+  /**
+   * Version
+   */
+  version: string;
+  /**
+   * Chip
+   */
+  chip: string;
+  /**
+   * Board
+   */
+  board: string | null;
+  /**
+   * Filename
+   */
+  filename: string;
+  /**
+   * Size
+   */
+  size: number;
+  /**
+   * Sha256
+   */
+  sha256: string;
+  /**
+   * Notes
+   */
+  notes: string | null;
+  /**
+   * Uploaded By
+   */
+  uploaded_by: string | null;
+  /**
+   * Created At
+   */
+  created_at: string;
+};
+
+/**
  * DeviceJobPoll
  */
 export type DeviceJobPoll = {
@@ -1694,6 +1762,16 @@ export type DevicePublic = {
    * Inventory At
    */
   inventory_at: string | null;
+  /**
+   * Chip
+   *
+   * ESP-IDF target (e.g. `esp32s3`) derived from the inventory.
+   */
+  readonly chip: string | null;
+  /**
+   * Last firmware update; `sent` turns into `failed` after the timeout.
+   */
+  readonly update: FirmwareUpdateStatus | null;
   /**
    * Has Token
    *
@@ -2530,6 +2608,52 @@ export type FilamentUsage = {
 };
 
 /**
+ * FirmwareUpdateRequest
+ */
+export type FirmwareUpdateRequest = {
+  /**
+   * Firmware Id
+   */
+  firmware_id: string;
+};
+
+/**
+ * FirmwareUpdateStatus
+ *
+ * The device's last over-the-air update.
+ */
+export type FirmwareUpdateStatus = {
+  /**
+   * Firmware Id
+   */
+  firmware_id: string | null;
+  /**
+   * Version
+   */
+  version: string;
+  /**
+   * State
+   */
+  state: 'sent' | 'done' | 'failed';
+  /**
+   * Error
+   */
+  error: string | null;
+  /**
+   * Requested At
+   */
+  requested_at: string;
+  /**
+   * Finished At
+   */
+  finished_at: string | null;
+  /**
+   * Requested By
+   */
+  requested_by: string | null;
+};
+
+/**
  * FleetMonth
  */
 export type FleetMonth = {
@@ -2748,6 +2872,12 @@ export type Heartbeat = {
    * Whether the device holds a key for signed server requests; false asks for a new one. Omitted by firmware without a local API.
    */
   has_command_key?: boolean | null;
+  /**
+   * Update Error
+   *
+   * Why the last firmware update failed; sent once afterwards.
+   */
+  update_error?: string | null;
 };
 
 /**
@@ -7338,7 +7468,7 @@ export type TagFormatInfo = {
 /**
  * TagFormatKey
  */
-export type TagFormatKey = 'openprinttag' | 'openspool';
+export type TagFormatKey = 'openprinttag' | 'openspool' | 'filaman';
 
 /**
  * TagOwner
@@ -7459,6 +7589,15 @@ export type TagReading = {
   suggested_profile: {
     [key: string]: JsonValue;
   };
+  /**
+   * Spool Id
+   */
+  spool_id: number | null;
+  /**
+   * Location Id
+   */
+  location_id: number | null;
+  spool: Spool | null;
 };
 
 /**
@@ -8213,7 +8352,11 @@ export type WriteRequest = {
   /**
    * Profile Id
    */
-  profile_id: string;
+  profile_id?: string | null;
+  /**
+   * Spool Id
+   */
+  spool_id?: number | null;
   tag_format?: TagFormatKey;
   /**
    * Expect Uid
@@ -8796,7 +8939,7 @@ export type NfcTagWritable = {
    * Blank
    */
   blank: boolean;
-  reading: TagReading | null;
+  reading: TagReadingWritable | null;
   owner: TagOwnerWritable | null;
   /**
    * Format Error
@@ -9053,6 +9196,80 @@ export type TagOwnerWritable = {
    * Error
    */
   error: string | null;
+};
+
+/**
+ * TagReading
+ */
+export type TagReadingWritable = {
+  format: TagFormatKey;
+  /**
+   * Container
+   */
+  container: 'type2' | 'type5';
+  /**
+   * Capacity
+   */
+  capacity: number;
+  /**
+   * Regions
+   */
+  regions: {
+    [key: string]: TagRegion;
+  };
+  /**
+   * Main
+   */
+  main: {
+    [key: string]: JsonValue;
+  };
+  /**
+   * Aux
+   */
+  aux: {
+    [key: string]: JsonValue;
+  } | null;
+  /**
+   * Unknown
+   */
+  unknown: {
+    [key: string]: {
+      [key: string]: JsonValue;
+    };
+  };
+  /**
+   * Uris
+   */
+  uris: Array<string>;
+  /**
+   * Uuids
+   */
+  uuids: {
+    [key: string]: string;
+  };
+  /**
+   * Remaining Weight G
+   */
+  remaining_weight_g: number | null;
+  /**
+   * Profile Id
+   */
+  profile_id: string | null;
+  /**
+   * Suggested Profile
+   */
+  suggested_profile: {
+    [key: string]: JsonValue;
+  };
+  /**
+   * Spool Id
+   */
+  spool_id: number | null;
+  /**
+   * Location Id
+   */
+  location_id: number | null;
+  spool: SpoolWritable | null;
 };
 
 /**
@@ -9743,6 +9960,183 @@ export type devicesReportJobResultResponses = {
 
 export type devicesReportJobResultResponse = devicesReportJobResultResponses[keyof devicesReportJobResultResponses];
 
+export type devicesDownloadFirmwareImageData = {
+  body?: never;
+  headers?: {
+    /**
+     * Authorization
+     */
+    authorization?: string | null;
+  };
+  path: {
+    /**
+     * Firmware Id
+     */
+    firmware_id: string;
+  };
+  query?: never;
+  url: '/api/v1/devices/firmware/{firmware_id}/image';
+};
+
+export type devicesDownloadFirmwareImageErrors = {
+  /**
+   * Missing or invalid device token
+   */
+  401: ErrorResponse;
+  /**
+   * Device disabled
+   */
+  403: ErrorResponse;
+  /**
+   * No such update pending
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type devicesDownloadFirmwareImageError = devicesDownloadFirmwareImageErrors[keyof devicesDownloadFirmwareImageErrors];
+
+export type devicesDownloadFirmwareImageResponses = {
+  /**
+   * Successful Response
+   */
+  200: unknown;
+};
+
+export type devicesListFirmwareData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Skip
+     */
+    skip?: number;
+    /**
+     * Limit
+     */
+    limit?: number;
+  };
+  url: '/api/v1/devices/firmware';
+};
+
+export type devicesListFirmwareErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Superuser access required
+   */
+  403: ErrorResponse;
+  /**
+   * Device not found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type devicesListFirmwareError = devicesListFirmwareErrors[keyof devicesListFirmwareErrors];
+
+export type devicesListFirmwareResponses = {
+  /**
+   * Response Devices-List Firmware
+   *
+   * Successful Response
+   */
+  200: Array<DeviceFirmwarePublic>;
+};
+
+export type devicesListFirmwareResponse = devicesListFirmwareResponses[keyof devicesListFirmwareResponses];
+
+export type devicesUploadFirmwareData = {
+  body: Body_devices_upload_firmware;
+  path?: never;
+  query?: never;
+  url: '/api/v1/devices/firmware';
+};
+
+export type devicesUploadFirmwareErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Superuser access required
+   */
+  403: ErrorResponse;
+  /**
+   * Device not found
+   */
+  404: ErrorResponse;
+  /**
+   * File too large
+   */
+  413: ErrorResponse;
+  /**
+   * Not an ESP32 app image
+   */
+  422: ErrorResponse;
+};
+
+export type devicesUploadFirmwareError = devicesUploadFirmwareErrors[keyof devicesUploadFirmwareErrors];
+
+export type devicesUploadFirmwareResponses = {
+  /**
+   * Successful Response
+   */
+  201: DeviceFirmwarePublic;
+};
+
+export type devicesUploadFirmwareResponse = devicesUploadFirmwareResponses[keyof devicesUploadFirmwareResponses];
+
+export type devicesDeleteFirmwareData = {
+  body?: never;
+  path: {
+    /**
+     * Firmware Id
+     */
+    firmware_id: string;
+  };
+  query?: never;
+  url: '/api/v1/devices/firmware/{firmware_id}';
+};
+
+export type devicesDeleteFirmwareErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Superuser access required
+   */
+  403: ErrorResponse;
+  /**
+   * Firmware not found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type devicesDeleteFirmwareError = devicesDeleteFirmwareErrors[keyof devicesDeleteFirmwareErrors];
+
+export type devicesDeleteFirmwareResponses = {
+  /**
+   * Successful Response
+   */
+  204: void;
+};
+
+export type devicesDeleteFirmwareResponse = devicesDeleteFirmwareResponses[keyof devicesDeleteFirmwareResponses];
+
 export type devicesClaimPairingData = {
   body: PairingClaim;
   path?: never;
@@ -10053,6 +10447,60 @@ export type devicesSetDevicePinResponses = {
 };
 
 export type devicesSetDevicePinResponse = devicesSetDevicePinResponses[keyof devicesSetDevicePinResponses];
+
+export type devicesUpdateDeviceFirmwareData = {
+  body: FirmwareUpdateRequest;
+  path: {
+    /**
+     * Device Id
+     */
+    device_id: string;
+  };
+  query?: never;
+  url: '/api/v1/devices/{device_id}/firmware-update';
+};
+
+export type devicesUpdateDeviceFirmwareErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Superuser access required
+   */
+  403: ErrorResponse;
+  /**
+   * Device not found
+   */
+  404: ErrorResponse;
+  /**
+   * Firmware does not fit or device cannot be asked
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+  /**
+   * Device unreachable
+   */
+  502: ErrorResponse;
+  /**
+   * Device did not answer
+   */
+  504: ErrorResponse;
+};
+
+export type devicesUpdateDeviceFirmwareError = devicesUpdateDeviceFirmwareErrors[keyof devicesUpdateDeviceFirmwareErrors];
+
+export type devicesUpdateDeviceFirmwareResponses = {
+  /**
+   * Successful Response
+   */
+  202: DevicePublic;
+};
+
+export type devicesUpdateDeviceFirmwareResponse = devicesUpdateDeviceFirmwareResponses[keyof devicesUpdateDeviceFirmwareResponses];
 
 export type pluginsReadPluginSettingsData = {
   body?: never;

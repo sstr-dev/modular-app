@@ -12,26 +12,55 @@ pairs with the server; weighing spools through the server follows.
 
 ## Layout
 
+`src/main.cpp` only wires the parts together; each folder has one concern.
+Includes name the folder (`#include "net/backend.h"`).
+
 | Path | Content |
 |---|---|
-| `platformio.ini` | Environments `esp32s3`, `esp32` (devices) and `native` (tests on the PC), pins, libraries |
-| `src/main.cpp` | Firmware entry point (hardware access) |
-| `src/nfc_reader.h`, `src/nfc_*.cpp` | NFC reader interface; one implementation per reader, chosen by build flag (`STATION_NFC_PN532`), `nfc_none.cpp` without reader |
-| `lib/scale_core/` | Hardware-free scale logic (median, calibration, remaining weight), shared with the tests |
-| `src/display.h`, `src/display_st7789.cpp` | Display (build flag `STATION_DISPLAY_ST7789`; without it the functions do nothing) |
-| `lib/nfc_core/` | Hardware-free NFC logic (UID format, tag arrived/removed) |
-| `lib/screen_core/` | Hardware-free display power logic (dim/off after inactivity) |
-| `src/wifi_link.h`, `src/wifi_link.cpp` | Wi-Fi connection with the credentials stored in NVS (command `w`) |
-| `lib/wifi_core/` | Hardware-free Wi-Fi logic (parsing and checking `w` arguments) |
-| `src/backend_link.h`, `src/backend_link.cpp` | Server connection in its own task: pairing, token, heartbeat (command `u`) |
-| `lib/backend_core/` | Hardware-free server logic (URL check, device API JSON, retry delays) |
-| `src/station_api.h`, `src/station_api.cpp` | Local HTTP server (port 80): status page, PIN-protected settings, signed server requests |
-| `lib/api_core/` | Hardware-free logic of the signed requests (signature text, clock, replay protection, tag read answer) |
-| `lib/page_core/` | Hardware-free logic of the local page (HTML, PIN lockout, sessions, cookies) |
-| `src/local_pin.h`, `src/local_pin.cpp` | PBKDF2 hash of the settings PIN in NVS |
-| `src/version.h` | Firmware version sent with each heartbeat |
+| `platformio.ini` | Environments `esp32s3`, `esp32` (devices) and `native` (tests on the PC), board selection, libraries |
+| `src/board.h`, `src/boards/*.h` | Pins and parts per board (scale, NFC reader, display), chosen with `-D STATION_BOARD_<NAME>` |
+| `src/main.cpp` | `setup()`/`loop()`: starts the parts and polls them |
+| **`src/hw/`** | **Hardware** |
+| `hw/scale_device.*` | HX711 readings, calibration, auto-tare, settle detection (commands `t`, `c`, `a`, `s`) |
+| `hw/nfc_reader.h`, `hw/nfc_pn532.cpp`, `hw/nfc_none.cpp` | NFC reader driver, one per reader (`STATION_NFC_PN532`); `nfc_none.cpp` without reader |
+| `hw/tag_watch.*` | Tag arrived/removed on the reader |
+| `hw/display.h` | Display interface (`STATION_DISPLAY_ST7789`; `hw/display/none.cpp` without display) |
+| `hw/display/st7789.cpp` | ST7789 panel: SPI, backlight, power, text helpers |
+| `hw/display/areas.cpp`, `hw/display/tag_card.cpp` | Status pills, weight card, footer; tag card (update, pairing code, spool/profile, unknown tag) |
+| **`src/net/`** | **Network** |
+| `net/wifi.*` | Wi-Fi connection with the stored credentials (command `w`) |
+| `net/backend.*` | Server connection in its own task: token, command key, a small job queue (firmware update, tag lookup, heartbeat; command `u`) |
+| `net/pairing.*` | Pairing without token: request the code, poll until it was entered, hand over token and PIN |
+| `net/http_client.*` | HTTP(S) requests with timeouts, TLS and the device token, shared by backend and OTA |
+| `net/ota.*` | Firmware update over the air: download, SHA-256 check, flash the inactive OTA slot |
+| **`src/web/`** | **Local HTTP server (port 80, loop task)** |
+| `web/server.*`, `web/routes.h` | Server start, signed API routes (signature check before, signed answer after), delayed restart/Wi-Fi change |
+| `web/page_routes.cpp` | Status page and PIN-protected settings (routes marked as needing a session) |
+| `web/api_routes.cpp` | Signed server requests: `nfc/read`, `nfc/write`, `pin`, `ota` |
+| `web/local_pin.*` | PBKDF2 hash of the settings PIN |
+| **`src/app/`** | **Station logic** |
+| `app/ui.*` | What the display shows, dimming and wake-up (command `d`) |
+| `app/inventory.*` | Hardware/software details sent with the heartbeat |
+| `app/status_page.*` | Rows of the local status page |
+| `app/serial_commands.*` | Serial commands (list in the header) |
+| `src/store/settings.*` | Everything kept in NVS: namespaces and keys at one place |
+| `src/version.*` | Firmware version and the marker the server reads from uploaded images |
+| **`lib/`** | **Hardware-free logic, shared with the native tests** |
+| `lib/scale_core/` | Median, calibration, auto-tare, stable weight |
+| `lib/nfc_core/` | UID format, tag arrived/removed, NFC Forum Type 2 (NTAG) reading, writing (changed pages only, read back, data area only) and NDEF length |
+| `lib/screen_core/` | Display power logic (dim/off after inactivity) |
+| `lib/wifi_core/` | Parsing and checking `w` arguments |
+| `lib/backend_core/` | URL check, device API JSON, retry delays |
+| `lib/api_core/` | Signed requests (signature text, clock, replay protection), tag read answer, OTA request |
+| `lib/page_core/` | Local page (HTML, PIN lockout, sessions, cookies) |
 | `test/test_native_*/` | Unity tests run on the PC (`pio test -e native`) |
 | `test/test_esp32_*/` | Unity tests run on the device (`pio test -e esp32s3`), none yet |
+
+A new board: copy a file in `src/boards/`, add it to `src/board.h` and add an
+environment with its `-D STATION_BOARD_<NAME>`. A new server request: a
+handler in `web/api_routes.cpp` registered with `api_route()`; the signature
+is handled there. A new job for the server task: an entry in `Job`
+(`net/backend.cpp`) and its case in `step()`.
 
 Keep logic that does not need hardware in `lib/` so it can be tested natively.
 
@@ -97,8 +126,7 @@ Load cell to HX711 (header `J1`/`P2`, channel A):
 | green | A+ |
 
 B-/B+ stay unconnected. Colours vary between cells; if the weight goes negative
-when loaded, swap A+ and A-. Pins are set per environment in `platformio.ini`
-(`build_flags`).
+when loaded, swap A+ and A-. Pins are set per board in `src/boards/*.h`.
 
 The common green HX711 boards have a single VCC pin that powers both the analog
 part and the logic, so DT is driven at VCC level. Power them from **3V3**: at 5 V,
@@ -127,9 +155,24 @@ The PN532 reads ISO 14443A tags only (NTAG, MIFARE UID); ICODE SLIX/SLIX2
 separators, as stored by the backend.
 
 If the reader is "not found": swapped SDA/SCL wires are the most common cause
-(the PN532 answers at I2C address 0x24 only with the right order). A PN532 that
-was left mid-command can hold SCL low across an ESP reset; then only unplugging
-the power helps. Serial output goes to the COM/UART port; on the native USB port
+(the PN532 answers at I2C address 0x24 only with the right order). An ESP reset
+(reset button, USB flashing) does not reset the PN532; cut off in the middle of
+a transfer it can block the bus. The firmware clears the bus before starting
+the reader (`# nfc: I2C bus blocked - clearing it`) and tries again every 10 s
+(`# nfc: PN532 v1.6 found`); if it never comes back, unplug the power.
+
+**A tag is found once, then "removed" while it still lies on the reader:**
+the PN532 resets itself when it powers the tag (its supply sags) and forgets
+its setup; polls then never finish. The firmware notices the silent poll and
+sets the reader up again (`# nfc: reader reset itself - set up again (… n
+times; check its power supply)`, count also as "Reader resets" on the local
+status page and `nfc_resets` in the inventory), so tags keep working, but the
+supply should be fixed: short, soldered VCC/GND wires (no loose jumpers), a
+capacitor of 100–470 µF plus 100 nF directly at the PN532's VCC/GND, or a
+separate 3.3 V supply. Many red V3 boards also accept 5 V on VCC through their
+own regulator; check the board first, and that the I2C pull-ups do not then pull
+SDA/SCL to 5 V (the ESP32 is not 5 V tolerant). Diagnostics: `n raw` sends one
+raw poll (`resp -1 ms`: the reader lost its setup), `n reset` sets it up again. Serial output goes to the COM/UART port; on the native USB port
 (`/dev/ttyACM*`, "USB JTAG/serial") nothing appears unless the firmware is built
 with `-D ARDUINO_USB_CDC_ON_BOOT=1`.
 
@@ -341,6 +384,51 @@ is kept in NVS next to the token; the server time from each heartbeat is the
 clock for the 30-second window. Rejected requests print `# api: … rejected
 (<reason>)`. The station reports its IP and port in the inventory, and sends
 a heartbeat right away when they change (e.g. after connecting).
+
+## Firmware updates
+
+After one USB flash of 0.6.0 or newer, updates come from the server
+([Firmware updates](../../docs/devices.md#firmware-updates)). Bump
+`STATION_FIRMWARE_VERSION` in `src/version.h` first: the server marks an
+update done when the heartbeat reports the new version, and it rejects a
+version that is already uploaded with other content.
+
+From the command line (or the VS Code tasks "Firmware: upload to server …"):
+
+```sh
+pio run -e esp32s3 -t upload_server                       # build + upload
+STATION_UPDATE=all pio run -e esp32s3 -t upload_server    # + update online stations
+python scripts/upload_server.py .pio/build/esp32s3/firmware.bin --update "Station 1"
+```
+
+`scripts/upload_server.py` reads its settings from the environment or from
+`.env.server` next to `platformio.ini` (ignored by git):
+
+```sh
+STATION_SERVER_URL=http://localhost:8000
+STATION_API_KEY=ak_...        # API key of a superuser, read-write
+# STATION_UPDATE=all          # or device names/ids, comma separated
+# STATION_UPDATE_WAIT=600     # seconds to wait for done/failed, 0: do not wait
+```
+
+It uploads `firmware.bin` (an identical image uploaded before is reused),
+sends the update to the chosen stations (`all`: every online station with a
+matching chip that runs another version), waits until each reports the new
+version or a failure, and exits non-zero if one fails. In the browser, upload
+under Administration → Devices → **Firmware** and choose **Update firmware**
+in the station's actions.
+
+The station accepts the signed `POST /api/v1/ota` (`# api: firmware update to
+… requested`), downloads in the server task (`# ota: downloading …`, progress
+every 25 %) and shows "UPDATING FIRMWARE" with the percentage on the display.
+On success it prints `# ota: … installed` and restarts; on failure (`# ota:
+failed (<reason>)`) the running firmware stays and the reason goes to the
+server with the next heartbeat. The inventory shows the running slot
+(`app_slot`: `app0`/`app1`). Both boards use partition tables with two OTA
+slots (`default_16MB.csv`: 6.25 MB each; `esp32dev` default: 1.25 MB each,
+the firmware fills ~90 % of it). There is no automatic rollback when a new
+image crashes after start (the Arduino core marks it valid at boot); flash
+over USB in that case.
 
 ## Libraries
 

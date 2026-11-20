@@ -1,6 +1,8 @@
 """Filament tag formats behind one interface (OpenPrintTag, OpenSpool, ...).
 
 A format maps a filament profile to the payload of one NDEF record and back.
+FilaMan tags name a spool instead (`FILAMAN`, written for a spool, not part of
+the profile formats in `FORMATS`).
 Containers (Type 2 / Type 5 memory, TLVs, records) are handled by `ndef`, so
 a new format only implements `matches`, `decode`, `image` and `preview` and is
 added to `FORMATS`. Reading tries every format on the tag's NDEF message;
@@ -19,10 +21,11 @@ from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.schemas import STRICT_RESPONSE_SCHEMA, Schema
+from app.modules.printers.inventory.base import Spool
 from app.modules.printers.materials.colors import color_hex
 from app.modules.printers.materials.profiles import list_profiles
 from app.modules.printers.models import FilamentProfile
-from app.modules.printers.nfc import ndef, openspool
+from app.modules.printers.nfc import filaman_tag, ndef, openspool
 from app.modules.printers.nfc import openprinttag as opt
 from app.modules.printers.nfc.ndef import ContainerKind, TagError
 from app.modules.printers.nfc.openprinttag_spec import ENUMS
@@ -31,6 +34,7 @@ from app.modules.printers.nfc.openprinttag_spec import ENUMS
 class TagFormatKey(StrEnum):
     OPENPRINTTAG = "openprinttag"
     OPENSPOOL = "openspool"
+    FILAMAN = "filaman"
 
 
 class TagSize(Schema):
@@ -87,6 +91,11 @@ class TagReading(Schema):
     # Profile with the same material UUID (or brand and name / material, color).
     profile_id: uuid.UUID | None = None
     suggested_profile: dict[str, JsonValue]
+    # FilaMan tags: the spool or storage location they name, and the spool
+    # itself when FilaMan is the inventory in use.
+    spool_id: int | None = None
+    location_id: int | None = None
+    spool: Spool | None = None
 
 
 def json_value(value: Any) -> JsonValue:
@@ -411,6 +420,8 @@ class OpenSpool(TagFormat):
             record.tnf == ndef.TNF_MEDIA
             and record.type == openspool.MIME_TYPE.encode()
             and openspool.is_openspool(record.payload)
+            # Tags naming a FilaMan spool or location are FilaMan tags.
+            and not filaman_tag.is_filaman(record.payload)
         )
 
     def decode(self, records: list[ndef.Record], area: ndef.Container) -> TagReading:
@@ -477,6 +488,89 @@ FORMATS: dict[TagFormatKey, TagFormat] = {
 }
 
 
+# FilaMan --------------------------------------------------------------------
+
+
+class FilaManTag:
+    """FilaMan spool/location tag: JSON on NTAG213/215/216 (`filaman_tag`).
+
+    Written for a spool (`image`), not for a profile; read like OpenSpool for
+    the extended data, plus the spool or location id.
+    """
+
+    key = TagFormatKey.FILAMAN
+    label = "FilaMan"
+    containers: tuple[ContainerKind, ...] = ("type2",)
+
+    def matches(self, record: ndef.Record) -> bool:
+        return (
+            record.tnf == ndef.TNF_MEDIA
+            and record.type == openspool.MIME_TYPE.encode()
+            and filaman_tag.is_filaman(record.payload)
+        )
+
+    def decode(self, records: list[ndef.Record], area: ndef.Container) -> TagReading:
+        record = next((item for item in records if self.matches(item)), None)
+        if record is None:
+            raise TagError("No FilaMan record on the tag")
+        known, unknown = filaman_tag.decode(record.payload)
+        extended = {
+            key: value
+            for key, value in known.items()
+            if key in (*openspool.FIELDS, *openspool.OPTIONAL)
+        }
+        suggested = openspool_to_profile(extended) if extended.get("type") else {}
+        return TagReading(
+            format=self.key,
+            container=area.kind,
+            capacity=area.data_size,
+            regions={},
+            main={key: json_value(value) for key, value in known.items()},
+            unknown={"main": {key: json_value(v) for key, v in unknown.items()}}
+            if unknown
+            else {},
+            uris=[uri for item in records if (uri := ndef.uri(item))],
+            uuids={},
+            suggested_profile={
+                key: json_value(value) for key, value in suggested.items()
+            },
+            spool_id=filaman_tag.spool_id(known),
+            location_id=filaman_tag.location_id(known),
+        )
+
+    def image(
+        self,
+        spool_id: int,
+        profile: FilamentProfile | None,
+        kind: ContainerKind,
+        capacity: int,
+    ) -> bytes:
+        """Data area image (page 4 on) of a spool tag; with the profile's
+        OpenSpool fields when it has one and they fit."""
+        if kind not in self.containers:
+            raise TagError("FilaMan tags are NTAG213/215/216 tags")
+        extended = profile_openspool(profile) if profile is not None else None
+        for fields in (extended, None) if extended else (None,):
+            payload = filaman_tag.encode(spool_id, fields)
+            record = ndef.Record(ndef.TNF_MEDIA, openspool.MIME_TYPE.encode(), payload)
+            data = ndef.pad_blocks(ndef.encode_tlv(ndef.encode_record(record)))
+            if len(data) <= capacity:
+                return data
+        raise TagError(
+            f"The spool tag needs {len(data)} bytes and does not fit a "
+            f"{capacity}-byte tag"
+        )
+
+
+FILAMAN = FilaManTag()
+
+
+def names_product(key: TagFormatKey) -> bool:
+    """The format names the product (FilaMan: like OpenSpool, it does not)."""
+    item = FORMATS.get(key)
+    return item.names_product if item is not None else False
+
+
 # Reading --------------------------------------------------------------------
 
 
@@ -486,6 +580,8 @@ def decode_memory(memory: bytes, kind: ContainerKind | None = None) -> TagReadin
     records = ndef.message(memory, area)
     if not records:
         raise TagError("The tag holds no NDEF message")
+    if any(FILAMAN.matches(record) for record in records):
+        return FILAMAN.decode(records, area)
     for item in FORMATS.values():
         if any(item.matches(record) for record in records):
             return item.decode(records, area)
@@ -514,7 +610,7 @@ async def match_profile(session: AsyncSession, reading: TagReading) -> uuid.UUID
                 return row.id
     values = reading.suggested_profile
     brand = values.get("manufacturer")
-    if FORMATS[reading.format].names_product:
+    if names_product(reading.format):
         if reading.main.get("material_name"):
             for row in rows:
                 if _same(row.manufacturer, brand) and _same(

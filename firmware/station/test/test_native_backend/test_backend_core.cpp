@@ -106,8 +106,9 @@ static void test_pin_hash() {
   TEST_ASSERT_FALSE(backend::parse_pin_hash(few.c_str(), few.size(), pin));
 
   // In the pairing answer.
-  const std::string approved = R"({"status":"approved","token":"dev.x.y","pin":{"salt":"ab","hash":")" +
-                               hash + R"(","iterations":10000}})";
+  const std::string approved =
+      R"({"status":"approved","token":"dev.x.y","pin":{"salt":"ab","hash":")" + hash +
+      R"(","iterations":10000}})";
   char token[32];
   bool has_pin = false;
   backend::PinHash from_poll;
@@ -116,8 +117,8 @@ static void test_pin_hash() {
   TEST_ASSERT_TRUE(has_pin);
   TEST_ASSERT_EQUAL_STRING("ab", from_poll.salt);
   const char no_pin[] = R"({"status":"approved","token":"dev.x.y","pin":null})";
-  TEST_ASSERT_TRUE(backend::parse_poll(no_pin, sizeof(no_pin) - 1, token, sizeof(token),
-                                       &from_poll, &has_pin) == backend::PollResult::kApproved);
+  TEST_ASSERT_TRUE(backend::parse_poll(no_pin, sizeof(no_pin) - 1, token, sizeof(token), &from_poll,
+                                       &has_pin) == backend::PollResult::kApproved);
   TEST_ASSERT_FALSE(has_pin);
 }
 
@@ -140,7 +141,8 @@ static void test_parse_heartbeat() {
   TEST_ASSERT_FALSE(backend::parse_heartbeat("[", 1, reply));
 
   const std::string key(64, 'b');
-  const std::string keyed = R"({"name":"S","server_epoch":1763582400,"command_key":")" + key + "\"}";
+  const std::string keyed =
+      R"({"name":"S","server_epoch":1763582400,"command_key":")" + key + "\"}";
   TEST_ASSERT_TRUE(backend::parse_heartbeat(keyed.c_str(), keyed.size(), reply));
   TEST_ASSERT_EQUAL_UINT32(1763582400u, reply.server_epoch);
   TEST_ASSERT_TRUE(reply.has_command_key);
@@ -164,12 +166,18 @@ static void test_build_requests() {
       R"({"firmware":"fw","has_command_key":false,"uptime_s":1,"free_heap":5000})", body);
   TEST_ASSERT_TRUE(backend::build_heartbeat("fw", 0, 1, 0, true, R"({"chip":"ESP32-S3","cores":2})",
                                             body, sizeof(body)));
-  TEST_ASSERT_EQUAL_STRING(
-      R"({"firmware":"fw","has_command_key":true,"uptime_s":1,)"
-      R"("inventory":{"chip":"ESP32-S3","cores":2}})",
-      body);
+  TEST_ASSERT_EQUAL_STRING(R"({"firmware":"fw","has_command_key":true,"uptime_s":1,)"
+                           R"("inventory":{"chip":"ESP32-S3","cores":2}})",
+                           body);
   TEST_ASSERT_FALSE(backend::build_heartbeat("fw", 0, 1, 0, true, "[1]", body, sizeof(body)));
   TEST_ASSERT_FALSE(backend::build_heartbeat("fw", 0, 1, 0, true, "{bad", body, sizeof(body)));
+  TEST_ASSERT_TRUE(backend::build_heartbeat("fw", 0, 1, 0, true, nullptr, body, sizeof(body),
+                                            "SHA-256 mismatch"));
+  TEST_ASSERT_EQUAL_STRING(
+      R"({"firmware":"fw","has_command_key":true,"update_error":"SHA-256 mismatch","uptime_s":1})",
+      body);
+  TEST_ASSERT_TRUE(backend::build_heartbeat("fw", 0, 1, 0, true, nullptr, body, sizeof(body), ""));
+  TEST_ASSERT_EQUAL_STRING(R"({"firmware":"fw","has_command_key":true,"uptime_s":1})", body);
   char small[8];
   TEST_ASSERT_FALSE(
       backend::build_heartbeat("station 0.1.0", -48, 42, 0, true, nullptr, small, sizeof(small)));
@@ -193,6 +201,8 @@ static void test_status_line() {
   TEST_ASSERT_EQUAL_STRING("Server: offline (HTTP 500)", line);
   backend::format_status_line(LinkState::kNoUrl, nullptr, line, sizeof(line));
   TEST_ASSERT_EQUAL_STRING("Server: not set up", line);
+  backend::format_status_line(LinkState::kUpdating, "42%", line, sizeof(line));
+  TEST_ASSERT_EQUAL_STRING("Server: updating firmware (42%)", line);
   TEST_ASSERT_FALSE(backend::format_status_line(LinkState::kOnline, "", nullptr, 4));
 }
 

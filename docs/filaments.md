@@ -60,16 +60,28 @@ sku=article_number; notes=comment`.
   then syncs the profiles. Existing standard values are never replaced. API:
   `POST /spool-inventory/custom-fields/fill?apply=false|true`.
 
-### NFC tags (OpenPrintTag, OpenSpool)
+### NFC tags (OpenPrintTag, OpenSpool, FilaMan)
 
 Profiles can be written to and read from NFC tags in two formats:
 
 - [OpenPrintTag](https://specs.openprinttag.org): CBOR on NFC-V tags (ICODE
   SLIX2), many fields; matched to profiles by material UUID.
 - [OpenSpool](https://openspool.io): a small JSON record (material, color,
-  brand, nozzle temperatures), usually on NTAG215/216; FilaMan writes the same
-  format. Matched to profiles by brand, material and color (brand `Generic`
-  counts as no brand).
+  brand, nozzle temperatures), usually on NTAG215/216. Matched to profiles by
+  brand, material and color (brand `Generic` counts as no brand).
+
+**FilaMan tags** name a spool instead of a profile, the way FilaMan stations
+write them: one JSON record (`application/json`) on NTAG213/215/216 with
+`spool_id` first (a string, FilaMan's spool id; older tags use `sm_id`), and
+optionally the OpenSpool fields, so OpenSpool readers understand the tag too.
+Storage location tags hold `{"location_id": <n>, "spool_id": "0"}`. Reading
+shows the spool (looked up in FilaMan when it is the spool inventory) or the
+location, and the extended data like OpenSpool; JSON without spool or location
+stays OpenSpool. **Write spool tag** in a spool's actions (FilaMan inventory,
+`printers:operate`) writes the spool id plus material, color, brand and nozzle
+temperatures of the spool's profile (left out when the tag is too small) and
+also stores the tag UID in one of the spool's two RFID fields in FilaMan, as
+FilaMan stations do. FilaMan tags are not offered for profiles.
 
 The containers are shared (`printers/nfc/ndef.py`): NFC Forum Type 5 (ISO 15693,
 CC in block 0) and Type 2 (NTAG, CC in page 3, data from page 4). Formats are
@@ -129,7 +141,13 @@ reader's `block_size` must be 4. OpenPrintTag is not written to NTAG (the
 specification requires NFC-V). MIFARE Classic tags need authentication and are
 reported as unsupported.
 API: `GET /nfc/readers`, `POST /nfc/{instance_id}/read`,
-`POST /nfc/{instance_id}/write`.
+`POST /nfc/{instance_id}/write` (`profile_id` and `tag_format`, or
+`tag_format: "filaman"` with `spool_id`).
+
+A paired **spool station** (firmware 0.7.0 or newer) is a reader as well: it
+reads and writes NTAG213/215/216 with its PN532 the same way (signed requests,
+see [Devices](devices.md#server-requests-to-the-device)); MIFARE Classic tags
+only by UID.
 
 #### Tag assignment (ID tags)
 

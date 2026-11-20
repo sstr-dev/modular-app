@@ -1,6 +1,7 @@
-// Wi-Fi connection of the station. The credentials live in NVS (namespace
-// "wifi"), set with the serial command `w`; they survive `pio run -t upload`
-// and are lost on a full flash erase. The password is never printed.
+// Wi-Fi connection of the station. The credentials live in NVS
+// (store/settings.h, namespace "wifi"), set with the serial command `w`;
+// they survive `pio run -t upload` and are lost on a full flash erase. The
+// password is never printed.
 #pragma once
 
 #include "wifi_core.h"

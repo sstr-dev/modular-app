@@ -9,7 +9,7 @@
 //
 // Heartbeat replies also bring the server time and, when the station asks for
 // one, the command key that signs the server's requests to the local API
-// (station_api.h); the key is stored in NVS as well and dropped with the token.
+// (web/api_routes.cpp); the key is stored in NVS as well and dropped with the token.
 #pragma once
 
 #include "api_core.h"
@@ -32,6 +32,19 @@ void print_status();
 // A tag arrived on the reader: look it up on the server (spool/profile for
 // the display; the scan also appears in the server's live scan list).
 void submit_scan(const char* uid);
+
+// The server asked for a firmware update (web/api_routes.cpp): the task downloads
+// and flashes it next and restarts on success; a failure is reported with the
+// next heartbeat. False if the station is not paired or an update is already
+// waiting or running.
+bool request_update(const api::OtaRequest& request);
+
+// True while an update downloads/flashes (the loop task pauses the NFC
+// reader meanwhile) and after it succeeded.
+bool updating();
+// The new image is ready: the loop task restarts the station (between two
+// NFC polls, so the reader is never cut off mid-transfer).
+bool restart_due();
 
 // Hardware/software details as a JSON object; sent with a heartbeat
 // right away (at most every 5 s, see update_inventory) if it differs from

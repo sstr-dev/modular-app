@@ -2,6 +2,7 @@ import {
   Blocks,
   Bot,
   Briefcase,
+  CircleFadingArrowUp,
   Database,
   FileCode,
   Fingerprint,
@@ -150,6 +151,14 @@ export function useAdminSections(): AdminSection[] {
             title: "Devices",
             description: "Spool stations and other LAN devices, pairing codes",
             path: "/devices",
+            search: { tab: "devices" },
+          },
+          {
+            icon: CircleFadingArrowUp,
+            title: "Device firmware",
+            description: "Firmware files for over-the-air updates",
+            path: "/devices",
+            search: { tab: "firmware" },
           },
           {
             icon: Server,

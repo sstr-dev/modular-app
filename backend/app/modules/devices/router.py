@@ -3,20 +3,33 @@
 import uuid
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Query, Request, Response, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    Form,
+    Query,
+    Request,
+    Response,
+    UploadFile,
+    status,
+)
+from fastapi.responses import FileResponse
 
+from app.core import storage
 from app.core.dependencies import SessionDep
 from app.core.schemas import ErrorResponse
 from app.modules.auth.dependencies import get_client_ip, get_current_active_superuser
-from app.modules.devices import service
+from app.modules.devices import firmware, service
 from app.modules.devices.dependencies import CurrentDevice
 from app.modules.devices.schemas import (
+    DeviceFirmwarePublic,
     DeviceJobPoll,
     DeviceJobPublic,
     DeviceJobResult,
     DevicePin,
     DevicePublic,
     DeviceUpdate,
+    FirmwareUpdateRequest,
     Heartbeat,
     HeartbeatPublic,
     PairingClaim,
@@ -129,6 +142,99 @@ async def report_job_result(
     await service.finish_job(session, device, job_id, body)
 
 
+@router.get(
+    "/firmware/{firmware_id}/image",
+    response_class=FileResponse,
+    summary="Download firmware for an update",
+    responses={
+        **_DEVICE_ERRORS,
+        404: {"model": ErrorResponse, "description": "No such update pending"},
+    },
+)
+async def download_firmware_image(
+    firmware_id: uuid.UUID, device: CurrentDevice, session: SessionDep
+) -> Response:
+    """The image the device was told to install with a signed `/api/v1/ota`
+    request; other images are not served to devices."""
+    item = await firmware.image_for_device(session, device, firmware_id)
+    return await storage.blob_response(
+        firmware.blob_key(item), item.filename, "application/octet-stream"
+    )
+
+
+# Firmware files (declared before /{device_id}) ---------------------------------
+
+
+@router.get(
+    "/firmware",
+    response_model=list[DeviceFirmwarePublic],
+    summary="List firmware files",
+    responses=_ADMIN_ERRORS,
+)
+async def list_firmware(
+    session: SessionDep,
+    _user: Admin,
+    skip: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+) -> Any:
+    """Uploaded firmware images, newest first (superuser only)."""
+    return await firmware.list_firmware(session, skip, limit)
+
+
+@router.post(
+    "/firmware",
+    response_model=DeviceFirmwarePublic,
+    status_code=status.HTTP_201_CREATED,
+    summary="Upload firmware file",
+    responses={
+        **_ADMIN_ERRORS,
+        413: {"model": ErrorResponse, "description": "File too large"},
+        422: {"model": ErrorResponse, "description": "Not an ESP32 app image"},
+    },
+)
+async def upload_firmware(
+    file: UploadFile,
+    session: SessionDep,
+    user: Admin,
+    request: Request,
+    version: Annotated[str | None, Form(max_length=64)] = None,
+    notes: Annotated[str | None, Form(max_length=500)] = None,
+) -> Any:
+    """Upload an ESP32 app image (`firmware.bin`, superuser only). Chip, board
+    and version are read from the image; `version` is needed only for images
+    without the station's version marker."""
+    try:
+        return await firmware.create_firmware(
+            session,
+            file.filename,
+            file.file,
+            version,
+            notes,
+            user.email,
+            get_client_ip(request),
+        )
+    finally:
+        await file.close()
+
+
+@router.delete(
+    "/firmware/{firmware_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Delete firmware file",
+    responses={
+        **_ADMIN_ERRORS,
+        404: {"model": ErrorResponse, "description": "Firmware not found"},
+    },
+)
+async def delete_firmware(
+    firmware_id: uuid.UUID, session: SessionDep, user: Admin, request: Request
+) -> None:
+    """Remove an image (superuser only); a pending update with it fails."""
+    await firmware.delete_firmware(
+        session, firmware_id, user.email, get_client_ip(request)
+    )
+
+
 # Administration --------------------------------------------------------------
 
 
@@ -239,6 +345,38 @@ async def set_device_pin(
     right away, which must be online (superuser only)."""
     return await service.set_pin(
         session, device_id, body.pin, user.email, get_client_ip(request)
+    )
+
+
+@router.post(
+    "/{device_id}/firmware-update",
+    response_model=DevicePublic,
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Update device firmware",
+    responses={
+        **_ADMIN_ERRORS,
+        409: {
+            "model": ErrorResponse,
+            "description": "Firmware does not fit or device cannot be asked",
+        },
+        502: {"model": ErrorResponse, "description": "Device unreachable"},
+        504: {"model": ErrorResponse, "description": "Device did not answer"},
+    },
+)
+async def update_device_firmware(
+    device_id: uuid.UUID,
+    body: FirmwareUpdateRequest,
+    session: SessionDep,
+    user: Admin,
+    request: Request,
+) -> Any:
+    """Send the device a signed request to install a firmware file over the
+    air (superuser only). The device must be online; it downloads the image,
+    restarts, and its next heartbeat reports the new version (`update.state`
+    `done`), or `failed` with the reason."""
+    device = await service.get_device(session, device_id)
+    return await firmware.start_update(
+        session, device, body.firmware_id, user.email, get_client_ip(request)
     )
 
 

@@ -92,7 +92,10 @@ the PIN travels unencrypted through the LAN when you log in.
 ## Server requests to the device
 
 Some features need the server to ask the device right away, for example
-reading the tag on a station's reader in the filament library or **Set PIN**.
+reading or writing the tag on a station's reader (`/api/v1/nfc/read`,
+`/api/v1/nfc/write`: same requests and answers as for agents; only pages that
+differ are written, each read back, never outside the NDEF data area) or
+**Set PIN**.
 The server then calls the device's local API (`http://<device-ip>/api/v1/…`,
 address from the inventory). Requests are signed with a **command key** the
 device gets in a heartbeat reply (stored encrypted with `DB_ENC_KEY` on the
@@ -105,6 +108,46 @@ the server time in each heartbeat reply.
 
 The server must reach the device on port 80 for this; heartbeats and scans
 only need the other direction.
+
+## Firmware updates
+
+Stations update over the air from this server; a USB cable is needed only
+once, to flash a firmware that supports it (station 0.6.0 or newer, which
+reports `ota` in its inventory `actions`).
+
+1. Build the firmware (`pio run -e esp32s3`) and upload
+   `.pio/build/<board>/firmware.bin` under Administration → Devices →
+   **Firmware**. Use the app image, not a merged factory image. The
+   server reads the chip from the image header (`esp32s3`, `esp32`, …) and
+   version and board from the marker the station firmware embeds
+   (`STATION-FIRMWARE;version=…;board=…;`); for images without it, enter the
+   version. Images are kept in the blob storage (namespace
+   `device-firmware`), at most `DEVICE_FIRMWARE_MAX_BYTES`. A version names
+   one image per chip and board: uploading the same image again or the same
+   version with other content is rejected (409), so raise the version for
+   each build you want to install. From the firmware project,
+   `pio run -e esp32s3 -t upload_server` builds and uploads in one step with
+   a superuser API key, and can start the update too (see the firmware
+   README).
+2. Choose **Update firmware** in the device's actions (tab **Devices**). Only
+   files for the device's chip (and board, if both are known) are offered; the
+   device must be online and must not run that version already.
+3. The server sends a signed `POST /api/v1/ota` with path, size, SHA-256 and
+   version of the image (see above). The station answers right away and then
+   downloads the image with its device token from
+   `GET /api/v1/devices/firmware/{id}/image`; the server serves only the image
+   of the update it asked that device to install. The station writes it into
+   the inactive OTA slot while hashing it, checks size and SHA-256, lets
+   ESP-IDF check the image (chip, checksum) and restarts into it. The display
+   shows the progress.
+4. The update is **done** when a heartbeat reports the new version, and
+   **failed** when the station reports an error (wrong hash, download error,
+   image rejected; the old firmware keeps running) or nothing is reported
+   within `DEVICE_UPDATE_TIMEOUT_MINUTES`.
+
+The server must reach the station on port 80 (as for other server requests),
+and the station must reach the server URL it was set up with. Wi-Fi, server
+URL, token, PIN and scale calibration live in NVS and survive updates.
 
 ## Reaching the server from the LAN
 

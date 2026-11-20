@@ -7,9 +7,11 @@ import {
   type NfcReader,
   NfcService,
   type NfcTag,
+  type Spool,
   type TagFormatInfo,
   type TagFormatKey,
   type TagReading,
+  type WriteRequest,
 } from "@/client"
 import {
   filamentsListTagFormatsOptions,
@@ -69,7 +71,14 @@ const LABELS: Record<string, string> = {
   color_hex: "Color",
   min_temp: "Nozzle min (°C)",
   max_temp: "Nozzle max (°C)",
+  // FilaMan
+  spool_id: "FilaMan spool",
+  sm_id: "FilaMan spool (old key)",
+  location_id: "Storage location",
 }
+
+// Formats that are not offered for profiles (FilaMan tags name a spool).
+const FORMAT_NAMES: Record<string, string> = { filaman: "FilaMan" }
 
 const COLOR_FIELDS = new Set(["primary_color", "color_hex"])
 
@@ -84,7 +93,9 @@ function useTagFormats() {
 }
 
 function formatLabel(formats: TagFormatInfo[] | undefined, key: string) {
-  return formats?.find((item) => item.key === key)?.label ?? key
+  return (
+    formats?.find((item) => item.key === key)?.label ?? FORMAT_NAMES[key] ?? key
+  )
 }
 
 function fieldLabel(name: string) {
@@ -269,8 +280,7 @@ export function ProfileTagDialog({
               : "Download image"}
           </LoadingButton>
           <WriteTagButton
-            profile={profile}
-            tagFormat={formatKey}
+            body={{ profile_id: profile.id, tag_format: formatKey }}
             disabled={!data}
           />
         </DialogFooter>
@@ -332,6 +342,27 @@ export function ReadTagButton({
   )
 }
 
+/** What a FilaMan tag names: a spool (found in FilaMan or not) or a location. */
+function FilaManSummary({ reading }: { reading: TagReading }) {
+  if (reading.location_id != null)
+    return <>Storage location tag (FilaMan location {reading.location_id}).</>
+  if (reading.spool)
+    return (
+      <>
+        Spool tag of <strong>{reading.spool.title}</strong> (FilaMan spool{" "}
+        {reading.spool.id}).
+      </>
+    )
+  if (reading.spool_id != null)
+    return (
+      <>
+        Spool tag of FilaMan spool {reading.spool_id}; not found (FilaMan is not
+        the spool inventory, or unreachable).
+      </>
+    )
+  return <>FilaMan tag without spool or location.</>
+}
+
 /** Content of a tag (from a dump or a reader) and the matching profile. */
 function TagReadingDialog({
   reading,
@@ -371,6 +402,8 @@ function TagReadingDialog({
               ) : (
                 `No known tag format: ${tag?.format_error ?? "unknown format"}`
               )
+            ) : reading.format === "filaman" ? (
+              <FilaManSummary reading={reading} />
             ) : match ? (
               <>
                 Matches profile <strong>{match.title}</strong>.
@@ -435,20 +468,23 @@ function TagReadingDialog({
           <Button variant="outline" onClick={onClose}>
             Close
           </Button>
-          {reading && !match && canCreate && (
-            <Button
-              onClick={() => {
-                const values = reading.suggested_profile as Record<
-                  string,
-                  unknown
-                >
-                onClose()
-                onCreate(values)
-              }}
-            >
-              Create profile from tag
-            </Button>
-          )}
+          {reading &&
+            !match &&
+            canCreate &&
+            Object.keys(reading.suggested_profile).length > 0 && (
+              <Button
+                onClick={() => {
+                  const values = reading.suggested_profile as Record<
+                    string,
+                    unknown
+                  >
+                  onClose()
+                  onCreate(values)
+                }}
+              >
+                Create profile from tag
+              </Button>
+            )}
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -544,14 +580,12 @@ export function NfcReadButton({
   )
 }
 
-/** Write a profile to the tag on an agent's NFC reader. */
+/** Write a profile (or a FilaMan spool tag) to the tag on an NFC reader. */
 function WriteTagButton({
-  profile,
-  tagFormat,
+  body,
   disabled,
 }: {
-  profile: FilamentProfilePublic
-  tagFormat: TagFormatKey
+  body: Pick<WriteRequest, "profile_id" | "spool_id" | "tag_format">
   disabled?: boolean
 }) {
   const { can } = useAuth()
@@ -566,7 +600,7 @@ function WriteTagButton({
       (
         await NfcService.write({
           path: { instance_id: instance ?? "" },
-          body: { profile_id: profile.id, tag_format: tagFormat, overwrite },
+          body: { ...body, overwrite },
         })
       ).data,
     onSuccess: (tag) =>
@@ -580,7 +614,7 @@ function WriteTagButton({
           await confirm({
             title: "Overwrite the tag?",
             description:
-              "The tag already holds data. It is replaced by this profile.",
+              "The tag already holds data. It is replaced by the new content.",
             confirmLabel: "Overwrite",
             destructive: true,
           })
@@ -608,5 +642,59 @@ function WriteTagButton({
         <Nfc /> Write to tag
       </LoadingButton>
     </>
+  )
+}
+
+/** Write a FilaMan spool tag (spool id plus its profile's OpenSpool data). */
+export function SpoolTagDialog({
+  spool,
+  onClose,
+}: {
+  spool: Spool
+  onClose: () => void
+}) {
+  const readers = useNfcReaders()
+  const usable = (readers.data ?? []).filter((reader) => reader.can_write)
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
+    >
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Write spool tag</DialogTitle>
+          <DialogDescription>
+            Writes a FilaMan tag for <strong>{spool.title}</strong> (spool{" "}
+            {spool.id}) on an NTAG213/215/216: the spool id, and material, color
+            and temperatures of its profile when they fit. FilaMan stations and
+            OpenSpool readers understand it; the tag UID is also stored on the
+            spool in FilaMan.
+          </DialogDescription>
+        </DialogHeader>
+        <QueryState
+          pending={readers.isPending}
+          error={readers.isError}
+          loadingMessage="Loading NFC readers…"
+          errorMessage="Unable to load NFC readers."
+          onRetry={() => void readers.refetch()}
+        />
+        {readers.data && !usable.length && (
+          <ErrorNotice title="No NFC reader can write">
+            Connect a spool station or an agent with an NFC reader that can
+            write tags.
+          </ErrorNotice>
+        )}
+        <DialogFooter className="flex-wrap gap-2">
+          <Button variant="outline" onClick={onClose}>
+            Close
+          </Button>
+          <WriteTagButton
+            body={{ spool_id: spool.id, tag_format: "filaman" }}
+          />
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }

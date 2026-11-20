@@ -85,11 +85,6 @@ class ReplayGuard {
   uint32_t floor_ = 0;  // newest time dropped from the ring
 };
 
-// How many bytes of an NTAG (Type 2) memory read from page 0 are needed:
-// up to the end of the NDEF message TLV and the byte after it, at most
-// `total`. 0 while `have` bytes do not tell yet (read on).
-size_t type2_read_length(const uint8_t* memory, size_t have, size_t total);
-
 // Answer of POST /api/v1/nfc/read. `memory` may be empty (tag without
 // readable memory, e.g. MIFARE Classic: the UID identifies it).
 struct TagRead {
@@ -105,5 +100,42 @@ bool build_read_answer(const TagRead& tag, char* out, size_t out_size);
 
 // {"error": "..."}
 bool build_error(const char* message, char* out, size_t out_size);
+
+// Body of POST /api/v1/ota: which image to download from the server and how
+// to check it (docs/devices.md "Firmware updates").
+constexpr size_t kMaxOtaPathBytes = 96;
+constexpr char kOtaPathPrefix[] = "/devices/firmware/";
+struct OtaRequest {
+  char path[kMaxOtaPathBytes + 1] = "";  // below /api/v1, e.g. /devices/firmware/<id>/image
+  uint32_t size = 0;
+  char sha256[65] = "";  // lower-case hex
+  char version[65] = "";
+};
+
+// False for missing fields, a path outside kOtaPathPrefix (or with "..",
+// "?", "#", "//"), size 0, or a SHA-256 that is not 64 hex digits.
+bool parse_ota_request(const char* json, size_t length, OtaRequest& out);
+
+// Body of POST /api/v1/nfc/write, as the server sends it to agents too:
+// {"data": "<hex, whole 4-byte pages>", "start_block": <first page>,
+//  "expect_uid": "<UID read before>"} (expect_uid optional).
+constexpr size_t kMaxWriteBytes = 231 * 4;  // NTAG216 memory
+struct WriteRequest {
+  uint8_t data[kMaxWriteBytes] = {};
+  size_t length = 0;
+  uint16_t start_page = 0;
+  char expect_uid[21] = "";  // upper-case hex, "" = any tag
+};
+
+// False for invalid hex, a length that is not whole pages, more than
+// kMaxWriteBytes, a start page outside 0-255 or a UID that is no hex.
+bool parse_write_request(const char* json, size_t length, WriteRequest& out);
+
+// {"uid": "...", "written_blocks": [4, 5, ...]}; false if `out` is too small.
+bool build_write_answer(const char* uid, const uint16_t* written, size_t count, char* out,
+                        size_t out_size);
+
+// Whole percent of `done` out of `total` (0 for total 0, at most 100).
+uint8_t percent(uint32_t done, uint32_t total);
 
 }  // namespace api

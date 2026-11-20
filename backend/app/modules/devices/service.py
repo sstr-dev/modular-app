@@ -16,7 +16,7 @@ from app.core.datetime import get_datetime_utc
 from app.core.encryption import encrypt_db_secret
 from app.core.exceptions import DomainError
 from app.modules.audit import service as audit_service
-from app.modules.devices import remote
+from app.modules.devices import firmware, remote
 from app.modules.devices.config import get_settings
 from app.modules.devices.models import Device, DeviceJob, DevicePairing
 from app.modules.devices.schemas import (
@@ -238,8 +238,10 @@ async def heartbeat(
     if body.firmware:
         device.firmware = body.firmware
     device.status = body.model_dump(
-        exclude={"firmware", "inventory", "has_command_key"}, exclude_none=True
+        exclude={"firmware", "inventory", "has_command_key", "update_error"},
+        exclude_none=True,
     )
+    firmware.record_heartbeat(device, body.firmware, body.update_error)
     if body.inventory is not None:
         device.inventory = body.inventory
         device.inventory_at = device.last_seen_at

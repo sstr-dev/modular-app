@@ -105,6 +105,11 @@ class Heartbeat(StrictModel):
             "asks for a new one. Omitted by firmware without a local API."
         ),
     )
+    update_error: str | None = Field(
+        default=None,
+        max_length=128,
+        description="Why the last firmware update failed; sent once afterwards.",
+    )
 
     _inventory = field_validator("inventory")(
         lambda value: None if value is None else _check_inventory(value)
@@ -148,6 +153,41 @@ class DeviceJobResult(StrictModel):
     ok: bool
     result: dict[str, Any] = Field(default_factory=dict)
     error: str | None = Field(default=None, max_length=512)
+
+
+# Firmware updates --------------------------------------------------------
+
+
+class DeviceFirmwarePublic(BaseModel):
+    model_config = ConfigDict(from_attributes=True, **STRICT_RESPONSE_SCHEMA)
+
+    id: uuid.UUID
+    kind: str
+    version: str
+    chip: str
+    board: str | None
+    filename: str
+    size: int
+    sha256: str
+    notes: str | None
+    uploaded_by: str | None
+    created_at: datetime
+
+
+class FirmwareUpdateRequest(StrictModel):
+    firmware_id: uuid.UUID
+
+
+class FirmwareUpdateStatus(StrictModel):
+    """The device's last over-the-air update."""
+
+    firmware_id: uuid.UUID | None
+    version: str
+    state: Literal["sent", "done", "failed"]
+    error: str | None = None
+    requested_at: datetime
+    finished_at: datetime | None = None
+    requested_by: str | None = None
 
 
 # Admin side ----------------------------------------------------------------
@@ -194,6 +234,23 @@ class DevicePublic(BaseModel):
     inventory: dict[str, Any]
     inventory_at: datetime | None
     token_hash: str | None = Field(default=None, exclude=True)
+    firmware_update: dict[str, Any] = Field(default_factory=dict, exclude=True)
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def chip(self) -> str | None:
+        """ESP-IDF target (e.g. `esp32s3`) derived from the inventory."""
+        from app.modules.devices.firmware import device_chip
+
+        return device_chip(self.inventory)
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def update(self) -> FirmwareUpdateStatus | None:
+        """Last firmware update; `sent` turns into `failed` after the timeout."""
+        from app.modules.devices.firmware import update_status
+
+        return update_status(self.firmware_update)
 
     @computed_field  # type: ignore[prop-decorator]
     @property

@@ -137,8 +137,8 @@ bool read_pin_hash(JsonVariantConst value, PinHash& out) {
   const uint32_t iterations = value["iterations"] | 0u;
   if (!copy_field(value["salt"], parsed.salt, sizeof(parsed.salt)) ||
       !copy_field(value["hash"], parsed.hash, sizeof(parsed.hash)) ||
-      !is_hex_text(parsed.salt, 2, 64) || !is_hex_text(parsed.hash, 64, 64) ||
-      iterations < 1000 || iterations > 100000) {
+      !is_hex_text(parsed.salt, 2, 64) || !is_hex_text(parsed.hash, 64, 64) || iterations < 1000 ||
+      iterations > 100000) {
     return false;
   }
   parsed.iterations = iterations;
@@ -156,8 +156,8 @@ bool parse_pin_hash(const char* json, size_t length, PinHash& out) {
   return read_pin_hash(doc.as<JsonVariantConst>(), out);
 }
 
-PollResult parse_poll(const char* json, size_t length, char* token, size_t token_size,
-                      PinHash* pin, bool* has_pin) {
+PollResult parse_poll(const char* json, size_t length, char* token, size_t token_size, PinHash* pin,
+                      bool* has_pin) {
   JsonDocument doc;
   if (deserializeJson(doc, json, length) != DeserializationError::Ok) {
     return PollResult::kInvalid;
@@ -230,11 +230,14 @@ bool build_poll_request(const char* secret, char* out, size_t out_size) {
 }
 
 bool build_heartbeat(const char* firmware, int rssi, uint32_t uptime_s, uint32_t free_heap,
-                     bool has_command_key, const char* inventory_json, char* out,
-                     size_t out_size) {
+                     bool has_command_key, const char* inventory_json, char* out, size_t out_size,
+                     const char* update_error) {
   JsonDocument doc;
   doc["firmware"] = firmware;
   doc["has_command_key"] = has_command_key;
+  if (update_error != nullptr && update_error[0] != '\0') {
+    doc["update_error"] = update_error;
+  }
   if (rssi < 0 && rssi >= -127) {  // 0 = unknown
     doc["rssi"] = rssi;
   }
@@ -425,6 +428,8 @@ const char* state_name(LinkState state) {
       return "offline";
     case LinkState::kDisabled:
       return "device disabled";
+    case LinkState::kUpdating:
+      return "updating firmware";
   }
   return "";
 }

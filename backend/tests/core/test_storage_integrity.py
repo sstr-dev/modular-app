@@ -14,6 +14,11 @@ pytestmark = pytest.mark.anyio
 BASE = "/api/v1/app-settings/storage/integrity"
 
 
+def print_files(report):
+    """The print-files entry; other modules register namespaces too."""
+    return next(item for item in report.namespaces if item.namespace == "print-files")
+
+
 def put_blob(root, content, *, old=True, namespace="print-files", sha256=None):
     sha256 = sha256 or hashlib.sha256(content).hexdigest()
     path = root / blob_key(namespace, sha256)
@@ -86,7 +91,7 @@ async def test_recheck_protects_new_reference(db, blob_storage, monkeypatch):
     monkeypatch.setitem(integrity.REFERENCES, "print-files", references)
     report = await integrity.inspect_storage(db, cleanup=True)
     assert calls == 2 and path.exists()
-    assert report.namespaces[0].protected == 1
+    assert print_files(report).protected == 1
 
 
 async def test_limits_and_unknown_timestamp(db, blob_storage, monkeypatch):
@@ -95,7 +100,7 @@ async def test_limits_and_unknown_timestamp(db, blob_storage, monkeypatch):
     path, _ = put_blob(blob_storage, b"orphan")
     monkeypatch.setattr(integrity, "HASH_BYTE_LIMIT", 1)
     report = await integrity.inspect_storage(db, verify_hashes=True)
-    assert report.hash_truncated and report.namespaces[0].hashes_checked == 0
+    assert report.hash_truncated and print_files(report).hashes_checked == 0
     monkeypatch.setattr(integrity, "SCAN_LIMIT", 0)
     assert (await integrity.inspect_storage(db)).truncated
     monkeypatch.setattr(integrity, "SCAN_LIMIT", 100)
@@ -105,7 +110,7 @@ async def test_limits_and_unknown_timestamp(db, blob_storage, monkeypatch):
 
     monkeypatch.setattr(LocalStore, "modified_at", unknown_timestamp)
     report = await integrity.inspect_storage(db, cleanup=True)
-    assert report.namespaces[0].protected == 1 and path.exists()
+    assert print_files(report).protected == 1 and path.exists()
 
 
 async def test_reused_orphan_gets_new_grace_period(db, blob_storage):
@@ -118,7 +123,7 @@ async def test_reused_orphan_gets_new_grace_period(db, blob_storage):
         await storage.commit("print-files", staged)
     assert path.exists()
     report = await integrity.inspect_storage(db, cleanup=True)
-    assert report.namespaces[0].protected == 1
+    assert print_files(report).protected == 1
     assert await storage.get_store().exists(blob_key("print-files", sha))
 
 
@@ -219,7 +224,7 @@ async def test_s3_modification_time_and_grace_period(db, tmp_path, monkeypatch):
         assert await store.modified_at(key) is not None
         monkeypatch.setattr(integrity, "get_store", lambda: store)
         report = await integrity.inspect_storage(db, cleanup=True)
-        assert report.namespaces[0].protected == 1 and await store.exists(key)
+        assert print_files(report).protected == 1 and await store.exists(key)
 
 
 async def test_upload_and_cleanup_are_serialized(db, blob_storage, monkeypatch):
@@ -248,7 +253,7 @@ async def test_upload_and_cleanup_are_serialized(db, blob_storage, monkeypatch):
         release.set()
         await upload
         report = await cleanup
-    assert path.exists() and report.namespaces[0].protected == 1
+    assert path.exists() and print_files(report).protected == 1
 
 
 async def test_cleanup_reads_references_once_per_batch(db, blob_storage, monkeypatch):
@@ -294,7 +299,8 @@ async def test_hash_check_continues_after_blob_vanishes(db, blob_storage, monkey
 
     monkeypatch.setattr(LocalStore, "read", vanish_first)
     report = await integrity.inspect_storage(db, verify_hashes=True)
-    files, media = report.namespaces
+    by_name = {item.namespace: item for item in report.namespaces}
+    files, media = by_name["print-files"], by_name["print-media"]
     assert calls == 3
     assert files.hashes_checked == 1
     assert media.hashes_checked == 1 and media.corrupt == 1

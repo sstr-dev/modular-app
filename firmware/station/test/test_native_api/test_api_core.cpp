@@ -1,6 +1,7 @@
 #include <ArduinoJson.h>
 #include <unity.h>
 
+#include <cstdio>
 #include <cstring>
 #include <string>
 
@@ -113,34 +114,6 @@ static void test_replay_guard_full_ring() {
   TEST_ASSERT_TRUE(guard.check("1700000001", "00000000000000ff", clock, 0) == Reject::kNone);
 }
 
-static void test_type2_read_length() {
-  uint8_t memory[64] = {};
-  memory[12] = 0xE1;
-  // Empty NDEF message: 03 00 FE
-  memory[16] = 0x03;
-  memory[17] = 0x00;
-  memory[18] = 0xFE;
-  TEST_ASSERT_EQUAL(19, api::type2_read_length(memory, 32, 512));
-  // Lock control TLV before the NDEF TLV, 3-byte length form.
-  uint8_t big[48] = {};
-  big[16] = 0x00;  // NULL
-  big[17] = 0x01;  // lock control, 3 bytes
-  big[18] = 0x03;
-  big[22] = 0x03;  // NDEF
-  big[23] = 0xFF;
-  big[24] = 0x01;
-  big[25] = 0x00;  // 256 bytes
-  TEST_ASSERT_EQUAL(16 + 6 + 4 + 256 + 1, api::type2_read_length(big, 32, 924));
-  TEST_ASSERT_EQUAL(100, api::type2_read_length(big, 32, 100));  // capped
-  TEST_ASSERT_EQUAL(0, api::type2_read_length(big, 24, 924));    // length not read yet
-  uint8_t terminator[32] = {};
-  terminator[16] = 0xFE;
-  TEST_ASSERT_EQUAL(17, api::type2_read_length(terminator, 32, 924));
-  uint8_t zeros[32] = {};
-  TEST_ASSERT_EQUAL(0, api::type2_read_length(zeros, 32, 924));
-  TEST_ASSERT_EQUAL(32, api::type2_read_length(zeros, 32, 32));
-}
-
 static void test_read_answer() {
   const uint8_t memory[] = {0x04, 0xA1, 0xFE};
   api::TagRead tag;
@@ -179,6 +152,102 @@ static void test_error() {
   TEST_ASSERT_FALSE(api::build_error("No tag", out, 8));
 }
 
+static void test_ota_request() {
+  const char* sha = "ABCDEF0123456789abcdef0123456789abcdef0123456789abcdef0123456789";
+  char json[320];
+  api::OtaRequest request;
+  std::snprintf(json, sizeof(json),
+                R"({"path":"/devices/firmware/0b6d/image","size":1234,"sha256":"%s",)"
+                R"("version":"station 0.6.0"})",
+                sha);
+  TEST_ASSERT_TRUE(api::parse_ota_request(json, std::strlen(json), request));
+  TEST_ASSERT_EQUAL_STRING("/devices/firmware/0b6d/image", request.path);
+  TEST_ASSERT_EQUAL_UINT32(1234, request.size);
+  TEST_ASSERT_EQUAL_STRING("abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
+                           request.sha256);
+  TEST_ASSERT_EQUAL_STRING("station 0.6.0", request.version);
+
+  const char* bad_paths[] = {"/devices/firmware/",
+                             "/users/me",
+                             "/devices/firmware/../../x",
+                             "/devices/firmware//x",
+                             "/devices/firmware/x?y=1",
+                             "/devices/firmware/a b",
+                             "http://evil/devices/firmware/x"};
+  for (const char* path : bad_paths) {
+    api::OtaRequest untouched;
+    std::snprintf(json, sizeof(json), R"({"path":"%s","size":1,"sha256":"%s","version":"1"})", path,
+                  sha);
+    TEST_ASSERT_FALSE_MESSAGE(api::parse_ota_request(json, std::strlen(json), untouched), path);
+    TEST_ASSERT_EQUAL_STRING("", untouched.path);
+  }
+  const char* bad[] = {
+      R"({"path":"/devices/firmware/x","size":0,"sha256":"00","version":"1"})",
+      R"({"path":"/devices/firmware/x","size":5,"sha256":"00","version":"1"})",
+      R"({"path":"/devices/firmware/x","size":-5,"version":"1"})",
+      R"({"path":"/devices/firmware/x","sha256":"00"})",
+      "[1]",
+      "{bad",
+  };
+  for (const char* body : bad) {
+    TEST_ASSERT_FALSE_MESSAGE(api::parse_ota_request(body, std::strlen(body), request), body);
+  }
+  std::snprintf(json, sizeof(json),
+                R"({"path":"/devices/firmware/x","size":1,"sha256":"%.63sg","version":"1"})", sha);
+  TEST_ASSERT_FALSE(api::parse_ota_request(json, std::strlen(json), request));
+}
+
+static void test_write_request() {
+  api::WriteRequest request;
+  const char* json = R"({"data":"0300fe00a1b2c3d4","start_block":4,"expect_uid":"04a1b2"})";
+  TEST_ASSERT_TRUE(api::parse_write_request(json, std::strlen(json), request));
+  TEST_ASSERT_EQUAL(8, request.length);
+  TEST_ASSERT_EQUAL(4, request.start_page);
+  TEST_ASSERT_EQUAL_HEX8(0xA1, request.data[4]);
+  TEST_ASSERT_EQUAL_STRING("04A1B2", request.expect_uid);
+  const char* any = R"({"data":"00000000","start_block":4})";
+  TEST_ASSERT_TRUE(api::parse_write_request(any, std::strlen(any), request));
+  TEST_ASSERT_EQUAL_STRING("", request.expect_uid);
+
+  const char* bad[] = {
+      R"({"data":"0300fe","start_block":4})",      // not whole pages
+      R"({"data":"0300fe0g","start_block":4})",    // not hex
+      R"({"data":"","start_block":4})",            // empty
+      R"({"data":"00000000","start_block":-1})",   // page
+      R"({"data":"00000000","start_block":256})",  // page
+      R"({"data":"00000000","start_block":"4"})",  // type
+      R"({"data":"00000000","start_block":4,"expect_uid":"XYZ1"})",
+      R"({"data":"00000000","start_block":4,"expect_uid":"123"})",
+      R"({"start_block":4})",
+      "[]",
+  };
+  for (const char* body : bad) {
+    TEST_ASSERT_FALSE_MESSAGE(api::parse_write_request(body, std::strlen(body), request), body);
+  }
+  std::string big =
+      R"({"data":")" + std::string(2 * api::kMaxWriteBytes + 8, '0') + R"(","start_block":4})";
+  TEST_ASSERT_FALSE(api::parse_write_request(big.c_str(), big.size(), request));
+}
+
+static void test_write_answer() {
+  const uint16_t written[] = {4, 5, 9};
+  char out[96];
+  TEST_ASSERT_TRUE(api::build_write_answer("04A1B2C3D4E5F6", written, 3, out, sizeof(out)));
+  TEST_ASSERT_EQUAL_STRING(R"({"uid":"04A1B2C3D4E5F6","written_blocks":[4,5,9]})", out);
+  TEST_ASSERT_TRUE(api::build_write_answer("04", written, 0, out, sizeof(out)));
+  TEST_ASSERT_EQUAL_STRING(R"({"uid":"04","written_blocks":[]})", out);
+  TEST_ASSERT_FALSE(api::build_write_answer("04A1B2C3D4E5F6", written, 3, out, 10));
+}
+
+static void test_percent() {
+  TEST_ASSERT_EQUAL_UINT8(0, api::percent(5, 0));
+  TEST_ASSERT_EQUAL_UINT8(0, api::percent(0, 100));
+  TEST_ASSERT_EQUAL_UINT8(42, api::percent(42, 100));
+  TEST_ASSERT_EQUAL_UINT8(99, api::percent(4294967294u, 4294967295u));
+  TEST_ASSERT_EQUAL_UINT8(100, api::percent(7, 7));
+  TEST_ASSERT_EQUAL_UINT8(100, api::percent(8, 7));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_parse_key);
@@ -188,8 +257,11 @@ int main(int, char**) {
   RUN_TEST(test_clock);
   RUN_TEST(test_replay_guard);
   RUN_TEST(test_replay_guard_full_ring);
-  RUN_TEST(test_type2_read_length);
   RUN_TEST(test_read_answer);
   RUN_TEST(test_error);
+  RUN_TEST(test_ota_request);
+  RUN_TEST(test_percent);
+  RUN_TEST(test_write_request);
+  RUN_TEST(test_write_answer);
   return UNITY_END();
 }

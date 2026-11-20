@@ -43,6 +43,11 @@ class Device(ORMModel, table=True):
     inventory_at: datetime | None = Field(
         default=None, sa_column=Column(DateTime(timezone=True))
     )
+    # Last over-the-air update (firmware.py): firmware_id, version, state
+    # (sent/done/failed), error, requested_at, finished_at, requested_by.
+    firmware_update: dict[str, Any] = Field(
+        default_factory=dict, sa_column=Column(JSON, nullable=False)
+    )
     last_seen_at: datetime | None = Field(
         default=None, sa_column=Column(DateTime(timezone=True))
     )
@@ -79,6 +84,33 @@ class DevicePairing(ORMModel, table=True):
     )
     expires_at: datetime = Field(
         sa_column=Column(DateTime(timezone=True), nullable=False, index=True)
+    )
+
+
+class DeviceFirmware(ORMModel, table=True):
+    """An uploaded firmware image for over-the-air updates.
+
+    The content lives in the blob store (namespace `device-firmware`) under
+    its SHA-256; chip and version are read from the image on upload.
+    """
+
+    __tablename__ = "device_firmware"
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    kind: str = Field(default="station", max_length=32)
+    version: str = Field(max_length=64)
+    # ESP-IDF target from the image header, e.g. "esp32s3".
+    chip: str = Field(max_length=32)
+    # ARDUINO_BOARD from the firmware marker, if the image has one.
+    board: str | None = Field(default=None, max_length=64)
+    filename: str = Field(max_length=255)
+    size: int
+    sha256: str = Field(max_length=64, index=True)
+    notes: str | None = Field(default=None, max_length=500)
+    uploaded_by: str | None = Field(default=None, max_length=255)
+    created_at: datetime = Field(
+        default_factory=get_datetime_utc,
+        sa_column=Column(DateTime(timezone=True), nullable=False),
     )
 
 
