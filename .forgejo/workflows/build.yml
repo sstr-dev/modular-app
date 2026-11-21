@@ -45,7 +45,7 @@ jobs:
       AGENT_COMMS_URL: redis://valkey:6379/9
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v7
       - uses: oven-sh/setup-bun@v2
       - name: Backend
         working-directory: backend
@@ -130,7 +130,7 @@ jobs:
     container: node:24-trixie
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v7
       - name: Build and upload modular-app-agent
         env:
           UV_PUBLISH_USERNAME: ${{ env.REGISTRY_USER }}
