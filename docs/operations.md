@@ -215,8 +215,8 @@ Always pass a target; `compose.app.yml` does that for you.
 | --- | --- | --- | --- |
 | `modular-app` (`app`) | – | amd64 | API with built frontend, worker, beat, migrate |
 | `modular-app` (`app-ffmpeg`) | `-ffmpeg` | amd64 | `app` plus ffmpeg for MP4 timelapses (about 450 MB more) |
-| `modular-app-agent` (`agent`) | – | amd64, arm64 | LAN agent, own small venv (dependency group `agent`) |
-| `modular-app-agent` (`agent-nfc`) | `-nfc` | amd64, arm64 | `agent` plus the PC/SC library for NFC readers (module `nfc`) |
+| `modular-app-agent` (`agent`) | – | amd64 | LAN agent, own small venv (dependency group `agent`) |
+| `modular-app-agent` (`agent-nfc`) | `-nfc` | amd64 | `agent` plus the PC/SC library for NFC readers (module `nfc`) |
 
 The application image runs one role per container, chosen by the command
 argument of its entrypoint (`backend/scripts/entrypoint.sh`); every other
@@ -269,7 +269,7 @@ Two workflows run on Forgejo Actions (Forgejo 17, runner 13 with the Kubernetes 
 | Workflow | Trigger | Work |
 | --- | --- | --- |
 | `.forgejo/workflows/build.yml` | Every push and pull request | ruff (lint, format check), pytest with a Valkey service, Biome, `tsc`, frontend unit tests; mypy is not a gate yet (legacy errors) |
-| | Push to `main`, tags `v*`, manual | After the checks: the four images above, built with Buildx and pushed to the instance's container registry as `<host>/<owner>/modular-app` and `…/modular-app-agent`; arm64 only for the agent images (QEMU) |
+| | Push to `main`, tags `v*`, manual | After the checks: the four images above, built with Buildx and pushed to the instance's container registry as `<host>/<owner>/modular-app` and `…/modular-app-agent`; amd64 only (the runner nodes have no QEMU/binfmt_misc for arm64) |
 | | Tags `v*` | The agent package `modular-app-agent` (wheel and sdist) to the PyPI registry ([Agents](agents.md#python-package)) |
 | `.forgejo/workflows/firmware.yml` | Pushes and pull requests touching `firmware/` | Native tests and the builds for esp32s3 and esp32 |
 | | Push to `main`, manual | `firmware.bin` of both boards as generic package `station-firmware` ([Devices](devices.md#firmware-updates)) |
@@ -297,8 +297,9 @@ Runner and repository setup:
   `node:24-trixie` (the current actions need Node 24), so the image behind the
   label does not matter. The image job runs on `docker`: its pod has a
   Docker-in-Docker sidecar with `DOCKER_HOST`, `DOCKER_TLS_VERIFY` and
-  `DOCKER_CERT_PATH` preset; the job installs only the Docker CLI, and
-  `setup-qemu-action` registers binfmt for arm64 through that daemon.
+  `DOCKER_CERT_PATH` preset; the job installs only the Docker CLI. Images are
+  amd64 only; for an arm64 agent build it locally with `compose.app.yml`
+  (the Dockerfile itself supports arm64).
   `services:` (Valkey) run as separate pods next to the job pod.
 - Actions use short names (`actions/checkout@v7`, `docker/build-push-action@v7`,
   …); Forgejo resolves them on data.forgejo.org, which mirrors all of them, so

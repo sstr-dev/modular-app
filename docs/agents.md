@@ -10,7 +10,7 @@
 3. From `backend/`, run `python -m agent.main` with the backend Python environment.
 
 In containers, use the `modular-app-agent` image (tag suffix `-nfc` for NFC
-readers; amd64 and arm64) from the registry or build it with `compose.app.yml`
+readers; amd64 in the registry, arm64 only as a local build) or build it with `compose.app.yml`
 (profiles `agent`/`agent-nfc`, volume `/app/backend/.agent`); see
 [Containers](operations.md#containers) and `backend/agent/.env.example`.
 

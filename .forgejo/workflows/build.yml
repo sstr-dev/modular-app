@@ -4,14 +4,14 @@
 # Push to main, tags v*, manual runs: after the checks, images to the container
 # registry of this Forgejo instance:
 #   <host>/<owner>/modular-app        app (no suffix), app-ffmpeg (-ffmpeg)    amd64
-#   <host>/<owner>/modular-app-agent  agent (no suffix), agent-nfc (-nfc)      amd64, arm64
+#   <host>/<owner>/modular-app-agent  agent (no suffix), agent-nfc (-nfc)      amd64
 #   Tags: v1.2.3 -> 1.2.3, 1.2, latest; main -> main; every build -> sha-<short>.
 # Tags v*: also the agent package modular-app-agent to the PyPI registry.
 #
 # Runner: label ubuntu-latest; jobs run in node:24-trixie (Node 24 for the
 # actions). The image job runs on the label docker: a job pod with a Docker-in-
-# Docker sidecar (DOCKER_HOST/DOCKER_TLS_VERIFY/DOCKER_CERT_PATH are preset),
-# which also registers QEMU binfmt for arm64.
+# Docker sidecar (DOCKER_HOST/DOCKER_TLS_VERIFY/DOCKER_CERT_PATH are preset).
+# amd64 only: the cluster nodes have no binfmt_misc, so no QEMU for arm64.
 # Short `uses:` names resolve to data.forgejo.org, which mirrors all used actions.
 # Shell steps read the GITHUB_* variables, which the runner always sets.
 # Authorized Integration: REGISTRY_AUDIENCE variable with package read/write.
@@ -76,8 +76,8 @@ jobs:
         include:
           - { image: modular-app, target: app, suffix: "", platforms: linux/amd64 }
           - { image: modular-app, target: app-ffmpeg, suffix: -ffmpeg, platforms: linux/amd64 }
-          - { image: modular-app-agent, target: agent, suffix: "", platforms: "linux/amd64,linux/arm64" }
-          - { image: modular-app-agent, target: agent-nfc, suffix: -nfc, platforms: "linux/amd64,linux/arm64" }
+          - { image: modular-app-agent, target: agent, suffix: "", platforms: linux/amd64 }
+          - { image: modular-app-agent, target: agent-nfc, suffix: -nfc, platforms: linux/amd64 }
     steps:
       - uses: actions/checkout@v7
       - name: Docker CLI, image name and version
@@ -104,8 +104,6 @@ jobs:
             type=ref,event=branch
             type=sha,prefix=sha-
           labels: org.opencontainers.image.version=${{ env.APP_VERSION }}
-      - uses: docker/setup-qemu-action@v4
-        if: contains(matrix.platforms, 'arm64')
       - uses: docker/setup-buildx-action@v4
       - name: Registry credentials
         id: registry-auth
