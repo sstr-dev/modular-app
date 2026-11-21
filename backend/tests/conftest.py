@@ -1,4 +1,6 @@
+import asyncio
 import os
+import shutil
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -7,7 +9,7 @@ import pytest
 from cryptography.fernet import Fernet
 from httpx2 import ASGITransport, AsyncClient
 from pydantic import SecretStr
-from sqlalchemy import event
+from sqlalchemy import create_engine, event
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -94,9 +96,25 @@ def test_settings(monkeypatch: pytest.MonkeyPatch) -> BootstrapSettings:
     )
 
 
+@pytest.fixture(scope="session")
+def sqlite_template(tmp_path_factory: pytest.TempPathFactory) -> Path | None:
+    """Build the empty schema once; each test still gets its own database."""
+    if os.environ.get("TEST_DATABASE_URL"):
+        return None
+    path = tmp_path_factory.mktemp("schema") / "template.db"
+    load_models()
+    engine = create_engine(f"sqlite:///{path}")
+    try:
+        mapper_registry.metadata.create_all(engine)
+    finally:
+        engine.dispose()
+    return path
+
+
 @pytest.fixture
 async def db_engine(
     tmp_path: Path,
+    sqlite_template: Path | None,
     anyio_backend: str,  # noqa: ARG001
 ) -> AsyncGenerator[AsyncEngine]:
     # TEST_DATABASE_URL must point to a dedicated, disposable test database.
@@ -107,18 +125,23 @@ async def db_engine(
         ),
         SQLALCHEMY_ECHO=False,
     )
+    external_database = sqlite_template is None
+    if sqlite_template is not None:
+        await asyncio.to_thread(shutil.copyfile, sqlite_template, tmp_path / "test.db")
     load_models()
     engine = create_async_engine(config.DATABASE_URL, pool_pre_ping=True)
     if engine.dialect.name == "sqlite":
         event.listen(engine.sync_engine, "connect", configure_sqlite)
     try:
-        async with engine.begin() as connection:
-            await connection.run_sync(mapper_registry.metadata.create_all)
+        if external_database:
+            async with engine.begin() as connection:
+                await connection.run_sync(mapper_registry.metadata.create_all)
         yield engine
     finally:
         try:
-            async with engine.begin() as connection:
-                await connection.run_sync(mapper_registry.metadata.drop_all)
+            if external_database:
+                async with engine.begin() as connection:
+                    await connection.run_sync(mapper_registry.metadata.drop_all)
         finally:
             await engine.dispose()
 

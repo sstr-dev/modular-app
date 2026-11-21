@@ -7,15 +7,16 @@
 #   <server>/api/packages/<owner>/generic/station-firmware/<version>/station-<board>.bin
 # A version that already exists is kept (bump the version for a new upload);
 # the images then go to the server under Administration -> Devices -> Firmware.
-# Runner and secret: see build.yml (REGISTRY_TOKEN with package write).
+# Runner and Authorized Integration: see build.yml (REGISTRY_AUDIENCE).
 name: firmware
+enable-openid-connect: true
 
 on:
   push:
     branches: [main]
-    paths: ["firmware/**", ".forgejo/workflows/firmware.yml"]
+    paths: ["firmware/**", ".forgejo/workflows/firmware.yml", ".forgejo/registry-token.mjs"]
   pull_request:
-    paths: ["firmware/**", ".forgejo/workflows/firmware.yml"]
+    paths: ["firmware/**", ".forgejo/workflows/firmware.yml", ".forgejo/registry-token.mjs"]
   workflow_dispatch:
 
 jobs:
@@ -36,18 +37,23 @@ jobs:
         run: |
           uvx --from platformio pio test -e native
           uvx --from platformio pio run -e esp32s3 -e esp32
-      - name: Upload to the generic package registry
-        if: forgejo.event_name == 'push' || forgejo.event_name == 'workflow_dispatch'
+      - name: Registry credentials
+        id: registry-auth
+        if: vars.REGISTRY_AUDIENCE != '' && (forgejo.event_name == 'push' || forgejo.event_name == 'workflow_dispatch')
         env:
-          REGISTRY_USER: ${{ vars.REGISTRY_USER || forgejo.actor }}
-          REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+          REGISTRY_AUDIENCE: ${{ vars.REGISTRY_AUDIENCE }}
+        run: node ../../.forgejo/registry-token.mjs
+      - name: Upload to the generic package registry
+        if: vars.REGISTRY_AUDIENCE != '' && (forgejo.event_name == 'push' || forgejo.event_name == 'workflow_dispatch')
+        env:
+          REGISTRY_TOKEN: ${{ steps.registry-auth.outputs.token }}
         run: |
           version=$(sed -n 's/^#define STATION_FIRMWARE_VERSION "station \(.*\)"$/\1/p' src/version.h)
           [ -n "$version" ] || { echo "No STATION_FIRMWARE_VERSION in src/version.h" >&2; exit 1; }
           base="${GITHUB_SERVER_URL%/}/api/packages/${GITHUB_REPOSITORY_OWNER,,}/generic/station-firmware/$version"
           for board in esp32s3 esp32; do
             file=".pio/build/$board/firmware.bin"
-            status=$(curl -sS -o /dev/null -w '%{http_code}' --user "$REGISTRY_USER:$REGISTRY_TOKEN" \
+            status=$(curl -sS -o /dev/null -w '%{http_code}' --header "Authorization: Bearer $REGISTRY_TOKEN" \
               --upload-file "$file" "$base/station-$board.bin")
             case "$status" in
               201) echo "Uploaded station-$board.bin ($version)" ;;

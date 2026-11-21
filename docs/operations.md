@@ -264,7 +264,7 @@ lifecycle remains under Compose wrappers, separate from local PID management.
 
 ### CI and registry
 
-Two workflows run on Forgejo Actions (written for Forgejo 15; not yet run on the runner):
+Two workflows run on Forgejo Actions (Forgejo 17, runner 13 with the Kubernetes plugin):
 
 | Workflow | Trigger | Work |
 | --- | --- | --- |
@@ -273,6 +273,11 @@ Two workflows run on Forgejo Actions (written for Forgejo 15; not yet run on the
 | | Tags `v*` | The agent package `modular-app-agent` (wheel and sdist) to the PyPI registry ([Agents](agents.md#python-package)) |
 | `.forgejo/workflows/firmware.yml` | Pushes and pull requests touching `firmware/` | Native tests and the builds for esp32s3 and esp32 |
 | | Push to `main`, manual | `firmware.bin` of both boards as generic package `station-firmware` ([Devices](devices.md#firmware-updates)) |
+
+The build workflow uses `UV_LINK_MODE=copy` for container cache compatibility and
+reports the 20 slowest pytest phases. Tests copy an empty SQLite schema built
+once per session into a separate database per test. Explicit `TEST_DATABASE_URL`
+runs retain schema creation and cleanup for each test.
 
 | Git ref | Image tags |
 | --- | --- |
@@ -287,16 +292,28 @@ Forgejo does not overwrite a published version.
 
 Runner and repository setup:
 
-- A runner with the label `ubuntu-latest`. Every job runs in the image
+- A runner with the labels `ubuntu-latest` and `docker` (forgejo-runner with
+  the Kubernetes plugin: every job is its own pod). Every job runs in the image
   `node:24-trixie` (the current actions need Node 24), so the image behind the
-  label does not matter. The image job installs the Docker CLI and needs the
-  host's Docker daemon in job containers (forgejo-runner:
-  `container.docker_host: automount`) and QEMU binfmt on the host for arm64.
+  label does not matter. The image job runs on `docker`: its pod has a
+  Docker-in-Docker sidecar with `DOCKER_HOST`, `DOCKER_TLS_VERIFY` and
+  `DOCKER_CERT_PATH` preset; the job installs only the Docker CLI, and
+  `setup-qemu-action` registers binfmt for arm64 through that daemon.
+  `services:` (Valkey) run as separate pods next to the job pod.
 - Actions use short names (`actions/checkout@v7`, `docker/build-push-action@v7`,
   …); Forgejo resolves them on data.forgejo.org, which mirrors all of them, so
   no full URLs are needed. The runner needs outbound access to it.
-- Secret `REGISTRY_TOKEN`: an access token of `REGISTRY_USER` with package
-  read/write (container, PyPI and generic registries).
-- Optional variable `REGISTRY_USER` (default: the user who started the run).
+- Configure a Forgejo Authorized Integration of type **Forgejo Actions (Local)**
+  for this repository, with package read/write (`write:package`). Leave the
+  workflow filename empty to cover both workflows; set the Git reference to
+  `{refs/heads/main,refs/tags/v*}` and allow `push` and `workflow_dispatch`.
+- Store its generated Audience as the Actions variable `REGISTRY_AUDIENCE`.
+  Both workflows request masked, short-lived OIDC tokens before publishing;
+  no personal token or `REGISTRY_USER` is needed. Without the audience, image
+  and agent-package jobs and firmware upload steps are skipped; checks still run.
+  The integration owner must have write access to the package namespace.
+  See [Authorized Integrations](https://forgejo.org/docs/latest/user/api/authorized-integrations/).
+- OIDC credentials normally expire after one hour. Container builds and pushes
+  must finish within the server's configured token lifetime.
 - Packages belong to the user or organization that owns the repository; set
   their visibility and link them to the repository in Forgejo.

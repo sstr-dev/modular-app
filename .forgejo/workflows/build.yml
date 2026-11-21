@@ -9,13 +9,14 @@
 # Tags v*: also the agent package modular-app-agent to the PyPI registry.
 #
 # Runner: label ubuntu-latest; jobs run in node:24-trixie (Node 24 for the
-# actions). The image job needs the host's Docker daemon in job containers
-# (forgejo-runner: container.docker_host: automount) and QEMU binfmt for arm64.
+# actions). The image job runs on the label docker: a job pod with a Docker-in-
+# Docker sidecar (DOCKER_HOST/DOCKER_TLS_VERIFY/DOCKER_CERT_PATH are preset),
+# which also registers QEMU binfmt for arm64.
 # Short `uses:` names resolve to data.forgejo.org, which mirrors all used actions.
 # Shell steps read the GITHUB_* variables, which the runner always sets.
-# Secret REGISTRY_TOKEN: access token of REGISTRY_USER (default: the user who
-# started the run) with package read/write.
+# Authorized Integration: REGISTRY_AUDIENCE variable with package read/write.
 name: build
+enable-openid-connect: true
 
 on:
   push:
@@ -29,7 +30,8 @@ concurrency:
   cancel-in-progress: ${{ forgejo.event_name == 'pull_request' }}
 
 env:
-  REGISTRY_USER: ${{ vars.REGISTRY_USER || forgejo.actor }}
+  UV_LINK_MODE: copy
+  REGISTRY_AUDIENCE: ${{ vars.REGISTRY_AUDIENCE }}
 
 jobs:
   checks:
@@ -53,7 +55,7 @@ jobs:
           uv sync --locked
           uv run --locked ruff check app tests agent
           uv run --locked ruff format --check app tests agent
-          uv run --locked pytest -q
+          uv run --locked pytest -q --durations=20
       - name: Frontend
         run: |
           bun install --frozen-lockfile
@@ -64,8 +66,8 @@ jobs:
 
   images:
     needs: checks
-    if: forgejo.event_name != 'pull_request'
-    runs-on: ubuntu-latest
+    if: vars.REGISTRY_AUDIENCE != '' && (forgejo.event_name == 'push' || forgejo.event_name == 'workflow_dispatch')
+    runs-on: docker
     container: node:24-trixie
     strategy:
       fail-fast: false
@@ -104,11 +106,14 @@ jobs:
       - uses: docker/setup-qemu-action@v4
         if: contains(matrix.platforms, 'arm64')
       - uses: docker/setup-buildx-action@v4
+      - name: Registry credentials
+        id: registry-auth
+        run: node .forgejo/registry-token.mjs
       - uses: docker/login-action@v4
         with:
           registry: ${{ env.REGISTRY }}
-          username: ${{ env.REGISTRY_USER }}
-          password: ${{ secrets.REGISTRY_TOKEN }}
+          username: oidc
+          password: ${{ steps.registry-auth.outputs.token }}
       - uses: docker/build-push-action@v7
         with:
           file: backend/Dockerfile
@@ -125,18 +130,22 @@ jobs:
 
   agent-package:
     needs: checks
-    if: startsWith(forgejo.ref, 'refs/tags/v')
+    if: vars.REGISTRY_AUDIENCE != '' && startsWith(forgejo.ref, 'refs/tags/v') && (forgejo.event_name == 'push' || forgejo.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     container: node:24-trixie
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
-      - name: Build and upload modular-app-agent
+      - name: Build modular-app-agent
+        run: AGENT_VERSION="${GITHUB_REF_NAME#v}" uv build backend/agent --out-dir dist
+      - name: Registry credentials
+        id: registry-auth
+        run: node .forgejo/registry-token.mjs
+      - name: Upload modular-app-agent
         env:
-          UV_PUBLISH_USERNAME: ${{ env.REGISTRY_USER }}
-          UV_PUBLISH_PASSWORD: ${{ secrets.REGISTRY_TOKEN }}
+          UV_PUBLISH_USERNAME: oidc
+          UV_PUBLISH_PASSWORD: ${{ steps.registry-auth.outputs.token }}
         run: |
           index="${GITHUB_SERVER_URL%/}/api/packages/${GITHUB_REPOSITORY_OWNER,,}/pypi"
-          AGENT_VERSION="${GITHUB_REF_NAME#v}" uv build backend/agent --out-dir dist
           # Files that already exist in the index are skipped, so reruns succeed.
           uv publish --publish-url "$index" --check-url "$index/simple/" dist/*
