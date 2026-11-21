@@ -128,6 +128,10 @@ jobs:
             APP_REVISION=${{ forgejo.sha }}
           cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache${{ matrix.suffix }}
           cache-to: type=registry,ref=${{ env.IMAGE }}:buildcache${{ matrix.suffix }},mode=max,image-manifest=true,oci-mediatypes=true
+      - name: Link the image to this repository
+        env:
+          REGISTRY_TOKEN: ${{ steps.registry-auth.outputs.token }}
+        run: .forgejo/link-package.sh container ${{ matrix.image }}
 
   agent-package:
     needs: checks
@@ -150,3 +154,7 @@ jobs:
           index="${GITHUB_SERVER_URL%/}/api/packages/${GITHUB_REPOSITORY_OWNER,,}/pypi"
           # Files that already exist in the index are skipped, so reruns succeed.
           uv publish --publish-url "$index" --check-url "$index/simple/" dist/*
+      - name: Link the package to this repository
+        env:
+          REGISTRY_TOKEN: ${{ steps.registry-auth.outputs.token }}
+        run: .forgejo/link-package.sh pypi modular-app-agent

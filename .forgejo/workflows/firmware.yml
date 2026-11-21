@@ -14,9 +14,9 @@ enable-openid-connect: true
 on:
   push:
     branches: [main]
-    paths: ["firmware/**", ".forgejo/workflows/firmware.yml", ".forgejo/registry-token.mjs"]
+    paths: ["firmware/**", ".forgejo/workflows/firmware.yml", ".forgejo/registry-token.mjs", ".forgejo/link-package.sh"]
   pull_request:
-    paths: ["firmware/**", ".forgejo/workflows/firmware.yml", ".forgejo/registry-token.mjs"]
+    paths: ["firmware/**", ".forgejo/workflows/firmware.yml", ".forgejo/registry-token.mjs", ".forgejo/link-package.sh"]
   workflow_dispatch:
 
 jobs:
@@ -62,3 +62,8 @@ jobs:
               *) echo "Upload of station-$board.bin failed: HTTP $status" >&2; exit 1 ;;
             esac
           done
+      - name: Link the package to this repository
+        if: vars.REGISTRY_AUDIENCE != '' && (forgejo.event_name == 'push' || forgejo.event_name == 'workflow_dispatch')
+        env:
+          REGISTRY_TOKEN: ${{ steps.registry-auth.outputs.token }}
+        run: ../../.forgejo/link-package.sh generic station-firmware
