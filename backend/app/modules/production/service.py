@@ -4,13 +4,15 @@ import logging
 import re
 import uuid
 from collections import defaultdict
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import update
 from sqlmodel import col, func, select
 from sqlmodel.ext.asyncio.session import AsyncSession
+from sqlmodel.sql.expression import SelectOfScalar
 
 from app.core import domain_events
-from app.core.database import commit
+from app.core.database import SessionFactory, commit
 from app.core.datetime import get_datetime_utc
 from app.core.exceptions import DomainError
 from app.modules.printers import printer_log
@@ -25,6 +27,9 @@ from app.modules.printers.models import (
 )
 from app.modules.printers.power import costs
 from app.modules.production.models import Dispatch, Part, PartFile, Project
+
+if TYPE_CHECKING:
+    from app.modules.printers.dashboard.overview import PrinterOverview
 from app.modules.production.schemas import (
     ACTIVE_DISPATCH,
     PartCreate,
@@ -56,7 +61,9 @@ def model_matches(file_model: str | None, printer: Printer) -> bool:
 # Read models ---------------------------------------------------------------
 
 
-async def _in_progress(session: AsyncSession, part_ids: list[uuid.UUID]) -> dict:
+async def _in_progress(
+    session: AsyncSession, part_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, int]:
     if not part_ids:
         return {}
     rows = (
@@ -66,13 +73,15 @@ async def _in_progress(session: AsyncSession, part_ids: list[uuid.UUID]) -> dict
                 col(Dispatch.part_id).in_(part_ids),
                 col(Dispatch.status).in_(ACTIVE_DISPATCH),
             )
-            .group_by(Dispatch.part_id)
+            .group_by(col(Dispatch.part_id))
         )
     ).all()
     return {part_id: int(total or 0) for part_id, total in rows}
 
 
-async def _files(session: AsyncSession, part_ids: list[uuid.UUID]) -> dict:
+async def _files(
+    session: AsyncSession, part_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, list[PrintFile]]:
     result: dict[uuid.UUID, list[PrintFile]] = defaultdict(list)
     if not part_ids:
         return result
@@ -93,8 +102,8 @@ def part_view(
     part: Part,
     in_progress: int,
     files: list[PrintFile],
-    cost: dict | None = None,
-) -> dict:
+    cost: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     return {
         **part.model_dump(),
         "in_progress_qty": in_progress,
@@ -109,8 +118,8 @@ SETTLED_DISPATCH = ("completed", "failed", "cancelled")
 
 
 async def _part_costs(
-    session: AsyncSession, parts: list[Part], files: dict
-) -> dict[uuid.UUID, dict]:
+    session: AsyncSession, parts: list[Part], files: dict[uuid.UUID, list[PrintFile]]
+) -> dict[uuid.UUID, dict[str, Any]]:
     """Estimated and actual cost per part.
 
     Estimate: cheapest part file per piece (one plate / parts per plate) with
@@ -138,7 +147,7 @@ async def _part_costs(
             if status in SETTLED_DISPATCH:
                 settled[part_id] += total
                 good[part_id] += good_qty or 0
-    result = {}
+    result: dict[uuid.UUID, dict[str, Any]] = {}
     for part in parts:
         estimates = [
             cost.total / max(1, item.parts_per_plate)
@@ -160,7 +169,7 @@ async def _part_costs(
 
 async def _parts(
     session: AsyncSession, project_ids: list[uuid.UUID], with_costs: bool = False
-) -> dict:
+) -> dict[uuid.UUID, list[dict[str, Any]]]:
     parts = (
         await session.exec(
             select(Part)
@@ -171,7 +180,7 @@ async def _parts(
     ids = [part.id for part in parts]
     progress, files = await _in_progress(session, ids), await _files(session, ids)
     part_costs = await _part_costs(session, list(parts), files) if with_costs else {}
-    result: dict[uuid.UUID, list[dict]] = defaultdict(list)
+    result: dict[uuid.UUID, list[dict[str, Any]]] = defaultdict(list)
     for part in parts:
         result[part.project_id].append(
             part_view(
@@ -186,12 +195,12 @@ async def _parts(
 
 async def parts_with_costs(
     session: AsyncSession, project_ids: list[uuid.UUID]
-) -> dict[uuid.UUID, list[dict]]:
+) -> dict[uuid.UUID, list[dict[str, Any]]]:
     """Part views per project including costs, e.g. for exports."""
     return await _parts(session, project_ids, with_costs=True)
 
 
-def project_costs(parts: list[dict]) -> dict:
+def project_costs(parts: list[dict[str, Any]]) -> dict[str, Any]:
     """Project totals from part costs (parts listed with costs)."""
     if not parts or "estimated_unit_cost" not in parts[0]:
         return {}
@@ -216,7 +225,7 @@ def project_costs(parts: list[dict]) -> dict:
     }
 
 
-def project_view(project: Project, parts: list[dict]) -> dict:
+def project_view(project: Project, parts: list[dict[str, Any]]) -> dict[str, Any]:
     return {
         **project.model_dump(),
         **project_costs(parts),
@@ -233,7 +242,7 @@ def project_view(project: Project, parts: list[dict]) -> dict:
 
 async def list_projects(
     session: AsyncSession, status: str | None, skip: int, limit: int
-) -> dict:
+) -> dict[str, Any]:
     query = select(Project)
     if status:
         query = query.where(Project.status == status)
@@ -261,7 +270,9 @@ async def get_project(session: AsyncSession, project_id: uuid.UUID) -> Project:
     return project
 
 
-async def project_detail(session: AsyncSession, project_id: uuid.UUID) -> dict:
+async def project_detail(
+    session: AsyncSession, project_id: uuid.UUID
+) -> dict[str, Any]:
     project = await get_project(session, project_id)
     parts = (await _parts(session, [project.id], with_costs=True)).get(project.id, [])
     return {**project_view(project, parts), "parts": parts}
@@ -277,7 +288,7 @@ async def get_part(session: AsyncSession, part_id: uuid.UUID) -> Part:
 # Writes --------------------------------------------------------------------
 
 
-async def create_project(session: AsyncSession, body: ProjectCreate) -> dict:
+async def create_project(session: AsyncSession, body: ProjectCreate) -> dict[str, Any]:
     project = Project.model_validate(body)
     session.add(project)
     await commit(session)
@@ -286,7 +297,7 @@ async def create_project(session: AsyncSession, body: ProjectCreate) -> dict:
 
 async def update_project(
     session: AsyncSession, project_id: uuid.UUID, body: ProjectUpdate
-) -> dict:
+) -> dict[str, Any]:
     project = await get_project(session, project_id)
     for name, value in body.model_dump().items():
         setattr(project, name, value)
@@ -323,7 +334,7 @@ async def _set_files(
 
 async def create_part(
     session: AsyncSession, project_id: uuid.UUID, body: PartCreate
-) -> dict:
+) -> dict[str, Any]:
     await get_project(session, project_id)
     position = (
         await session.exec(
@@ -347,7 +358,7 @@ async def create_part(
 
 async def update_part(
     session: AsyncSession, part_id: uuid.UUID, body: PartUpdate
-) -> dict:
+) -> dict[str, Any]:
     part = await get_part(session, part_id)
     part.name, part.target_qty = body.name, body.target_qty
     if body.completed_qty is not None:
@@ -360,7 +371,7 @@ async def update_part(
     return await project_detail(session, part.project_id)
 
 
-async def delete_part(session: AsyncSession, part_id: uuid.UUID) -> dict:
+async def delete_part(session: AsyncSession, part_id: uuid.UUID) -> dict[str, Any]:
     part = await get_part(session, part_id)
     if await _active_dispatches(session, part_id=part_id):
         raise DomainError(
@@ -413,13 +424,15 @@ async def _refresh_project_status(session: AsyncSession, project_id: uuid.UUID) 
 # Dispatch views ------------------------------------------------------------
 
 
-async def dispatch_rows(session: AsyncSession, query, skip: int, limit: int) -> dict:
+async def dispatch_rows(
+    session: AsyncSession, query: SelectOfScalar[Dispatch], skip: int, limit: int
+) -> dict[str, Any]:
     count = (
         await session.exec(select(func.count()).select_from(query.subquery()))
     ).one()
     rows = (
         await session.exec(
-            select(Dispatch, Part.name, Project.id, Project.name, Printer.name)
+            select(Dispatch, col(Part.name), Project, col(Printer.name))
             .join(Part, col(Part.id) == col(Dispatch.part_id))
             .join(Project, col(Project.id) == col(Part.project_id))
             .join(Printer, col(Printer.id) == col(Dispatch.printer_id))
@@ -434,11 +447,11 @@ async def dispatch_rows(session: AsyncSession, query, skip: int, limit: int) -> 
             {
                 **dispatch.model_dump(),
                 "part_name": part_name,
-                "project_id": project_id,
-                "project_name": project_name,
+                "project_id": project.id,
+                "project_name": project.name,
                 "printer_name": printer_name,
             }
-            for dispatch, part_name, project_id, project_name, printer_name in rows
+            for dispatch, part_name, project, printer_name in rows
         ],
         "count": count,
     }
@@ -452,7 +465,7 @@ async def list_dispatches(
     active: bool,
     skip: int,
     limit: int,
-) -> dict:
+) -> dict[str, Any]:
     query = select(Dispatch)
     if active:
         query = query.where(col(Dispatch.status).in_(ACTIVE_DISPATCH))
@@ -465,13 +478,16 @@ async def list_dispatches(
     return await dispatch_rows(session, query, skip, limit)
 
 
-async def get_dispatch_view(session: AsyncSession, dispatch_id: uuid.UUID) -> dict:
+async def get_dispatch_view(
+    session: AsyncSession, dispatch_id: uuid.UUID
+) -> dict[str, Any]:
     result = await dispatch_rows(
         session, select(Dispatch).where(Dispatch.id == dispatch_id), 0, 1
     )
     if not result["data"]:
         raise DomainError(status_code=404, detail="Dispatch not found")
-    return result["data"][0]
+    view: dict[str, Any] = result["data"][0]
+    return view
 
 
 # Events and log ------------------------------------------------------------
@@ -484,7 +500,7 @@ async def _event(
     part: Part | None = None,
     printer: Printer | None = None,
     dispatch: Dispatch | None = None,
-    **values,
+    **values: Any,
 ) -> None:
     await domain_events.publish(
         session,
@@ -523,7 +539,8 @@ def choose_file(files: list[PrintFile], printer: Printer) -> PrintFile | None:
         if item.printer_model and model_matches(item.printer_model, printer)
     ]
     generic = [item for item in files if not item.printer_model]
-    return (specific or generic or [None])[0]
+    candidates = specific or generic
+    return candidates[0] if candidates else None
 
 
 def filament_matches(project: Project, printer: Printer) -> bool:
@@ -543,7 +560,7 @@ def filament_matches(project: Project, printer: Printer) -> bool:
 
 
 async def dispatch(
-    factory,
+    factory: SessionFactory,
     part_id: uuid.UUID,
     printer_id: uuid.UUID,
     file_id: uuid.UUID | None,
@@ -616,21 +633,23 @@ async def dispatch(
         await _fail(factory, dispatch_id, type(exc).__name__)
         raise
     async with factory() as session:
-        record = await session.get(Dispatch, dispatch_id)
-        part = await get_part(session, record.part_id)
+        sent = await session.get(Dispatch, dispatch_id)
+        if sent is None:
+            return dispatch_id
+        part = await get_part(session, sent.part_id)
         await _event(
             session,
             "production.dispatched",
             await get_project(session, part.project_id),
             part,
             await printers.get_printer(session, printer_id),
-            record,
+            sent,
             actor=actor,
         )
     return dispatch_id
 
 
-async def _fail(factory, dispatch_id: uuid.UUID, reason: str) -> None:
+async def _fail(factory: SessionFactory, dispatch_id: uuid.UUID, reason: str) -> None:
     async with factory() as session:
         record = await session.get(Dispatch, dispatch_id)
         if record is None or record.status != "sending":
@@ -658,7 +677,7 @@ async def confirm(
     good_qty: int,
     release: bool,
     actor: str | None,
-) -> dict:
+) -> dict[str, Any]:
     """Credit good parts of a finished plate and optionally release the printer.
 
     Also accepted while 'sending' or 'printing': print events can be missed while
@@ -712,7 +731,7 @@ async def confirm(
 
 async def cancel(
     session: AsyncSession, dispatch_id: uuid.UUID, actor: str | None
-) -> dict:
+) -> dict[str, Any]:
     """Stop tracking a dispatch; the printer itself is not touched."""
     record = await session.get(Dispatch, dispatch_id)
     if record is None:
@@ -732,7 +751,9 @@ async def cancel(
 # Print lifecycle -----------------------------------------------------------
 
 
-async def on_print_event(session: AsyncSession, name: str, data) -> bool:
+async def on_print_event(
+    session: AsyncSession, name: str, data: domain_events.PrintEvent
+) -> bool:
     """Advance the printer's dispatch from print events; returns True to hold it."""
     active = await _active_dispatches(session, printer_id=data.printer_id)
     if not active:
@@ -794,7 +815,9 @@ async def has_automatic_projects(session: AsyncSession) -> bool:
     ).first() is not None
 
 
-async def plan(session: AsyncSession, live: dict[uuid.UUID, object]) -> list[tuple]:
+async def plan(
+    session: AsyncSession, live: dict[uuid.UUID, PrinterOverview]
+) -> list[tuple[uuid.UUID, uuid.UUID]]:
     """(part_id, printer_id) pairs for idle printers, highest priority first."""
     projects = (
         await session.exec(
@@ -859,7 +882,7 @@ async def plan(session: AsyncSession, live: dict[uuid.UUID, object]) -> list[tup
     return plan
 
 
-def _idle(view) -> bool:
+def _idle(view: PrinterOverview | None) -> bool:
     return bool(
         view
         and view.connection == "online"

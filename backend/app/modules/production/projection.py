@@ -9,6 +9,7 @@ Material changes and failed prints are not predicted.
 import heapq
 import uuid
 from datetime import UTC, datetime, timedelta
+from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel
 from sqlmodel import col, select
@@ -20,6 +21,9 @@ from app.modules.production import service
 from app.modules.production.config import get_settings
 from app.modules.production.models import Dispatch, Part, Project
 from app.modules.production.schemas import ACTIVE_DISPATCH
+
+if TYPE_CHECKING:
+    from app.modules.printers.dashboard.overview import PrinterOverview
 
 IDLE = {"idle", "standby", "completed", "complete", "cancelled"}
 
@@ -92,7 +96,10 @@ def next_staffed(moment: datetime, staffed: tuple[int, int] | None) -> datetime:
 
 
 async def project_schedule(
-    session: AsyncSession, live: dict, now: datetime, hours: int
+    session: AsyncSession,
+    live: dict[uuid.UUID, PrinterOverview],
+    now: datetime,
+    hours: int,
 ) -> Schedule:
     settings = get_settings()
     staffed = settings.staffed
@@ -149,7 +156,7 @@ async def project_schedule(
         )
         lanes[printer.id] = lane
         dispatch, part_name, project = active.get(printer.id, (None, None, None))
-        labels = {
+        labels: dict[str, Any] = {
             "project_id": project.id if project else None,
             "project_name": project.name if project else None,
             "part_name": part_name,

@@ -48,7 +48,7 @@ class CustomJsonFormatter(JsonFormatter):
             log_record["exception"] = self.formatException(record.exc_info)
 
 
-def setup_logging(settings: AppSettings | None = None):
+def setup_logging(settings: AppSettings | None = None) -> None:
     if settings is None:
         settings = get_app_settings()
 

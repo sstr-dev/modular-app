@@ -106,6 +106,10 @@ export type AgentPublic = {
     [key: string]: unknown;
   };
   /**
+   * Agent Version
+   */
+  agent_version?: string | null;
+  /**
    * Config Error
    */
   config_error: string | null;
@@ -8194,6 +8198,20 @@ export type ValidationError = {
 };
 
 /**
+ * VersionInfo
+ */
+export type VersionInfo = {
+  /**
+   * Version
+   */
+  version: string;
+  /**
+   * Revision
+   */
+  revision?: string | null;
+};
+
+/**
  * WorkerPublic
  */
 export type WorkerPublic = {
@@ -8403,6 +8421,10 @@ export type AgentPublicWritable = {
   capabilities: {
     [key: string]: unknown;
   };
+  /**
+   * Agent Version
+   */
+  agent_version?: string | null;
   /**
    * Config Error
    */
@@ -12770,6 +12792,22 @@ export type utilsHealthCheckResponses = {
 };
 
 export type utilsHealthCheckResponse = utilsHealthCheckResponses[keyof utilsHealthCheckResponses];
+
+export type utilsReadVersionData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/utils/version';
+};
+
+export type utilsReadVersionResponses = {
+  /**
+   * Successful Response
+   */
+  200: VersionInfo;
+};
+
+export type utilsReadVersionResponse = utilsReadVersionResponses[keyof utilsReadVersionResponses];
 
 export type utilsTestEmailData = {
   body?: never;

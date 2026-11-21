@@ -1,1 +1,6 @@
-Generic single-database configuration.
+Alembic migration environment for the backend (single database).
+
+`env.py` loads all registered domain models (`app.modules.registry.load_models`)
+and reads `DATABASE_URL` through `app.core.config.get_database_settings`.
+Revisions live in `versions/<year>/<month>/<day>_<hhmm>_<rev>_<slug>.py`.
+Workflow and conventions: backend/README.md, section "Migrations".

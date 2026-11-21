@@ -12,12 +12,12 @@ import asyncio
 import contextlib
 import logging
 import uuid
-from collections.abc import Callable
 from datetime import datetime, timedelta
 
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core import domain_events
+from app.core.database import SessionFactory
 from app.core.datetime import get_datetime_utc
 
 logger = logging.getLogger(__name__)
@@ -28,7 +28,7 @@ ACTIVE = ("printing", "paused")
 
 
 class OfflineWatch:
-    def __init__(self, sessions: Callable[[], AsyncSession]):
+    def __init__(self, sessions: SessionFactory):
         self.sessions = sessions
         self.task: asyncio.Task[None] | None = None
         # Printer id -> file of the print last seen online.

@@ -30,6 +30,9 @@ class AppSettings(ModuleSettings):
     """Application-wide HTTP, frontend and logging configuration."""
 
     PROJECT_NAME: str
+    # Set by the container build (APP_VERSION / APP_REVISION build arguments).
+    APP_VERSION: str = Field(default="dev", max_length=64)
+    APP_REVISION: str | None = Field(default=None, max_length=64)
     FASTAPI_ENV: Literal["development", "test", "staging", "production"] | None = None
     DEBUG: bool = False
     API_V1_STR: str = "/api/v1"
@@ -44,7 +47,7 @@ class AppSettings(ModuleSettings):
     ALEMBIC_LOG_LEVEL: str = "WARNING"
     LOG_FORMAT: Literal["json", "text"] = "json"
 
-    @computed_field
+    @computed_field  # type: ignore[prop-decorator]
     @property
     def all_cors_origins(self) -> list[str]:
         return [

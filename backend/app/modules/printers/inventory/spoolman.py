@@ -17,7 +17,7 @@ from app.modules.printers.materials.colors import color_hex
 LABEL = "Spoolman"
 
 
-async def request(method: str, path: str, **kwargs) -> Any:
+async def request(method: str, path: str, **kwargs: Any) -> Any:
     from app.modules.printers.settings import inventory_config
 
     config = await inventory_config()
@@ -30,7 +30,7 @@ async def request(method: str, path: str, **kwargs) -> Any:
     )
 
 
-def to_spool(raw: dict) -> Spool:
+def to_spool(raw: dict[str, Any]) -> Spool:
     filament = raw.get("filament") or {}
     vendor = filament.get("vendor") or {}
     name = filament.get("name") or filament.get("material") or f"Spool {raw['id']}"

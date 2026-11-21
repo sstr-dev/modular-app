@@ -2,7 +2,7 @@
 
 import uuid
 from datetime import datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import JSON, Column, DateTime, Text, UniqueConstraint
 from sqlmodel import Field, Relationship
@@ -67,7 +67,7 @@ class OIDCAuthState(ORMModel, table=True):
     link_session_id: uuid.UUID | None = Field(
         default=None, foreign_key="user_session.id", ondelete="CASCADE"
     )
-    link_claims: dict | None = Field(
+    link_claims: dict[str, Any] | None = Field(
         default=None,
         sa_column=Column(JSON(none_as_null=True), nullable=True),
         exclude=True,

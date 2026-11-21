@@ -1,12 +1,14 @@
 """Transactional JSON datastore manager for modules and plugins."""
 
 import json
+from typing import Any
 
 from pydantic import JsonValue
-from sqlalchemy import delete, select
+from sqlalchemy import delete
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import async_sessionmaker
+from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.modules.datastore.models import Namespace, NamespaceItem
@@ -24,7 +26,7 @@ class DataStore:
         self.session_factory = session_factory
 
     @staticmethod
-    def _insert(session: AsyncSession):
+    def _insert(session: AsyncSession) -> Any:
         dialect = session.get_bind().dialect.name
         if dialect == "sqlite":
             return sqlite_insert
@@ -47,7 +49,7 @@ class DataStore:
             return list(
                 (
                     await session.exec(select(Namespace.name).order_by(Namespace.name))
-                ).scalars()
+                ).all()
             )
 
     async def get_namespace(self, namespace: str) -> dict[str, JsonValue]:
@@ -129,10 +131,8 @@ class DataStore:
         if key is not None:
             statement = statement.where(NamespaceItem.key == validate_name(key))
         async with self.session_factory.begin() as session:
-            deleted = (
-                await session.exec(statement.returning(NamespaceItem.key))
-            ).scalars()
-            return len(list(deleted))
+            deleted = (await session.exec(statement.returning(NamespaceItem.key))).all()
+            return len(deleted)
 
     async def delete_namespace(self, namespace: str) -> bool:
         """Delete a namespace and cascade deletion to all its items.

@@ -1,31 +1,40 @@
 # Modular App
 
-A FastAPI backend and React frontend for browser apps, private and shared notes,
-users and roles, plugins, and background jobs with recurring schedules.
+A modular, self-hosted platform that brings tools, integrations, and event-driven
+automation together.
 
-## Documentation
+Built around practical needs and designed to be useful to others, Modular App
+connects services and everyday workflows for home labs, connected homes, and
+personal infrastructure. Modules and plugins let it grow with your needs;
+printer management is its first major use case.
 
-**[Central handbook](docs/README.md)** — entry points for users, operators, and developers.
+## Highlights
 
-| I want to … | Guide |
-| --- | --- |
-| Use the application | [User guide](docs/user-guide.md) |
-| Install, start, stop, or update it | [Installation and operations](docs/operations.md) |
-| Check minimum requirements | [Requirements](docs/operations.md#minimum-requirements) |
-| Understand settings and their effects | [Settings reference](docs/settings.md) |
-| Create plugins or load them from a user directory | [Plugins and modules](docs/plugins.md) |
-| Use events and startup/shutdown hooks | [Events and lifecycle](docs/events.md) |
-| Set up webhooks, jobs, or recurring cleanup | [Jobs and schedules](docs/jobs.md) |
-| Implement new handlers or worker tasks | [Developer guide](docs/jobs.md#new-handlers-and-worker-tasks) |
+- **Extensible platform:** modules, configurable plugins, browser apps, and notes.
+- **Events and automation:** event rules, webhooks, background jobs, schedules,
+  and notifications.
+- **Print workflows:** live monitoring, print control, files, cameras, filament
+  inventory, and NFC support.
+- **Projects and production:** parts, target quantities, automatic dispatch,
+  operator confirmation, and progress tracking.
+- **Costs and measurements:** per-print material, energy, and machine costs;
+  live power and measured energy through Home Assistant smart plugs, with
+  automatic switch-off.
+- **Shared administration:** users, roles, permissions, OIDC single sign-on,
+  API keys, and audit logs.
+- **Self-hosting:** Docker images, SQLite or PostgreSQL, and local or S3-compatible
+  file storage.
 
-Additional technical references: [Backend](backend/README.md),
-[domain modules](backend/app/modules/README.md), and [frontend](frontend/README.md).
+## What's next
 
-The current application uses Python 3.14, uv, Bun, SQLite/PostgreSQL, and
-Redis/Valkey for background work. The API, worker, and optional Beat/event monitor
-are separate processes. The Compose file provides supporting infrastructure,
-not a complete application deployment. Full startup instructions are in the handbook.
+An MCP server is on the backlog. Integration ideas include NetBox synchronization
+and management, plus broader Home Assistant integration.
+See [Features and roadmap](docs/features.md) for feature details,
+planned work, and ideas.
 
-Historical script helpers and architecture guides are classified in the
-[documentation index](docs/README.md#scope-and-historical-documentation);
-they are not startup instructions for the current backend.
+## Get started
+
+- [Installation and operations](docs/operations.md) — setup, Docker, and updates.
+- [Documentation](docs/README.md) — user, operator, and developer guides.
+
+Built with FastAPI and React. License: [MIT](LICENSE).

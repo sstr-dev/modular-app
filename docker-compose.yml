@@ -1,3 +1,10 @@
+# Development infrastructure only (no API/worker): Valkey and, with the profile
+# "postgres", PostgreSQL, both bound to 127.0.0.1. Managed by
+# scripts/containers.sh (CONTAINER_SERVICES, COMPOSE_PROFILES in .env).
+# POSTGRES_PASSWORD must be set in .env even without the postgres profile:
+# Compose resolves variables for all services. Matching DATABASE_URL:
+#   postgresql+psycopg://app:<password>@127.0.0.1:5432/app
+# Application containers: compose.app.yml.
 name: sstr-apps
 services:
   valkey:

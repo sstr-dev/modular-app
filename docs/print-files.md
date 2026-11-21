@@ -19,7 +19,7 @@ print. The request waits up to `PRINT_SEND_TIMEOUT_SECONDS`. The dialog warns
 when model or loaded material differ from the file's metadata, or the printer is
 busy or held. Requirements:
 
-- `moonraker.print_file` in the instance's `allowed_actions` and an updated agent.
+- `<provider>.print_file` (e.g. `moonraker.print_file`, `prusalink.print_file`) in the instance's `allowed_actions` and an updated agent.
 - The agent must reach the backend. The download URL uses the URL the browser
   used, or `PRINT_FILES_PUBLIC_URL` (e.g. `http://192.168.1.10:8000`) when agents
   reach the backend under another address.

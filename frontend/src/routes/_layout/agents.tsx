@@ -87,6 +87,11 @@ function Agents() {
     },
     { accessorKey: "agent_type", header: "Type" },
     {
+      accessorKey: "agent_version",
+      header: "Version",
+      cell: ({ row }) => row.original.agent_version ?? "–",
+    },
+    {
       id: "status",
       header: "Status",
       cell: ({ row }) => (

@@ -5,7 +5,7 @@ import os
 import tempfile
 import uuid
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 from urllib.parse import urlsplit
 
 from pydantic import Field, SecretStr, model_validator
@@ -83,7 +83,7 @@ class AgentSettings(BaseSettings):
         return self
 
 
-def save_credential(path: Path, data: dict) -> None:
+def save_credential(path: Path, data: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     temporary: str | None = None
     try:
@@ -101,7 +101,7 @@ def save_credential(path: Path, data: dict) -> None:
             os.unlink(temporary)
 
 
-def read_document(path: Path) -> dict:
+def read_document(path: Path) -> dict[str, Any]:
     with path.open() as handle:
         raw = handle.read(16385)
     if len(raw) > 16384:

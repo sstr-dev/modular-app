@@ -6,6 +6,8 @@ github-actions = ["smokeshow >=0.5.0"]
 
 [tool.uv.workspace]
 members = ["backend"]
+# Built on its own (pip package), see backend/agent/pyproject.toml.
+exclude = ["backend/agent"]
 
 [tool.typos.files]
 extend-exclude = [

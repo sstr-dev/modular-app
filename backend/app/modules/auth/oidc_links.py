@@ -2,7 +2,9 @@
 
 import secrets
 import uuid
+from collections.abc import Sequence
 from datetime import UTC, datetime
+from typing import Any
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, HTTPException, Request
@@ -62,20 +64,22 @@ async def browser_session(
     return row
 
 
-async def login_options(session: AsyncSession, user: User):
+async def login_options(
+    session: AsyncSession, user: User
+) -> tuple[Sequence[OAuthIdentity], list[OIDCSettings], bool]:
     settings = await read_app_settings(session)
     identities = (
         await session.exec(
             select(OAuthIdentity)
             .where(OAuthIdentity.user_id == user.id)
-            .order_by(OAuthIdentity.created_at)
+            .order_by(col(OAuthIdentity.created_at))
         )
     ).all()
     providers = (
         await session.exec(
             select(OIDCSettings)
             .where(col(OIDCSettings.enabled).is_(True))
-            .order_by(OIDCSettings.id)
+            .order_by(col(OIDCSettings.id))
         )
     ).all()
     available = (
@@ -99,7 +103,10 @@ async def login_options(session: AsyncSession, user: User):
 
 
 def has_alternative(
-    identity: OAuthIdentity, identities, providers, password: bool
+    identity: OAuthIdentity,
+    identities: Sequence[OAuthIdentity],
+    providers: Sequence[OIDCSettings],
+    password: bool,
 ) -> bool:
     issuers = {issuer_key(provider.issuer_url) for provider in providers} - {None}
     return password or any(
@@ -109,7 +116,9 @@ def has_alternative(
 
 
 @router.get("/identities", response_model=OIDCIdentities)
-async def list_identities(session: SessionDep, user: CurrentUser, token: TokenDep):
+async def list_identities(
+    session: SessionDep, user: CurrentUser, token: TokenDep
+) -> Any:
     await browser_session(session, user, token)
     identities, providers, password = await login_options(session, user)
     return {
@@ -137,7 +146,7 @@ async def list_identities(session: SessionDep, user: CurrentUser, token: TokenDe
 @router.post("/{slug}/link", response_model=OIDCLinkStart)
 async def start_link(
     slug: str, session: SessionDep, user: CurrentUser, token: TokenDep, request: Request
-):
+) -> Any:
     local_session = await browser_session(session, user, token)
     provider = await flow.provider_for_login(session, slug)
     response = await flow.begin_login(session, provider, request, local_session.id)
@@ -158,7 +167,7 @@ async def complete_link(
     user: CurrentUser,
     token: TokenDep,
     request: Request,
-):
+) -> Any:
     local_session = await browser_session(session, user, token)
     frontend = await flow.frontend_url(session, request)
     if request.headers.get("origin") != flow.origin(frontend):
@@ -183,7 +192,7 @@ async def complete_link(
     # Serialize changes for this account, including concurrent unlink operations on SQLite.
     await session.exec(
         update(User)
-        .where(User.id == user.id)
+        .where(col(User.id) == user.id)
         .values(is_active=User.is_active)
         .execution_options(synchronize_session=False)
     )
@@ -191,11 +200,11 @@ async def complete_link(
     result = await session.exec(
         update(OIDCAuthState)
         .where(
-            OIDCAuthState.id == state.id,
-            OIDCAuthState.link_session_id == local_session.id,
+            col(OIDCAuthState.id) == state.id,
+            col(OIDCAuthState.link_session_id) == local_session.id,
             col(OIDCAuthState.link_claims).is_not(None),
-            OIDCAuthState.used_at > now - flow.TICKET_TTL,
-            OIDCAuthState.created_at > now - flow.STATE_TTL,
+            col(OIDCAuthState.used_at) > now - flow.TICKET_TTL,
+            col(OIDCAuthState.created_at) > now - flow.STATE_TTL,
         )
         .values(link_claims=None)
         .execution_options(synchronize_session=False)
@@ -230,11 +239,11 @@ async def complete_link(
 @router.delete("/identities/{identity_id}", response_model=OIDCUnlinkResult)
 async def unlink_identity(
     identity_id: uuid.UUID, session: SessionDep, user: CurrentUser, token: TokenDep
-):
+) -> Any:
     local_session = await browser_session(session, user, token)
     await session.exec(
         update(User)
-        .where(User.id == user.id)
+        .where(col(User.id) == user.id)
         .values(is_active=User.is_active)
         .execution_options(synchronize_session=False)
     )
@@ -248,7 +257,7 @@ async def unlink_identity(
     current_revoked = local_session.oauth_identity_id == identity.id
     await session.exec(
         update(UserSession)
-        .where(UserSession.oauth_identity_id == identity.id)
+        .where(col(UserSession.oauth_identity_id) == identity.id)
         .values(revoked_at=datetime.now(UTC))
     )
     all_providers = (await session.exec(select(OIDCSettings))).all()
@@ -260,7 +269,7 @@ async def unlink_identity(
     if ids:
         await session.exec(
             delete(OIDCRoleGrant).where(
-                OIDCRoleGrant.user_id == user.id,
+                col(OIDCRoleGrant.user_id) == user.id,
                 col(OIDCRoleGrant.provider_id).in_(ids),
             )
         )

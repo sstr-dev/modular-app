@@ -8,9 +8,9 @@ from time import monotonic
 from typing import Any
 
 from pydantic import BaseModel
-from sqlmodel import select
+from sqlmodel import col, select
 
-from app.core.database import commit
+from app.core.database import SessionFactory, commit
 from app.core.event_bus import EventBus, EventData
 from app.core.exceptions import DomainError
 from app.modules.jobs import service
@@ -32,7 +32,13 @@ class CachedRule:
 
 
 class RuleReceiver:
-    def __init__(self, bus: EventBus, sessions, *, ttl: float = RULE_CACHE_SECONDS):
+    def __init__(
+        self,
+        bus: EventBus,
+        sessions: SessionFactory,
+        *,
+        ttl: float = RULE_CACHE_SECONDS,
+    ) -> None:
         self.bus = bus
         self.sessions = sessions
         self.ttl = ttl
@@ -88,7 +94,7 @@ class RuleReceiver:
                         records = (
                             await session.exec(
                                 select(EventRule)
-                                .where(EventRule.enabled.is_(True))
+                                .where(col(EventRule.enabled).is_(True))
                                 .order_by(EventRule.id)
                             )
                         ).all()

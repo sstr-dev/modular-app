@@ -1,5 +1,7 @@
 # Modular App frontend
 
+[Handbook](../docs/README.md) · [Backend reference](../backend/README.md)
+
 React, TypeScript, Vite, TanStack Router/Query, Tailwind CSS and shadcn/ui.
 Use Bun for installation and scripts. Backend setup is documented in
 [backend/README.md](../backend/README.md).
@@ -12,10 +14,15 @@ From the repository root:
 bun install --frozen-lockfile
 ```
 
-For the separate Vite server, set `VITE_API_URL=http://localhost:8000` in
-`frontend/.env`. Use an origin without `/api/v1`; generated methods include that
-prefix. The backend reads the root `.env`, not `frontend/.env`. Include
-`http://localhost:5173` in its comma-separated `CORS_ORIGINS` setting.
+The Vite dev server proxies `/api` (including WebSockets) to `VITE_API_URL`, or
+to `http://127.0.0.1:8000` when it is empty. With `VITE_API_URL` empty the
+browser only talks to Vite, so no CORS setting is needed; this is also the setup
+for OIDC login in development (App settings → Public URL = the Vite URL).
+
+With `VITE_API_URL=http://localhost:8000` in `frontend/.env` the browser calls the
+API directly; then include `http://localhost:5173` in the backend's
+comma-separated `CORS_ORIGINS`. Use an origin without `/api/v1`; generated methods
+include that prefix. The backend reads the root `.env`, not `frontend/.env`.
 
 Prepare the database following the backend README and start the API from `backend/`
 with `uv run --locked uvicorn app.main:app --reload`. Then, from the repository root:
@@ -49,11 +56,12 @@ changing application code is unnecessary.
 From the repository root:
 
 ```bash
-uv run bash scripts/generate-client.sh
+bash scripts/generate-client.sh
 ```
 
-The script exports OpenAPI by importing `app.main` with `FASTAPI_ENV=development`,
-generates the TypeScript client and runs the frontend linter with automatic fixes.
+The script exports OpenAPI by importing `app.main` with `FASTAPI_ENV=development`
+(through `uv run` in `backend/`), generates the TypeScript client and runs
+`bun run lint`, which applies Biome's unsafe fixes to the whole frontend.
 Backend dependencies and valid configuration must be available. No running API or
 database migration is needed. Review generated and formatting changes before committing.
 
@@ -74,15 +82,26 @@ The client generator, TanStack Router plugin and Vite build overwrite those file
 
 ## Structure and features
 
-- `src/routes/`: dashboard, apps, notes, settings, administration and worker pages.
-- `src/components/`: shared UI, sidebar and navigation.
-- `src/hooks/useAuth.ts`: current user and effective permission checks.
-- `src/hooks/useAppsMenu.ts`: permission-filtered app catalog shared by menu and dashboard.
-- `src/client/`: generated API types, SDK and HTTP client.
-- `src/lib/`: shared frontend utilities.
+- `src/routes/`: file routes (TanStack Router): dashboard, printer pages (fleet,
+  printers, print files, projects, schedule, print history), administration,
+  apps, notes and settings.
+- `src/components/`: one folder per feature (`Printers/` with `Details/`,
+  `Filament/`, `Nfc/`, `Inventory/`, `Costs/`, `Camera/`; `Production/`,
+  `Devices/`, `Agents/`, …), shared building blocks in `Common/`, shadcn
+  primitives in `ui/`.
+- `src/components/Settings/ModuleSettings.tsx`: generic form for every settings
+  section the backend registers (App settings tabs).
+- `src/hooks/`: `useAuth` (current user, `can("module:action")`), `useAppsMenu`,
+  `useAppSettings`, `usePrinterOverview`/`usePrinterEnergy`, `useWorkerEvents`,
+  `useUnsavedChanges`, `useCustomToast`, …
+- `src/client/`: generated API types, SDK, TanStack Query options and HTTP client.
+- `src/lib/`: shared utilities: `queryKeys` (`invalidate`/`allOf`), `rpc` (live
+  JSON-RPC connection with reconnect), `session`, `pagination`, `utils`
+  (`formatBytes`, …).
 - `public/assets/images/`: logos and favicon.
 
-The dashboard displays launchable apps and recent private/shared notes. Menu and
+The dashboard displays launchable apps, recent private/shared notes and printer
+energy. Menu and
 page access depend on permissions returned by `/users/me`; backend authorization
 remains authoritative. Private notes are never exposed to other users. Shared
 notes can be edited with write permission, but only their creator can change
@@ -103,17 +122,21 @@ From `frontend/`:
 
 ```bash
 bunx tsc -p tsconfig.build.json --noEmit
-bun run lint
+bunx biome check src tests      # check only, changes nothing
+bun test tests-unit             # unit tests (bun:test), no backend needed
 ```
 
-`lint` applies fixes, including unsafe Biome fixes; review the diff. To check without
-modifying files, use `bunx biome check src`.
+`bun run lint` applies fixes, including unsafe Biome fixes, which once removed a
+deliberate hook dependency; review the diff after it.
 
 ## Playwright
 
-Existing tests live in `tests/`. Configure the backend, database and test credentials
-before running them; inspect `playwright.config.ts` and test setup for requirements.
-The supplied root Compose file does not define a `backend` service.
+End-to-end tests live in `tests/` and need installed browsers
+(`bunx playwright install`) and a running backend. Configure the backend, database
+and test credentials (the bootstrap `FIRST_SUPERUSER*` values) before running
+them; inspect `playwright.config.ts` and `tests/config.ts` for requirements.
+Run them against an isolated instance with a copied database, never the
+development database: tests change settings and data.
 
 From `frontend/`:
 
@@ -124,6 +147,4 @@ bun run test:ui
 
 By default Playwright starts or reuses the Vite server at `http://localhost:5173`.
 Set `PLAYWRIGHT_BASE_URL` to target an already running frontend; in that mode
-Playwright does not start the server. Tests can modify application data, so use a
-separate test database. These commands are documented here, not run during README
-maintenance.
+Playwright does not start the server.

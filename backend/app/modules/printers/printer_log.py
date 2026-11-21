@@ -5,6 +5,7 @@ Every entry is persisted first and then published as a domain event
 """
 
 import uuid
+from typing import Any
 
 from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -105,7 +106,7 @@ async def add_note(
 
 async def list_log(
     session: AsyncSession, printer_id: uuid.UUID, skip: int, limit: int
-) -> dict:
+) -> dict[str, Any]:
     await get_printer(session, printer_id)
     query = select(PrinterLogEntry).where(PrinterLogEntry.printer_id == printer_id)
     return await paged(

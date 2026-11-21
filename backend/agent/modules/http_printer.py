@@ -84,7 +84,7 @@ class HttpPrinterModule:
     # Print file types the printer accepts.
     file_extensions: tuple[str, ...] = (".gcode",)
 
-    def __init__(self, context: ModuleContext, options: dict):
+    def __init__(self, context: ModuleContext, options: dict[str, Any]):
         self.context = context
         self.printer_id = str(options["printer_id"])
         self.printer_version = int(options["printer_version"])
@@ -137,7 +137,7 @@ class HttpPrinterModule:
 
     # Contract ---------------------------------------------------------------
 
-    def envelope(self) -> dict:
+    def envelope(self) -> dict[str, Any]:
         return {
             "printer_id": self.printer_id,
             "printer_version": self.printer_version,
@@ -171,7 +171,9 @@ class HttpPrinterModule:
     async def set_speed(self, percent: int) -> None:
         raise NotImplementedError
 
-    async def upload(self, filename: str, content: bytes, start: bool) -> dict:
+    async def upload(
+        self, filename: str, content: bytes, start: bool
+    ) -> dict[str, Any]:
         raise NotImplementedError
 
     # Loop -----------------------------------------------------------------

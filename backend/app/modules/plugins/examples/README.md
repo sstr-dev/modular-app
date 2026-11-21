@@ -1,7 +1,9 @@
 # Activity Bridge
 
-A built-in, disabled-by-default example integration. After reloading the backend,
-open **Plugins → Activity Bridge → Start plugin** as a superuser.
+A built-in, disabled-by-default example plugin ([activity_bridge.py](activity_bridge.py),
+registered in `plugins/registry.py`). Open **Administration → Plugins → Activity
+Bridge → Start plugin** as a superuser. Plugin development in general:
+[Plugins and modules](../../../../../docs/plugins.md).
 
 The plugin subscribes to `auth.login_succeeded`, `apps.created`,
 `api_keys.created`, `users.updated`, `app.started` and `app.stopping`. Trigger any of these actions, then open
@@ -20,7 +22,9 @@ existing plugin restart lifecycle. Old datastore entries remain until deleted.
 After saving a snapshot, the plugin emits the schema-free `activity.updated`
 event with a dictionary containing `namespace`, `key`, and `source_event`.
 Its `caller` is `plugin.activity_bridge`. Other plugins can subscribe after this
-plugin has started. The incoming caller is preserved as supplied, including null.
+plugin has started, and the plugin binds the event to job rules, so
+[event rules](../../../../../docs/jobs.md#webhooks-and-event-rules) (e.g. a webhook)
+can use it while the plugin runs. The incoming caller is preserved as supplied, including null.
 
 Stopping the plugin removes its subscriptions. Datastore snapshots survive
 restarts. Processing runs within the emitting API process and awaits the database
@@ -39,8 +43,8 @@ are logged and do not prevent other lifecycle handlers from running.
 
 Handlers may add an optional keyword parameter `callerobject=None`. The emitter
 passes its object explicitly via `emit(..., callerobject=self)`; the bus preserves
-identity and never copies or serializes it. Existing three-argument handlers
-continue to work. The optional `caller` string remains separate. Neither value
+identity and never copies or serializes it. Handlers without it receive
+`(event, data, caller)`. The optional `caller` string remains separate. Neither value
 is proof of identity or authorization. Activity Bridge emits itself as the
 callerobject of `activity.updated`.
 
@@ -63,3 +67,12 @@ are not replayed when enabling a plugin. Stopping the plugin itself does not
 emit `app.stopping`; that event belongs to application shutdown. If a saved
 configuration explicitly lists events, add these two names to that list (or
 save `{}` to use all defaults).
+
+## Routes and Celery task
+
+The plugin also demonstrates per-endpoint access and route prefixes:
+`GET /api/v1/integrations/activity/info` (public) and
+`GET /api/v1/activity/events` (`apps:read`), both only while the plugin runs.
+Its Celery task `plugin.activity_bridge.summarize_activity` takes a list of
+event names and returns counts per name; publish it with Celery's `send_task`.
+See [public routes and Celery tasks](../../../../../docs/plugins.md#public-routes-and-celery-tasks).

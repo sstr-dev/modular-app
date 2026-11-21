@@ -2,6 +2,7 @@
 
 import csv
 import io
+from typing import Any
 
 from pydantic import ValidationError
 from sqlalchemy import case
@@ -27,7 +28,7 @@ ALIASES = {
 }
 
 
-async def list_groups(session: AsyncSession) -> list[dict]:
+async def list_groups(session: AsyncSession) -> list[dict[str, Any]]:
     rows = (
         await session.exec(
             select(
@@ -77,7 +78,7 @@ def parse_rows(
     }
     if required not in header.values():
         raise DomainError(status_code=422, detail=f"CSV needs a '{required}' column")
-    rows = []
+    rows: list[tuple[int, dict[str, str]]] = []
     for number, raw in enumerate(reader, start=2):
         if len(rows) >= max_rows:
             raise DomainError(status_code=422, detail=f"At most {max_rows} rows")
@@ -105,7 +106,7 @@ def to_printer(values: dict[str, str]) -> PrinterCreate:
         model=values.get("model") or None,
         group=values.get("group") or None,
         notes=values.get("notes", ""),
-        tool_count=values.get("tool_count") or 1,  # type: ignore[arg-type]
+        tool_count=values.get("tool_count") or 1,
         provider_parms=parms,
     )
 

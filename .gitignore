@@ -20,6 +20,7 @@ data/
 build/
 dist/
 .ideas/
+.archive/
 .local/
 node_modules/
 backend/app/frontend/

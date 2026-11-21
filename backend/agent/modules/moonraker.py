@@ -5,7 +5,7 @@ import math
 import re
 import uuid
 from datetime import UTC, datetime
-from typing import Literal
+from typing import Any, Literal
 
 import httpx2 as httpx
 from pydantic import BaseModel, Field, HttpUrl, SecretStr, field_validator
@@ -89,7 +89,7 @@ class PrinterInfo(BaseModel):
 
 
 class MoonrakerModule:
-    def __init__(self, context: ModuleContext, options: dict):
+    def __init__(self, context: ModuleContext, options: dict[str, Any]):
         self.context = context
         self.config = MoonrakerConfig.model_validate(options)
         parameters = self.config.provider_parms
@@ -111,7 +111,11 @@ class MoonrakerModule:
         return str(self.config.provider_parms.url).rstrip("/") + path
 
     async def _rest(
-        self, http_method: str, path: str, params: dict | None = None, **kwargs
+        self,
+        http_method: str,
+        path: str,
+        params: dict[str, Any] | None = None,
+        **kwargs,
     ):
         """Moonraker HTTP API; used when the WebSocket is not connected."""
         timeout = kwargs.pop("timeout", 10)
@@ -128,7 +132,9 @@ class MoonrakerModule:
             response.raise_for_status()
             return response.json()["result"]
 
-    async def _call(self, method: str, params: dict | None = None, *, post: bool):
+    async def _call(
+        self, method: str, params: dict[str, Any] | None = None, *, post: bool
+    ):
         """JSON-RPC over the WebSocket, else the equivalent REST endpoint.
 
         Moonraker mirrors methods as paths: printer.print.pause -> /printer/print/pause.

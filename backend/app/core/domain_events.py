@@ -152,7 +152,7 @@ PRINTER_OPERATION_EVENTS = (
     "printers.offline",
 )
 
-EVENTS = {
+EVENTS: dict[str, type[DomainEvent]] = {
     "agents.config_updated": AgentConfigUpdated,
     "agents.command_sent": AgentCommandSent,
     "agents.data_received": AgentDataReceived,

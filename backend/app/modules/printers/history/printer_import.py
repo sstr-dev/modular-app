@@ -10,14 +10,12 @@ Assistant's default recorder retention.
 
 import logging
 import uuid
-from collections.abc import Callable
 from datetime import datetime, timedelta
 from pathlib import PurePosixPath
 
 from sqlmodel import select
-from sqlmodel.ext.asyncio.session import AsyncSession
 
-from app.core.database import commit
+from app.core.database import SessionFactory, commit
 from app.core.datetime import get_datetime_utc
 from app.core.exceptions import DomainError
 from app.core.schemas import Schema
@@ -58,7 +56,7 @@ def _time(value: str | None) -> datetime | None:
 
 
 async def fetch_history(
-    factory: Callable[[], AsyncSession], printer_id: uuid.UUID
+    factory: SessionFactory, printer_id: uuid.UUID
 ) -> tuple[list[PrinterJob], bool]:
     jobs: list[PrinterJob] = []
     for _ in range(MAX_PAGES):
@@ -74,7 +72,7 @@ async def fetch_history(
 
 
 async def import_history(
-    factory: Callable[[], AsyncSession], printer_id: uuid.UUID, actor: str | None
+    factory: SessionFactory, printer_id: uuid.UUID, actor: str | None
 ) -> HistoryImportResult:
     async with factory() as session:
         if await session.get(Printer, printer_id) is None:

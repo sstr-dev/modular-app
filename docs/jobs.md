@@ -19,6 +19,8 @@ App installation/update/check/rollback still uses separate `ApplicationJob` reco
 with domain-specific locking. These operations are not registered general handlers.
 Email tasks exist separately, but are not a general job type and are not registered
 automatically by the current worker entrypoint. No Celery result backend is enabled.
+Print-farm [notifications](notifications.md) and background loops (production
+dispatch, automatic switch-off, usage retries) run in the API process, not as jobs.
 
 ## Using jobs
 
@@ -48,7 +50,7 @@ jobs are republished on later ticks. The diagram shows normal execution: a worke
 crash after claiming can leave a job running, as described under guarantees below.
 
 
-Under **Admin → Jobs**, create a job, select its handler and configuration, and set
+Under **Administration → Jobs**, create a job, select its handler and configuration, and set
 maximum attempts (1–10, default 3). The signed-in user is stored as actor.
 Configuration/data must be JSON, at most 64 KiB combined. Click the job ID to open
 details; handler results appear there when available.
@@ -74,7 +76,9 @@ duplicate effects: a lost response can follow an already completed action.
 
 Under **Event rules**, set a name, event, handler, configuration, and conditions.
 Conditions compare top-level event data fields; all must match. An empty object
-accepts every occurrence. Bound events are listed in [Events](events.md). The
+accepts every occurrence. Every registered domain event is bound (list in
+[Events](events.md), `GET /jobs/events`); avoid rules on high-volume events such
+as `agents.data_received`, which fires for every accepted agent message. The
 webhook receives `event`, `data`, and `caller`; `callerobject` stays in the original
 process. Changes/disabling affect future events, not existing jobs. Each API process
 caches enabled rules: changes apply immediately in the process that saved them and

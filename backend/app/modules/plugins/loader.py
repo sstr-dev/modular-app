@@ -29,8 +29,8 @@ MAX_FILES = 1000
 def discover(
     root: Path,
 ) -> tuple[dict[str, tuple[str, Path, PluginManifest]], dict[str, str]]:
-    result = {}
-    errors = {}
+    result: dict[str, tuple[str, Path, PluginManifest]] = {}
+    errors: dict[str, str] = {}
     if not root.is_dir():
         return result, errors
     for folder in sorted(root.iterdir()):

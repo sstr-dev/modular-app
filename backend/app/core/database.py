@@ -13,6 +13,9 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.core.config import DatabaseSettings
 from app.modules.registry import load_models
 
+# What database_scope yields: `async with factory() as session`.
+type SessionFactory = async_sessionmaker[AsyncSession]
+
 
 def configure_sqlite(connection: Any, _record: Any) -> None:
     cursor = connection.cursor()
@@ -23,14 +26,14 @@ def configure_sqlite(connection: Any, _record: Any) -> None:
 @asynccontextmanager
 async def database_scope(
     config: DatabaseSettings,
-) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
+) -> AsyncIterator[SessionFactory]:
     load_models()
     url = make_url(config.DATABASE_URL)
-    if url.get_backend_name() == "sqlite" and url.database not in {
-        None,
-        "",
-        ":memory:",
-    }:
+    if (
+        url.get_backend_name() == "sqlite"
+        and url.database
+        and url.database != ":memory:"
+    ):
         from asyncio import to_thread
 
         await to_thread(Path(url.database).parent.mkdir, parents=True, exist_ok=True)

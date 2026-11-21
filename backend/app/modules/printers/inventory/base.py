@@ -160,7 +160,9 @@ def normalize_uid(value: object) -> str:
     return re.sub(r"[^0-9A-Fa-f]", "", str(value or "")).upper()
 
 
-def grams(length_mm: float, diameter_mm: float | None, density: float | None):
+def grams(
+    length_mm: float, diameter_mm: float | None, density: float | None
+) -> float | None:
     """Filament weight of a length; None without diameter and density (g/cm³)."""
     if not diameter_mm or not density or diameter_mm <= 0 or density <= 0:
         return None
@@ -175,7 +177,7 @@ async def request_json(
     *,
     timeout: float,
     headers: dict[str, str] | None = None,
-    **kwargs,
+    **kwargs: Any,
 ) -> Any:
     try:
         async with httpx.AsyncClient(

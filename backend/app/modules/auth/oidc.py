@@ -1,9 +1,9 @@
 """Administrative OIDC configuration; credentials are never returned."""
 
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from sqlmodel import select
+from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.config import get_app_settings
@@ -14,6 +14,7 @@ from app.modules.audit.models import AuditLog
 from app.modules.auth.models import OIDCSettings
 from app.modules.auth.oidc_links import router as links_router
 from app.modules.auth.oidc_login import router as login_router
+from app.modules.auth.oidc_login import saved_id
 from app.modules.auth.oidc_schemas import (
     OIDCConfiguration,
     OIDCLoginProvider,
@@ -51,7 +52,7 @@ async def public_settings(
 ) -> OIDCPublic:
     roles = (await session.exec(select(Role).order_by(Role.name))).all()
     return OIDCPublic(
-        id=settings.id,
+        id=saved_id(settings.id),
         callback_url=(await callback_template(session, request)).replace(
             "{slug}", settings.slug
         ),
@@ -71,14 +72,9 @@ async def read_public_info(
         return OIDCLoginSettings()
     rows = (
         await session.exec(
-            select(
-                OIDCSettings.id,
-                OIDCSettings.slug,
-                OIDCSettings.button_text,
-                OIDCSettings.icon_url,
-            )
-            .where(OIDCSettings.enabled == True)  # noqa: E712
-            .order_by(OIDCSettings.id)
+            select(OIDCSettings)
+            .where(col(OIDCSettings.enabled).is_(True))
+            .order_by(col(OIDCSettings.id))
         )
     ).all()
     start_template = (await callback_template(session, request)).removesuffix(
@@ -86,7 +82,7 @@ async def read_public_info(
     ) + "/start"
     providers = [
         OIDCLoginProvider(
-            id=row.id,
+            id=saved_id(row.id),
             button_text=row.button_text,
             icon_url=row.icon_url,
             login_url=start_template.replace("{slug}", row.slug),
@@ -168,9 +164,9 @@ async def save_provider(
 
 
 @router.get("/providers", response_model=OIDCProviderList)
-async def list_providers(session: SessionDep, _user: ReadOIDC, request: Request):
+async def list_providers(session: SessionDep, _user: ReadOIDC, request: Request) -> Any:
     settings = (
-        await session.exec(select(OIDCSettings).order_by(OIDCSettings.id))
+        await session.exec(select(OIDCSettings).order_by(col(OIDCSettings.id)))
     ).all()
     roles = (await session.exec(select(Role).order_by(Role.name))).all()
     return OIDCProviderList(
@@ -190,14 +186,14 @@ async def list_providers(session: SessionDep, _user: ReadOIDC, request: Request)
 )
 async def create_provider(
     body: OIDCUpdate, session: SessionDep, user: WriteOIDC, request: Request
-):
+) -> Any:
     return await save_provider(body, session, user, request, OIDCSettings())
 
 
 @router.get("/providers/{provider_id}", response_model=OIDCPublic)
 async def read_provider(
     provider_id: int, session: SessionDep, _user: ReadOIDC, request: Request
-):
+) -> Any:
     settings = await session.get(OIDCSettings, provider_id)
     if settings is None:
         raise HTTPException(404, "OIDC configuration not found")
@@ -215,7 +211,7 @@ async def replace_provider(
     session: SessionDep,
     user: WriteOIDC,
     request: Request,
-):
+) -> Any:
     settings = await session.get(OIDCSettings, provider_id)
     if settings is None:
         raise HTTPException(404, "OIDC configuration not found")

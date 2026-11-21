@@ -21,7 +21,6 @@ import io
 import logging
 import shutil
 import uuid
-from collections.abc import Callable
 from pathlib import Path
 from typing import Any, BinaryIO
 
@@ -29,7 +28,7 @@ from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core import storage
-from app.core.database import commit
+from app.core.database import SessionFactory, commit
 from app.core.event_bus import EventBus, EventScope
 from app.modules.printers.camera import config
 from app.modules.printers.camera.config import CameraStored
@@ -153,7 +152,7 @@ async def store_media(
 class PrintCapture:
     """Timelapse capture and print-end snapshots (API process)."""
 
-    def __init__(self, bus: EventBus, sessions: Callable[[], AsyncSession]):
+    def __init__(self, bus: EventBus, sessions: SessionFactory):
         self.sessions = sessions
         self.scope: EventScope = bus.scope()
         for name in END_EVENTS:

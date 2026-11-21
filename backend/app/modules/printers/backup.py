@@ -29,6 +29,7 @@ from app.core import storage
 from app.core.database import commit
 from app.core.datetime import get_datetime_utc
 from app.core.dependencies import SessionDep
+from app.core.models import ORMModel
 from app.core.schemas import STRICT_RESPONSE_SCHEMA, ErrorResponse
 from app.modules.auth.dependencies import get_current_active_superuser
 from app.modules.printers.agent_config import refresh_assignments
@@ -55,7 +56,7 @@ from app.modules.production.models import Dispatch, Part, PartFile, Project
 
 FORMAT = "modular-app.printers"
 # Restore order respects foreign keys.
-TABLES: dict[str, type] = {
+TABLES: dict[str, type[ORMModel]] = {
     "cost_settings": PrinterCostSettings,
     "filament_types": FilamentType,
     "filament_colors": FilamentColor,
@@ -106,7 +107,7 @@ router = APIRouter(
 
 class Backup(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    format: Literal["modular-app.printers"] = FORMAT
+    format: Literal["modular-app.printers"] = "modular-app.printers"
     version: Literal[1] = 1
     exported_at: datetime
     includes_credentials: bool = False
@@ -147,7 +148,7 @@ class RestoreResult(BaseModel):
     missing_files: int = 0
 
 
-def export_printer(printer: Printer, credentials: bool) -> dict:
+def export_printer(printer: Printer, credentials: bool) -> dict[str, Any]:
     data = printer.model_dump(mode="json")
     if not credentials:
         # Keep non-secret connection settings (URL, WebSocket options) only.
@@ -159,12 +160,12 @@ def export_printer(printer: Printer, credentials: bool) -> dict:
 
 
 async def export_backup(session: AsyncSession, credentials: bool) -> Backup:
-    values: dict[str, list[dict]] = {}
+    values: dict[str, list[dict[str, Any]]] = {}
     for key, model in TABLES.items():
         rows = (await session.exec(select(model))).all()
         values[key] = [
             export_printer(row, credentials)
-            if model is Printer
+            if isinstance(row, Printer)
             else row.model_dump(mode="json")
             for row in rows
         ]
@@ -173,7 +174,7 @@ async def export_backup(session: AsyncSession, credentials: bool) -> Backup:
     )
 
 
-def upgrade_record(key: str, raw: dict) -> dict:
+def upgrade_record(key: str, raw: dict[str, Any]) -> dict[str, Any]:
     """Map fields of older backups (single Spoolman spool) to the current model."""
     raw = dict(raw)
     if key == "printers" and "spoolman_spool_id" in raw:
@@ -199,7 +200,7 @@ def upgrade_record(key: str, raw: dict) -> dict:
     return raw
 
 
-def without_auto_retry(raw: dict) -> dict:
+def without_auto_retry(raw: dict[str, Any]) -> dict[str, Any]:
     """Restored failed bookings are only retried by hand: the inventory may
     have received them since the backup (no automatic double booking)."""
     usage = raw.get("filament_usage")
@@ -265,7 +266,7 @@ async def restore_backup(
                     if name in raw:
                         setattr(existing, name, getattr(record, name))
                 session.add(existing)
-                if model is Printer:
+                if isinstance(existing, Printer):
                     changed_printers.append(existing)
                 counts.updated += 1
         # Flush per table so later tables can reference earlier rows.

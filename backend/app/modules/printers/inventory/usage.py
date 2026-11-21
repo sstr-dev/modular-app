@@ -24,17 +24,18 @@ import asyncio
 import contextlib
 import logging
 import uuid
-from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import PurePosixPath
+from typing import Any
 
 from pydantic import BaseModel
 from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from app.core.database import commit
+from app.core import domain_events
+from app.core.database import SessionFactory, commit
 from app.core.datetime import get_datetime_utc
-from app.core.event_bus import EventBus, EventScope
+from app.core.event_bus import EventBus, EventData, EventScope
 from app.core.exceptions import DomainError
 from app.core.schemas import STRICT_RESPONSE_SCHEMA
 from app.modules.printers import inventory
@@ -202,11 +203,11 @@ async def book(
     return True
 
 
-def _positive(value) -> float | None:
+def _positive(value: object) -> float | None:
     return float(value) if isinstance(value, int | float) and value > 0 else None
 
 
-def planned_tools(source: PrintFile | dict | None) -> list[dict]:
+def planned_tools(source: PrintFile | dict[str, Any] | None) -> list[dict[str, Any]]:
     """Slicer usage per tool: the tool list or the totals as tool 0.
 
     `source` is an uploaded print file or a job's agent-reported file_metadata.
@@ -587,7 +588,7 @@ async def dismiss_usage(
 class PendingUsageRetry:
     """Background loop of the API process retrying failed bookings."""
 
-    def __init__(self, sessions: Callable[[], AsyncSession]):
+    def __init__(self, sessions: SessionFactory):
         self.sessions = sessions
         self.task: asyncio.Task[None] | None = None
 
@@ -624,13 +625,17 @@ async def pending_by_spool(
 class UsageRecorder:
     """Records usage when the print tracker closes a print (API process)."""
 
-    def __init__(self, bus: EventBus, sessions: Callable[[], AsyncSession]):
+    def __init__(self, bus: EventBus, sessions: SessionFactory):
         self.sessions = sessions
         self.scope: EventScope = bus.scope()
         for name in USAGE_EVENTS:
             self.scope.subscribe(name, self.receive)
 
-    async def receive(self, _event: str, data, _caller=None) -> None:
+    async def receive(
+        self, _event: str, data: EventData, _caller: str | None = None
+    ) -> None:
+        if not isinstance(data, domain_events.PrintEvent):
+            return
         try:
             async with self.sessions() as session:
                 await record_usage(session, data.job_id)

@@ -315,7 +315,7 @@ async def refresh_user_session(
 
 async def list_user_sessions(
     session: AsyncSession, user: users_models.User, token: str | None
-):
+) -> list[UserSessionPublic]:
     rows = (
         await session.exec(
             select(UserSession)
@@ -338,12 +338,12 @@ async def list_user_sessions(
 
 async def revoke_user_session(
     session: AsyncSession, user: users_models.User, session_id: uuid.UUID
-):
+) -> None:
     result = await session.exec(
         update(UserSession)
         .where(
-            UserSession.id == session_id,
-            UserSession.user_id == user.id,
+            col(UserSession.id) == session_id,
+            col(UserSession.user_id) == user.id,
         )
         .values(revoked_at=datetime.now(UTC))
     )
@@ -352,7 +352,7 @@ async def revoke_user_session(
     await commit(session)
 
 
-async def logout(session: AsyncSession, user: users_models.User, token: str):
+async def logout(session: AsyncSession, user: users_models.User, token: str) -> None:
     token_hash = hashlib.sha256(token.encode()).hexdigest()
     row = (
         await session.exec(

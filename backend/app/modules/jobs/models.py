@@ -1,4 +1,5 @@
 from time import time
+from typing import Any
 from uuid import uuid4
 
 from sqlalchemy import JSON, CheckConstraint, Column
@@ -20,9 +21,13 @@ class Job(ORMModel, table=True):
         default_factory=lambda: uuid4().hex, primary_key=True, max_length=32
     )
     handler: str = Field(max_length=100)
-    payload: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
+    payload: dict[str, Any] = Field(
+        default_factory=dict, sa_column=Column(JSON, nullable=False)
+    )
     schedule_id: str | None = Field(default=None, max_length=32, index=True)
-    result: dict | None = Field(default=None, sa_column=Column(JSON, nullable=True))
+    result: dict[str, Any] | None = Field(
+        default=None, sa_column=Column(JSON, nullable=True)
+    )
     actor: str | None = Field(default=None, max_length=200)
     status: str = Field(default="queued", max_length=16, index=True)
     attempts: int = 0
@@ -43,11 +48,13 @@ class EventRule(ORMModel, table=True):
     name: str = Field(max_length=200)
     event: str = Field(max_length=100, index=True)
     enabled: bool = True
-    conditions: dict = Field(
+    conditions: dict[str, Any] = Field(
         default_factory=dict, sa_column=Column(JSON, nullable=False)
     )
     handler: str = Field(max_length=100)
-    config: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
+    config: dict[str, Any] = Field(
+        default_factory=dict, sa_column=Column(JSON, nullable=False)
+    )
     max_attempts: int = 3
 
 
@@ -62,7 +69,9 @@ class JobSchedule(ORMModel, table=True):
     )
     name: str = Field(max_length=200)
     handler: str = Field(max_length=100)
-    payload: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
+    payload: dict[str, Any] = Field(
+        default_factory=dict, sa_column=Column(JSON, nullable=False)
+    )
     enabled: bool = True
     interval_seconds: int = 86400
     next_run_at: float = Field(index=True)

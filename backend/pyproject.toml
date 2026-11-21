@@ -1,7 +1,7 @@
 [project]
 name = "app"
 version = "0.1.0"
-description = ""
+description = "A modular, self-hosted platform for tools, integrations and event-driven automation."
 requires-python = ">=3.14,<4.0"
 dependencies = [
     "fastapi>=0.141.1,<1.0.0",
@@ -64,6 +64,23 @@ build-backend = "hatchling.build"
 [tool.mypy]
 strict = true
 exclude = ["venv", ".venv", "alembic"]
+# Pydantic's plugin types model fields and settings constructors.
+plugins = ["pydantic.mypy"]
+
+[tool.pydantic-mypy]
+init_forbid_extra = true
+# Field values are validated (and coerced) by pydantic at runtime.
+init_typed = false
+
+# Celery, Kombu and Authlib ship no type information.
+[[tool.mypy.overrides]]
+module = ["celery", "celery.*", "kombu", "kombu.*", "authlib", "authlib.*"]
+ignore_missing_imports = true
+
+# Celery's task decorators are untyped; task bodies stay checked.
+[[tool.mypy.overrides]]
+module = ["app.modules.*.tasks", "app.modules.jobs.scheduler", "app.workers.*"]
+disallow_untyped_decorators = false
 
 [tool.ruff]
 target-version = "py314"

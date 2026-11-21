@@ -3,7 +3,7 @@
 from time import time
 
 from sqlalchemy import update
-from sqlmodel import select
+from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.database import commit
@@ -26,11 +26,11 @@ async def save(
         result = await session.exec(
             update(JobSchedule)
             .where(
-                JobSchedule.id == schedule_id,
-                JobSchedule.revision == body.revision,
+                col(JobSchedule.id) == schedule_id,
+                col(JobSchedule.revision) == body.revision,
             )
             .values(**values, revision=JobSchedule.revision + 1)
-            .returning(JobSchedule.id)
+            .returning(col(JobSchedule.id))
         )
         if result.scalar_one_or_none() is None:
             await session.rollback()
@@ -39,7 +39,10 @@ async def save(
                 detail="Schedule changed or removed; reload before saving",
             )
         await commit(session)
-        return await session.get(JobSchedule, schedule_id, populate_existing=True)
+        saved = await session.get(JobSchedule, schedule_id, populate_existing=True)
+        if saved is None:
+            raise DomainError(status_code=404, detail="Schedule not found")
+        return saved
     schedule = JobSchedule(**values)
     session.add(schedule)
     await commit(session)
@@ -48,34 +51,34 @@ async def save(
 
 async def tick(session: AsyncSession) -> None:
     now = time()
-    due = (
+    rows = (
         await session.exec(
             select(JobSchedule)
             .where(
-                JobSchedule.enabled.is_(True),
+                col(JobSchedule.enabled).is_(True),
                 JobSchedule.next_run_at <= now,
             )
-            .order_by(JobSchedule.next_run_at, JobSchedule.id)
+            .order_by(col(JobSchedule.next_run_at), col(JobSchedule.id))
             .limit(100)
         )
     ).all()
-    due = [SchedulePublic.model_validate(row) for row in due]
+    due = [SchedulePublic.model_validate(row) for row in rows]
     # Release the read transaction before claiming individual schedules.
     await session.commit()
     for schedule in due:
         claim = await session.exec(
             update(JobSchedule)
             .where(
-                JobSchedule.id == schedule.id,
-                JobSchedule.enabled.is_(True),
-                JobSchedule.revision == schedule.revision,
-                JobSchedule.next_run_at == schedule.next_run_at,
+                col(JobSchedule.id) == schedule.id,
+                col(JobSchedule.enabled).is_(True),
+                col(JobSchedule.revision) == schedule.revision,
+                col(JobSchedule.next_run_at) == schedule.next_run_at,
             )
             .values(
                 next_run_at=now + schedule.interval_seconds,
                 revision=JobSchedule.revision + 1,
             )
-            .returning(JobSchedule.id)
+            .returning(col(JobSchedule.id))
         )
         if claim.scalar_one_or_none() is None:
             await session.rollback()
@@ -85,7 +88,7 @@ async def tick(session: AsyncSession) -> None:
                 select(Job.id)
                 .where(
                     Job.schedule_id == schedule.id,
-                    Job.status.in_(["queued", "running", "retrying"]),
+                    col(Job.status).in_(["queued", "running", "retrying"]),
                 )
                 .limit(1)
             )
@@ -101,7 +104,7 @@ async def tick(session: AsyncSession) -> None:
             session.add(job)
             await session.exec(
                 update(JobSchedule)
-                .where(JobSchedule.id == schedule.id)
+                .where(col(JobSchedule.id) == schedule.id)
                 .values(last_job_id=job.id)
             )
         # New job and next due time are committed together, before broker I/O.
@@ -111,11 +114,11 @@ async def tick(session: AsyncSession) -> None:
         await session.exec(
             select(Job)
             .where(
-                Job.schedule_id.is_not(None),
-                Job.status.in_(["queued", "retrying"]),
-                (Job.retry_at.is_(None) | (Job.retry_at <= now)),
+                col(Job.schedule_id).is_not(None),
+                col(Job.status).in_(["queued", "retrying"]),
+                (col(Job.retry_at).is_(None) | (col(Job.retry_at) <= now)),
             )
-            .order_by(Job.created_at, Job.id)
+            .order_by(col(Job.created_at), col(Job.id))
             .limit(100)
         )
     ).all()

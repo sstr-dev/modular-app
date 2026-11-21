@@ -47,7 +47,7 @@ fitting file is sent. Conditions:
 
 Dispatch runs after a confirmation or release, after recommissioning or a
 filament change, when projects or parts change, every 60 seconds, and on
-**Dispatch now**. It needs `moonraker.print_file` in the agent instance's
+**Dispatch now**. It needs `<provider>.print_file` in the agent instance's
 allowed actions. Agents download files from `PRINT_FILES_PUBLIC_URL`, or from the
 address operators last used in this API process; set the setting for reliable
 unattended dispatch.

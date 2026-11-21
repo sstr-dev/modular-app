@@ -228,9 +228,14 @@ async def test_transport_decodes_sends_and_detaches_on_disconnect():
     try:
         await queue.put(json.dumps(message("config", revision=1, configuration={})))
         kinds = set()
+        hello = None
         while "config.applied" not in kinds:
-            kinds.add((await asyncio.wait_for(sent.get(), 2))["type"])
-        assert "hello" in kinds
+            sent_message = await asyncio.wait_for(sent.get(), 2)
+            kinds.add(sent_message["type"])
+            if sent_message["type"] == "hello":
+                hello = sent_message
+        assert hello is not None
+        assert hello["payload"]["agent_version"]
         assert modules.emit is not None
         await queue.put(None)
         with pytest.raises(ExceptionGroup):
@@ -421,3 +426,19 @@ async def test_pending_message_limit_and_unknown_ack(caplog):
     assert caplog.records[0].message == "Backend rejected a message"
     assert not hasattr(caplog.records[0], "message_type")
     assert len(processor.pending_messages) == processor.MAX_PENDING_MESSAGES
+
+
+def test_agent_version_sources(monkeypatch):
+    from agent import version
+
+    monkeypatch.setenv("APP_VERSION", "1.2.3")
+    assert version.agent_version() == "1.2.3"
+    monkeypatch.delenv("APP_VERSION")
+    monkeypatch.setattr(version, "version", lambda _name: "0.4.0")
+    assert version.agent_version() == "0.4.0"
+
+    def missing(_name):
+        raise version.PackageNotFoundError
+
+    monkeypatch.setattr(version, "version", missing)
+    assert version.agent_version() == "dev"

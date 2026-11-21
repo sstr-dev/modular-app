@@ -10,6 +10,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core import domain_events
 from app.core.database import commit
+from app.core.models import relation
 from app.core.security import (
     get_password_hash_async,
     password_hash,
@@ -78,7 +79,7 @@ async def update_user(
         extra_data["hashed_password"] = hashed_password
         await session.exec(
             update(UserSession)
-            .where(UserSession.user_id == db_user.id)
+            .where(col(UserSession.user_id) == db_user.id)
             .values(revoked_at=datetime.now(UTC))
         )
     changed_fields = tuple(
@@ -117,7 +118,7 @@ async def handle_read_users(*, session: AsyncSession, skip: int, limit: int) -> 
     count = (await session.exec(count_statement)).one()
     statement = (
         select(User)
-        .options(selectinload(User.roles))
+        .options(selectinload(relation(User.roles)))
         .order_by(col(User.created_at).desc())
         .offset(skip)
         .limit(limit)
@@ -128,10 +129,12 @@ async def handle_read_users(*, session: AsyncSession, skip: int, limit: int) -> 
     if by_id:
         grants = await session.exec(
             select(OIDCRoleGrant.user_id, rbac_models.Role, OIDCSettings)
-            .join(rbac_models.Role, rbac_models.Role.id == OIDCRoleGrant.role_id)
-            .join(OIDCSettings, OIDCSettings.id == OIDCRoleGrant.provider_id)
+            .join(
+                rbac_models.Role, col(rbac_models.Role.id) == col(OIDCRoleGrant.role_id)
+            )
+            .join(OIDCSettings, col(OIDCSettings.id) == col(OIDCRoleGrant.provider_id))
             .where(col(OIDCRoleGrant.user_id).in_(by_id))
-            .order_by(OIDCSettings.slug, rbac_models.Role.name)
+            .order_by(col(OIDCSettings.slug), col(rbac_models.Role.name))
         )
         for user_id, role, provider in grants:
             by_id[user_id].oidc_roles.append(
@@ -158,7 +161,7 @@ async def handle_update_user_roles(
         await session.exec(
             select(User)
             .where(User.id == user_id)
-            .options(selectinload(User.roles))
+            .options(selectinload(relation(User.roles)))
             .with_for_update()
         )
     ).first()
@@ -171,7 +174,7 @@ async def handle_update_user_roles(
                 await session.exec(
                     select(rbac_models.Role)
                     .where(col(rbac_models.Role.id).in_(selected_ids))
-                    .order_by(rbac_models.Role.id)
+                    .order_by(col(rbac_models.Role.id))
                 )
             ).all()
         )
@@ -209,10 +212,11 @@ async def handle_read_user_permissions(
             select(rbac_models.Permission)
             .join(
                 rbac_models.UserPermission,
-                rbac_models.UserPermission.permission_id == rbac_models.Permission.id,
+                col(rbac_models.UserPermission.permission_id)
+                == col(rbac_models.Permission.id),
             )
-            .where(rbac_models.UserPermission.user_id == user_id)
-            .order_by(rbac_models.Permission.id)
+            .where(col(rbac_models.UserPermission.user_id) == user_id)
+            .order_by(col(rbac_models.Permission.id))
         )
     ).all()
     return {"data": list(permissions), "count": len(permissions)}
@@ -231,7 +235,7 @@ async def handle_update_user_permissions(
         await session.exec(
             select(User)
             .where(User.id == user_id)
-            .options(selectinload(User.direct_permissions))
+            .options(selectinload(relation(User.direct_permissions)))
             .with_for_update()
         )
     ).first()
@@ -244,7 +248,7 @@ async def handle_update_user_permissions(
                 await session.exec(
                     select(rbac_models.Permission)
                     .where(col(rbac_models.Permission.id).in_(selected_ids))
-                    .order_by(rbac_models.Permission.id)
+                    .order_by(col(rbac_models.Permission.id))
                 )
             ).all()
         )
@@ -374,7 +378,7 @@ async def handle_update_password_me(
     current_user.hashed_password = hashed_password
     await session.exec(
         update(UserSession)
-        .where(UserSession.user_id == current_user.id)
+        .where(col(UserSession.user_id) == current_user.id)
         .values(revoked_at=datetime.now(UTC))
     )
     session.add(current_user)

@@ -2,6 +2,7 @@
 
 import asyncio
 import uuid
+from typing import Any
 
 from pydantic import Field
 
@@ -22,7 +23,9 @@ class Filters(Params):
     include_inactive: bool = False
 
 
-def update_frame(previous: dict | None, current: dict) -> dict:
+def update_frame(
+    previous: dict[str, Any] | None, current: dict[str, Any]
+) -> dict[str, Any]:
     if previous is None:
         return {"type": "snapshot", **current}
     old = {row["id"]: row for row in previous["data"]}
@@ -37,7 +40,7 @@ def update_frame(previous: dict | None, current: dict) -> dict:
     }
 
 
-async def list_printers(connection: Connection, params: Filters):
+async def list_printers(connection: Connection, params: Filters) -> dict[str, Any]:
     async with connection.factory() as session:
         user = await connection.authorize(session, "printers:read")
         if params.printer_id is not None:
@@ -56,8 +59,8 @@ async def list_printers(connection: Connection, params: Filters):
         ).model_dump(mode="json")
 
 
-async def subscribe(connection: Connection, params: Filters):
-    async def updates(identity):
+async def subscribe(connection: Connection, params: Filters) -> dict[str, str]:
+    async def updates(identity: str) -> None:
         async with communication_store() as store, store.redis.pubsub() as subscription:
             await subscription.subscribe(store.dashboard_channel)
             previous = None
@@ -91,7 +94,7 @@ class HistoryParams(Params):
     limit: int = Field(default=20, ge=1, le=50)
 
 
-async def history(connection: Connection, params: HistoryParams):
+async def history(connection: Connection, params: HistoryParams) -> dict[str, Any]:
     try:
         printer_id = uuid.UUID(params.printer_id)
     except ValueError:

@@ -399,7 +399,7 @@ async def read_user_sessions(
     session: SessionDep,
     token: TokenDep,
     _admin: Annotated[User, Depends(get_current_active_superuser)],
-):
+) -> Any:
     """List a user's active sessions. Requires an active superuser."""
     user = await session.get(User, user_id)
     if user is None:
@@ -414,7 +414,7 @@ async def revoke_user_session(
     request: Request,
     session: SessionDep,
     admin: Annotated[User, Depends(get_current_active_superuser)],
-):
+) -> Any:
     """Revoke one session belonging to the selected user. Requires a superuser."""
     user = await session.get(User, user_id)
     if user is None:

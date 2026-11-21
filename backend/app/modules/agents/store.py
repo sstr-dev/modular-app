@@ -4,9 +4,11 @@ import hashlib
 import json
 import math
 import uuid
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
-from datetime import timedelta
+from datetime import datetime, timedelta
 from time import time
+from typing import Any
 
 from redis.asyncio import Redis
 from redis.exceptions import WatchError
@@ -15,6 +17,9 @@ from app.core.datetime import get_datetime_utc
 from app.core.exceptions import DomainError
 from app.modules.agents.config import AgentCommsSettings, get_settings
 from app.modules.agents.schemas import AgentMessage, CommandInput
+
+# Command buffer: command id -> {record, fingerprint, generation, deadline, retain_until}
+type Records = dict[str, dict[str, Any]]
 
 _SNAPSHOT_KEY = """
 local function snapshot_key(record)
@@ -119,6 +124,12 @@ class AgentStore:
         # Invalidation only: never publish raw payloads or credentials.
         await self.redis.publish(self.dashboard_channel, "changed")
 
+    async def _eval(self, script: str, keys: list[str], *args: object) -> Any:
+        """Run a Lua script; redis-py's async execute_command is untyped."""
+        return await self.redis.execute_command(  # type: ignore[no-untyped-call]
+            "EVAL", script, len(keys), *keys, *args
+        )
+
     def key(self, agent_id: uuid.UUID, suffix: str) -> str:
         return f"{self.settings.AGENT_COMMS_PREFIX}:{{{agent_id}}}:{suffix}"
 
@@ -142,12 +153,9 @@ class AgentStore:
             {"session_id": str(session_id), "at": get_datetime_utc().isoformat()}
         )
         return bool(
-            await self.redis.execute_command(
-                "EVAL",
+            await self._eval(
                 _TOUCH,
-                2,
-                self.key(agent_id, "lease"),
-                self.key(agent_id, "seen"),
+                [self.key(agent_id, "lease"), self.key(agent_id, "seen")],
                 str(session_id),
                 value,
                 self.settings.AGENT_COMMS_RETENTION_SECONDS,
@@ -155,11 +163,9 @@ class AgentStore:
         )
 
     async def release(self, agent_id: uuid.UUID, session_id: uuid.UUID) -> None:
-        await self.redis.execute_command(
-            "EVAL", _RELEASE, 1, self.key(agent_id, "lease"), str(session_id)
-        )
+        await self._eval(_RELEASE, [self.key(agent_id, "lease")], str(session_id))
 
-    async def presence(self, agent_ids: list[uuid.UUID]) -> list[dict | None]:
+    async def presence(self, agent_ids: list[uuid.UUID]) -> list[dict[str, Any] | None]:
         if not agent_ids:
             return []
         async with self.redis.pipeline(transaction=False) as pipeline:
@@ -190,13 +196,13 @@ class AgentStore:
         wrapped = json.dumps(
             {"fingerprint": fingerprint, "record": record}, ensure_ascii=False
         )
-        result = await self.redis.execute_command(
-            "EVAL",
+        result = await self._eval(
             _RECEIVE,
-            3,
-            self.key(agent_id, "lease"),
-            self.key(agent_id, "records"),
-            self.key(agent_id, "index"),
+            [
+                self.key(agent_id, "lease"),
+                self.key(agent_id, "records"),
+                self.key(agent_id, "index"),
+            ],
             now.timestamp() - ttl,
             str(session_id),
             str(message.id),
@@ -206,11 +212,14 @@ class AgentStore:
             self.settings.AGENT_COMMS_LIMIT,
             ttl,
         )
-        return result == 1
+        return bool(result == 1)
 
-    async def commands(
-        self, agent_id: uuid.UUID, operation, session_id: uuid.UUID | None = None
-    ):
+    async def commands[T](
+        self,
+        agent_id: uuid.UUID,
+        operation: Callable[[Records, datetime], T],
+        session_id: uuid.UUID | None = None,
+    ) -> T | None:
         """Atomically mutate a bounded command buffer, retrying concurrent writers."""
         key = self.key(agent_id, "commands")
         ttl = self.settings.AGENT_COMMS_RETENTION_SECONDS
@@ -224,11 +233,11 @@ class AgentStore:
                         if await pipe.get(lease) != str(session_id):
                             return None
                     raw = await pipe.get(key)
-                    records = json.loads(raw) if raw else {}
+                    stored: Records = json.loads(raw) if raw else {}
                     now = get_datetime_utc()
                     records = {
                         k: v
-                        for k, v in records.items()
+                        for k, v in stored.items()
                         if v["retain_until"] > now.timestamp()
                     }
                     for entry in records.values():
@@ -242,7 +251,7 @@ class AgentStore:
                             )
                             row["completed_at"] = now.isoformat()
                     result = operation(records, now)
-                    pipe.multi()
+                    pipe.multi()  # type: ignore[no-untyped-call]
                     # Every record also has its own retention deadline.
                     expiry = max(
                         (entry["retain_until"] for entry in records.values()),
@@ -264,19 +273,20 @@ class AgentStore:
 
     async def enqueue(
         self, agent_id: uuid.UUID, body: CommandInput, generation: str | None
-    ) -> dict:
+    ) -> dict[str, Any]:
         fingerprint = hashlib.sha256(
             json.dumps(
                 body.model_dump(mode="json", exclude={"expires_in"}), sort_keys=True
             ).encode()
         ).hexdigest()
 
-        def operation(records, now):
+        def operation(records: Records, now: datetime) -> dict[str, Any]:
             existing = records.get(str(body.id))
             if existing:
                 if existing["fingerprint"] != fingerprint:
                     raise DomainError(status_code=409, detail="Message ID already used")
-                return existing["record"]
+                record: dict[str, Any] = existing["record"]
+                return record
             if (
                 len(records) >= max(100, self.settings.AGENT_COMMS_LIMIT)
                 or sum(
@@ -311,16 +321,19 @@ class AgentStore:
             }
             return row
 
-        return await self.commands(agent_id, operation)
+        queued = await self.commands(agent_id, operation)
+        if queued is None:
+            raise DomainError(status_code=409, detail="Agent command buffer busy")
+        return queued
 
     async def dispatch(
         self,
         agent_id: uuid.UUID,
         generation: str | None,
-        allowed,
+        allowed: Callable[[dict[str, Any]], bool],
         session_id: uuid.UUID,
-    ) -> dict | None:
-        def operation(records, now):
+    ) -> dict[str, Any] | None:
+        def operation(records: Records, now: datetime) -> dict[str, Any] | None:
             for entry in records.values():
                 row = entry["record"]
                 if row["state"] != "queued":
@@ -348,7 +361,7 @@ class AgentStore:
     async def complete(
         self, agent_id: uuid.UUID, message: AgentMessage, session_id: uuid.UUID
     ) -> bool:
-        def operation(records, now):
+        def operation(records: Records, now: datetime) -> bool:
             entry = records.get(str(message.command_id))
             if not entry:
                 return False
@@ -360,12 +373,14 @@ class AgentStore:
                     completed_at=now.isoformat(),
                 )
                 return True
-            return row["state"] == message.status and row["result"] == message.payload
+            return bool(
+                row["state"] == message.status and row["result"] == message.payload
+            )
 
         return bool(await self.commands(agent_id, operation, session_id))
 
     async def cancel(self, agent_id: uuid.UUID) -> None:
-        def operation(records, now):
+        def operation(records: Records, now: datetime) -> None:
             for entry in records.values():
                 if entry["record"]["state"] == "queued":
                     entry["record"].update(
@@ -374,21 +389,24 @@ class AgentStore:
 
         await self.commands(agent_id, operation)
 
-    async def messages(self, agent_id: uuid.UUID, limit: int) -> list[dict]:
-        rows = await self.redis.execute_command(
-            "EVAL",
+    async def messages(self, agent_id: uuid.UUID, limit: int) -> list[dict[str, Any]]:
+        rows = await self._eval(
             _READ,
-            3,
-            self.key(agent_id, "lease"),
-            self.key(agent_id, "records"),
-            self.key(agent_id, "index"),
+            [
+                self.key(agent_id, "lease"),
+                self.key(agent_id, "records"),
+                self.key(agent_id, "index"),
+            ],
             time() - self.settings.AGENT_COMMS_RETENTION_SECONDS,
             limit,
         )
-        received = [json.loads(row)["record"] for row in rows]
-        commands = await self.commands(
-            agent_id,
-            lambda records, now: [entry["record"] for entry in records.values()],
+        received: list[dict[str, Any]] = [json.loads(row)["record"] for row in rows]
+        commands = (
+            await self.commands(
+                agent_id,
+                lambda records, _now: [entry["record"] for entry in records.values()],
+            )
+            or []
         )
         return sorted(
             received + commands, key=lambda row: row["created_at"], reverse=True
@@ -396,7 +414,7 @@ class AgentStore:
 
 
 @asynccontextmanager
-async def communication_store():
+async def communication_store() -> AsyncIterator[AgentStore]:
     settings = get_settings()
     async with Redis.from_url(
         settings.redis_url,

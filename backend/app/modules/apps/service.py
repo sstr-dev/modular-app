@@ -322,7 +322,8 @@ def github_release(repository: str) -> dict[str, Any]:
         ) as response:
             response.raise_for_status()
             response.read()
-            return response.json()
+            release: dict[str, Any] = response.json()
+            return release
 
 
 def download_asset(url: str, destination: Path) -> None:

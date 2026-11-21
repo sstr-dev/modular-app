@@ -1,7 +1,7 @@
 import json
 import uuid
 from datetime import UTC, datetime, timedelta
-from typing import Literal
+from typing import Any, Literal, Self
 
 from pydantic import (
     AliasChoices,
@@ -61,7 +61,7 @@ class AgentConfiguration(StrictModel):
     heartbeat_seconds: int = Field(default=20, ge=5, le=30)
 
     @model_validator(mode="after")
-    def validate_assignments(self):
+    def validate_assignments(self) -> Self:
         if len(set(self.plugins)) != len(self.plugins):
             raise ValueError("Duplicate plugins")
         if len({device.id for device in self.devices}) != len(self.devices):
@@ -131,7 +131,7 @@ class AgentMessage(StrictModel):
     payload: dict[str, JsonValue] = Field(default_factory=dict)
 
     @model_validator(mode="after")
-    def validate_payload(self):
+    def validate_payload(self) -> Self:
         if self.type.startswith("config.") and self.revision is None:
             raise ValueError("Configuration acknowledgement requires a revision")
         if self.type in {"telemetry", "event"} and self.topic is None:
@@ -170,7 +170,7 @@ class AgentUpdate(StrictModel):
     name: str | None = Field(default=None, min_length=1, max_length=128)
 
     @model_validator(mode="after")
-    def validate_changes(self):
+    def validate_changes(self) -> Self:
         if not self.model_fields_set or any(
             getattr(self, key) is None for key in self.model_fields_set
         ):
@@ -193,12 +193,13 @@ class AgentPublic(BaseModel):
     config_revision: int
     applied_revision: int
     configuration: AgentConfiguration
-    capabilities: dict
+    capabilities: dict[str, Any]
+    agent_version: str | None = None
     config_error: str | None
     last_seen_at: datetime | None
     created_at: datetime
 
-    @computed_field
+    @computed_field  # type: ignore[prop-decorator]
     @property
     def online(self) -> bool:
         return bool(
@@ -249,7 +250,7 @@ class CommandInput(StrictModel):
     expires_in: int = Field(default=60, ge=5)
 
     @model_validator(mode="after")
-    def limit_payload(self):
+    def limit_payload(self) -> Self:
         settings = get_settings()
         if self.expires_in > settings.AGENT_MAX_COMMAND_SECONDS:
             raise ValueError("Command exceeds configured execution deadline")

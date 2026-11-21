@@ -12,7 +12,6 @@ are not shown.
 
 import logging
 import uuid
-from collections.abc import Callable
 from contextlib import suppress
 from datetime import datetime
 from typing import Annotated, Literal
@@ -24,7 +23,7 @@ from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.api.rpc import Connection, Params, register
-from app.core.database import commit
+from app.core.database import SessionFactory, commit
 from app.core.datetime import get_datetime_utc
 from app.core.dependencies import SessionDep
 from app.core.domain_events import AgentDataReceived
@@ -292,7 +291,7 @@ async def handle_scan(
 class ScanWatcher:
     """Handles `nfc.tag` events of agents; one instance per API process."""
 
-    def __init__(self, bus: EventBus, sessions: Callable[[], AsyncSession]):
+    def __init__(self, bus: EventBus, sessions: SessionFactory):
         self.sessions = sessions
         self.scope: EventScope = bus.scope()
         agent_events.subscribe(

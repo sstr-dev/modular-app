@@ -11,12 +11,13 @@ import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlsplit
 
 import httpx2 as httpx
 
 logger = logging.getLogger("agent.transfers")
-type Progress = Callable[[dict], Awaitable[None]]
+type Progress = Callable[[dict[str, Any]], Awaitable[None]]
 
 
 async def disk(function, *args):
@@ -58,7 +59,7 @@ class Transfer:
     total: int | None = None
     task: asyncio.Task | None = None
 
-    def status(self) -> dict:
+    def status(self) -> dict[str, Any]:
         return {
             "transfer_id": str(self.id),
             "state": self.state,
@@ -91,7 +92,7 @@ class TransferManager:
             self.directory / f"{identity}.json",
         )
 
-    def _save(self, path: Path, metadata: dict) -> None:
+    def _save(self, path: Path, metadata: dict[str, Any]) -> None:
         self.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
         temporary = path.with_suffix(".tmp")
         with os.fdopen(
@@ -100,7 +101,9 @@ class TransferManager:
             json.dump(metadata, handle)
         temporary.replace(path)
 
-    def _load(self, identity: uuid.UUID, source: str, expected: str | None) -> dict:
+    def _load(
+        self, identity: uuid.UUID, source: str, expected: str | None
+    ) -> dict[str, Any]:
         partial, complete, metadata_path = self._paths(identity)
         metadata = (
             json.loads(metadata_path.read_text())
@@ -356,7 +359,7 @@ class TransferManager:
         record.state = "completed"
         return path
 
-    def status(self, transfer_id: uuid.UUID) -> dict:
+    def status(self, transfer_id: uuid.UUID) -> dict[str, Any]:
         return self.records[transfer_id].status()
 
     async def wait(self, transfer_id: uuid.UUID) -> Path:

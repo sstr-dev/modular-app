@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from typing import Self
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, SecretStr, model_validator
 
@@ -28,7 +29,7 @@ class OIDCConfiguration(BaseModel):
     group_role_mapping: dict[str, list[str]] = Field(default_factory=dict)
 
     @model_validator(mode="after")
-    def validate_configuration(self):
+    def validate_configuration(self) -> Self:
         if self.enabled and (self.issuer_url is None or not self.client_id):
             raise ValueError("Enabled OIDC requires issuer URL and client ID")
         if self.issuer_url is not None and len(str(self.issuer_url)) > 500:
@@ -44,7 +45,7 @@ class OIDCUpdate(OIDCConfiguration):
     clear_client_secret: bool = False
 
     @model_validator(mode="after")
-    def validate_secret(self):
+    def validate_secret(self) -> Self:
         if self.client_secret is not None:
             if not self.client_secret.get_secret_value():
                 raise ValueError("Client secret must not be empty")

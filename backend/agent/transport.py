@@ -9,6 +9,7 @@ from agent.database import CacheNamespace
 from agent.module_manager import ModuleManager
 from agent.processor import MessageProcessor
 from agent.schemas import decode_backend_message
+from agent.version import agent_version
 
 
 class AgentTransport:
@@ -49,6 +50,7 @@ class AgentTransport:
                         key: sorted(module.actions)
                         for key, module in self.modules.registry.items()
                     },
+                    payload={"agent_version": agent_version()},
                 )
                 while True:
                     message = decode_backend_message(

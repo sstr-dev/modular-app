@@ -169,7 +169,7 @@ class ApplicationPublic(ApplicationBase):
     last_update: float | None = None
     error: str | None = None
 
-    @computed_field
+    @computed_field  # type: ignore[prop-decorator]
     @property
     def public_url(self) -> str | None:
         if not self.public_access or not self.is_enabled:
@@ -180,7 +180,7 @@ class ApplicationPublic(ApplicationBase):
             return None
         return f"{get_app_settings().API_V1_STR}/apps/{self.id}/public/{quote(self.entrypoint, safe='/')}"
 
-    @computed_field
+    @computed_field  # type: ignore[prop-decorator]
     @property
     def permission_key(self) -> str:
         """Permission identifier; enforcement and assignment happen in services."""

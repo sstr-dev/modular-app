@@ -11,9 +11,11 @@ from email.utils import parsedate_to_datetime
 from functools import lru_cache
 from random import uniform
 from time import time
+from typing import Any
 
 import httpx2
 from pydantic import Field
+from redis import Redis
 from redis.exceptions import RedisError
 
 from app.core.config import ModuleSettings
@@ -112,8 +114,18 @@ end
 """
 
 
+def _eval(redis: Redis, script: str, keys: list[str], *args: int) -> int:
+    """Run a Lua script returning an integer (synchronous client)."""
+    value = redis.eval(script, len(keys), *keys, *(str(arg) for arg in args))
+    if not isinstance(value, int | str):
+        raise RedisError("Unexpected script result")
+    return int(value)
+
+
 @contextmanager
-def request(client: httpx2.Client, url: str, **kwargs) -> Generator[httpx2.Response]:
+def request(
+    client: httpx2.Client, url: str, **kwargs: Any
+) -> Generator[httpx2.Response]:
     settings = get_settings()
     host = httpx2.URL(url).host
     # API quotas and raw/release downloads have separate budgets.
@@ -121,14 +133,11 @@ def request(client: httpx2.Client, url: str, **kwargs) -> Generator[httpx2.Respo
     prefix = store.key(f"external:github:{group}")
     try:
         with store.connection() as redis:
-            delay = int(
-                redis.eval(
-                    ADMIT,
-                    2,
-                    prefix + ":open",
-                    prefix + ":rate",
-                    settings.GITHUB_REQUESTS_PER_MINUTE,
-                )
+            delay = _eval(
+                redis,
+                ADMIT,
+                [prefix + ":open", prefix + ":rate"],
+                settings.GITHUB_REQUESTS_PER_MINUTE,
             )
     except RedisError as exc:
         raise ServiceUnavailable("External service protection unavailable") from exc
@@ -143,11 +152,10 @@ def request(client: httpx2.Client, url: str, **kwargs) -> Generator[httpx2.Respo
         if transient(exc):
             try:
                 with store.connection() as redis:
-                    redis.eval(
+                    _eval(
+                        redis,
                         FAILURE,
-                        2,
-                        prefix + ":failures",
-                        prefix + ":open",
+                        [prefix + ":failures", prefix + ":open"],
                         settings.GITHUB_FAILURE_THRESHOLD,
                         settings.GITHUB_COOLDOWN_SECONDS,
                     )

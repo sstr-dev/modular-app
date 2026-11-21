@@ -15,7 +15,7 @@ import struct
 import zlib
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import BinaryIO
+from typing import Any, BinaryIO
 
 from app.modules.printers.materials.colors import color_hex
 
@@ -55,9 +55,9 @@ class GcodeMetadata:
     parts_per_plate: int | None = None
     # Number of tools the file was sliced for; per-tool details when more than one.
     tool_count: int | None = None
-    tools: list[dict] = field(default_factory=list)
+    tools: list[dict[str, Any]] = field(default_factory=list)
 
-    def as_dict(self) -> dict:
+    def as_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 

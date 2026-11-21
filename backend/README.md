@@ -60,14 +60,23 @@ Scripts stop when a command fails.
 
 ## Backend structure
 
-- `app/main.py`: application factory, logging, CORS, lifespan and optional frontend.
-- `app/api/main.py`: domain-router registration and environment-specific routes.
-- `app/api/routes/`: healthcheck and development-only private adapter.
-- `app/core/`: configuration, database resources, dependencies, security and shared bases.
-- `app/modules/<domain>/`: routers, Pydantic schemas, ORM models and business services.
+- `app/main.py`: application factory, logging, CORS, lifespan (plugin manager,
+  event bus, job rules and the print-farm background loops) and optional frontend.
+- `app/api/main.py`: domain-router registration and environment-specific routes;
+  printer routers come from `app/modules/printers/routes.py` (`ROUTERS`).
+- `app/api/routes/`: health check (`/utils/health-check/`) and the development-only
+  private adapter; `app/api/rpc.py`: shared JSON-RPC WebSocket (`/rpc/ws`).
+- `app/core/`: configuration, database resources, dependencies, security,
+  encryption, storage (`core/storage`), event bus, domain events and shared bases.
+- `app/modules/<domain>/`: routers, Pydantic schemas, ORM models and business
+  services; `printers/` is split into subpackages (see its `__init__.py`).
 - `app/modules/registry.py`: explicit loading of domains with ORM tables.
-- `app/initial_data.py`: initial-administrator command.
+- `app/workers/`: Celery app, worker, Beat and event monitor ([README](app/workers/README.md)).
+- `app/initial_data.py`: initial administrator and OIDC seeding.
+- `agent/`: the standalone LAN agent ([Agents](../docs/agents.md)); it does not
+  import `app`.
 - `alembic/`: migration environment and versioned revisions.
+- `tests/`: pytest suite (`tests/modules/<domain>/`, real SQLite database per test).
 
 See the [domain module guide](app/modules/README.md) for ownership and integration.
 The `_blueprint` directory provides a module template.
@@ -75,7 +84,8 @@ The `_blueprint` directory provides a module template.
 The application lifespan opens `core.database.database_scope()` and stores its
 session factory in `app.state.module_session_factory`. Request dependencies own
 individual sessions; shutdown disposes the engine. The HTTP application does not
-run migrations or initialize users during startup.
+run migrations or initialize users during startup; it only moves legacy print
+files from `PRINT_FILES_DIR` into the file storage.
 
 ## Initial administrator
 
@@ -116,15 +126,25 @@ not only the new domain. Unregistered domains are not included, and this is not 
 validation of module business logic or a guarantee that every schema difference
 can be detected.
 
+Revisions live in `alembic/versions/<year>/<month>/<day>_<hhmm>_<rev>_<slug>.py`
+(`recursive_version_locations`), so the listing follows the chain; keep the
+generated create date. Use batch operations so SQLite can apply them, write a
+`downgrade`, and never edit a revision that was already applied.
+`bash scripts/migrate.sh` (repository root) runs Alembic from `backend/` and
+defaults to `upgrade head`.
+
 After changing table definitions, generate and review a revision:
 
 ```console
 uv run --locked alembic revision --autogenerate -m "Describe the schema change"
 ```
 
-Review the generated operations under `backend/alembic/versions/`, then apply them:
+Review the generated operations, then apply them and check the downgrade:
 
 ```console
+uv run --locked alembic upgrade head
+uv run --locked alembic check
+uv run --locked alembic downgrade -1
 uv run --locked alembic upgrade head
 ```
 
@@ -145,27 +165,17 @@ Start workers from `backend/` with `uv run python -m app.workers.main`.
 In VS Code, use **Backend: Celery Worker (.env)** or
 **Full stack: Backend + Worker + Frontend**. The starter loads the root `.env`,
 uses the prefork pool, and configures application logging.
-Restart existing workers after deploying the monitoring adapters. Give concurrent
+Give concurrent
 workers unique Celery hostnames (`WORKER_NAME`) so control commands remain unambiguous.
 API, producers and workers must share `CELERY_BROKER_URL`, `WORKER_TRACKING_URL`
 (or its broker-URL default), `WORKER_TRACKING_PREFIX`, `DATABASE_URL` and the apps'
 `WEBAPPS_ROOT` storage. Redis/Valkey is required for monitoring; no additional
 package, migration, result backend or monitoring service is needed.
 
-| Setting | Default | Purpose |
-| --- | --- | --- |
-| `WORKER_NAME` | `modular@%h` | Worker hostname; Celery expands `%h` |
-| `WORKER_CONCURRENCY` | `1` | Parallel worker processes |
-| `WORKER_CONTEXT` | `worker` | Startup log label; does not select tasks or queues |
-| `WORKER_TRACKING_URL` | `CELERY_BROKER_URL` | Redis/Valkey monitoring and Pub/Sub connection |
-| `WORKER_TRACKING_PREFIX` | `modular-app:workers` | Namespace; use a different prefix per environment |
-| `WORKER_HEARTBEAT_SECONDS` | `5` | Supervisor heartbeat interval |
-| `WORKER_LEASE_SECONDS` | `20` | Presence lease; at least three heartbeat intervals |
-| `WORKER_RETENTION_SECONDS` | `86400` | Retain worker metadata after its last heartbeat |
-| `WORKER_TASK_RETENTION_SECONDS` | `86400` | Retain task metadata after its last update |
-| `WORKER_TRACKING_LIMIT` | `2000` | Maximum indexed workers and tasks per namespace |
+The `WORKER_*` settings and their defaults are listed in the
+[settings reference](../docs/settings.md#celery-and-monitoring).
 
-**Admin → Workers** is restricted to active superusers. It shows worker instance
+**Administration → Workers** is restricted to active superusers. It shows worker instance
 IDs, idle/busy/offline state, last heartbeat, queues, registered task types, and
 paginated task status with optional progress. Each worker start receives a new
 instance ID. Graceful shutdown publishes offline; a crash expires its lease.
@@ -176,8 +186,8 @@ Task transitions are recorded by Celery signals; apps publish authoritative
 completion and progress at safe checkpoints. Late messages cannot overwrite a
 terminal state. Redis records expire and the indexes are bounded. Arguments,
 results, exception details and credentials are not copied to monitoring storage.
-The existing application-job table still coordinates app installations; this
-feature adds no SQL history. Publishing or execution can continue if monitoring
+The application-job table coordinates app installations; monitoring adds no SQL
+history. Publishing or execution can continue if monitoring
 is unavailable, so telemetry is best-effort, not an execution audit.
 
 The generic `core/events.py` subscriber transports Redis Pub/Sub invalidations.
@@ -216,9 +226,7 @@ without invoking the container engine. These operations do not delete volumes.
 `bash scripts/container.sh ...` and `bash scripts/compose.sh ...` remain raw
 command wrappers: their explicit arguments are forwarded unchanged and are not
 filtered by `CONTAINER_SERVICES`. Commands run from the repository root, with
-Compose's normal configuration discovery, without shell evaluation. The new
-`containers.sh` entry point does not depend on the archived local process manager.
-
+Compose's normal configuration discovery, without shell evaluation. 
 
 `COMPOSE_PROFILES` uses Compose's comma-separated format, for example
 `COMPOSE_PROFILES=postgres,debug`; an empty value enables no additional profiles.
@@ -233,7 +241,7 @@ does not append additional services to that list. Raw `compose.sh up` uses norma
 **My apps** lists enabled catalog entries permitted by `apps:read` and
 `apps:launch:<slug>` (or `apps:launch:*`). Managers do not automatically gain launch
 rights; active superusers retain their usual bypass. The sidebar and catalog use
-`GET /apps/menu`, while the separate Admin → Apps page manages catalog entries.
+`GET /apps/menu`, while the separate Admin → App management page manages catalog entries.
 
 `POST /apps/{app_id}/launch` checks access again. External apps use their configured
 URL; installed releases receive an app/user/release-scoped random capability URL.
@@ -248,8 +256,7 @@ and device connections. Renewals are not additional launch audit events.
 Closing the host page stops renewal, including for an app opened in a separate
 window. Browser suspension may delay timers past expiry; expired sessions must
 be reopened. Redis loss makes sessions unavailable; it never bypasses access checks.
-Manual **Reload app** creates a fresh session and reloads the frame. Existing JWT
-launch URLs from before this change must be reopened once. Renewal failures show
+Manual **Reload app** creates a fresh session and reloads the frame. Renewal failures show
 an inline message without unloading the frame. Asset requests recheck the user's active status, launch rights,
 app enablement and release revision. Tickets cannot authenticate normal API calls.
 They are not stored in audit messages. API and frontend may run on different origins.
@@ -261,7 +268,7 @@ service workers are unavailable in these isolated app sessions. The admin option
 **Trusted app content** enables `allow-same-origin` in both sandbox policies and
 delegates Serial/USB permissions to the iframe. Enable it only for trusted apps:
 when served on the main frontend origin, they can access its storage and login
-tokens. Existing apps remain isolated after the migration. Changing this option
+tokens. Changing this option
 invalidates existing launch tickets; reopen the app afterward. Packages must
 use relative asset URLs (including module imports); root-relative URLs and
 server-side SPA route fallback are not provided. External sites can refuse
@@ -277,12 +284,12 @@ Deleting an app requires `apps:manage` and no queued/running job. It removes its
 catalog entry, job records and individual launch permission assignments, then
 cleans up captured release files. Wildcard permissions and audit rows remain.
 A cleanup failure is reported and audited; orphan files cannot be launched through
-the removed catalog entry. No migration is required for these additions.
+the removed catalog entry.
 
 
 Public browser apps: enable **Public access** (`public_access`, default false) in
-Admin → Apps, then use **Open public app** to obtain the direct URL. Installed files
-are served at `/api/v1/apps/{slug}/public/{asset_path}` without authentication,
+Admin → App management, then use **Open public app** to obtain the direct URL. Installed files
+are served at `/api/v1/apps/{app_id}/public/{asset_path}` without authentication,
 launch permissions, Redis sessions, expiration or automatic renewal. The existing
 sandbox/trusted-content setting still applies. Management remains authenticated;
 the catalog UI still requires login and `apps:read`, but includes public apps
@@ -296,50 +303,8 @@ Each note has a title, plain text, tags and a creator-controlled Private/Shared
 setting. Private notes remain visible only to their creator, including against
 other superusers. Shared notes are visible to users with `notes:read`; users with
 `notes:write` can edit them. Only the creator can change visibility or delete
-(`notes:delete`). Apply migration `f29d6e01c348` before using Notes. It seeds read
-access for viewer, and read/write/delete access for user/admin. No Redis is needed.
+(`notes:delete`). The notes
+migration seeds read access for `viewer`, and read/write/delete access for
+`user`/`admin`. No Redis is needed.
 
-### OIDC login
-
-Configure a provider under **OIDC / SSO**: enable it, set its slug, issuer, client
-ID and (for confidential clients) secret. Set `OIDC_ENC_KEY` before storing a
-secret. Register the displayed callback URL with the provider. An optional
-Discovery URL overrides the standard issuer discovery document.
-
-The backend exposes `/api/v1/oidc/{slug}/start` and
-`/api/v1/oidc/{slug}/callback`; `/api/v1/oidc/public-info` supplies the login
-buttons and their start URLs. Login uses Authorization Code + PKCE S256,
-browser-bound state, nonce and signed ID-token verification (RSA/ECDSA).
-Providers may use `client_secret_basic`, `client_secret_post` or public-client
-`none` token authentication. No provider tokens are persisted.
-
-Set **App settings → Public URL** to the externally accessible application URL.
-The frontend and `/api` must be reachable through that origin. For Vite development,
-set it to the frontend URL (for example `http://127.0.0.1:5173`); Vite proxies
-`/api` to `VITE_API_URL`, falling back to `http://127.0.0.1:8000`.
-
-A verified provider email can provision a new passwordless user when the
-provider's **Automatically create users** option is enabled. This is independent
-of local password registration. Existing accounts are recognized by their
-stored `(issuer, subject)` identity; matching emails alone never link accounts.
-Existing users manage their identities under **User settings → OIDC accounts**.
-Adding a link requires both a live local browser session and provider authentication;
-the original session must confirm the verified callback within 60 seconds. Provider
-identities already owned by another user cannot be reassigned. Linking does not
-require matching email addresses or automatic user creation.
-
-Unlinking requires another usable login method and revokes sessions created through
-the removed identity. It also clears that issuer's provider-owned role grants; manual
-roles remain unchanged. Removing the identity used by the current session signs the
-user out. Inactive users and service accounts cannot use this flow.
-
-Group mappings synchronize provider-owned role grants on login, without changing
-manual role assignments. Missing groups remove that provider's grants. Disabled
-providers no longer contribute those permissions. The application superuser flag
-is never derived from provider claims.
-
-The callback redirects with a browser-bound, single-use code in the URL fragment
-(valid for 60 seconds). The frontend clears the fragment and exchanges the code
-via `POST /api/v1/oidc/complete` for a normal revocable application session.
-Bearer tokens never appear in redirect URLs. A failed/expired exchange requires
-a new login. Apply the migration before using the new flow.
+OIDC/SSO login is described in [Authentication and SSO](../docs/authentication.md).

@@ -1,6 +1,6 @@
 # Printers
 
-[Documentation](README.md) · [Agents](agents.md) · [Filaments, spools and NFC](filaments.md) · [Print files](print-files.md) · [User guide](user-guide.md)
+[Documentation](README.md) · [Agents](agents.md) · [Filaments, spools and NFC](filaments.md) · [Print files](print-files.md) · [Cameras](cameras.md) · [Costs and energy](costs-energy.md)
 
 ## Manage and connect printers
 
@@ -32,7 +32,7 @@ supplies their connection settings to the agent. Printer edits update assigned
 agent configurations; deleting a printer removes its instances. Detected names,
 models and firmware remain separate from manually entered inventory fields.
 
-See [Moonraker instances](agents.md#moonraker-printer-instances) for agent setup and
+See [printer instances](agents.md#printer-instances) for agent setup and
 [WebSocket subscriptions and logging](agents.md#websocket-subscriptions-and-logging)
 for connection settings, captured events and logging.
 
@@ -97,7 +97,7 @@ Open **Job history** to load the printer's records. Paging and **Refresh** reque
 new data; history is not polled or stored as an application job ledger.
 
 History requires read and detail permissions, exactly one enabled online agent
-assignment with applied configuration, and `moonraker.history` in the instance's
+assignment with applied configuration, and `moonraker.history` (Moonraker only) in the instance's
 `allowed_actions`. The agent must advertise this capability. Existing allowlists
 are not expanded automatically.
 
@@ -134,8 +134,10 @@ calculated; filament is never booked to the spool inventory. **Check file**
 previews every row before **Import** (max 1 MiB, 10 000 rows).
 
 When a printer drops out during a print (no connection for five minutes while
-printing or paused), `printers.offline` can be sent as a notification; going
-offline while idle is not reported.
+printing or paused), `printers.offline` can be sent as a
+[notification](notifications.md); going offline while idle is not reported.
+Each recorded print gets a [cost](costs-energy.md#print-costs) and, with a
+camera, a [snapshot and timelapse](cameras.md).
 
 ## Operating printers
 
@@ -148,13 +150,14 @@ actions on the printer detail page:
 | Decommission / Recommission | Hides the printer from the overview (*Show decommissioned* shows it). Live monitoring continues. Optional reason. |
 | Pause / Resume / Cancel print | Sends the command through the assigned agent and waits up to 15 seconds for the result. |
 | Add note | Free-text entry in the printer's *Log* tab. |
+| Switch on / off | Switches the printer's smart plug through Home Assistant; off is refused while printing ([Costs and energy](costs-energy.md#smart-plugs-home-assistant)). |
 
 All actions are written to the printer log with the acting user's email and
 publish a `printers.*` domain event. They do not change the inventory `version`.
 
 Print control requires an online, applied agent assignment like job history,
-plus `moonraker.pause`, `moonraker.resume` and/or `moonraker.cancel` in the
-instance's `allowed_actions`. Existing allowlists are not expanded automatically,
+plus `<provider>.pause`, `<provider>.resume` and/or `<provider>.cancel` (e.g.
+`moonraker.pause`, `octoprint.cancel`) in the instance's `allowed_actions`. Existing allowlists are not expanded automatically,
 and the agent must be updated to advertise these actions.
 
 ## Multi-tool printers (Prusa INDX, XL)
@@ -229,6 +232,10 @@ credentials need their API keys re-entered.
 | `/api/v1/spool-inventory/status`, `/spools`, `/import-filaments` | Spoolman/FilaMan status and spools (`printers:read`); library import for superusers |
 | `/api/v1/printer-dashboard/{id}/spool` | `PUT {spool_id, tool}` assign an inventory spool to a tool, default 0 (`printers:operate`) |
 | `/api/v1/filaments/` | Filament library (`printers:read`); `types`/`colors` create/delete for superusers |
+| `/api/v1/printer-costs/settings`, `/printers[/{id}]`, `/recalculate` | Cost defaults (read with `printers:read`), per-printer power draw, rate and plug, recalculation (superusers) |
+| `/api/v1/printer-energy/status`, `/sensors`, `/printers/{id}/reading` | Home Assistant status, sensor list and plug readings (superusers) |
+| `/api/v1/printer-dashboard/energy`, `/{id}/power/{on,off}` | Live plug power (`printers:read`), switching (`printers:operate`) |
+| `/api/v1/printer-cameras/` | Camera configuration (superusers); `/{printer}/{camera}/snapshot` and `/stream` (`printers:details`) |
 | `/api/v1/rpc/ws` | Shared authenticated JSON-RPC connection for live updates and history |
 
 Inventory updates require the current `version`; stale writes return 409. Reload

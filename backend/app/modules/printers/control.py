@@ -7,15 +7,21 @@ the printer's own job history all run as `<provider>.<action>` commands.
 import asyncio
 import uuid
 from datetime import UTC, datetime
+from typing import Any
 
 from pydantic import ValidationError
-from sqlmodel import select
+from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.core.database import SessionFactory
 from app.core.datetime import get_datetime_utc
 from app.core.exceptions import DomainError
 from app.modules.agents.models import Agent
-from app.modules.agents.schemas import AgentConfiguration, CommandInput
+from app.modules.agents.schemas import (
+    AgentConfiguration,
+    CommandInput,
+    PluginInstance,
+)
 from app.modules.agents.service import action_allowed
 from app.modules.agents.store import communication_store
 from app.modules.printers.models import Printer
@@ -33,9 +39,13 @@ PROVIDER_ACTIONS = {
 }
 
 
+# printer version, agent id, agent session, configuration revision, instance id
+type TargetKey = tuple[int, uuid.UUID, uuid.UUID | None, int, uuid.UUID]
+
+
 async def command_target(
     session: AsyncSession, printer_id: uuid.UUID, action: str, purpose: str
-):
+) -> tuple[Printer, Agent, PluginInstance]:
     """Resolve the single agent instance allowed to run `action` for a printer."""
     printer = await session.get(Printer, printer_id)
     if printer is None:
@@ -45,8 +55,10 @@ async def command_target(
             status_code=409, detail=f"This provider does not support {purpose} yet"
         )
     topic = f"{printer.provider}.{action}"
-    candidates = []
-    for agent in (await session.exec(select(Agent).where(Agent.enabled == True))).all():  # noqa: E712
+    candidates: list[tuple[Agent, PluginInstance]] = []
+    for agent in (
+        await session.exec(select(Agent).where(col(Agent.enabled).is_(True)))
+    ).all():
         for instance in AgentConfiguration.model_validate(
             agent.configuration
         ).module_instances():
@@ -76,11 +88,13 @@ async def command_target(
     return printer, agent, instance
 
 
-async def history_target(session: AsyncSession, printer_id: uuid.UUID):
+async def history_target(
+    session: AsyncSession, printer_id: uuid.UUID
+) -> tuple[Printer, Agent, PluginInstance]:
     return await command_target(session, printer_id, "history", "job history")
 
 
-def _target_key(printer, agent, instance) -> tuple:
+def _target_key(printer: Printer, agent: Agent, instance: PluginInstance) -> TargetKey:
     return (
         printer.version,
         agent.id,
@@ -91,21 +105,21 @@ def _target_key(printer, agent, instance) -> tuple:
 
 
 async def run_command(
-    factory,
+    factory: SessionFactory,
     printer_id: uuid.UUID,
     action: str,
-    payload: dict,
+    payload: dict[str, Any],
     purpose: str,
     failure: str,
     timeout: int = 8,
-) -> tuple[dict | None, tuple]:
+) -> tuple[dict[str, Any] | None, TargetKey]:
     """Queue `<provider>.<action>` on the printer's agent and wait for the result."""
     async with factory() as session:
         resolved = await command_target(session, printer_id, action, purpose)
         printer = resolved[0]
         target = _target_key(*resolved)
         topic = f"{printer.provider}.{action}"
-        agent = await session.get(Agent, target[1])
+        agent = resolved[1]
         device_id = target[4]
     result = await agent_call(
         agent,
@@ -124,12 +138,12 @@ async def agent_call(
     agent: Agent,
     device_id: uuid.UUID | None,
     topic: str,
-    payload: dict,
+    payload: dict[str, Any],
     purpose: str,
     failure: str,
     timeout: int = 8,
     offline: str = "Agent is offline",
-) -> dict | None:
+) -> dict[str, Any] | None:
     """Queue a command for a connected agent and wait for its result."""
     async with communication_store() as store:
         presence = (await store.presence([agent.id]))[0]
@@ -143,7 +157,11 @@ async def agent_call(
             )
         except KeyError, TypeError, ValueError:
             fresh = False
-        if not fresh or presence.get("session_id") != str(agent.session_id):
+        if (
+            not fresh
+            or presence is None
+            or presence.get("session_id") != str(agent.session_id)
+        ):
             raise DomainError(status_code=503, detail=offline)
         command = CommandInput(
             topic=topic, device_id=device_id, payload=payload, expires_in=timeout
@@ -168,13 +186,14 @@ async def agent_call(
                 status_code=504,
                 detail=f"{purpose[:1].upper()}{purpose[1:]} request timed out; retry",
             ) from None
-    return row.get("result")
+    result: dict[str, Any] | None = row.get("result")
+    return result
 
 
 async def load_history(
-    factory, printer_id: uuid.UUID, request: PrinterHistoryRequest
+    factory: SessionFactory, printer_id: uuid.UUID, request: PrinterHistoryRequest
 ) -> PrinterHistory:
-    result, target = await run_command(
+    raw, target = await run_command(
         factory,
         printer_id,
         "history",
@@ -183,7 +202,7 @@ async def load_history(
         "Agent could not load history; check the printer connection and Moonraker history component",
     )
     try:
-        result = PrinterHistory.model_validate(result)
+        result = PrinterHistory.model_validate(raw)
     except ValidationError:
         raise DomainError(
             status_code=502, detail="Agent returned invalid job history"
@@ -207,7 +226,7 @@ async def load_history(
 
 
 async def send_control(
-    factory, printer_id: uuid.UUID, action: str, actor: str | None
+    factory: SessionFactory, printer_id: uuid.UUID, action: str, actor: str | None
 ) -> None:
     """Pause, resume or cancel the current print through the printer's agent."""
     if action not in CONTROL_ACTIONS:
@@ -228,10 +247,10 @@ async def send_control(
 
 
 async def send_motion(
-    factory,
+    factory: SessionFactory,
     printer_id: uuid.UUID,
     action: str,
-    payload: dict,
+    payload: dict[str, Any],
     note: str,
     actor: str | None,
 ) -> None:

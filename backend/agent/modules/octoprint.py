@@ -1,5 +1,7 @@
 """OctoPrint REST driver (https://docs.octoprint.org/en/master/api/)."""
 
+from typing import Any
+
 from agent.modules.http_printer import (
     HttpParameters,
     HttpPrinterConfig,
@@ -113,7 +115,7 @@ class OctoPrintModule(HttpPrinterModule):
         response = await self.request("POST", "/api/job", json=body)
         response.raise_for_status()
 
-    async def _command(self, path: str, body: dict) -> None:
+    async def _command(self, path: str, body: dict[str, Any]) -> None:
         response = await self.request("POST", path, json=body)
         response.raise_for_status()
 
@@ -143,7 +145,9 @@ class OctoPrintModule(HttpPrinterModule):
             "/api/printer/printhead", {"command": "feedrate", "factor": percent}
         )
 
-    async def upload(self, filename: str, content: bytes, start: bool) -> dict:
+    async def upload(
+        self, filename: str, content: bytes, start: bool
+    ) -> dict[str, Any]:
         response = await self.request(
             "POST",
             "/api/files/local",

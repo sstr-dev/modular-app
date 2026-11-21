@@ -54,14 +54,14 @@ class PrusaLinkModule(HttpPrinterModule):
     parameters_model = PrusaLinkParameters
     file_extensions = (".gcode", ".bgcode")
 
-    def __init__(self, context, options: dict):
+    def __init__(self, context, options: dict[str, Any]):
         super().__init__(context, options)
         # Metadata of the current job's .bgcode file, loaded once per job.
         self.metadata_key: tuple[Any, str] | None = None
         self.metadata: dict[str, str] | None = None
         self.metadata_task: asyncio.Task | None = None
 
-    def _file_metadata(self, job: dict) -> dict[str, str] | None:
+    def _file_metadata(self, job: dict[str, Any]) -> dict[str, str] | None:
         """Cached metadata of the job's file; starts loading it in the background."""
         file = job.get("file") or {}
         path = (file.get("refs") or {}).get("download")
@@ -166,7 +166,9 @@ class PrusaLinkModule(HttpPrinterModule):
             response = await self.request("PUT", f"/api/v1/job/{job}/{action}")
         response.raise_for_status()
 
-    async def upload(self, filename: str, content: bytes, start: bool) -> dict:
+    async def upload(
+        self, filename: str, content: bytes, start: bool
+    ) -> dict[str, Any]:
         storage = self.parameters.storage
         response = await self.request(
             "PUT",

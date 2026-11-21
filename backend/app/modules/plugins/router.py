@@ -1,7 +1,9 @@
-from typing import Annotated
+from collections.abc import Awaitable, Callable
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, UploadFile
 from fastapi.routing import APIRoute
+from starlette.routing import BaseRoute
 
 from app.core.dependencies import SessionDep
 from app.core.exceptions import DomainError
@@ -26,7 +28,8 @@ from app.modules.rbac import service as rbac_service
 
 
 async def get_manager(request: Request) -> PluginManager:
-    return request.app.state.plugin_manager
+    manager: PluginManager = request.app.state.plugin_manager
+    return manager
 
 
 ManagerDep = Annotated[PluginManager, Depends(get_manager)]
@@ -49,7 +52,7 @@ menu_router = APIRouter(prefix="/plugin-menu", tags=["plugins"])
 @menu_router.get("/", response_model=PluginMenu)
 async def read_plugin_menu(
     manager: ManagerDep, session: SessionDep, user: CurrentUser
-) -> dict:
+) -> dict[str, Any]:
     """Return only visible, running plugins whose linked app the caller can launch."""
     permissions = await rbac_service.get_user_permission_keys(
         session=session, user_id=user.id
@@ -83,7 +86,7 @@ async def read_plugin_menu(
 
 
 @router.get("/settings", response_model=PluginDirectorySettings)
-async def read_plugin_settings(manager: ManagerDep) -> dict:
+async def read_plugin_settings(manager: ManagerDep) -> dict[str, Any]:
     await manager.refresh()
     return {
         "plugins_dir": str(manager.plugins_dir.resolve())
@@ -94,7 +97,7 @@ async def read_plugin_settings(manager: ManagerDep) -> dict:
 
 
 @router.post("/install", response_model=PluginsPublic)
-async def install_plugin(file: UploadFile, manager: ManagerDep) -> dict:
+async def install_plugin(file: UploadFile, manager: ManagerDep) -> dict[str, Any]:
     from app.modules.plugins.loader import MAX_ARCHIVE_BYTES
 
     try:
@@ -108,20 +111,20 @@ async def install_plugin(file: UploadFile, manager: ManagerDep) -> dict:
 @router.put("/{plugin_id}/navigation", response_model=PluginPublic)
 async def update_plugin_navigation(
     plugin_id: str, body: PluginNavigation, manager: ManagerDep
-) -> dict:
+) -> dict[str, Any]:
     """Set menu visibility without restarting the plugin or changing its configuration."""
     return (await manager.update(plugin_id, show_in_nav=body.show_in_nav)).model_dump()
 
 
 @router.get("/", response_model=PluginsPublic)
-async def list_plugins(manager: ManagerDep) -> dict:
+async def list_plugins(manager: ManagerDep) -> dict[str, Any]:
     """Discover and list plugins and their state in this API process."""
     data = await manager.list_plugins()
     return {"data": data, "count": len(data)}
 
 
 @router.get("/{plugin_id}", response_model=PluginPublic)
-async def read_plugin(plugin_id: str, manager: ManagerDep) -> dict:
+async def read_plugin(plugin_id: str, manager: ManagerDep) -> dict[str, Any]:
     """Read manifest, JSON configuration schema, settings and lifecycle errors."""
     return (await manager.inspect(plugin_id)).model_dump()
 
@@ -129,13 +132,13 @@ async def read_plugin(plugin_id: str, manager: ManagerDep) -> dict:
 @router.put("/{plugin_id}/config", response_model=PluginPublic)
 async def configure_plugin(
     plugin_id: str, body: PluginConfiguration, manager: ManagerDep
-) -> dict:
+) -> dict[str, Any]:
     """Validate and persist configuration; restart enabled instances when changed."""
     return (await manager.update(plugin_id, config=body.config)).model_dump()
 
 
 @router.post("/{plugin_id}/start", response_model=PluginPublic)
-async def start_plugin(plugin_id: str, manager: ManagerDep) -> dict:
+async def start_plugin(plugin_id: str, manager: ManagerDep) -> dict[str, Any]:
     """Persist enabled state and start locally. Other API processes reconcile within five seconds.
 
     Hook failures are reported by status=error and an error message; enabled records desired state.
@@ -144,7 +147,7 @@ async def start_plugin(plugin_id: str, manager: ManagerDep) -> dict:
 
 
 @router.post("/{plugin_id}/stop", response_model=PluginPublic)
-async def stop_plugin(plugin_id: str, manager: ManagerDep) -> dict:
+async def stop_plugin(plugin_id: str, manager: ManagerDep) -> dict[str, Any]:
     """Persist disabled state and stop locally, retaining configuration and plugin data."""
     return (await manager.update(plugin_id, enabled=False)).model_dump()
 
@@ -155,7 +158,7 @@ def register_plugin_routes(
     """Mount plugin endpoints with per-route access and optional prefixes."""
     for plugin in plugins:
 
-        def running_guard(plugin_id: str):
+        def running_guard(plugin_id: str) -> Callable[..., Awaitable[None]]:
             async def guard(manager: ManagerDep) -> None:
                 state = await manager.inspect(plugin_id)
                 if not state.enabled or state.status != "running":
@@ -193,9 +196,11 @@ def register_plugin_routes(
             )
 
 
-def dynamic_routes(app: FastAPI, prefix: str):
+def dynamic_routes(
+    app: FastAPI, prefix: str
+) -> Callable[[tuple[type[Plugin], ...]], None]:
     """Replace only user-plugin routes in this worker; keep core and built-in routes."""
-    mounted: list = []
+    mounted: list[BaseRoute] = []
 
     def replace(plugins: tuple[type[Plugin], ...]) -> None:
         parent = APIRouter()

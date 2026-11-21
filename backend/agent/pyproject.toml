@@ -1,0 +1,42 @@
+# Standalone package of the LAN agent (`pip install modular-app-agent`), built
+# by CI from this directory and uploaded to the Forgejo PyPI registry
+# (docs/agents.md#python-package). Not a uv workspace member: the backend and
+# the agent image use the dependency group "agent" in backend/pyproject.toml,
+# which must list the same dependencies (tests/modules/agents/test_package.py checks it).
+[project]
+name = "modular-app-agent"
+dynamic = ["version"]
+description = "LAN agent of the modular-app print farm manager: printers (Moonraker, OctoPrint, PrusaLink) and NFC readers"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.14"
+dependencies = [
+    "pydantic>=2.13.5",
+    "pydantic-settings<3.0.0,>=2.4",
+    "httpx2>=2.13.1,<3",
+    "websockets>=14,<17",
+    "sqlalchemy[asyncio]>=2.0,<3",
+    "aiosqlite>=0.21,<1",
+]
+
+[project.scripts]
+modular-app-agent = "agent.main:cli"
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+# Version from the build environment: CI sets AGENT_VERSION from the Git tag.
+[tool.hatch.version]
+source = "env"
+variable = "AGENT_VERSION"
+
+[tool.hatch.build]
+exclude = [".env", ".agent", "__pycache__", "*.pyc", ".gitignore"]
+
+[tool.hatch.build.targets.wheel]
+# This directory is the `agent` package (package files only; metadata files stay
+# at the top of the sdist and in the wheel's dist-info).
+sources = { "" = "agent" }
+include = ["*.py", "modules/*.py", "examples/*.json", ".env.example"]

@@ -6,6 +6,7 @@ from celery.exceptions import Ignore
 from app.core.config import get_database_settings
 from app.core.database import database_scope
 from app.modules.jobs import scheduler, service
+from app.modules.jobs.models import Job
 
 
 def register_tasks(application: Celery) -> Task:
@@ -17,11 +18,11 @@ def register_tasks(application: Celery) -> Task:
         max_retries=None,
     )
     def run(self: Task, job_id: str) -> None:
-        async def execute():
+        async def execute() -> tuple[float | None, str | None]:
             async with database_scope(get_database_settings()) as sessions:
                 async with sessions() as session:
                     delay = await service.execute(session, job_id)
-                    job = await session.get(service.Job, job_id, populate_existing=True)
+                    job = await session.get(Job, job_id, populate_existing=True)
                     return delay, job.status if job else None
 
         delay, status = asyncio.run(execute())
@@ -40,7 +41,7 @@ def register_tasks(application: Celery) -> Task:
         monitoring_disabled=True,
     )
     def scheduler_tick() -> None:
-        async def tick():
+        async def tick() -> None:
             async with database_scope(get_database_settings()) as sessions:
                 async with sessions() as session:
                     await scheduler.tick(session)

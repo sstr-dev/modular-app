@@ -10,7 +10,7 @@ from app.core.datetime import get_datetime_utc
 from app.core.models import ORMModel
 
 
-def _created() -> Column:
+def _created() -> Column[datetime]:
     return Column(DateTime(timezone=True), nullable=False)
 
 

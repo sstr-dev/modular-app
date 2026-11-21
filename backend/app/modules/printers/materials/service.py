@@ -18,7 +18,7 @@ from app.modules.printers.printer_log import record_operation
 from app.modules.printers.service import get_printer, notify_dashboard
 
 
-async def filament_library(session: AsyncSession) -> dict:
+async def filament_library(session: AsyncSession) -> dict[str, Any]:
     types = (
         await session.exec(select(FilamentType).order_by(col(FilamentType.name)))
     ).all()
@@ -66,7 +66,11 @@ async def create_filament_color(
     return item
 
 
-async def delete_filament(session: AsyncSession, model, item_id: uuid.UUID) -> None:
+async def delete_filament(
+    session: AsyncSession,
+    model: type[FilamentType] | type[FilamentColor],
+    item_id: uuid.UUID,
+) -> None:
     """Delete a library entry; printers keep the stored name until edited."""
     item = await session.get(model, item_id)
     if item is None:

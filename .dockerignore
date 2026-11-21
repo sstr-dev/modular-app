@@ -39,3 +39,4 @@ frontend/playwright-report
 **/.coverage
 # Firmware is built with PlatformIO, not part of the container images
 firmware
+.forgejo

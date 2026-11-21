@@ -1,10 +1,12 @@
+from typing import Any
+
 import httpx2
 
 from app.modules.jobs.registry import Handler, JobContext, RetryableJobError, register
 from app.modules.jobs.schemas import WebhookConfig
 
 
-async def deliver(payload: dict, context: JobContext) -> None:
+async def deliver(payload: dict[str, Any], context: JobContext) -> None:
     config = WebhookConfig.model_validate(payload["config"])
     try:
         async with httpx2.AsyncClient(

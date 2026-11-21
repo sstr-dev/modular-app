@@ -11,14 +11,14 @@ import hmac
 import time
 import uuid
 from pathlib import Path
-from typing import BinaryIO
+from typing import Any, BinaryIO
 
 from sqlmodel import col, func, or_, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core import storage
 from app.core.config import get_app_settings
-from app.core.database import commit
+from app.core.database import SessionFactory, commit
 from app.core.exceptions import DomainError
 from app.modules.auth.config import get_settings as get_auth_settings
 from app.modules.printers import control, printer_log, service
@@ -130,7 +130,7 @@ async def get_file(session: AsyncSession, file_id: uuid.UUID) -> PrintFile:
 
 async def list_files(
     session: AsyncSession, skip: int, limit: int, search: str | None
-) -> dict:
+) -> dict[str, Any]:
     query = select(PrintFile)
     if search:
         pattern = f"%{search.lower()}%"
@@ -215,7 +215,7 @@ def download_url(base_url: str, item: PrintFile) -> str:
 
 
 async def send_file(
-    factory,
+    factory: SessionFactory,
     printer_id: uuid.UUID,
     file_id: uuid.UUID,
     start: bool,

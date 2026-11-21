@@ -30,24 +30,27 @@ async def get_user_permission_keys(
     """Read the union of role permissions and direct user permissions."""
     direct = (
         select(Permission.key)
-        .join(UserPermission, UserPermission.permission_id == Permission.id)
+        .join(UserPermission, col(UserPermission.permission_id) == col(Permission.id))
         .where(UserPermission.user_id == user_id)
     )
     inherited = (
         select(Permission.key)
-        .join(RolePermission, RolePermission.permission_id == Permission.id)
-        .join(UserRole, UserRole.role_id == RolePermission.role_id)
+        .join(RolePermission, col(RolePermission.permission_id) == col(Permission.id))
+        .join(UserRole, col(UserRole.role_id) == col(RolePermission.role_id))
         .where(UserRole.user_id == user_id)
     )
     oidc = (
         select(Permission.key)
-        .join(RolePermission, RolePermission.permission_id == Permission.id)
-        .join(OIDCRoleGrant, OIDCRoleGrant.role_id == RolePermission.role_id)
-        .join(OIDCSettings, OIDCSettings.id == OIDCRoleGrant.provider_id)
-        .where(OIDCRoleGrant.user_id == user_id, OIDCSettings.enabled == True)  # noqa: E712
+        .join(RolePermission, col(RolePermission.permission_id) == col(Permission.id))
+        .join(OIDCRoleGrant, col(OIDCRoleGrant.role_id) == col(RolePermission.role_id))
+        .join(OIDCSettings, col(OIDCSettings.id) == col(OIDCRoleGrant.provider_id))
+        .where(
+            col(OIDCRoleGrant.user_id) == user_id, col(OIDCSettings.enabled).is_(True)
+        )
     )
-    result = await session.exec(direct.union(inherited, oidc))
-    return frozenset(result.scalars().all())
+    keys = direct.union(inherited, oidc).subquery()
+    result = await session.exec(select(keys.c.key))
+    return frozenset(result.all())
 
 
 async def handle_read_roles(
@@ -59,7 +62,9 @@ async def handle_read_roles(
     """
     count = (await session.exec(select(func.count()).select_from(Role))).one()
     records = (
-        await session.exec(select(Role).order_by(Role.id).offset(skip).limit(limit))
+        await session.exec(
+            select(Role).order_by(col(Role.id)).offset(skip).limit(limit)
+        )
     ).all()
     return {"data": list(records), "count": count}
 
@@ -100,9 +105,11 @@ async def handle_read_role_permissions(
     records = (
         await session.exec(
             select(Permission)
-            .join(RolePermission, RolePermission.permission_id == Permission.id)
+            .join(
+                RolePermission, col(RolePermission.permission_id) == col(Permission.id)
+            )
             .where(RolePermission.role_id == role_id)
-            .order_by(Permission.id)
+            .order_by(col(Permission.id))
         )
     ).all()
     return {"data": list(records), "count": len(records)}
@@ -124,7 +131,7 @@ async def handle_update_role_permissions(
                 await session.exec(
                     select(Permission)
                     .where(col(Permission.id).in_(selected_ids))
-                    .order_by(Permission.id)
+                    .order_by(col(Permission.id))
                 )
             ).all()
         )
@@ -133,7 +140,9 @@ async def handle_update_role_permissions(
     )
     if len(records) != len(selected_ids):
         raise DomainError(status_code=422, detail="Unknown permission IDs")
-    await session.exec(delete(RolePermission).where(RolePermission.role_id == role_id))
+    await session.exec(
+        delete(RolePermission).where(col(RolePermission.role_id) == role_id)
+    )
     session.add_all(
         [
             RolePermission(role_id=role_id, permission_id=id)
@@ -189,7 +198,7 @@ async def handle_read_permissions(
     count = (await session.exec(select(func.count()).select_from(Permission))).one()
     records = (
         await session.exec(
-            select(Permission).order_by(Permission.id).offset(skip).limit(limit)
+            select(Permission).order_by(col(Permission.id)).offset(skip).limit(limit)
         )
     ).all()
     return {"data": list(records), "count": count}

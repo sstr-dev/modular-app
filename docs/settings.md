@@ -6,14 +6,23 @@
 
 | Location | Contents | When changes take effect |
 | --- | --- | --- |
-| Root `.env` / process environment | Backend, database, plugins, mail, workers | Getters cache per process; restart affected API/worker/Beat/monitor processes |
+| Root `.env` / process environment | Backend, database, storage, workers, integrations | Getters cache per process; restart affected API/worker/Beat/monitor processes |
 | `frontend/.env` | `VITE_*` | Rebuild the frontend; restart the development server |
-| Database / administration UI | Plugin configuration, event rules, schedules, app catalog | Without a global restart; configuration changes restart active plugins |
+| **App settings** page (superusers) | General (name, public URL, login options), [Notifications](notifications.md), [Spool inventory](filaments.md#spool-inventory-spoolman-or-filaman), [Home Assistant](costs-energy.md#smart-plugs-home-assistant), [Costs](costs-energy.md#print-costs), Storage (read-only) | Immediately in the saving process, within about 10 seconds in other processes |
+| Database / administration UI | OIDC provider, plugin configuration, event rules, schedules, app catalog, printers, cameras, plugs | Without a restart; configuration changes restart active plugins |
+
+On the App settings page, a field whose environment variable is set to a
+non-default value is shown **locked**: the environment wins over the stored
+value. Secret fields (SMTP password, FilaMan API key, Home Assistant token,
+Pushover keys) are write-only and stored encrypted with `DB_ENC_KEY`; without
+the key they can only be set in the environment. Connection sections have a
+**Test** button.
 
 Process variables take precedence over `.env`. Empty environment values are ignored;
 unknown settings are ignored, not automatically implemented. Relative file paths
 refer to the working directory. Start backend processes from `backend/`. Do not
-commit secrets or embed them in client builds.
+commit secrets or embed them in client builds. `.env.example` documents every
+variable with examples.
 
 ## API, database, and logs
 
@@ -22,6 +31,8 @@ Source: [core/config.py](../backend/app/core/config.py).
 | Setting | Default | Effect |
 | --- | --- | --- |
 | `PROJECT_NAME` | Required | API title, default sender name, and email text |
+| `APP_VERSION` | `dev` | Version shown in the footer and returned by `/utils/version`; set by the container build |
+| `APP_REVISION` | Unset | Source revision (commit) of the build; set by the container build |
 | `DATABASE_URL` | Required | SQLite or PostgreSQL; supported URLs are normalized to async drivers |
 | `SQLALCHEMY_ECHO` | `false` | SQL debug output; may expose SQL parameters |
 | `FASTAPI_ENV` | Unset | `development`/`test` enable API documentation; `development` also enables the private development route; other values: `staging`, `production` |
@@ -37,6 +48,17 @@ Source: [core/config.py](../backend/app/core/config.py).
 | `ALEMBIC_LOG_LEVEL` | `WARNING` | Migration logs |
 | `LOG_FORMAT` | `json` | `json` includes structured extra fields; `text` is more compact |
 | `TIMEZONE` | `UTC` | Time zone for serialized audit timestamps; does not change the scheduler's time zone |
+
+## Encryption keys
+
+Source: [core/config.py](../backend/app/core/config.py). Both accept 64 hex
+characters (`openssl rand -hex 32`) or URL-safe Base64 of 32 bytes. Changing a
+key makes existing encrypted values unreadable.
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| `DB_ENC_KEY` | Unset | Encrypts secrets stored in the database: App settings secrets, camera passwords, device command keys |
+| `OIDC_ENC_KEY` | Unset | Encrypts the OIDC client secret |
 
 ## Authentication, users, and bootstrap
 
@@ -54,7 +76,9 @@ Sources: [Auth](../backend/app/modules/auth/config.py), [Users](../backend/app/m
 | `FIRST_SUPERUSER_DISPLAY_NAME` | `Administrator` | Display name for a new account |
 
 Bootstrap settings are used only by `app.initial_data`; they neither modify an
-existing user nor force a password change at API startup.
+existing user nor force a password change at API startup. The `OIDC_*`
+variables seed the SSO provider once; see
+[Authentication and SSO](authentication.md#seeding-the-provider-from-the-environment).
 
 ## Plugins and installed apps
 
@@ -81,23 +105,46 @@ ten-second hook timeout are not currently environment settings.
 ## Printers
 
 Sources: [Printer settings](../backend/app/modules/printers/config.py),
-[Production settings](../backend/app/modules/production/config.py).
+[Production settings](../backend/app/modules/production/config.py). Spool
+inventory and Home Assistant can also be set under **App settings**.
 
 | Setting | Default | Effect |
 | --- | --- | --- |
-| `PRINT_FILES_DIR` | `../data/print-files` | Uploaded G-code files; resolved relative to the backend working directory |
 | `PRINT_FILE_MAX_BYTES` | `536870912` (512 MiB) | Maximum print file size |
 | `PRINT_FILES_PUBLIC_URL` | unset | Base URL agents use to download print files; defaults to the URL of the sending request |
 | `PRINT_SEND_TIMEOUT_SECONDS` | `300` | How long sending a file waits for the agent; 10–3600 seconds |
+| `PRINT_FILES_DIR` | `../data/print-files` | Legacy: files found here are moved into the [file storage](#file-storage) at API startup |
+| `TIMELAPSE_DIR` | `../data/timelapse` | Frames of running [timelapses](cameras.md#snapshots-and-timelapses) until the print ends |
 | `SPOOLMAN_URL` | unset | [Spoolman](filaments.md#spool-inventory-spoolman-or-filaman) base URL; unset disables the integration |
 | `SPOOLMAN_TIMEOUT_SECONDS` | `10` | Timeout for Spoolman requests |
 | `FILAMAN_URL` | unset | [FilaMan](filaments.md#spool-inventory-spoolman-or-filaman) base URL; requires `FILAMAN_API_KEY` |
 | `FILAMAN_API_KEY` | unset | FilaMan user API key (spool read and consumption permissions) |
 | `FILAMAN_TIMEOUT_SECONDS` | `10` | Timeout for FilaMan requests |
 | `SPOOL_INVENTORY` | unset | `spoolman` or `filaman`; required when both URLs are set, otherwise the configured one is used |
+| `HOMEASSISTANT_URL` | unset | [Home Assistant](costs-energy.md#smart-plugs-home-assistant) for smart plugs and notifications; requires `HOMEASSISTANT_TOKEN` |
+| `HOMEASSISTANT_TOKEN` | unset | Long-lived access token |
+| `HOMEASSISTANT_TIMEOUT_SECONDS` | `10` | Timeout for Home Assistant requests |
 | `PRODUCTION_CHANGEOVER_MINUTES` | `15` | Operator time between plates in the [schedule](production.md#schedule) |
 | `PRODUCTION_STAFFED_HOURS` | `06:00-22:00` | Server-local hours when plates are confirmed; empty means always |
 | `PRODUCTION_DEFAULT_PRINT_MINUTES` | `60` | Assumed duration for files without a slicer estimate |
+
+Agent settings (`AGENT_*`) are listed in [Agents](agents.md#backend-environment).
+
+## File storage
+
+Source: [core/storage](../backend/app/core/storage/base.py). See
+[print files](print-files.md#file-storage) for moving to S3.
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| `STORAGE_BACKEND` | `local` | `local` or `s3` |
+| `STORAGE_DIR` | `../data/storage` | Directory of the `local` backend (can be a NAS mount) |
+| `STORAGE_STAGING_DIR` | `STORAGE_DIR/.staging` | Local directory for uploads while their hash is computed; keep it on the same filesystem as `STORAGE_DIR` |
+| `STORAGE_MAX_STAGED_BYTES` | `17179869184` (16 GiB) | Largest single upload that is staged, e.g. backup archives |
+| `S3_ENDPOINT_URL`, `S3_REGION`, `S3_BUCKET`, `S3_PREFIX` | Unset / empty prefix | S3-compatible target (AWS, MinIO, Garage, Hetzner, …); without keys the default AWS credential chain applies |
+| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Unset | S3 credentials |
+| `S3_ADDRESSING_STYLE` | `auto` | `auto`, `path` or `virtual` |
+| `S3_TIMEOUT_SECONDS` | `30` | Timeout for S3 requests |
 
 ## Devices
 
@@ -110,6 +157,8 @@ Source: [Device settings](../backend/app/modules/devices/config.py). See [Device
 | `DEVICE_PAIRING_MINUTES` | `10` | Lifetime of a pairing code; 1–60 minutes |
 | `DEVICE_PAIRING_POLL_SECONDS` | `3` | How often a device asks for its token while pairing |
 | `DEVICE_MAX_PENDING_PAIRINGS` | `20` | Open pairing requests at once; further requests get `429` |
+| `DEVICE_FIRMWARE_MAX_BYTES` | `8388608` (8 MiB) | Maximum uploaded [firmware image](devices.md#firmware-updates) |
+| `DEVICE_UPDATE_TIMEOUT_MINUTES` | `10` | A firmware update without result counts as failed after this time |
 
 ## Celery and monitoring
 
@@ -138,6 +187,8 @@ epoch values and the frontend displays local time. No Celery result backend is c
 ## Email
 
 Source: [notifications/config.py](../backend/app/modules/notifications/config.py).
+The SMTP values can also be set under **App settings → Notifications**, together
+with Pushover and Home Assistant ([Notifications](notifications.md)).
 
 | Setting | Default | Effect |
 | --- | --- | --- |
@@ -152,9 +203,11 @@ Source: [notifications/config.py](../backend/app/modules/notifications/config.py
 
 ## Frontend and container helpers
 
-`VITE_API_URL` is the API origin without `/api/v1`; empty means the same origin.
-`VITE_BRAND_NAME` sets the frontend brand name (fallback: `Apps`). Both belong in the
-frontend build environment, not in API runtime configuration.
+`VITE_API_URL` (in `frontend/.env`, embedded at build time) is the API origin
+without `/api/v1`; empty means the page's own origin, and the Vite dev server
+then proxies `/api` to `http://127.0.0.1:8000`. The app name shown in titles and
+the footer comes from **App settings → General** at runtime; there is no build
+variable for it.
 
 `CONTAINER_COMMAND`, `COMPOSE_COMMAND`, and `CONTAINER_SERVICES` are JSON arrays for
 container helper scripts; `COMPOSE_PROFILES` is a comma-separated profile list.
@@ -162,9 +215,12 @@ They do not start API or worker processes automatically. Actual script defaults 
 examples are in the [container helper reference](../backend/README.md#configurable-container-commands).
 
 
-## Storage integrity
+## Storage status and integrity
 
-Superusers can run **App settings → Storage → Integrity → Check** to count
+**App settings → Storage** shows backend, location, files and size per
+namespace and free disk space; storage settings are environment-only.
+
+Superusers can run **Integrity → Check** there to count
 missing contents, orphaned blobs and orphaned bytes per registered namespace.
 Printer files and camera media register their references with the storage core.
 Unknown namespaces are reported as skipped and are never cleaned up.

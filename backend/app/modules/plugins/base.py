@@ -56,11 +56,13 @@ class Plugin(ABC):
 
 def public_endpoint[F: Callable[..., Any]](endpoint: F) -> F:
     """Explicitly allow anonymous access; apply below the router decorator."""
-    endpoint.__plugin_public__ = True
+    setattr(endpoint, "__plugin_public__", True)  # noqa: B010
     return endpoint
 
 
-def route_prefix(prefix: str):
+def route_prefix(
+    prefix: str,
+) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
     """Override the plugin prefix for one endpoint, relative to the API root."""
     if prefix and (
         not prefix.startswith("/")
@@ -73,8 +75,8 @@ def route_prefix(prefix: str):
             "Route prefix must be empty or an absolute path without trailing slash"
         )
 
-    def decorate[F: Callable[..., Any]](endpoint: F) -> F:
-        endpoint.__plugin_prefix__ = prefix
+    def decorate(endpoint: Callable[..., Any]) -> Callable[..., Any]:
+        setattr(endpoint, "__plugin_prefix__", prefix)  # noqa: B010
         return endpoint
 
     return decorate

@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Response
 
@@ -21,18 +21,20 @@ Admin = Annotated[User, Depends(get_current_active_superuser)]
 
 
 @router.get("/public-info", response_model=AppSettingsValues)
-async def public_info(session: SessionDep, response: Response):
+async def public_info(session: SessionDep, response: Response) -> Any:
     response.headers["Cache-Control"] = "no-store"
     return await read_settings(session)
 
 
 @router.get("", response_model=AppSettingsValues)
-async def get_settings(session: SessionDep, _user: Admin):
+async def get_settings(session: SessionDep, _user: Admin) -> Any:
     return await read_settings(session)
 
 
 @router.put("", response_model=AppSettingsValues)
-async def update_settings(body: AppSettingsValues, session: SessionDep, user: Admin):
+async def update_settings(
+    body: AppSettingsValues, session: SessionDep, user: Admin
+) -> Any:
     settings = await session.get(AppSettings, 1) or AppSettings()
     for key, value in body.model_dump(mode="json").items():
         setattr(settings, key, value)
@@ -49,7 +51,7 @@ async def update_settings(body: AppSettingsValues, session: SessionDep, user: Ad
 
 
 @router.get("/sections", response_model=list[sections.SettingsSection])
-async def list_sections(session: SessionDep, _user: Admin):
+async def list_sections(session: SessionDep, _user: Admin) -> Any:
     """Module settings for the settings page tabs."""
     return [await sections.view(section, session) for section in sections.sections()]
 
@@ -57,7 +59,7 @@ async def list_sections(session: SessionDep, _user: Admin):
 @router.put("/sections/{key}", response_model=sections.SettingsSection)
 async def update_section(
     key: str, body: sections.SectionUpdate, session: SessionDep, user: Admin
-):
+) -> Any:
     try:
         section = sections.get_section(key)
         changed = await sections.update(session, section, body, user.email)
@@ -76,7 +78,7 @@ async def update_section(
 
 
 @router.post("/sections/{key}/test", response_model=sections.SectionTestResult)
-async def test_section(key: str, session: SessionDep, user: Admin):
+async def test_section(key: str, session: SessionDep, user: Admin) -> Any:
     """Test the saved settings, e.g. the connection to an external service."""
     return await sections.run_test(sections.get_section(key), session, user.email)
 

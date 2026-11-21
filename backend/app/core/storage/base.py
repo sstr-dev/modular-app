@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
-from typing import BinaryIO, Literal
+from typing import IO, Literal
 
 from pydantic import Field, SecretStr, model_validator
 
@@ -259,7 +259,7 @@ def _too_large() -> DomainError:
 
 
 @asynccontextmanager
-async def stage(source: BinaryIO, max_bytes: int) -> AsyncIterator[Staged]:
+async def stage(source: IO[bytes], max_bytes: int) -> AsyncIterator[Staged]:
     """Copy an upload to a local temporary file while hashing it.
 
     The file is removed when the block exits unless `commit` moved it.

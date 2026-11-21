@@ -10,6 +10,7 @@ from pydantic import (
     Field,
     JsonValue,
     TypeAdapter,
+    ValidationInfo,
     field_validator,
 )
 
@@ -25,7 +26,7 @@ class PrinterEnvelope(BaseModel):
 
     @field_validator("schema_version", mode="before")
     @classmethod
-    def integer_version(cls, value):
+    def integer_version(cls, value: object) -> int:
         if type(value) is not int:
             raise ValueError("Schema version must be an integer")
         return value
@@ -126,10 +127,13 @@ class PrinterConnection(PrinterEnvelope):
     connection: Literal["online", "offline", "unknown"]
 
 
-PrinterMessage = TypeAdapter(
-    Annotated[
-        PrinterIdentity | PrinterState | PrinterConnection, Field(discriminator="kind")
-    ]
+PrinterMessage: TypeAdapter[PrinterIdentity | PrinterState | PrinterConnection] = (
+    TypeAdapter(
+        Annotated[
+            PrinterIdentity | PrinterState | PrinterConnection,
+            Field(discriminator="kind"),
+        ]
+    )
 )
 
 
@@ -149,7 +153,7 @@ class PrinterTemperatureRequest(BaseModel):
 
     @field_validator("target")
     @classmethod
-    def bed_limit(cls, value, info):
+    def bed_limit(cls, value: float, info: ValidationInfo) -> float:
         if info.data.get("heater") == "bed" and value > 150:
             raise ValueError("Bed target must not exceed 150 °C")
         return value
@@ -177,7 +181,7 @@ class PrinterJob(BaseModel):
 
     @field_validator("started_at", "finished_at")
     @classmethod
-    def valid_time(cls, value):
+    def valid_time(cls, value: str | None) -> str | None:
         if value is None:
             return None
         parsed = datetime.fromisoformat(value)

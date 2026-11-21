@@ -2,6 +2,7 @@
 
 from asyncio import to_thread
 from pathlib import Path
+from typing import Any
 from urllib.parse import quote
 
 from sqlmodel import col, func, select
@@ -32,7 +33,9 @@ def menu_item(app: ApplicationRecord) -> ApplicationMenuItem:
     )
 
 
-async def menu(session: AsyncSession, user: User, skip: int, limit: int) -> dict:
+async def menu(
+    session: AsyncSession, user: User, skip: int, limit: int
+) -> dict[str, Any]:
     keys = await rbac_service.get_user_permission_keys(session=session, user_id=user.id)
     query = select(ApplicationRecord).where(col(ApplicationRecord.is_enabled).is_(True))
     if not user.is_superuser and "apps:launch:*" not in keys:

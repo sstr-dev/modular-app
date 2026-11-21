@@ -13,7 +13,12 @@ from app.core.exceptions import DomainError
 from app.modules.agents.models import Agent
 from app.modules.agents.schemas import AgentConfiguration, AgentMessage
 from app.modules.printers.models import Printer
-from app.modules.printers.wire import PrinterIdentity, PrinterMessage
+from app.modules.printers.wire import (
+    PrinterConnection,
+    PrinterIdentity,
+    PrinterMessage,
+    PrinterState,
+)
 
 MANAGED = {"printer_version", "provider_variant", "provider_parms"}
 
@@ -80,7 +85,7 @@ async def refresh_assignments(
 ) -> None:
     """Caller commits printer changes and affected agent revisions together."""
     agents = (
-        await session.exec(select(Agent).order_by(Agent.id).with_for_update())
+        await session.exec(select(Agent).order_by(col(Agent.id)).with_for_update())
     ).all()
     for agent in agents:
         config = AgentConfiguration.model_validate(agent.configuration)
@@ -105,7 +110,10 @@ async def refresh_assignments(
             config = await configuration(session, config)
         result = await session.exec(
             update(Agent)
-            .where(Agent.id == agent.id, Agent.config_revision == agent.config_revision)
+            .where(
+                col(Agent.id) == agent.id,
+                col(Agent.config_revision) == agent.config_revision,
+            )
             .values(
                 configuration=config.model_dump(mode="json"),
                 config_revision=agent.config_revision + 1,
@@ -131,7 +139,7 @@ class PrinterReport(BaseModel):
 
 async def validate_standard_report(
     session: AsyncSession, agent_id: uuid.UUID, message: AgentMessage
-):
+) -> PrinterIdentity | PrinterState | PrinterConnection | None:
     """Validate the common contract and ownership before accepting driver data."""
     try:
         if message.payload.get("schema_version") != 1:
@@ -236,8 +244,8 @@ async def accept_report(
     await session.exec(
         update(Printer)
         .where(
-            Printer.id == printer_id,
-            Printer.version == report.printer_version,
+            col(Printer.id) == printer_id,
+            col(Printer.version) == report.printer_version,
             (col(Printer.detected_at).is_(None))
             | (col(Printer.detected_at) < observed_at),
         )

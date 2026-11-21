@@ -1,5 +1,8 @@
+import { useQuery } from "@tanstack/react-query"
 import type { SVGProps } from "react"
+import { utilsReadVersionOptions } from "@/client/@tanstack/react-query.gen"
 import useAppSettings from "@/hooks/useAppSettings"
+import useAuth from "@/hooks/useAuth"
 
 function ForgejoIcon(props: SVGProps<SVGSVGElement>) {
   return (
@@ -19,6 +22,14 @@ const socialLinks = [
 
 export function Footer() {
   const { data: settings } = useAppSettings()
+  const { user } = useAuth()
+  // The running build; the endpoint needs a login.
+  const { data: build } = useQuery({
+    ...utilsReadVersionOptions(),
+    enabled: !!user,
+    staleTime: Number.POSITIVE_INFINITY,
+    retry: false,
+  })
   const currentYear = new Date().getFullYear()
 
   return (
@@ -26,6 +37,15 @@ export function Footer() {
       <div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
         <p className="text-muted-foreground text-sm">
           {settings?.app_name || "Apps"} - {currentYear}
+          {build && (
+            <span
+              className="ml-2"
+              title={build.revision ? `Revision ${build.revision}` : undefined}
+            >
+              ·{" "}
+              {/^\d/.test(build.version) ? `v${build.version}` : build.version}
+            </span>
+          )}
         </p>
         <div className="flex items-center gap-4">
           {socialLinks.map(({ icon: Icon, href, label }) => (

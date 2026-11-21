@@ -5,6 +5,7 @@ import json
 import re
 import zipfile
 from pathlib import Path
+from typing import Any
 from urllib.parse import quote
 
 import httpx2
@@ -15,7 +16,7 @@ from app.modules.apps.models import ApplicationRecord
 from app.modules.apps.schemas import _relative_path
 
 
-def metadata(repository: str, endpoint: str) -> dict:
+def metadata(repository: str, endpoint: str) -> dict[str, Any]:
     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository):
         raise ValueError("Repository must use owner/repository notation")
     _relative_path(repository)
@@ -37,7 +38,7 @@ def metadata(repository: str, endpoint: str) -> dict:
     return result
 
 
-def snapshot(app: ApplicationRecord) -> dict:
+def snapshot(app: ApplicationRecord) -> dict[str, Any]:
     commit = metadata(app.repository, "commits/HEAD").get("sha")
     if not isinstance(commit, str) or not re.fullmatch(r"[0-9a-f]{40}", commit):
         raise ValueError("Invalid repository commit")
@@ -57,7 +58,7 @@ def snapshot(app: ApplicationRecord) -> dict:
     paths = app.asset_pattern.splitlines()
     if not paths or len(paths) != len(set(paths)):
         raise ValueError("Select unique repository file paths")
-    files = []
+    files: list[dict[str, Any]] = []
     for path in paths:
         if not path or not _relative_path(path) or path not in available:
             raise ValueError(
@@ -83,7 +84,9 @@ def snapshot(app: ApplicationRecord) -> dict:
     return {"commit": commit, "files": files, "tag_name": f"{commit}-{fingerprint}"}
 
 
-def download(app: ApplicationRecord, resolved: dict, destination: Path) -> None:
+def download(
+    app: ApplicationRecord, resolved: dict[str, Any], destination: Path
+) -> None:
     """Stage selected files as a ZIP for the existing extraction/rollback pipeline."""
     destination.parent.mkdir(parents=True, exist_ok=True)
     total = 0

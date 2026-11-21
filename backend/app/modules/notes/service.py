@@ -1,5 +1,5 @@
 import uuid
-from typing import Literal
+from typing import Any, Literal
 
 from sqlalchemy import Text, cast, update
 from sqlmodel import col, func, select
@@ -20,7 +20,7 @@ async def list_notes(
     limit: int,
     q: str,
     scope: Literal["all", "private", "shared"],
-) -> dict:
+) -> dict[str, Any]:
     query = select(Note).where(
         (col(Note.owner_id) == user.id) | col(Note.is_shared).is_(True)
     )

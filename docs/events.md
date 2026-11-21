@@ -39,13 +39,19 @@ plugins; past events are not replayed. A handler must not trigger itself indefin
 | `users.updated` | `user_id`, `changed_fields`; no password values |
 | `printers.print_started`, `printers.print_paused`, `printers.print_resumed`, `printers.print_completed`, `printers.print_failed`, `printers.print_cancelled` | `printer_id`, `printer_name`, `group`, `job_id`, `filename`, `state`, `message`, `progress`, `print_duration`, `filament_used_mm`. `print_failed` covers errors and `interrupted` prints |
 | `production.dispatched`, `production.dispatch_failed`, `production.awaiting_confirmation`, `production.print_confirmed`, `production.part_completed`, `production.project_completed` | `project_id`, `project_name`, `part_id`, `part_name`, `printer_id`, `printer_name`, `dispatch_id`, `filename`, `good_qty`, `completed_qty`, `target_qty`, `error`, `actor` (see [Production](production.md)) |
-| `printers.held`, `printers.released`, `printers.decommissioned`, `printers.recommissioned`, `printers.note_added`, `printers.command_sent`, `printers.material_changed` | `printer_id`, `printer_name`, `group`, `action`, `actor` (email), `note` |
+| `printers.held`, `printers.released`, `printers.decommissioned`, `printers.recommissioned`, `printers.note_added`, `printers.command_sent`, `printers.material_changed`, `printers.powered_off`, `printers.offline` | `printer_id`, `printer_name`, `group`, `action`, `actor` (email), `note`. `powered_off`: [automatic switch-off](costs-energy.md#automatic-switch-off); `offline`: connection lost for five minutes while printing |
+| `printers.spool_low` | `printer_id`, `printer_name`, `group`, `provider`, `spool_id`, `spool_name`, `material`, `tool`, `remaining_g`, `threshold_g` (see [low stock](filaments.md#spool-inventory-spoolman-or-filaman)) |
+| `agents.config_updated`, `agents.command_sent`, `agents.data_received` | `agent_id`, `agent_type` and revision, command or message fields (see [Agents](agents.md#domain-events)) |
 
 These events follow successful domain processing or commit. They are best-effort:
 a handler failure cannot roll back a completed operation. A process crash before
 job creation can lose the event. Mandatory atomic event persistence would require
 an outbox, which is not implemented here. [Event rules](jobs.md) turn received events
-into persistent executable jobs.
+into persistent executable jobs; [notifications](notifications.md) send selected
+printer and production events by email, Pushover or Home Assistant.
+
+All names and payload schemas are registered in
+[core/domain_events.py](../backend/app/core/domain_events.py) (`EVENTS`).
 
 ## Startup and shutdown
 

@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy.exc import IntegrityError
-from sqlmodel import func, select
+from sqlmodel import col, func, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core import domain_events
@@ -104,7 +104,9 @@ async def authenticate_api_key(session: AsyncSession, raw_key: str) -> ApiKey | 
     prefix = raw_key[:_PREFIX_LEN]
     candidates = (
         await session.exec(
-            select(ApiKey).where(ApiKey.prefix == prefix, ApiKey.is_active.is_(True))
+            select(ApiKey).where(
+                ApiKey.prefix == prefix, col(ApiKey.is_active).is_(True)
+            )
         )
     ).all()
     for candidate in candidates:
@@ -211,7 +213,7 @@ async def handle_read_own_api_keys(
         await session.exec(
             select(ApiKey)
             .where(ApiKey.user_id == user_id)
-            .order_by(ApiKey.id)
+            .order_by(col(ApiKey.id))
             .offset(skip)
             .limit(limit)
         )

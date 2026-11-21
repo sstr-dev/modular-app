@@ -7,12 +7,10 @@ are logged only.
 
 import asyncio
 import logging
-from collections.abc import Callable
 from typing import Any, get_args
 
-from sqlmodel.ext.asyncio.session import AsyncSession
-
 from app.core import domain_events
+from app.core.database import SessionFactory
 from app.core.event_bus import EventBus, EventScope
 from app.modules.notifications import channels
 from app.modules.notifications.settings import (
@@ -80,7 +78,7 @@ def notice_for(event: str, data: Any) -> channels.Notice:
 
 
 class NotificationDispatcher:
-    def __init__(self, bus: EventBus, sessions: Callable[[], AsyncSession]):
+    def __init__(self, bus: EventBus, sessions: SessionFactory):
         self.sessions = sessions
         self.tasks: set[asyncio.Task[dict[str, str | None]]] = set()
         self.scope: EventScope = bus.scope()

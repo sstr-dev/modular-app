@@ -7,8 +7,11 @@ display, connected to the server over Wi-Fi (pairing and heartbeat, see
 [PlatformIO](https://platformio.org/); the Arduino framework keeps sketches from
 the Arduino IDE portable.
 
-Current state: **bring-up.** The firmware prints measurements over serial and
-pairs with the server; weighing spools through the server follows.
+Current state (firmware 0.7.0): scale with calibration, stable-weight detection
+and auto-tare; PN532 tag detection with lookup on the server; NTAG reading and
+writing on request of the server; display; pairing, heartbeat and inventory;
+local status/settings page; firmware updates over the air. Not yet: sending a
+weight to the server (weighing a spool), buttons, the PN5180.
 
 ## Layout
 
@@ -25,7 +28,7 @@ Includes name the folder (`#include "net/backend.h"`).
 | `hw/nfc_reader.h`, `hw/nfc_pn532.cpp`, `hw/nfc_none.cpp` | NFC reader driver, one per reader (`STATION_NFC_PN532`); `nfc_none.cpp` without reader |
 | `hw/tag_watch.*` | Tag arrived/removed on the reader |
 | `hw/display.h` | Display interface (`STATION_DISPLAY_ST7789`; `hw/display/none.cpp` without display) |
-| `hw/display/st7789.cpp` | ST7789 panel: SPI, backlight, power, text helpers |
+| `hw/display/st7789.cpp`, `hw/display/st7789_ui.h` | ST7789 panel: SPI, backlight, power, text helpers shared by the areas |
 | `hw/display/areas.cpp`, `hw/display/tag_card.cpp` | Status pills, weight card, footer; tag card (update, pairing code, spool/profile, unknown tag) |
 | **`src/net/`** | **Network** |
 | `net/wifi.*` | Wi-Fi connection with the stored credentials (command `w`) |
@@ -78,7 +81,7 @@ Keep logic that does not need hardware in `lib/` so it can be tested natively.
    and `pio test -e native` (fetches Unity, used by `test/compile_flags.txt`).
    `.clangd` and `.clang-format` (Google style, 100 columns) hold the editor settings.
 
-## Commands
+## Build and flash
 
 Run in `firmware/station/`:
 
@@ -96,12 +99,38 @@ The first ESP32 build downloads the toolchain into `~/.platformio`.
 If the upload does not connect: hold BOOT, press and release RESET, release BOOT,
 upload again. With several boards connected, pass `--upload-port /dev/ttyUSB0`.
 
+## Serial commands
+
+Send with a newline (115200 baud). The list is printed at boot and for any unknown command.
+
+| Command | Effect |
+|---|---|
+| `t` | Tare: empty scale becomes the zero point |
+| `c <grams>` | Calibrate with a known weight on the scale, e.g. `c 500` |
+| `p` | Print offset, factor and display timeout |
+| `s` | Serial scale output on/off (e.g. to watch NFC events only); the display keeps updating |
+| `a` | Auto-tare on/off (default on, stored in flash) |
+| `d <seconds>` | Display timeout (default 60, `0` = always on, max 3600, stored in flash) |
+| `w` | Wi-Fi status (stored SSID, connected, IP, signal) |
+| `w <ssid> [<password>]` | Store Wi-Fi credentials and connect, see [Wi-Fi](#wi-fi) |
+| `w -` | Remove the stored Wi-Fi credentials |
+| `u` | Server status (URL, paired, online/offline, pairing code) |
+| `u <url>` | Server URL, e.g. `u https://farm.example.org`, see [Server](#server) |
+| `u -` | Remove the server URL |
+| `u unpair` | Forget the device token, command key and page PIN; pair again |
+| `n` | NFC check: whether the reader answers and a tag is in the field |
+| `n raw` | NFC diagnostics: one raw poll with ACK and response timing |
+| `n reset` | Set the NFC reader up again (bus clear, SAM configuration) |
+
+Tare, calibration, auto-tare, display timeout, Wi-Fi and server settings are
+stored in NVS (`src/store/settings.*`).
+
 ## Boards
 
 | Environment | Board | Notes |
 |---|---|---|
 | `esp32s3` (default) | ESP32-S3-DevKitC-1 N16R8: 16 MB flash, 8 MB octal PSRAM | Flash over the USB-C port labelled COM/UART. Not usable: GPIO 26–32 (flash), 35–37 (PSRAM), 19/20 (native USB), 43/44 (UART0); strapping pins 0, 3, 45, 46 |
-| `esp32` | ESP32-WROOM-32 (4 MB flash, no PSRAM) | Strapping pins 0, 2, 5, 12, 15; GPIO 6–11 flash; 34–39 input only |
+| `esp32` | ESP32-WROOM-32 (4 MB flash, no PSRAM) | Scale only (no NFC reader, no display configured). Strapping pins 0, 2, 5, 12, 15; GPIO 6–11 flash; 34–39 input only |
 
 At boot the firmware prints chip, flash and PSRAM size; an N16R8 should report
 16 MB flash and about 8 MB PSRAM. PSRAM `0` means the memory settings in
@@ -233,24 +262,7 @@ boot and whenever it changes, and the display shows the reason:
 Plugging the HX711 or the load cell in while running is detected at the next
 reading (twice per second). `t` and `c` refuse to run while the status is not `ok`.
 
-Commands over serial (with newline):
-
-| Command | Effect |
-|---|---|
-| `t` | Tare: empty scale becomes the zero point |
-| `c <grams>` | Calibrate with a known weight on the scale, e.g. `c 500` |
-| `p` | Print offset and factor |
-| `s` | Serial scale output on/off (e.g. to watch NFC events only); the display keeps updating |
-| `a` | Auto-tare on/off (default on, stored in flash) |
-| `d <seconds>` | Display timeout (default 60, `0` = always on, max 3600, stored in flash) |
-| `w` | Wi-Fi status (stored SSID, connected, IP, signal) |
-| `w <ssid> [<password>]` | Store Wi-Fi credentials and connect, see [Wi-Fi](#wi-fi) |
-| `w -` | Remove the stored Wi-Fi credentials |
-| `u` | Server status (URL, paired, online/offline, pairing code) |
-| `u <url>` | Server URL, e.g. `u https://farm.example.org`, see [Server](#server) |
-| `u -` | Remove the server URL |
-| `u unpair` | Forget the device token, command key and page PIN; pair again |
-| `n` | NFC check: whether the reader answers and a tag is in the field |
+Tare and calibrate with the [serial commands](#serial-commands) `t` and `c`.
 
 Order: empty scale → `t` → put a known weight on it → `c <grams>`. Tare and factor
 are stored in flash (NVS) and survive a reboot. Use a weight in the range of a
@@ -346,7 +358,8 @@ scan under Recent scans): `# server: tag <UID> = <name> - PLA, 742 g left` or `#
 <UID> is not assigned`. The tag card then shows the spool or profile with a
 dot in its colour, name, material and remaining weight, or **UNKNOWN TAG**
 (assign it in the app's scan dialog). Without server, Wi-Fi or pairing it shows
-the UID with the reason (`Not looked up: no Wi-Fi`). Umlauts are spelled out
+the UID with the reason (`Not looked up: no Wi-Fi`). The station never assigns
+a spool to a printer by itself. Umlauts are spelled out
 (`ae`, `oe`, `ue`, `ss`); the built-in font has no other non-ASCII characters.
 
 Codes expire after 10 minutes; the station then asks for a new one. When the
@@ -377,8 +390,12 @@ set`); unpairing removes it. Sessions live in RAM and end after 15 idle
 minutes or a restart; 5 wrong PINs lock the login for 1 minute, doubling up to
 15 minutes (`# page: wrong PIN`).
 
-The same server answers signed requests from the server (`/api/v1/…`, see
+The same server answers signed requests from the server (`/api/v1/nfc/read`,
+`/api/v1/nfc/write`, `/api/v1/pin`, `/api/v1/ota`; see
 [Server requests to the device](../../docs/devices.md#server-requests-to-the-device)).
+Reading and writing cover NTAG213/215/216 (only changed pages of the NDEF data
+area are written, each read back; CC, lock and configuration pages are never
+touched); MIFARE Classic tags are reported by UID only.
 The command key arrives with a heartbeat (`# server: command key stored`) and
 is kept in NVS next to the token; the server time from each heartbeat is the
 clock for the 30-second window. Rejected requests print `# api: … rejected
@@ -392,6 +409,13 @@ After one USB flash of 0.6.0 or newer, updates come from the server
 `STATION_FIRMWARE_VERSION` in `src/version.h` first: the server marks an
 update done when the heartbeat reports the new version, and it rejects a
 version that is already uploaded with other content.
+
+CI builds both boards on every push to `main` that touches `firmware/` and keeps
+the images as the generic package `station-firmware` (version
+`STATION_FIRMWARE_VERSION` without `station `, files `station-esp32s3.bin` and
+`station-esp32.bin`) in the Forgejo package registry; an existing version is not
+replaced. Download one there and upload it to the server as below, or build and
+upload locally.
 
 From the command line (or the VS Code tasks "Firmware: upload to server …"):
 
@@ -426,7 +450,7 @@ failed (<reason>)`) the running firmware stays and the reason goes to the
 server with the next heartbeat. The inventory shows the running slot
 (`app_slot`: `app0`/`app1`). Both boards use partition tables with two OTA
 slots (`default_16MB.csv`: 6.25 MB each; `esp32dev` default: 1.25 MB each,
-the firmware fills ~90 % of it). There is no automatic rollback when a new
+the 0.7.0 image fills ~92 % of it). There is no automatic rollback when a new
 image crashes after start (the Arduino core marks it valid at boot); flash
 over USB in that case.
 
@@ -439,6 +463,7 @@ over USB in that case.
 | `adafruit/Adafruit BusIO` 1.17 (dependency) | MIT |
 | `adafruit/Adafruit GFX Library` 1.13 | BSD |
 | `adafruit/Adafruit ST7735 and ST7789 Library` 1.12 | MIT |
+| `adafruit/Adafruit seesaw Library` 1.7 (dependency of the ST7789 library, not used) | BSD |
 | `bblanchon/ArduinoJson` 7.4 | MIT |
 
 Check the license of every new library before adding it (the repository is MIT).

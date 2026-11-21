@@ -1,17 +1,38 @@
-# Application containers built from backend/Dockerfile (one image, one target
-# per role). Build: scripts/build.sh --compose-file compose.app.yml [SERVICE|all]
-#        agent: scripts/build.sh --compose-file compose.app.yml --profile agent agent
-#        agent with NFC: ... --profile agent-nfc agent-nfc
-# Run:   docker compose -f compose.app.yml up -d
-# Settings come from .env; URLs to Valkey/Postgres must use the service names
-# (see x-app-environment). The agent usually runs next to the printers instead.
+# Application containers (docs/operations.md#containers). One application image
+# for every role (api, worker, beat, migrate: the command picks it), plus the
+# agent image. Images come from the registry or are built locally:
+#
+#   Registry: set APP_IMAGE / AGENT_IMAGE and APP_TAG in .env, then
+#             docker compose -f compose.app.yml pull && docker compose -f compose.app.yml up -d
+#   Local:    scripts/build.sh --compose-file compose.app.yml [SERVICE|all]
+#             (agent: --profile agent agent, with NFC: --profile agent-nfc agent-nfc)
+#
+# Settings come from .env (docs/settings.md); x-app below replaces database,
+# Valkey and data paths with container values. Needed in .env: SECRET_KEY,
+# FIRST_SUPERUSER and its password (migrate runs app.initial_data; a password
+# file must be a path inside the container), DB_ENC_KEY for stored secrets.
+# - PostgreSQL: CONTAINER_DATABASE_URL (this file has no postgres service; the
+#   one in docker-compose.yml is another project, reach it via the host address).
+# - Port: API_PORT (default 8000). Behind a reverse proxy set
+#   FORWARDED_ALLOW_IPS to the proxy's address so uvicorn trusts its headers.
+# - MP4 camera timelapses: API_IMAGE_VARIANT=-ffmpeg runs the api from the
+#   ffmpeg variant (~450 MB larger); default: MJPEG. Only the api renders them.
+# - Exactly one api and one beat (background loops, agent sockets, schedules).
+# The agent usually runs next to the printers instead; it reads
+# backend/agent/.env and needs AGENT_BACKEND_URL (not 127.0.0.1).
 name: modular-app
 
 x-build: &build
   context: .
   dockerfile: backend/Dockerfile
+  args:
+    APP_VERSION: ${APP_VERSION:-dev}
+    APP_REVISION: ${APP_REVISION:-}
 
 x-app: &app
+  image: ${APP_IMAGE:-modular-app}:${APP_TAG:-local}
+  build: { <<: *build, target: app }
+  init: true
   env_file:
     - path: .env
       required: false
@@ -23,10 +44,18 @@ x-app: &app
     # Paths inside the volume; override host paths from .env.
     STORAGE_DIR: /app/data/storage
     PRINT_FILES_DIR: /app/data/print-files
+    TIMELAPSE_DIR: /app/data/timelapse
     PLUGINS_DIR: /app/data/plugins
     WEBAPPS_ROOT: /app/data/webapps
   volumes:
     - app-data:/app/data
+  restart: unless-stopped
+
+x-agent: &agent
+  init: true
+  env_file:
+    - path: backend/agent/.env
+      required: false
   restart: unless-stopped
 
 services:
@@ -42,16 +71,18 @@ services:
       retries: 20
     restart: unless-stopped
 
+  # Migrations and initial data, then exits; api, worker and beat wait for it.
   migrate:
     <<: *app
-    build: { <<: *build, target: migrate }
-    image: modular-app:migrate
+    command: ["migrate"]
     restart: "no"
 
+  # Exactly one: holds agent/device connections and runs the background loops.
   api:
     <<: *app
-    build: { <<: *build, target: api }
-    image: modular-app:api
+    image: ${APP_IMAGE:-modular-app}:${APP_TAG:-local}${API_IMAGE_VARIANT:-}
+    build: { <<: *build, target: "app${API_IMAGE_VARIANT:-}" }
+    command: ["api"]
     ports:
       - "${API_PORT:-8000}:8000"
     depends_on:
@@ -60,8 +91,7 @@ services:
 
   worker:
     <<: *app
-    build: { <<: *build, target: worker }
-    image: modular-app:worker
+    command: ["worker"]
     stop_grace_period: 75s
     depends_on:
       migrate: { condition: service_completed_successfully }
@@ -70,35 +100,28 @@ services:
   # Exactly one per deployment.
   beat:
     <<: *app
-    build: { <<: *build, target: beat }
-    image: modular-app:beat
+    command: ["beat"]
     depends_on:
       migrate: { condition: service_completed_successfully }
       valkey: { condition: service_healthy }
 
   agent:
+    <<: *agent
     profiles: ["agent"]
+    image: ${AGENT_IMAGE:-modular-app-agent}:${APP_TAG:-local}
     build: { <<: *build, target: agent }
-    image: modular-app:agent
-    env_file:
-      - path: backend/agent/.env
-        required: false
     volumes:
       - agent-data:/app/backend/.agent
-    restart: unless-stopped
 
   # Agent with an NFC reader on this host (module `nfc`); uses the host's pcscd.
   agent-nfc:
+    <<: *agent
     profiles: ["agent-nfc"]
+    image: ${AGENT_IMAGE:-modular-app-agent}:${APP_TAG:-local}-nfc
     build: { <<: *build, target: agent-nfc }
-    image: modular-app:agent-nfc
-    env_file:
-      - path: backend/agent/.env
-        required: false
     volumes:
       - agent-nfc-data:/app/backend/.agent
       - /run/pcscd:/run/pcscd
-    restart: unless-stopped
 
 volumes:
   app-data:

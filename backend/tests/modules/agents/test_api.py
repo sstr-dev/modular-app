@@ -142,7 +142,12 @@ async def test_websocket_config_heartbeat_and_revocation(
         assert (await receive(outgoing))["type"] == "websocket.accept"
         config = json.loads((await receive(outgoing))["text"])
         assert config["type"] == "config" and config["revision"] == 1
-        await send(incoming, "hello", capabilities={"moonraker": ["status"]})
+        await send(
+            incoming,
+            "hello",
+            capabilities={"moonraker": ["status"]},
+            payload={"agent_version": "1.2.3"},
+        )
         assert json.loads((await receive(outgoing))["text"])["accepted"]
         await send(incoming, "config.applied", revision=1)
         assert json.loads((await receive(outgoing))["text"])["accepted"]
@@ -152,6 +157,7 @@ async def test_websocket_config_heartbeat_and_revocation(
         assert public["applied_revision"] == 1
         assert public["last_seen_at"]
         assert public["capabilities"] == {"moonraker": ["status"]}
+        assert public["agent_version"] == "1.2.3"
         await client.put(
             f"{BASE}/{agent_id}/config",
             headers=superuser_token_headers,

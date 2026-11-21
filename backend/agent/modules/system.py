@@ -4,11 +4,13 @@ import asyncio
 import platform
 import time
 from datetime import UTC, datetime
+from typing import Any
 
 from pydantic import Field
 
 from agent.modules.base import Emitter, ModuleContext, Payload
 from agent.schemas import StrictModel
+from agent.version import agent_version
 
 
 class SystemConfig(StrictModel):
@@ -17,13 +19,14 @@ class SystemConfig(StrictModel):
 
 
 class SystemModule:
-    def __init__(self, context: ModuleContext, options: dict):
+    def __init__(self, context: ModuleContext, options: dict[str, Any]):
         self.context = context
         self.config = SystemConfig.model_validate(options)
         self.started = time.monotonic()
 
     def info(self) -> Payload:
         return {
+            "agent_version": agent_version(),
             "uptime_seconds": round(time.monotonic() - self.started),
             "python_version": platform.python_version(),
             "platform": platform.system(),

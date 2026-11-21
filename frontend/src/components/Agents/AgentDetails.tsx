@@ -115,6 +115,11 @@ export function AgentDetails({
           </p>
           <div className="flex flex-wrap gap-2">
             <Badge variant="outline">{agent.agent_type}</Badge>
+            <Badge variant="outline" title="Version reported by the agent">
+              {agent.agent_version
+                ? `Agent ${agent.agent_version}`
+                : "Version unknown"}
+            </Badge>
             <Badge variant="outline">
               {(agent.configuration.instances?.length ?? 0) +
                 (agent.configuration.devices?.length ?? 0)}{" "}

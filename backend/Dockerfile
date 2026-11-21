@@ -1,11 +1,12 @@
 # syntax=docker/dockerfile:1
 # Build from the repository root (uv and bun workspaces live there):
-#   docker build -f backend/Dockerfile --target api .
-# api, worker, beat and migrate share every layer (one venv, stored once per
-# host); agent gets its own small venv (dependency group "agent"), agent-nfc
-# adds the PC/SC library for NFC readers.
+#   docker build -f backend/Dockerfile --target app .
+# Targets (images): app (api/worker/beat/migrate, role = command argument),
+# app-ffmpeg (app + ffmpeg), agent (own small venv, dependency group "agent"),
+# agent-nfc (agent + PC/SC library). Build arguments APP_VERSION and
+# APP_REVISION set the version shown in the app and the OCI labels.
 
-FROM docker.io/oven/bun:1 AS frontend-build
+FROM --platform=$BUILDPLATFORM docker.io/oven/bun:1 AS frontend-build
 WORKDIR /app
 COPY package.json bun.lock /app/
 COPY frontend/package.json /app/frontend/
@@ -54,6 +55,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PATH="/app/.venv/bin:$PATH"
 RUN useradd --create-home --uid 10001 app
+# MIT license notice in every image.
+COPY LICENSE /app/LICENSE
 WORKDIR /app/backend
 
 
@@ -64,6 +67,15 @@ FROM base AS agent
 RUN mkdir .agent && chown app:app .agent
 COPY --from=agent-build /app/.venv /app/.venv
 COPY backend/agent ./agent
+ARG APP_VERSION=dev
+ARG APP_REVISION=
+ENV APP_VERSION=$APP_VERSION \
+    APP_REVISION=$APP_REVISION
+LABEL org.opencontainers.image.title="modular-app-agent" \
+      org.opencontainers.image.description="LAN agent for printers and NFC readers" \
+      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.version=$APP_VERSION \
+      org.opencontainers.image.revision=$APP_REVISION
 USER app
 VOLUME ["/app/backend/.agent"]
 CMD ["python", "-m", "agent.main"]
@@ -84,6 +96,7 @@ FROM base AS runtime
 # One volume for all state (the relative defaults differ between settings).
 ENV STORAGE_DIR=/app/data/storage \
     PRINT_FILES_DIR=/app/data/print-files \
+    TIMELAPSE_DIR=/app/data/timelapse \
     PLUGINS_DIR=/app/data/plugins \
     WEBAPPS_ROOT=/app/data/webapps
 # backend/data links to the volume: Celery beat keeps its schedule there.
@@ -98,24 +111,35 @@ COPY --from=frontend-build /app/backend/app/frontend ./app/frontend
 USER app
 VOLUME ["/app/data"]
 
-FROM runtime AS worker
-CMD ["python", "-m", "app.workers.main"]
-
-# Exactly one per deployment.
-FROM runtime AS beat
-CMD ["python", "-m", "app.workers.beat"]
-
-# Migrations and initial data; run before api/worker start.
-FROM runtime AS migrate
-CMD ["bash", "scripts/prestart.sh"]
-
-# Last stage = default target. One process: the lifespan runs background loops
-# (auto power-off, offline watch, production runner) and holds agent sockets,
-# so scale with more containers only after those are made multi-process safe.
-FROM runtime AS api
-# The built frontend is part of the image.
-ENV SERVE_FRONTEND=true
+# Application image: one image for every role, chosen by the entrypoint
+# argument (api, worker, beat, migrate; see scripts/entrypoint.sh), so all
+# roles of a deployment always run the same version. Run exactly one api (its
+# lifespan runs the background loops and holds agent and device connections)
+# and exactly one beat.
+FROM runtime AS app
+ARG APP_VERSION=dev
+ARG APP_REVISION=
+ENV APP_VERSION=$APP_VERSION \
+    APP_REVISION=$APP_REVISION \
+    SERVE_FRONTEND=true
+LABEL org.opencontainers.image.title="modular-app" \
+      org.opencontainers.image.description="A modular, self-hosted platform that brings tools, integrations, and event-driven automation together." \
+      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.version=$APP_VERSION \
+      org.opencontainers.image.revision=$APP_REVISION
 EXPOSE 8000
+# Only the api role answers HTTP; other roles report healthy.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
-    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/utils/health-check/', timeout=3)"]
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]
+    CMD ["python", "-c", "import os, urllib.request; b'uvicorn' in open('/proc/1/cmdline', 'rb').read() and urllib.request.urlopen('http://127.0.0.1:%s/api/v1/utils/health-check/' % os.environ.get('PORT', '8000'), timeout=3)"]
+ENTRYPOINT ["/app/backend/scripts/entrypoint.sh"]
+CMD ["api"]
+
+# Same image plus ffmpeg for MP4 camera timelapses (docs/cameras.md); about
+# 450 MB larger. Only the api role renders timelapses, so run just the api from
+# this variant (tag suffix -ffmpeg); without ffmpeg they are stored as MJPEG.
+FROM app AS app-ffmpeg
+USER root
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
+USER app

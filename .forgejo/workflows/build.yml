@@ -1,0 +1,142 @@
+# Checks, container images and the agent package (docs/operations.md#ci-and-registry).
+#
+# Pull requests and pushes: backend and frontend checks.
+# Push to main, tags v*, manual runs: after the checks, images to the container
+# registry of this Forgejo instance:
+#   <host>/<owner>/modular-app        app (no suffix), app-ffmpeg (-ffmpeg)    amd64
+#   <host>/<owner>/modular-app-agent  agent (no suffix), agent-nfc (-nfc)      amd64, arm64
+#   Tags: v1.2.3 -> 1.2.3, 1.2, latest; main -> main; every build -> sha-<short>.
+# Tags v*: also the agent package modular-app-agent to the PyPI registry.
+#
+# Runner: label ubuntu-latest; jobs run in node:24-trixie (Node 24 for the
+# actions). The image job needs the host's Docker daemon in job containers
+# (forgejo-runner: container.docker_host: automount) and QEMU binfmt for arm64.
+# Short `uses:` names resolve to data.forgejo.org, which mirrors all used actions.
+# Shell steps read the GITHUB_* variables, which the runner always sets.
+# Secret REGISTRY_TOKEN: access token of REGISTRY_USER (default: the user who
+# started the run) with package read/write.
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ forgejo.ref }}
+  cancel-in-progress: ${{ forgejo.event_name == 'pull_request' }}
+
+env:
+  REGISTRY_USER: ${{ vars.REGISTRY_USER || forgejo.actor }}
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    container: node:24-trixie
+    services:
+      valkey:
+        image: valkey/valkey:8.1.3-alpine
+    env:
+      # Redis-backed tests (agent comms, live dashboard) use the service.
+      CELERY_BROKER_URL: redis://valkey:6379/9
+      WORKER_TRACKING_URL: redis://valkey:6379/9
+      AGENT_COMMS_URL: redis://valkey:6379/9
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+      - uses: oven-sh/setup-bun@v2
+      - name: Backend
+        working-directory: backend
+        run: |
+          uv sync --locked
+          uv run --locked ruff check app tests agent
+          uv run --locked ruff format --check app tests agent
+          uv run --locked pytest -q
+      - name: Frontend
+        run: |
+          bun install --frozen-lockfile
+          cd frontend
+          bunx biome check src tests
+          bunx tsc -p tsconfig.build.json --noEmit
+          bun test tests-unit
+
+  images:
+    needs: checks
+    if: forgejo.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    container: node:24-trixie
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { image: modular-app, target: app, suffix: "", platforms: linux/amd64 }
+          - { image: modular-app, target: app-ffmpeg, suffix: -ffmpeg, platforms: linux/amd64 }
+          - { image: modular-app-agent, target: agent, suffix: "", platforms: "linux/amd64,linux/arm64" }
+          - { image: modular-app-agent, target: agent-nfc, suffix: -nfc, platforms: "linux/amd64,linux/arm64" }
+    steps:
+      - uses: actions/checkout@v7
+      - name: Docker CLI, image name and version
+        run: |
+          apt-get update -qq && apt-get install -y -qq --no-install-recommends docker-cli
+          host="${GITHUB_SERVER_URL#*://}"
+          case "$GITHUB_REF" in
+            refs/tags/v*) version="${GITHUB_REF_NAME#v}" ;;
+            *) version="${GITHUB_REF_NAME//\//-}-${GITHUB_SHA::7}" ;;
+          esac
+          {
+            echo "REGISTRY=${host%/}"
+            echo "IMAGE=${host%/}/${GITHUB_REPOSITORY_OWNER,,}/${{ matrix.image }}"
+            echo "APP_VERSION=$version"
+          } >> "$GITHUB_ENV"
+      - uses: docker/metadata-action@v6
+        id: meta
+        with:
+          images: ${{ env.IMAGE }}
+          flavor: suffix=${{ matrix.suffix }},onlatest=true
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=ref,event=branch
+            type=sha,prefix=sha-
+          labels: org.opencontainers.image.version=${{ env.APP_VERSION }}
+      - uses: docker/setup-qemu-action@v4
+        if: contains(matrix.platforms, 'arm64')
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ env.REGISTRY_USER }}
+          password: ${{ secrets.REGISTRY_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          file: backend/Dockerfile
+          target: ${{ matrix.target }}
+          platforms: ${{ matrix.platforms }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            APP_VERSION=${{ env.APP_VERSION }}
+            APP_REVISION=${{ forgejo.sha }}
+          cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache${{ matrix.suffix }}
+          cache-to: type=registry,ref=${{ env.IMAGE }}:buildcache${{ matrix.suffix }},mode=max,image-manifest=true,oci-mediatypes=true
+
+  agent-package:
+    needs: checks
+    if: startsWith(forgejo.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    container: node:24-trixie
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+      - name: Build and upload modular-app-agent
+        env:
+          UV_PUBLISH_USERNAME: ${{ env.REGISTRY_USER }}
+          UV_PUBLISH_PASSWORD: ${{ secrets.REGISTRY_TOKEN }}
+        run: |
+          index="${GITHUB_SERVER_URL%/}/api/packages/${GITHUB_REPOSITORY_OWNER,,}/pypi"
+          AGENT_VERSION="${GITHUB_REF_NAME#v}" uv build backend/agent --out-dir dist
+          # Files that already exist in the index are skipped, so reruns succeed.
+          uv publish --publish-url "$index" --check-url "$index/simple/" dist/*

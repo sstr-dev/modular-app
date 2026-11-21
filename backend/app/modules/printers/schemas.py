@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from typing import Any
 
 from pydantic import ConfigDict, Field, JsonValue, field_validator
 
@@ -71,11 +72,11 @@ class PrinterPublic(PrinterFields):
 
     @field_validator("provider_settings", mode="before")
     @classmethod
-    def editable_settings(cls, value):
+    def editable_settings(cls, value: dict[str, Any]) -> dict[str, Any]:
         # Expose only known non-credential settings, never arbitrary provider data.
         from urllib.parse import urlsplit
 
-        result = {}
+        result: dict[str, Any] = {}
         for key in ("url", "websocket"):
             if key not in value:
                 continue

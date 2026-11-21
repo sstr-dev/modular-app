@@ -1,6 +1,6 @@
 # GitHub repository files
 
-In **Admin → Apps**, choose **GitHub repository files** as the installation source.
+In **Admin → App management**, choose **GitHub repository files** as the installation source.
 Specify a public `owner/repository` and exact repository-relative file paths, one
 per line (200 characters total). Set the entrypoint to the HTML file to open.
 The API installation method is `github_repo_files`; the selection uses the existing

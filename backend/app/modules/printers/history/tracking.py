@@ -8,7 +8,6 @@ Progress-only updates are throttled to keep database writes low.
 
 import logging
 import uuid
-from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
 from pydantic import ValidationError
@@ -16,8 +15,8 @@ from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core import domain_events
-from app.core.database import commit
-from app.core.event_bus import EventBus, EventScope
+from app.core.database import SessionFactory, commit
+from app.core.event_bus import EventBus, EventData, EventScope
 from app.modules.agents import events as agent_events
 from app.modules.printers.files.gcode import metadata_from_values
 from app.modules.printers.models import Printer, PrintJob
@@ -159,7 +158,7 @@ def print_event(printer: Printer, job: PrintJob) -> domain_events.PrintEvent:
 class PrintTracker:
     """Subscribes to agent data and records prints; one instance per process."""
 
-    def __init__(self, bus: EventBus, sessions: Callable[[], AsyncSession]):
+    def __init__(self, bus: EventBus, sessions: SessionFactory):
         self.bus = bus
         self.sessions = sessions
         self.scope: EventScope = bus.scope()
@@ -167,13 +166,19 @@ class PrintTracker:
             self.scope, "agents.data_received", self.receive, message_type="event"
         )
 
-    async def receive(self, _event: str, data, _caller=None) -> None:
+    async def receive(
+        self, _event: str, data: EventData, _caller: str | None = None
+    ) -> None:
+        if not isinstance(data, domain_events.AgentDataReceived):
+            return
         payload = data.payload
         if payload.get("schema_version") != 1 or payload.get("kind") != "state":
             return
         try:
             state = PrinterMessage.validate_python(payload)
         except ValidationError:
+            return
+        if not isinstance(state, PrinterState):
             return
         try:
             async with self.sessions() as session:

@@ -1,4 +1,5 @@
 from functools import lru_cache
+from typing import Self
 
 from pydantic import Field, HttpUrl, SecretStr, field_validator, model_validator
 
@@ -58,7 +59,7 @@ class OIDCBootstrapSettings(ModuleSettings):
         return value
 
     @model_validator(mode="after")
-    def validate_provider(self):
+    def validate_provider(self) -> Self:
         if self.OIDC_ENABLED and (
             self.OIDC_ISSUER_URL is None or self.OIDC_CLIENT_ID is None
         ):

@@ -1,6 +1,6 @@
 # User guide
 
-[Documentation](README.md) · [Installation](operations.md) · [Settings](settings.md)
+[Documentation](README.md) · [Printers](printers.md) · [Installation](operations.md) · [Settings](settings.md)
 
 ## Getting started and permissions
 
@@ -17,18 +17,42 @@ Printers and System, showing only the areas your permissions allow. The entry
 stays highlighted on those pages, and their breadcrumb links back to it. In
 this guide, **Admin → …** refers to a card on that page.
 
+Print farm pages (sidebar, `printers:read` unless noted):
+
+| Area | Address | Purpose / guide |
+| --- | --- | --- |
+| Fleet | `/fleet` | Wall-display summary of all active printers ([Printers](printers.md#fleet-overview)) |
+| Printers | `/printer-dashboard` | Live state, details, material, camera, history and log ([Printers](printers.md)) |
+| Print files | `/print-files` | G-code library and sending to printers ([Print files](print-files.md)) |
+| Projects | `/projects` | Production projects, parts and plates ([Production](production.md)) |
+| Schedule | `/schedule` | Projected production per printer ([Production](production.md#schedule)) |
+| Print history | `/print-jobs` | Recorded prints with costs, media, CSV import/export ([Printers](printers.md#recorded-prints)) |
+
+Platform pages:
+
 | Area | Address | Purpose / access |
 | --- | --- | --- |
-| Dashboard | `/` | Available apps and notes |
+| Dashboard | `/` | Available apps, notes and printer energy |
 | Administration | `/administration` | Cards for all administration areas you may open |
 | Apps | `/applications` | Browse with `apps:read`; protected launches also require app launch permission |
 | Notes | `/notes` | Read with `notes:read`, edit with `notes:write` |
-| Settings | `/settings` | Your profile, password, and API keys |
-| Users / Roles / Permissions | `/admin` | User management for superusers; role management with `admin:rbac_manage` |
-| Admin → Apps | `/apps` | `apps:read` and `apps:manage` |
-| Admin → Logs | `/logs` | Audit entries with `audit:read` |
-| Admin → API Keys | `/keys` | `api_keys:manage` |
+| Settings | `/settings` | Your profile, password, API keys and linked SSO accounts |
+
+Administration cards:
+
+| Card | Address | Access / guide |
+| --- | --- | --- |
+| Users / Roles / Permissions | `/admin` | User management for superusers; roles with `admin:rbac_manage` |
+| OIDC / SSO | `/oidc` | Superusers ([Authentication and SSO](authentication.md)) |
+| API Keys | `/keys` | `api_keys:manage` |
+| Printer management | `/printers` | Superusers: printers, CSV import, backup, costs & energy ([Printers](printers.md)) |
+| Filament library | `/filaments` | Superusers: materials, profiles, spools, NFC ([Filaments](filaments.md)) |
+| App settings | `/app-settings` | Superusers: general, notifications, inventory, Home Assistant, costs, storage ([Settings](settings.md#where-settings-are-stored)) |
+| App management | `/apps` | `apps:read` and `apps:manage` |
+| Agents / Devices | `/agents`, `/devices` | Superusers ([Agents](agents.md), [Devices](devices.md)) |
 | Workers / Jobs / Plugins / Datastore | `/workers`, `/jobs`, `/plugins`, `/datastore` | Active superuser |
+| Logs | `/logs` | Audit entries with `audit:read` |
+| API Docs | `/api-docs` | Superusers; the backend serves the API docs only in `development`/`test` |
 
 ## Using and managing apps
 
@@ -36,9 +60,10 @@ Open an app from the catalog or dashboard. Apps can open embedded or externally.
 Protected installed apps require valid launch permission; the host page renews
 their session while it remains open.
 
-Administrators create catalog entries under **Admin → Apps**. Supported sources
+Administrators create catalog entries under **Admin → App management**. Supported sources
 are external URLs, ZIP uploads, GitHub releases, and selected files from a GitHub
-repository. For repository files, the selected paths and entrypoint must match.
+repository ([GitHub repository files](apps-repository-files.md)). For repository
+files, the selected paths and entrypoint must match.
 A catalog entry alone does not install files: run **Install** afterward and check
 the installation job. Updates and rollback use the existing app management;
 their job history is separate from general jobs.

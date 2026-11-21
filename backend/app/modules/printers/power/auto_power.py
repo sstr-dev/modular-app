@@ -14,13 +14,13 @@ longer considered, so a printer turned on again manually stays on.
 import asyncio
 import contextlib
 import logging
-from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Any
 
 from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.core.database import SessionFactory
 from app.core.datetime import get_datetime_utc
 from app.core.exceptions import DomainError
 from app.modules.printers.models import Printer, PrinterLogEntry, PrintJob
@@ -134,7 +134,7 @@ async def sweep(session: AsyncSession) -> int:
 class AutoPowerOff:
     """Background loop of the API process."""
 
-    def __init__(self, sessions: Callable[[], AsyncSession]):
+    def __init__(self, sessions: SessionFactory):
         self.sessions = sessions
         self.task: asyncio.Task[None] | None = None
 

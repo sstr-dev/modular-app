@@ -74,6 +74,7 @@ class EventBus:
         if caller is not None and not isinstance(caller, str):
             raise TypeError("Event caller must be a string or None")
         schema = self._events[event]
+        payload: EventData
         if schema is None:
             if not isinstance(data, dict) or not all(
                 isinstance(key, str) for key in data

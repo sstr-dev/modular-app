@@ -8,7 +8,7 @@ import re
 import time
 from contextlib import suppress
 from datetime import UTC, datetime
-from typing import Literal
+from typing import Any, Literal
 from urllib.parse import urlsplit, urlunsplit
 
 from pydantic import Field, WebsocketUrl, field_validator
@@ -185,7 +185,7 @@ class MoonrakerSocket:
         self.socket = None
         self.pending: dict[int, tuple[str, asyncio.Future]] = {}
         self.sequence = 0
-        self.snapshot: dict = {}
+        self.snapshot: dict[str, Any] = {}
         self.eventtime: float | None = None
         self.estimated_duration: float | None = None
         self.dirty = False
@@ -195,7 +195,7 @@ class MoonrakerSocket:
     def connected(self) -> bool:
         return self.socket is not None
 
-    def _envelope(self) -> dict:
+    def _envelope(self) -> dict[str, Any]:
         return {
             "printer_id": self.printer_id,
             "printer_version": self.printer_version,
@@ -224,7 +224,7 @@ class MoonrakerSocket:
             return None
         return value
 
-    def _log(self, direction: str, method: str, data: dict) -> None:
+    def _log(self, direction: str, method: str, data: dict[str, Any]) -> None:
         settings = self.config.logging
         if not getattr(settings, direction) or not _matches(settings.events, method):
             return
@@ -251,7 +251,7 @@ class MoonrakerSocket:
             getattr(logging, settings.level), "Moonraker WebSocket message", extra=extra
         )
 
-    async def request(self, method: str, params: dict | None = None):
+    async def request(self, method: str, params: dict[str, Any] | None = None):
         if self.socket is None:
             raise ConnectionError("Moonraker socket is disconnected")
         self.sequence += 1
@@ -413,7 +413,7 @@ class MoonrakerSocket:
             self.last_status = time.monotonic()
             self.dirty = False
 
-    async def _handle(self, data: dict, emit: Emitter) -> None:
+    async def _handle(self, data: dict[str, Any], emit: Emitter) -> None:
         method = data["method"]
         if method in {"notify_klippy_shutdown", "notify_klippy_disconnected"}:
             await self._flush(emit, force=True)

@@ -11,6 +11,11 @@
 - Redis/Valkey for Celery, worker monitoring, and protected browser-app sessions.
 - A modern browser; HTTPS for production authentication and outbound webhooks.
 - Docker/Podman with Compose only when using the supplied infrastructure containers.
+- Optional: `ffmpeg` on the API host renders [timelapses](cameras.md) as MP4
+  (without it they are kept as MJPEG); `pcscd` next to an agent for
+  [NFC readers](filaments.md#nfc-reader-on-an-agent).
+- Printers are reached through [agents](agents.md) in their LAN; Spoolman/FilaMan,
+  Home Assistant and SMTP/Pushover are optional integrations.
 
 There is no measured minimum RAM/CPU specification. Resource usage depends on
 concurrent worker processes, plugins, and installed apps. Archive limits are in
@@ -76,7 +81,10 @@ Uvicorn trusts proxy headers only from `FORWARDED_ALLOW_IPS` (default:
 `127.0.0.1,::1`), as with the previous FastAPI CLI launch. Set this variable
 to the trusted proxy addresses when deploying behind a reverse proxy.
 
-Run Beat **exactly once per deployment**. Its PID protection applies only to the
+Run **one API process** per deployment: it holds the agent and device
+connections and runs the print-farm background loops (print tracking,
+production dispatch, automatic switch-off, offline watch, camera capture,
+notifications). Run Beat **exactly once per deployment**. Its PID protection applies only to the
 local state path `backend/data/celery/`; it does not replace deployment coordination.
 Beat still needs a worker. An API process alone does not execute jobs. The event
 monitor is neither a scheduler nor durable result storage. For production, configure
@@ -186,25 +194,6 @@ and stops so you can configure it before any database changes. It preserves an
 existing `.env`. A reachable database and appropriate bootstrap administrator values
 are required. Use `--help` to inspect bootstrap without changes.
 
-Application images come from `backend/Dockerfile` (build context: repository root)
-and `compose.app.yml`: `bash scripts/build.sh --compose-file compose.app.yml all`
-(`--profile agent agent` for the agent image; `--no-cache`, `--pull`, `--dry-run`).
-
-| Target | Process | Notes |
-| --- | --- | --- |
-| `api` | `uvicorn app.main:app` | Default target; serves the built frontend; one process per deployment (background loops, agent sockets) |
-| `worker` | `app.workers.main` | Scale by adding containers |
-| `beat` | `app.workers.beat` | Exactly one |
-| `migrate` | `scripts/prestart.sh` | Migrations and initial data before api/worker start |
-| `agent` | `agent.main` | Own small venv (dependency group `agent`); volume `/app/backend/.agent`; Compose profile `agent` |
-| `agent-nfc` | `agent.main` | `agent` plus the PC/SC library for NFC readers (module `nfc`); mount the host's `/run/pcscd`; Compose profile `agent-nfc` |
-
-api, worker, beat and migrate share one image layer set, so extra targets cost no
-space on a host. All state lives in the `/app/data` volume. Compose overrides the
-Valkey URLs and data paths from `.env`; set `CONTAINER_DATABASE_URL` for PostgreSQL.
-The optional event monitor is not containerized.
-Container lifecycle remains under Compose wrappers, separate from local PID management.
-
 Run database transfer from the repository root using
 `uv run --project backend python scripts/transfer_database.py --help`.
 Source/target URLs can be supplied through `SOURCE_DATABASE_URL`/`TARGET_DATABASE_URL`;
@@ -214,7 +203,100 @@ full transfer requires an empty target, while `--data-only` requires a prepared
 matching schema. Explicit `--data-only --replace-data` replaces all target rows.
 Stop writers and back up first; no actual transfer is performed during setup.
 
-Legacy `dev.py`, standalone Tailwind tooling, `smoke.py`, and `create_admin.py` are
-retained in [the script archive](../.archive/scripts/legacy-2026-10-25/README.md).
-Use current backend/frontend tests instead of the archived smoke test and
-`python -m app.initial_data` from `backend/` instead of the old administrator helper.
+Use `python -m app.initial_data` from `backend/` to create the first administrator;
+older helper scripts (`dev.py`, `smoke.py`, `create_admin.py`) no longer exist.
+
+## Containers
+
+Images are built from `backend/Dockerfile` (build context: repository root).
+Always pass a target; `compose.app.yml` does that for you.
+
+| Image (target) | Tag suffix | Platforms | Contents |
+| --- | --- | --- | --- |
+| `modular-app` (`app`) | – | amd64 | API with built frontend, worker, beat, migrate |
+| `modular-app` (`app-ffmpeg`) | `-ffmpeg` | amd64 | `app` plus ffmpeg for MP4 timelapses (about 450 MB more) |
+| `modular-app-agent` (`agent`) | – | amd64, arm64 | LAN agent, own small venv (dependency group `agent`) |
+| `modular-app-agent` (`agent-nfc`) | `-nfc` | amd64, arm64 | `agent` plus the PC/SC library for NFC readers (module `nfc`) |
+
+The application image runs one role per container, chosen by the command
+argument of its entrypoint (`backend/scripts/entrypoint.sh`); every other
+command runs as given, e.g. `python -m app.core.storage.migrate`:
+
+| Command | Process | Notes |
+| --- | --- | --- |
+| `api` (default) | `uvicorn app.main:app` | Serves the built frontend; exactly one per deployment (background loops, agent and device connections); `PORT` (default 8000) |
+| `worker` | `app.workers.main` | Scale by adding containers with unique `WORKER_NAME`s |
+| `beat` | `app.workers.beat` | Exactly one |
+| `migrate` | `scripts/prestart.sh` | Migrations and initial data, then exits; run before api/worker/beat |
+
+All roles of a deployment use the same image tag, so API, worker and schema
+always match. The image health check only probes the `api` role; other roles
+report healthy. (Podman ignores `HEALTHCHECK` when it builds OCI images; Docker
+and Buildx keep it.) The running version (`APP_VERSION`, `APP_REVISION`, set as
+build arguments) appears in the footer and at `GET /api/v1/utils/version`
+(signed in); outside images it is `dev`.
+
+### Compose
+
+`compose.app.yml` runs valkey, migrate, api, worker and beat (agents with the
+profiles `agent`/`agent-nfc`). Image names come from `APP_IMAGE`, `AGENT_IMAGE`
+and `APP_TAG` in `.env` (default `modular-app:local`):
+
+- **From the registry:** set `APP_IMAGE`, `AGENT_IMAGE` and `APP_TAG` (e.g.
+  `1.2.3`), then `docker compose -f compose.app.yml pull` and `up -d`.
+- **Built locally:** `bash scripts/build.sh --compose-file compose.app.yml all`
+  (`--profile agent agent` for the agent; `--no-cache`, `--pull`, `--dry-run`).
+  `APP_VERSION`/`APP_REVISION` in `.env` set the shown version.
+
+All state lives in the `/app/data` volume. Compose overrides the Valkey URLs and
+data paths from `.env`; set `CONTAINER_DATABASE_URL` for PostgreSQL (the
+PostgreSQL service of `docker-compose.yml` belongs to another Compose project;
+use the host address) and `API_PORT` for another published port. `.env` must
+contain `SECRET_KEY` and the bootstrap administrator, because `migrate` runs
+`app.initial_data`; a `FIRST_SUPERUSER_PASSWORD_FILE` must be a path inside the
+container. Behind a reverse proxy set `FORWARDED_ALLOW_IPS`.
+
+Camera timelapses are stored as MJPEG unless ffmpeg is available. For MP4, set
+`API_IMAGE_VARIANT=-ffmpeg`: only the api then runs from the `-ffmpeg` image,
+because only the API process renders timelapses; worker, beat and migrate keep
+the smaller image. The optional event monitor is not containerized. Container
+lifecycle remains under Compose wrappers, separate from local PID management.
+
+### CI and registry
+
+Two workflows run on Forgejo Actions (written for Forgejo 15; not yet run on the runner):
+
+| Workflow | Trigger | Work |
+| --- | --- | --- |
+| `.forgejo/workflows/build.yml` | Every push and pull request | ruff (lint, format check), pytest with a Valkey service, Biome, `tsc`, frontend unit tests; mypy is not a gate yet (legacy errors) |
+| | Push to `main`, tags `v*`, manual | After the checks: the four images above, built with Buildx and pushed to the instance's container registry as `<host>/<owner>/modular-app` and `…/modular-app-agent`; arm64 only for the agent images (QEMU) |
+| | Tags `v*` | The agent package `modular-app-agent` (wheel and sdist) to the PyPI registry ([Agents](agents.md#python-package)) |
+| `.forgejo/workflows/firmware.yml` | Pushes and pull requests touching `firmware/` | Native tests and the builds for esp32s3 and esp32 |
+| | Push to `main`, manual | `firmware.bin` of both boards as generic package `station-firmware` ([Devices](devices.md#firmware-updates)) |
+
+| Git ref | Image tags |
+| --- | --- |
+| Tag `v1.2.3` | `1.2.3`, `1.2`, `latest`, `sha-<commit>` (each with the variant suffix, e.g. `1.2.3-ffmpeg`) |
+| Branch `main` | `main`, `sha-<commit>` |
+
+A release is a Git tag `vMAJOR.MINOR.PATCH` on `main`. The version in the app,
+the images and the agent package is the tag without `v`, or `<branch>-<commit>`
+for branch builds (no agent package then). Layers are cached in the registry
+(`buildcache` tags). Packages that already exist are kept, so reruns succeed;
+Forgejo does not overwrite a published version.
+
+Runner and repository setup:
+
+- A runner with the label `ubuntu-latest`. Every job runs in the image
+  `node:24-trixie` (the current actions need Node 24), so the image behind the
+  label does not matter. The image job installs the Docker CLI and needs the
+  host's Docker daemon in job containers (forgejo-runner:
+  `container.docker_host: automount`) and QEMU binfmt on the host for arm64.
+- Actions use short names (`actions/checkout@v7`, `docker/build-push-action@v7`,
+  …); Forgejo resolves them on data.forgejo.org, which mirrors all of them, so
+  no full URLs are needed. The runner needs outbound access to it.
+- Secret `REGISTRY_TOKEN`: an access token of `REGISTRY_USER` with package
+  read/write (container, PyPI and generic registries).
+- Optional variable `REGISTRY_USER` (default: the user who started the run).
+- Packages belong to the user or organization that owns the repository; set
+  their visibility and link them to the repository in Forgejo.

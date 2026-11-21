@@ -1,10 +1,13 @@
 import hashlib
+import re
 import secrets
 import uuid
+from collections.abc import Mapping
 from datetime import datetime, timedelta
+from typing import Any
 
 from redis.exceptions import RedisError
-from sqlalchemy import update
+from sqlalchemy import ColumnElement, update
 from sqlmodel import col
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -21,6 +24,16 @@ from app.modules.agents.schemas import (
 from app.modules.agents.store import AgentStore, communication_store
 from app.modules.audit import service as audit_service
 from app.modules.printers import agent_config
+
+VERSION_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.+_-]{0,63}$")
+
+
+def reported_version(payload: Mapping[str, object]) -> str | None:
+    """Agent version from a hello payload; None when missing or malformed."""
+    value = payload.get("agent_version")
+    if isinstance(value, str) and VERSION_PATTERN.fullmatch(value):
+        return value
+    return None
 
 
 def digest(value: str) -> str:
@@ -49,7 +62,9 @@ async def create_agent(
     return agent
 
 
-async def enrollment(session: AsyncSession, agent_id: uuid.UUID, actor: str) -> dict:
+async def enrollment(
+    session: AsyncSession, agent_id: uuid.UUID, actor: str
+) -> dict[str, Any]:
     await get_agent(session, agent_id)
     token = secrets.token_urlsafe(48)
     expires = get_datetime_utc() + timedelta(minutes=10)
@@ -72,7 +87,9 @@ async def enrollment(session: AsyncSession, agent_id: uuid.UUID, actor: str) -> 
     return {"agent_id": agent_id, "enrollment_token": token, "expires_at": expires}
 
 
-async def enroll(session: AsyncSession, agent_id: uuid.UUID, token: str) -> dict:
+async def enroll(
+    session: AsyncSession, agent_id: uuid.UUID, token: str
+) -> dict[str, Any]:
     credential = secrets.token_urlsafe(48)
     result = await session.exec(
         update(Agent)
@@ -97,7 +114,7 @@ async def enroll(session: AsyncSession, agent_id: uuid.UUID, token: str) -> dict
 
 async def issue_token(
     session: AsyncSession, agent_id: uuid.UUID, credential: str
-) -> dict:
+) -> dict[str, Any]:
     token = secrets.token_urlsafe(48)
     result = await session.exec(
         update(Agent)
@@ -127,7 +144,7 @@ def unsupported_actions(agent: Agent, configuration: AgentConfiguration) -> list
     """
     if not agent.capabilities:
         return []
-    result = set()
+    result: set[str] = set()
     for instance in configuration.module_instances():
         advertised = agent.capabilities.get(instance.plugin, [])
         result.update(
@@ -185,7 +202,7 @@ async def update_config(
     return agent
 
 
-def access_filter(agent_id: uuid.UUID, token: str):
+def access_filter(agent_id: uuid.UUID, token: str) -> tuple[ColumnElement[bool], ...]:
     return (
         col(Agent.id) == agent_id,
         col(Agent.enabled).is_(True),
@@ -203,7 +220,7 @@ async def set_enabled(
     agent_type: str | None = None,
 ) -> Agent:
     await get_agent(session, agent_id)
-    values = {}
+    values: dict[str, Any] = {}
     if enabled is not None:
         values["enabled"] = enabled
     if name is not None:
@@ -242,7 +259,7 @@ def action_allowed(agent: Agent, topic: str, device_id: uuid.UUID | None) -> boo
 
 async def queue_command(
     session: AsyncSession, agent_id: uuid.UUID, body: CommandInput, _actor: str
-) -> dict:
+) -> dict[str, Any]:
     agent = await get_agent(session, agent_id)
     if (
         not agent.enabled
@@ -325,7 +342,7 @@ async def received_event(
 
 async def next_command(
     agent: Agent, store: AgentStore, session_id: uuid.UUID
-) -> dict | None:
+) -> dict[str, Any] | None:
     if agent.applied_revision != agent.config_revision:
         return None
     return await store.dispatch(
@@ -345,7 +362,7 @@ async def cancel_queued_commands(_session: AsyncSession, agent_id: uuid.UUID) ->
         await store.cancel(agent_id)
 
 
-async def public_agents(agents: list[Agent]) -> list[dict]:
+async def public_agents(agents: list[Agent]) -> list[dict[str, Any]]:
     try:
         async with communication_store() as store:
             presence = await store.presence([agent.id for agent in agents])
@@ -364,7 +381,7 @@ async def public_agents(agents: list[Agent]) -> list[dict]:
 
 async def recent_messages(
     session: AsyncSession, agent_id: uuid.UUID, limit: int
-) -> list[dict]:
+) -> list[dict[str, Any]]:
     await get_agent(session, agent_id)
     async with communication_store() as store:
         return await store.messages(agent_id, limit)

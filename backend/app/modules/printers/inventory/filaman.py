@@ -33,7 +33,7 @@ PAGE_SIZE = 200
 MAX_PAGES = 50
 
 
-async def request(method: str, path: str, **kwargs) -> Any:
+async def request(method: str, path: str, **kwargs: Any) -> Any:
     from app.modules.printers.settings import inventory_config
 
     config = await inventory_config()
@@ -48,8 +48,8 @@ async def request(method: str, path: str, **kwargs) -> Any:
     )
 
 
-async def pages(path: str, **params) -> list[dict]:
-    items: list[dict] = []
+async def pages(path: str, **params: Any) -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = []
     for page in range(1, MAX_PAGES + 1):
         body = await request(
             "GET", path, params={**params, "page": page, "page_size": PAGE_SIZE}
@@ -63,7 +63,7 @@ async def pages(path: str, **params) -> list[dict]:
     return items
 
 
-def _color(filament: dict) -> tuple[str | None, str | None]:
+def _color(filament: dict[str, Any]) -> tuple[str | None, str | None]:
     """First color of a filament: name and hex."""
     entries = sorted(
         (item for item in filament.get("colors") or [] if isinstance(item, dict)),
@@ -79,7 +79,7 @@ def _color(filament: dict) -> tuple[str | None, str | None]:
 
 
 def to_spool(
-    raw: dict,
+    raw: dict[str, Any],
     locations: dict[int, str] | None = None,
     statuses: dict[int, SpoolStatus] | None = None,
 ) -> Spool:
@@ -110,7 +110,9 @@ def to_spool(
         initial_weight=filament.get("raw_material_weight_g"),
         spool_weight=raw.get("empty_spool_weight_g")
         or filament.get("default_spool_weight_g"),
-        location=(locations or {}).get(raw.get("location_id")),
+        location=(locations or {}).get(location_id)
+        if isinstance(location_id := raw.get("location_id"), int)
+        else None,
         status=status.key if status else None,
         status_label=status.label if status else None,
         # FilaMan's own link (needs its PUBLIC_URL); else built from our URL.

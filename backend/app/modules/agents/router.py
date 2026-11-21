@@ -1,6 +1,7 @@
 import asyncio
 import time
 import uuid
+from collections.abc import Awaitable
 from contextlib import suppress
 from datetime import timedelta
 from typing import Annotated, Any
@@ -61,7 +62,7 @@ Admin = Annotated[User, Depends(get_current_active_superuser)]
 admin = [Depends(get_current_active_superuser)]
 
 
-async def store_call(awaitable):
+async def store_call[T](awaitable: Awaitable[T]) -> T:
     """Agent store outages as 503; domain errors go to the global handler."""
     try:
         return await awaitable
@@ -213,7 +214,7 @@ async def connection(socket: WebSocket, store: AgentStore) -> None:
     last_message = time.monotonic()
     window_start, message_count = time.monotonic(), 0
 
-    async def send(payload: dict) -> None:
+    async def send(payload: dict[str, Any]) -> None:
         await asyncio.wait_for(
             socket.send_json(payload), timeout=get_settings().AGENT_SEND_TIMEOUT_SECONDS
         )
@@ -245,7 +246,7 @@ async def connection(socket: WebSocket, store: AgentStore) -> None:
                         AgentConfiguration.model_validate(agent.configuration),
                         resolved=True,
                     )
-            if agent.config_revision != sent_revision:
+            if configuration is not None:
                 await send(
                     {
                         "version": 1,
@@ -310,6 +311,7 @@ async def connection(socket: WebSocket, store: AgentStore) -> None:
                 values["access_expires_at"] = get_datetime_utc() + timedelta(minutes=15)
             if message.type == "hello":
                 values["capabilities"] = message.capabilities
+                values["agent_version"] = service.reported_version(message.payload)
             if message.type.startswith("config."):
                 if message.revision is None or message.revision > sent_revision:
                     await socket.close(code=1008)

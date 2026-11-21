@@ -3,7 +3,7 @@
 import math
 import uuid
 from datetime import UTC, datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, ValidationError
@@ -102,7 +102,7 @@ class Dashboard(BaseModel):
     live_available: bool = True
 
 
-def timestamp(value) -> datetime | None:
+def timestamp(value: Any) -> datetime | None:
     try:
         parsed = datetime.fromisoformat(value)
         return parsed if parsed.tzinfo else None
@@ -110,12 +110,14 @@ def timestamp(value) -> datetime | None:
         return None
 
 
-def number(value) -> float | None:
-    return value if type(value) in (int, float) and math.isfinite(value) else None
+def number(value: object) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    return value if math.isfinite(value) else None
 
 
 def apply_snapshot(
-    view: PrinterOverview, row: dict, online: bool, now: datetime
+    view: PrinterOverview, row: dict[str, Any], online: bool, now: datetime
 ) -> None:
     payload = row.get("payload", {})
     standard = None
@@ -180,7 +182,7 @@ def apply_snapshot(
     if not isinstance(status, dict):
         return
 
-    def obj(name):
+    def obj(name: str) -> dict[str, Any]:
         value = status.get(name)
         return value if isinstance(value, dict) else {}
 
@@ -289,12 +291,13 @@ async def overview(
                 at = timestamp(seen.get("at")) if seen else None
                 online = bool(
                     at
+                    and seen is not None
                     and 0 <= (now - at).total_seconds() < 60
                     and seen.get("session_id") == str(agent.session_id)
                 )
                 rows = await store.messages(agent.id, store.settings.AGENT_COMMS_LIMIT)
                 for row in rows:
-                    key = instances.get(row.get("device_id"))
+                    key = instances.get(str(row.get("device_id")))
                     payload = row.get("payload", {})
                     if (
                         key

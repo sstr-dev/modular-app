@@ -1,7 +1,7 @@
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from sqlmodel import select
+from sqlmodel import col, select
 
 from app.core.database import commit
 from app.core.dependencies import SessionDep
@@ -52,7 +52,7 @@ async def list_rules(
     session: SessionDep,
     skip: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
-):
+) -> Any:
     """List rules including configuration; restricted to superusers."""
     return (
         await session.exec(
@@ -62,7 +62,7 @@ async def list_rules(
 
 
 @router.post("/rules", response_model=RulePublic, status_code=201)
-async def create_rule(body: RuleInput, session: SessionDep, request: Request):
+async def create_rule(body: RuleInput, session: SessionDep, request: Request) -> Any:
     """Create a rule. Conditions are exact top-level payload field matches (AND)."""
     rule = await service.save_rule(session, body, request.app.state.job_rules.events)
     request.app.state.job_rules.invalidate()
@@ -72,7 +72,7 @@ async def create_rule(body: RuleInput, session: SessionDep, request: Request):
 @router.put("/rules/{rule_id}", response_model=RulePublic)
 async def update_rule(
     rule_id: str, body: RuleInput, session: SessionDep, request: Request
-):
+) -> Any:
     """Replace or disable a rule. Already queued jobs retain their configuration."""
     rule = await service.save_rule(
         session, body, request.app.state.job_rules.events, rule_id
@@ -82,7 +82,7 @@ async def update_rule(
 
 
 @router.delete("/rules/{rule_id}", response_model=Message)
-async def delete_rule(rule_id: str, session: SessionDep, request: Request):
+async def delete_rule(rule_id: str, session: SessionDep, request: Request) -> Any:
     """Delete a rule; existing jobs remain available."""
     rule = await session.get(EventRule, rule_id)
     if rule is None:
@@ -98,12 +98,12 @@ async def list_jobs(
     session: SessionDep,
     skip: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
-):
+) -> Any:
     """List persistent job status and attempts, newest first; payloads are omitted."""
     return (
         await session.exec(
             select(Job)
-            .order_by(Job.created_at.desc(), Job.id)
+            .order_by(col(Job.created_at).desc(), col(Job.id))
             .offset(skip)
             .limit(limit)
         )
@@ -111,7 +111,7 @@ async def list_jobs(
 
 
 @router.post("/", response_model=JobPublic, status_code=201)
-async def create_job(body: JobInput, session: SessionDep, admin: Admin):
+async def create_job(body: JobInput, session: SessionDep, admin: Admin) -> Any:
     """Persist and dispatch a job. Broker failures leave it queued with an error."""
     job = await service.create_job(session, body, str(admin.id))
     return await service.dispatch(session, job)
@@ -122,7 +122,7 @@ async def list_schedules(
     session: SessionDep,
     skip: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
-):
+) -> Any:
     """List recurring schedules; execution requires one beat process and a worker."""
     return (
         await session.exec(
@@ -135,19 +135,21 @@ async def list_schedules(
 
 
 @router.post("/schedules", response_model=SchedulePublic, status_code=201)
-async def create_schedule(body: ScheduleInput, session: SessionDep):
+async def create_schedule(body: ScheduleInput, session: SessionDep) -> Any:
     """Create an interval schedule. Missed runs coalesce; active jobs never overlap."""
     return await scheduler.save(session, body)
 
 
 @router.put("/schedules/{schedule_id}", response_model=SchedulePublic)
-async def update_schedule(schedule_id: str, body: ScheduleUpdate, session: SessionDep):
+async def update_schedule(
+    schedule_id: str, body: ScheduleUpdate, session: SessionDep
+) -> Any:
     """Replace or pause a schedule using its revision. Existing jobs remain intact."""
     return await scheduler.save(session, body, schedule_id)
 
 
 @router.delete("/schedules/{schedule_id}", response_model=Message)
-async def delete_schedule(schedule_id: str, session: SessionDep):
+async def delete_schedule(schedule_id: str, session: SessionDep) -> Any:
     """Remove future scheduling; already created jobs are retained and executed."""
     schedule = await session.get(JobSchedule, schedule_id)
     if schedule is None:
@@ -158,12 +160,12 @@ async def delete_schedule(schedule_id: str, session: SessionDep):
 
 
 @router.get("/{job_id}", response_model=JobPublic)
-async def read_job(job_id: str, session: SessionDep):
+async def read_job(job_id: str, session: SessionDep) -> Any:
     """Read durable status; handler exception details and payloads are not exposed."""
     return await service.get_job(session, job_id)
 
 
 @router.post("/{job_id}/dispatch", response_model=JobPublic)
-async def dispatch_job(job_id: str, session: SessionDep):
+async def dispatch_job(job_id: str, session: SessionDep) -> Any:
     """Redispatch a pending job after broker failure, preserving attempt limits."""
     return await service.dispatch(session, await service.get_job(session, job_id))

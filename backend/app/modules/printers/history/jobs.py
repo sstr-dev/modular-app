@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import datetime
+from typing import Any
 
 from sqlmodel import col, func, select
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -12,7 +13,7 @@ from app.modules.printers.service import get_printer, paged
 
 async def list_print_jobs(
     session: AsyncSession, printer_id: uuid.UUID, skip: int, limit: int
-) -> dict:
+) -> dict[str, Any]:
     await get_printer(session, printer_id)
     query = select(PrintJob).where(PrintJob.printer_id == printer_id)
     return await paged(
@@ -70,7 +71,7 @@ async def list_all_jobs(
     search: str | None = None,
     since: datetime | None = None,
     until: datetime | None = None,
-) -> dict:
+) -> dict[str, Any]:
     """Recorded prints of all printers, newest first, with totals of the filter.
 
     Totals cover every matching print (not only the page); costs and energy
@@ -85,7 +86,7 @@ async def list_all_jobs(
         since=since,
         until=until,
     )
-    totals: dict = {
+    totals: dict[str, Any] = {
         "prints": len(rows),
         "completed": 0,
         "failed": 0,

@@ -91,7 +91,8 @@ class UserPublic(UserBase):
             )
         ):
             return value
-        return handler(value)
+        validated: str = handler(value)
+        return validated
 
 
 class UserMePublic(UserPublic):

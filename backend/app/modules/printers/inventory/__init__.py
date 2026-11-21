@@ -86,7 +86,7 @@ async def web_url(name: str, spool_id: int) -> str | None:
 
 async def status() -> InventoryStatus:
     name = await mode()
-    base = InventoryStatus(provider=name, label=LABELS[name], enabled=True)  # type: ignore[arg-type]
+    base = InventoryStatus(provider=name, label=LABELS[name], enabled=True)
     if name == LOCAL:
         return base.model_copy(update={"reachable": True})
     try:

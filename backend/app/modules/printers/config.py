@@ -2,7 +2,7 @@
 
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Self
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 
@@ -51,7 +51,7 @@ class PrinterSettings(ModuleSettings):
     )(http_url)
 
     @model_validator(mode="after")
-    def inventory_choice(self):
+    def inventory_choice(self) -> Self:
         if self.SPOOL_INVENTORY is None and self.SPOOLMAN_URL and self.FILAMAN_URL:
             raise ValueError(
                 "Set SPOOL_INVENTORY when both SPOOLMAN_URL and FILAMAN_URL are set"

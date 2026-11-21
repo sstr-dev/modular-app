@@ -6,6 +6,7 @@ import logging
 import random
 import time
 import uuid
+from typing import Any
 
 import httpx2 as httpx
 from pydantic import ValidationError
@@ -64,7 +65,7 @@ class AgentRuntime:
             max_message_bytes=settings.max_message_bytes,
         )
 
-    async def credentials(self, client: httpx.AsyncClient) -> dict:
+    async def credentials(self, client: httpx.AsyncClient) -> dict[str, Any]:
         settings = self.settings
         if settings.enrollment_token is not None:
             if settings.agent_id is None:

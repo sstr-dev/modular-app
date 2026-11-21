@@ -6,6 +6,7 @@ import json
 import logging
 import uuid
 from datetime import UTC, datetime
+from typing import Any
 
 from agent.module_manager import ModuleManager
 from agent.modules import Payload
@@ -24,7 +25,7 @@ class CommandProcessor:
     ):
         self.modules = modules
         self.max_message_bytes = max_message_bytes
-        self.results: dict[str, dict] = {}
+        self.results: dict[str, dict[str, Any]] = {}
         self.running: dict[str, asyncio.Task] = {}
         self.slots = asyncio.Semaphore(concurrency)
 

@@ -111,10 +111,10 @@ async def get_current_user(
         await session.exec(
             update(UserSession)
             .where(
-                UserSession.id == valid_session,
+                col(UserSession.id) == valid_session,
                 or_(
                     col(UserSession.last_used_at).is_(None),
-                    UserSession.last_used_at < now - timedelta(seconds=60),
+                    col(UserSession.last_used_at) < now - timedelta(seconds=60),
                 ),
             )
             .values(last_used_at=now)

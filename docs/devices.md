@@ -115,8 +115,10 @@ Stations update over the air from this server; a USB cable is needed only
 once, to flash a firmware that supports it (station 0.6.0 or newer, which
 reports `ota` in its inventory `actions`).
 
-1. Build the firmware (`pio run -e esp32s3`) and upload
-   `.pio/build/<board>/firmware.bin` under Administration → Devices →
+1. Build the firmware (`pio run -e esp32s3`), or download a released image
+   from the Forgejo package registry (generic package `station-firmware`,
+   built by CI, see [CI and registry](operations.md#ci-and-registry)), and upload
+   the image (`.pio/build/<board>/firmware.bin` or `station-<board>.bin`) under Administration → Devices →
    **Firmware**. Use the app image, not a merged factory image. The
    server reads the chip from the image header (`esp32s3`, `esp32`, …) and
    version and board from the marker the station firmware embeds

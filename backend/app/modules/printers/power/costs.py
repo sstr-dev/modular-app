@@ -358,7 +358,7 @@ class PrinterCostPublic(PrinterCostInput):
 
     @field_validator("energy_meter", mode="before")
     @classmethod
-    def stored_meter(cls, value):
+    def stored_meter(cls, value: object) -> EnergyMeter | None:
         # Ignore stored meters that no longer validate instead of failing.
         try:
             return EnergyMeter.model_validate(value) if value else None

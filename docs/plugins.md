@@ -4,7 +4,7 @@
 
 ## Using plugins
 
-Open **Admin → Plugins** (`/plugins`) as a superuser. Packages may be built in,
+Open **Administration → Plugins** (`/plugins`) as a superuser. Packages may be built in,
 placed in the user plugin directory, or uploaded as ZIP files. A new plugin starts
 disabled. Save its configuration, start it, and check its actual status: `running`,
 `disabled`, or `error`. `enabled` describes desired state and does not guarantee
@@ -119,11 +119,14 @@ to `backend/app/modules/<domain>/` and remove unused files. The current
 [module reference](../backend/app/modules/README.md) describes services, schemas,
 routers, and resource ownership.
 
-- Register routers in `app/api/main.py`; reuse authentication, permissions, and session
-  dependencies. Obtain schema/API approvals according to project rules.
+- Register routers in `app/api/main.py` (printer routers go into
+  `app/modules/printers/routes.py`); reuse authentication, permissions, and session
+  dependencies.
 - Derive ORM classes from `app.core.models.ORMModel`; load the domain through
   `app/modules/registry.py`. Generate, review, and apply an Alembic revision.
 - Derive settings from `ModuleSettings`; do not open infrastructure during import.
+  Settings that should be editable on the App settings page are registered as a
+  `Section` in `app/modules/app_settings/sections.py` (no own settings table).
 - Add domain tests under `backend/tests/modules/<domain>/`; include migration checks.
 - Add React routes and navigation; reuse shared tables, detail panels, and forms.
   Regenerate the OpenAPI client; do not edit generated files manually.

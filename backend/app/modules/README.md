@@ -1,109 +1,108 @@
 # Domain modules
 
-The active backend registers these domain routers through `app/api/main.py`, with
-common foundations in `app/core/`. Alembic and initial-user creation use the same
-domain models.
+[Backend reference](../../README.md) · [Plugins and modules](../../../docs/plugins.md#adding-a-domain-module)
+
+Each folder under `app/modules/` is one domain with its own routers, Pydantic
+schemas, ORM models and services. Routers are registered once in
+`app/api/main.py`; shared foundations live in `app/core/`. Start a new domain
+from [`_blueprint/`](_blueprint/README.md).
 
 ## Ownership
 
-- `auth`: login, bearer/API-key dependencies, JWT configuration and password recovery.
-- `users`: user administration, signup, profiles and service-account creation.
-- `rbac`: roles and permissions, combined through `rbac/router.py`.
-- `api_keys`: API-key lifecycle, validation and orphaned-account cleanup.
-- `items`: item operations with reusable ownership validation.
-- `audit`: persistent audit events, queries and timestamp serialization.
-- `apps`: browser-app catalog, release jobs, scoped launches, user menus and audit integration.
-- `workers`: expiring Redis worker/task metadata, superuser monitoring and live events.
-- `notifications`: template rendering, SMTP delivery and explicit Celery registration.
-- `registry.py`: explicit domain model registration.
-- `app/core/`: configuration, Pydantic/ORM bases, database lifecycle, session
-  dependencies, password hashing, UTC timestamp helpers (`core/datetime.py`),
-  expected domain errors and common response contracts.
+| Module | Owns |
+| --- | --- |
+| `auth` | Password login, bearer/API-key dependencies, JWT, password recovery, OIDC providers and identity links ([Authentication](../../../docs/authentication.md)) |
+| `users` | User administration, signup, profiles, service accounts, initial administrator (`bootstrap.py`) |
+| `rbac` | Roles and permissions; `require_permission("module:action")` |
+| `api_keys` | API-key lifecycle, validation, cleanup of orphaned service accounts |
+| `audit` | Persistent audit entries (`write_audit_log`), queries, timestamp serialization |
+| `app_settings` | App settings page: general values and registered settings `Section`s (`sections.py`) |
+| `notifications` | Email templates and SMTP, Pushover and Home Assistant channels, the event dispatcher ([Notifications](../../../docs/notifications.md)) |
+| `apps` | Browser-app catalog, release jobs, scoped launches, user menus |
+| `notes` | Private and shared notes |
+| `datastore` | Namespaced JSON values for modules and plugins |
+| `plugins` | Plugin manager, loader, user plugin directory ([Plugins](../../../docs/plugins.md)) |
+| `jobs` | Persistent jobs, event rules, schedules, webhooks, cleanup ([Jobs](../../../docs/jobs.md)) |
+| `workers` | Expiring Redis worker/task metadata, superuser monitoring, live events |
+| `agents` | Agent identities, enrollment, configuration, commands, WebSocket, receive buffer ([Agents](../../../docs/agents.md)) |
+| `devices` | LAN devices (spool station): pairing, device tokens, heartbeats, signed requests, firmware ([Devices](../../../docs/devices.md)) |
+| `printers` | Print farm: printers, live state, recorded prints, files, filament, inventory, NFC, costs/energy, cameras; subpackages are described in its `__init__.py` |
+| `production` | Projects, parts, dispatches, dispatch runner and schedule projection ([Production](../../../docs/production.md)) |
+| `registry.py` | Explicit model loading for every domain with ORM tables |
 
-Each domain owns its concrete Pydantic schemas and ORM models. There are no imports
-from the legacy `app.models`, `app.crud` or `app.api` packages. Common foundations
-are imported from `app.core`. The ORM base has a separate SQLAlchemy registry
-and metadata, allowing old and new models to coexist without duplicate table registration. Existing table names,
-columns and foreign keys are retained, including plural legacy RBAC table names;
-model registration itself does not change the database schema. Do not mix old and new mapped
-instances in a domain session.
+`app/core/` holds configuration (`ModuleSettings`, `AppSettings`,
+`DatabaseSettings`, `EncryptionSettings`), ORM/Pydantic bases, the database
+lifecycle and session dependencies, security and password hashing, encryption,
+blob storage (`core/storage`), the local event bus and the domain event
+registry (`domain_events.EVENTS`), UTC helpers (`core/datetime.py`) and
+`DomainError`.
+
+Each domain owns its concrete schemas and models; cross-domain calls import
+the owning module explicitly (local imports where a cycle would occur). Some
+older tables keep plural names (RBAC, `module_settings`); new tables use
+singular names.
 
 ## Services and HTTP
 
-Services receive explicit sessions, users and client IPs. They return ORM rows or
-plain response data; HTTP adapters validate and serialize responses once. Expected
-domain errors are translated into HTTP errors by adapters. Cross-domain calls name
-the owning module explicitly. Shared commit handling rolls back conflicting writes;
-workflows with dedicated recovery keep their own transaction handling.
+Services receive explicit sessions, users/actors and client IPs, and return ORM
+rows or plain data; routers validate the response once through
+`response_model`. Expected failures raise `app.core.exceptions.DomainError`; the
+global `domain_error_handler` (registered in `main.py`) answers with
+`{"detail"}`, so routers do not translate it. Shared commit handling rolls back
+conflicting writes; workflows with their own recovery keep their transaction
+handling.
 
-HTTP adapters use Annotated dependencies, bounded pagination, authorization checks
-and documented error responses. Worker callers must establish their own trusted
-authorization boundary before calling services. Blocking password operations,
-template loading/rendering and SMTP delivery run off async request loops.
+Routers use `Annotated` dependencies, bounded pagination, permission checks and
+documented error responses. Worker callers establish their own authorization
+boundary before calling services. Blocking work (password hashing, template
+rendering, SMTP) runs in a thread, off the event loop.
 
 ## Configuration
 
-Users settings expose `SERVICE_ACCOUNT_DOMAIN` (default: `service-account.localhost`). New service
-accounts receive `apikey-<random-id>@<domain>` addresses. Existing accounts retain
-their addresses. These internal identifiers are accepted in service-account
-responses; normal user input still requires a valid email address.
+Each domain with environment settings has a `config.py` with a `ModuleSettings`
+subclass and a cached getter; there is no global settings object. Settings read
+the repository `.env`, process variables win, and empty values are ignored.
+Settings that should be editable in the UI are registered as a `Section` in
+`app_settings/sections.py` (modules listed in `SECTION_MODULES`); environment
+values then win over stored ones and `SecretStr` fields are stored encrypted
+with `DB_ENC_KEY`. All variables and defaults are in the
+[settings reference](../../../docs/settings.md).
 
-Auth, users, notifications and audit each define their own cached BaseSettings class.
-Database and HTTP configuration are owned by `app.core.config.DatabaseSettings`
-and `AppSettings`, with cached getters. Domain settings inherit its `ModuleSettings`
-base directly from `app.core.config`. Existing environment variable names are
-retained; settings load the repository `.env` with environment
-variables taking precedence. Auth, database and mail settings are loaded when used;
-HTTP settings are loaded when the authentication adapter builds its OAuth2 scheme,
-not through the legacy global settings singleton. Auth rejects an empty/default
-secret; SMTP credentials are represented as SecretStr. Reset-token expiry belongs
-to auth and is passed explicitly to the notification renderer.
+New service accounts get `apikey-<random>@<SERVICE_ACCOUNT_DOMAIN>` addresses
+(default `service-account.internal`); existing addresses stay unchanged. These
+internal addresses are accepted in service-account responses; normal user input
+still requires a valid email address.
 
 ## Application integration
 
-The application lifespan enters `core.database.database_scope(config)` and
-assigns the yielded session factory to `app.state.module_session_factory`. The scope
-loads domain models, configures their relationships and disposes its engine when
-closed. It does not create tables or run migrations. Request dependencies open and
-close their own sessions. Workers must enter their own scope inside the worker
-process and owning event loop, without inheriting engines across prefork children.
+The lifespan in `main.py` enters `core.database.database_scope()` and stores the
+session factory in `app.state.module_session_factory`. The scope loads the
+domain models, configures their relationships and disposes the engine when
+closed; it neither creates tables nor runs migrations. Request dependencies open
+and close their own sessions. The lifespan also starts the plugin manager, binds
+the domain events to job rules and starts the background loops (notifications,
+production runner, automatic switch-off, usage retries, offline watch, camera
+capture). Workers enter their own scope inside the worker process and event
+loop, never inheriting engines across prefork children.
 
-`app/api/main.py` registers each domain router once, including the combined RBAC
-router. It also retains the standalone healthcheck and enables private routes only
-in development. `main.py` exposes documentation only in development and test
-and optionally serves the frontend after registering the API.
+Alembic's `env.py` calls `load_models()` and uses
+`app.core.models.mapper_registry.metadata` with `get_database_settings()`. Add
+every domain with ORM tables to `registry.py`; Pydantic-only domains need no
+registration. Migrations live under `backend/alembic/versions/` (see the
+[backend reference](../../README.md#migrations)).
 
-Alembic's `env.py` calls `load_models()` and uses `app.core.models.mapper_registry.metadata`
-with `get_database_settings()`. Add domains with ORM tables to `modules/registry.py`;
-Pydantic-only domains need no registration. Migration revisions remain under
-`backend/alembic/versions/`. No migrations were executed during this refactor.
-
-## Initial administrator
-
-`python -m app.initial_data`, run from `backend/`, opens its own database scope and
-calls `users/bootstrap.py`. Apply database migrations first. `BootstrapSettings`
-in `users/config.py` contains `FIRST_SUPERUSER`, `FIRST_SUPERUSER_PASSWORD`,
-`FIRST_SUPERUSER_PASSWORD_FILE` and `FIRST_SUPERUSER_DISPLAY_NAME` (default:
-`Administrator`). Bootstrap configuration is loaded only by this command.
-
-The password file takes precedence over the password environment variable; a final
-line ending is removed. New accounts require a non-default password of 8–128
-characters. The command creates a superuser only if the configured email is absent;
-existing accounts and passwords are left unchanged. It does not create tables.
+`python -m app.initial_data` (from `backend/`, after migrations) creates the
+first superuser through `users/bootstrap.py` and seeds the OIDC provider through
+`auth/bootstrap.py`; details in the
+[backend reference](../../README.md#initial-administrator).
 
 ## Background work
 
-Notifications exposes `register_tasks(celery_app)` for explicit registration with a
-configured worker. Its SMTP task validates its payload and has no automatic retries,
-because SMTP acceptance can be ambiguous after connection loss. Existing HTTP mail
-workflows still await delivery; audit writes remain in the calling workflow.
-Templates continue to load from `app/email-templates/`.
-
-
-## Notes
-
-`notes` provides SQL-backed private and shared notes with title, text, tags, search
-and pagination. `notes:read` permits reading owned private notes and shared notes;
-`notes:write` permits creating notes and editing visible notes. Only the creator
-can change visibility or delete a note (`notes:delete`).
-
+Recurring or retryable work goes to Celery tasks (`tasks.py` per domain,
+registered explicitly in `app/workers/celery_app.py`); short work inside the API
+process uses background loops or tasks that are restart-safe through persisted
+state. `notifications/tasks.py` exposes `register_tasks(celery_app)` for an SMTP
+task, which the default worker does not register; it has no automatic retries,
+because SMTP acceptance is ambiguous after a lost connection. Account emails
+(password recovery) are sent from the request in a thread. Templates load from
+`app/email-templates/`.

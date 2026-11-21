@@ -3,7 +3,7 @@
 import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Any, Protocol
 
 from pydantic import BaseModel, JsonValue
 
@@ -32,7 +32,7 @@ class AgentModule(Protocol):
 class ModuleDefinition:
     config_model: type[BaseModel]
     actions: frozenset[str]
-    factory: Callable[[ModuleContext, dict], AgentModule]
+    factory: Callable[[ModuleContext, dict[str, Any]], AgentModule]
 
     def build(self, context: ModuleContext) -> AgentModule:
         options = self.config_model.model_validate(

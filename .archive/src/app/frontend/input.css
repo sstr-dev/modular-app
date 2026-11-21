@@ -1,4 +1,0 @@
-@import "tailwindcss" source(none);
-@source "./*.html";
-@source "./modules/**/*.{html,js}";
-@source "./static/**/*.js";

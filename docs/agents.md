@@ -9,6 +9,58 @@
    Set `AGENT_ENROLLMENT_FILE` to the downloaded file.
 3. From `backend/`, run `python -m agent.main` with the backend Python environment.
 
+In containers, use the `modular-app-agent` image (tag suffix `-nfc` for NFC
+readers; amd64 and arm64) from the registry or build it with `compose.app.yml`
+(profiles `agent`/`agent-nfc`, volume `/app/backend/.agent`); see
+[Containers](operations.md#containers) and `backend/agent/.env.example`.
+
+### Python package
+
+Without Docker (e.g. on a Raspberry Pi next to the printers), install the
+package `modular-app-agent` from the PyPI registry of the Forgejo instance; CI
+publishes it for every release tag. It needs Python 3.14 and installs the
+command `modular-app-agent`. With a system Python 3.14:
+
+```sh
+python3.14 -m venv /opt/modular-agent
+/opt/modular-agent/bin/pip install \
+  --index-url https://<forgejo-host>/api/packages/<owner>/pypi/simple/ \
+  --extra-index-url https://pypi.org/simple/ modular-app-agent
+```
+
+Without one (e.g. older Raspberry Pi OS), uv downloads Python 3.14 itself:
+`uv tool install --python 3.14 --index https://<forgejo-host>/api/packages/<owner>/pypi/simple/ modular-app-agent`
+(command then in `~/.local/bin`). Private packages need credentials in the
+index URL or a `.netrc`.
+
+Settings are environment variables (`AGENT_*`, see
+[`.env.example`](../backend/agent/.env.example)); relative paths such as
+`.agent/credentials.json` resolve against the working directory, so run it in a
+fixed directory. A systemd unit:
+
+```ini
+[Unit]
+Description=modular-app agent
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=agent
+WorkingDirectory=/var/lib/modular-agent
+EnvironmentFile=/etc/modular-agent.env
+ExecStart=/opt/modular-agent/bin/modular-app-agent
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+```
+
+`/etc/modular-agent.env` holds `AGENT_BACKEND_URL=…` and, for the first start,
+`AGENT_ENROLLMENT_FILE=…`. For NFC readers install the PC/SC daemon (Debian/Raspberry
+Pi OS: `pcscd libpcsclite1 libccid`; Arch: `pcsclite ccid`). Update with `pip install --upgrade modular-app-agent` and restart.
+The package is built from `backend/agent/` (`backend/agent/pyproject.toml`;
+locally: `AGENT_VERSION=1.2.3 uv build backend/agent`).
+
 Registration works once and expires after ten minutes. Credentials are saved in
 `.agent/credentials.json` for subsequent starts. Remove the enrollment file/token
 after registration. Use `--enrollment-file` to register again.
@@ -22,6 +74,12 @@ The agent detail panel contains name/type editing, registration, enable/disable,
 JSON configuration, ping and recent messages. The telemetry checkbox shows the
 latest message per agent. Module names come from `hello.capabilities`; changing
 `agent_type` only changes the label.
+
+Every agent reports its version when it connects (`agent_version` in the hello
+payload): `APP_VERSION` in container images, the installed package version, or
+`dev` for a source checkout. The agent list and the detail panel show it
+(`agent_version` in the API; empty for agents older than this field); `system.info`
+returns it too.
 
 The JSON editor replaces the configuration. Revision conflicts preserve the draft
 until reload. Changed configuration waits for active commands and transfers;
@@ -136,33 +194,45 @@ Configuration supports up to 100 assignments and is validated before replacing t
 The wire field `device_id` identifies an instance; incoming data and HTTP commands
 also accept `instance_id`. Omit it for agent-level commands.
 
-The system module provides `system.ping`, `system.info`, `report_interval`
-(5–3600 seconds) and `label`. The `moonraker` module reports printer identity;
-camera streaming and credential-reference resolution are not implemented.
+Built-in modules:
 
-### Moonraker printer instances
+| Module | Purpose | Actions |
+| --- | --- | --- |
+| `system` | Implicit agent module; config `report_interval` (5–3600 s, default 30) and `label` | `system.ping`, `system.info` |
+| `moonraker` | Klipper printers over the Moonraker WebSocket (HTTP fallback) | `info`, `history`, `pause`, `resume`, `cancel`, `print_file`, `home`, `temperature`, `speed` |
+| `octoprint` | OctoPrint REST polling | `info`, `print_file`, `pause`, `resume`, `cancel`, `home`, `temperature`, `speed` |
+| `prusalink` | PrusaLink REST polling, `.bgcode` metadata of the running job | `info`, `print_file`, `pause`, `resume`, `cancel` |
+| `nfc` | PC/SC NFC reader ([Filaments](filaments.md#nfc-reader-on-an-agent)) | `nfc.info`, `nfc.read`, `nfc.write` |
+| `example` | Template for new modules | `example.echo` |
 
-One agent can run multiple independent Moonraker instances. Create each printer
-under **Admin → Printers**, with provider `moonraker`, variant `default`, `creality` or `creality_nexusp`,
-and `provider_parms` containing `url` and an optional `api_key`.
+Printer actions are namespaced by module (`moonraker.pause`, `prusalink.print_file`, …).
+Credential-reference resolution (`credential_refs`) is not implemented; printer
+credentials come from the printer inventory.
 
-In **Admin → Agents → Details → Assigned printers**, select one or more printers
-and save the assignments. Search matches names, groups, providers and variants;
-select/deselect-all applies only to the filtered results. Existing instance IDs,
-settings and disabled flags are retained, as are unrelated modules. New instances
-are enabled with no command permissions. The JSON editor can grant individual
-commands when required. Revision conflicts preserve the selection until an
-explicit reload.
+### Printer instances
+
+One agent can run many printer instances (Moonraker, OctoPrint, PrusaLink).
+Create each printer under **Administration → Printer management** with its
+provider, connection settings and, for Moonraker, the variant `default`,
+`creality` or `creality_nexusp` (see [Printers](printers.md#manage-and-connect-printers)).
+
+In **Administration → Agents → Details → Assigned printers**, select one or more
+printers and save the assignments. Search matches names, groups, providers and
+variants; select/deselect-all applies only to the filtered results. Existing
+instance IDs, settings and disabled flags are retained, as are unrelated modules.
+New instances start without allowed actions; choose them per printer in the same
+dialog. Only actions the connected agent advertises can be enabled; the backend
+refuses unknown actions because the agent would reject the whole configuration.
+Revision conflicts preserve the selection until an explicit reload.
 
 Alternatively, in the agent JSON configuration, add one `instances` entry per printer:
-give it a unique instance UUID, set `plugin` to `moonraker`, and set
-`config.printer_id` to the printer UUID. Optional `config.report_interval` is
-5–3600 seconds (default 60). To permit an on-demand identity query, include
-`moonraker.info` in `allowed_actions`. Printing commands are not implemented.
-All variants use the Moonraker JSON-RPC WebSocket. Creality variants additionally
-subscribe to `box` when the printer exposes it. The `3dp-api` reference documents
-CFS over this shared connection, not a separate CFS socket. Proprietary legacy
-Creality or NexusP protocols are not implemented without a verified contract.
+give it a unique instance UUID, set `plugin` to the printer's provider, and set
+`config.printer_id` to the printer UUID. Optional `config.report_interval`
+(identity reports) is 5–3600 seconds (default 60); OctoPrint and PrusaLink also
+take `config.status_interval` (state polling, 1–300 seconds, default 5).
+All Moonraker variants use the Moonraker JSON-RPC WebSocket. Creality variants
+additionally subscribe to `box` (CFS material slots) when the printer exposes it.
+Proprietary legacy Creality or NexusP protocols are not implemented.
 
 The backend fills the instance name from inventory and resolves `printer_version`,
 `provider_variant` and `provider_parms` immediately before socket delivery.
@@ -174,8 +244,7 @@ protect its SQLite cache as well as its credential file.
 Inventory edits atomically advance every referring agent's configuration revision.
 Deleting a printer removes its referring instances. Provider changes switch the
 instance plugin and clear allowed actions; a missing driver rejects configuration.
-Existing lifecycle behavior applies: a changed configuration restarts modules
-after commands and transfers finish. Each printer has its own connection and retry
+A changed configuration restarts modules after commands and transfers finish. Each printer has its own connection and retry
 loop, so an unreachable printer does not prevent others from reporting.
 
 Moonraker uses JSON-RPC `printer.info` while connected and `GET /printer/info`
@@ -187,7 +256,7 @@ requests retry with exponential backoff up to 30 seconds. Agent clocks must use
 correct UTC time. The backend checks the current enabled instance, printer version,
 applied configuration and observation time before accepting detected fields.
 Old reports cannot overwrite newer observations; identity reports do not increment
-configuration revisions. Printer management commands remain separate follow-up work.
+configuration revisions.
 
 ### WebSocket subscriptions and logging
 
@@ -212,9 +281,12 @@ explicitly replaced in the form. The advanced JSON editor supports all options.
 | `logging.payload` | `false` | Opt into redacted payload text, bounded to 4096 characters |
 | `logging.level` | `INFO` | DEBUG, INFO or WARNING; still subject to the agent's global log level |
 
-Default objects are `print_stats`, `virtual_sdcard`, `extruder`, `heater_bed` and
-`webhooks`, plus `box` for Creality variants. Object discovery excludes unavailable
-objects before subscribing. Initial snapshots and incremental changes are merged
+Default objects are `print_stats`, `virtual_sdcard`, `extruder`, `heater_bed`,
+`webhooks`, `toolhead` (`extruder`, for tool changes) and `exclude_object`
+(`current_object`), plus `box` for Creality variants. Every other temperature
+object the printer reports (further extruders, chamber, sensors) is added with
+`temperature` and `target`. Object discovery excludes unavailable objects before
+subscribing. Initial snapshots and incremental changes are merged
 per printer. Reconnect and Klippy-ready events rebuild subscriptions; disconnects
 clear cached state. RPC responses are correlated by ID independently of notification
 filters. Pending calls fail on disconnect; reader/consumer tasks close on cancellation.
@@ -222,14 +294,17 @@ Socket frames are capped at 1 MiB and the notification queue at 128 entries;
 queue overflow reconnects and obtains a fresh snapshot instead of silently losing deltas.
 
 Default captured events are `notify_status_update`, `notify_klippy_ready`,
-`notify_klippy_shutdown` and `notify_klippy_disconnected`. Captured status updates
-produce `moonraker.status` events containing `status`, `eventtime`, `printer_id`,
-`printer_version` and `observed_at`. Other selected notifications produce
-`moonraker.notification` with their original `method` and `params`. Lifecycle
-health always produces `moonraker.connection` (online, offline or Klippy state),
-even if notification capture excludes lifecycle events. These are instance-scoped
-agent events, not the single per-agent telemetry slot; a persistent dashboard
-state API remains separate from this transport.
+`notify_klippy_shutdown` and `notify_klippy_disconnected`. Merged status
+updates are converted into the provider-independent printer state
+([agent/printers.py](../backend/agent/printers.py): state, job, progress,
+temperatures, layers, material slots) and sent as `moonraker.status` events.
+Other selected notifications produce `moonraker.notification` with their
+original `method` and `params`. Lifecycle health always produces
+`moonraker.connection` (online or offline), even if notification capture
+excludes lifecycle events. OctoPrint and PrusaLink send the same
+`<module>.status`, `<module>.info` and `<module>.connection` events from
+polling. These are instance-scoped agent events, not the single per-agent
+telemetry slot; the backend turns them into the live dashboard and recorded prints.
 
 Wire logging is independent of capture. A notification may be logged without
 being forwarded, or forwarded without being logged. Response logs use the original
@@ -238,11 +313,6 @@ as requests. Logs include printer and instance IDs, direction and method/event.
 Credentials are never included in default metadata logs. Opt-in payload logging
 masks the configured API key and credential-like fields; payloads are depth/size
 bounded. Raw transport debug logs remain disabled, including at global DEBUG.
-
-Learnings were taken from local `3dp-api/src/threedp_api/moonraker.py` and
-`3dp-api/docs/creality-k1c-protocol.md`: response correlation, initial snapshot,
-component-style event filtering, reconnect and CFS `box` subscriptions. This client
-also preserves URL prefixes and guarantees cleanup when initialization fails.
 
 Protocol reference: [Moonraker printer information](https://moonraker.readthedocs.io/en/latest/external_api/printer/).
 
@@ -260,7 +330,8 @@ schemas and ORM models as the backend, without importing backend application cod
 | [schemas.py](../backend/agent/schemas.py) | Pydantic configuration and incoming/outgoing wire contracts; no ORM dependency |
 | [models.py](../backend/agent/models.py) | Independent SQLite cache ORM models; existing schema imports remain compatibility aliases |
 | [module_manager.py](../backend/agent/module_manager.py) | Plugin instances, configuration and module/transfer lifecycle |
-| [printers.py](../backend/agent/printers.py) | Provider-independent printer report schemas |
+| [printers.py](../backend/agent/printers.py) | Provider-independent printer report schemas; kept in sync with `app/modules/printers/wire.py` (a test checks parity) |
+| [modules/](../backend/agent/modules/) | Built-in modules (`system`, `moonraker`, `octoprint`, `prusalink`, `nfc`, `example`) |
 
 New code imports wire types from `agent.schemas`. Incoming messages are validated
 before dispatch, including size, protocol version, discriminated message type,
@@ -269,7 +340,6 @@ UUIDs and timezone-aware command deadlines. Invalid configuration content produc
 and module instances outlive socket sessions; acknowledgement tracking and queued
 telemetry are session-scoped. Cancelling a configuration waiter does not cancel
 running commands. Configuration application waits for commands and transfers.
-The wire format, cache tables and agent configuration remain unchanged.
 
 ## File transfers
 
@@ -325,7 +395,7 @@ Connect to `/ws` with an Authorization Bearer header. JSON messages contain
 | Direction | Type | Additional fields |
 | --- | --- | --- |
 | Backend → agent | `config` | `revision`, full `configuration` |
-| Agent → backend | `hello` | `capabilities`: plugin names mapped to action lists |
+| Agent → backend | `hello` | `capabilities`: plugin names mapped to action lists; `payload.agent_version` |
 | Agent → backend | `heartbeat` | None |
 | Agent → backend | `config.applied` / `config.rejected` | `revision` |
 | Agent → backend | `telemetry` / `event` | Namespaced `topic`, `payload`, optional `device_id` |
@@ -373,8 +443,8 @@ The separate events file routes existing log records; it does not enable event
 capture or wire logging. Printer send/receive, payload and event filters still
 apply, including explicit selection of `notify_status_update` for status logging.
 
-The API receive buffer retains only the newest `moonraker.status` and
-`moonraker.info` snapshot per module instance and topic, including compaction of
+The API receive buffer retains only the newest `<module>.status` and
+`<module>.info` snapshot per module instance and topic, including compaction of
 older buffered records. Other events retain their bounded history. The agent
 message view hides these snapshots by default; enable “Show latest telemetry and
 printer snapshots” to inspect them. Agent file logging settings do not configure

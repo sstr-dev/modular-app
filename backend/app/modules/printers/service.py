@@ -46,7 +46,7 @@ async def list_printers(
     limit: int,
     group: str | None,
     active: bool | None = None,
-) -> dict:
+) -> dict[str, Any]:
     query = select(Printer)
     if group is not None:
         query = query.where(Printer.group == group)
@@ -93,7 +93,7 @@ async def update_printer(
     if body.provider_parms is not None:
         if body.merge_provider_parms and body.provider == printer.provider:
 
-            def merge(old, patch):
+            def merge(old: dict[str, Any], patch: dict[str, Any]) -> dict[str, Any]:
                 result = dict(old)
                 for key, value in patch.items():
                     result[key] = (

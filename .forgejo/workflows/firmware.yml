@@ -1,0 +1,57 @@
+# Spool station firmware (firmware/station/README.md#firmware-updates).
+#
+# Pull requests and pushes touching firmware/: native tests and the builds for
+# esp32s3 and esp32. Push to main: upload firmware.bin of both boards as the
+# generic package "station-firmware" in the version of STATION_FIRMWARE_VERSION
+# (src/version.h) to this Forgejo instance:
+#   <server>/api/packages/<owner>/generic/station-firmware/<version>/station-<board>.bin
+# A version that already exists is kept (bump the version for a new upload);
+# the images then go to the server under Administration -> Devices -> Firmware.
+# Runner and secret: see build.yml (REGISTRY_TOKEN with package write).
+name: firmware
+
+on:
+  push:
+    branches: [main]
+    paths: ["firmware/**", ".forgejo/workflows/firmware.yml"]
+  pull_request:
+    paths: ["firmware/**", ".forgejo/workflows/firmware.yml"]
+  workflow_dispatch:
+
+jobs:
+  station:
+    runs-on: ubuntu-latest
+    container: node:24-trixie
+    defaults:
+      run:
+        working-directory: firmware/station
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+      - uses: actions/cache@v6
+        with:
+          path: ~/.platformio
+          key: platformio-${{ hashFiles('firmware/station/platformio.ini') }}
+      - name: Test and build
+        run: |
+          uvx --from platformio pio test -e native
+          uvx --from platformio pio run -e esp32s3 -e esp32
+      - name: Upload to the generic package registry
+        if: forgejo.event_name == 'push' || forgejo.event_name == 'workflow_dispatch'
+        env:
+          REGISTRY_USER: ${{ vars.REGISTRY_USER || forgejo.actor }}
+          REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+        run: |
+          version=$(sed -n 's/^#define STATION_FIRMWARE_VERSION "station \(.*\)"$/\1/p' src/version.h)
+          [ -n "$version" ] || { echo "No STATION_FIRMWARE_VERSION in src/version.h" >&2; exit 1; }
+          base="${GITHUB_SERVER_URL%/}/api/packages/${GITHUB_REPOSITORY_OWNER,,}/generic/station-firmware/$version"
+          for board in esp32s3 esp32; do
+            file=".pio/build/$board/firmware.bin"
+            status=$(curl -sS -o /dev/null -w '%{http_code}' --user "$REGISTRY_USER:$REGISTRY_TOKEN" \
+              --upload-file "$file" "$base/station-$board.bin")
+            case "$status" in
+              201) echo "Uploaded station-$board.bin ($version)" ;;
+              409) echo "station-$board.bin $version already exists; bump STATION_FIRMWARE_VERSION for a new upload" ;;
+              *) echo "Upload of station-$board.bin failed: HTTP $status" >&2; exit 1 ;;
+            esac
+          done

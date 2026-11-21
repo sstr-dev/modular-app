@@ -8,6 +8,7 @@ import logging
 import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from urllib.parse import urlsplit
 
 import httpx2
@@ -15,7 +16,7 @@ import jwt
 from authlib.integrations.base_client import OAuthError
 from authlib.integrations.httpx_client import AsyncOAuth2Client
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel, EmailStr, Field, HttpUrl, TypeAdapter
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import col, delete, select, update
@@ -98,13 +99,15 @@ async def frontend_url(session: AsyncSession, request: Request) -> str:
     return (settings.public_url or str(request.base_url)).rstrip("/")
 
 
-def no_store(response):
+def no_store[R: Response](response: R) -> R:
     response.headers["Cache-Control"] = "no-store"
     response.headers["Referrer-Policy"] = "no-referrer"
     return response
 
 
-async def failed(session: AsyncSession, request: Request, error: str = "oidc_failed"):
+async def failed(
+    session: AsyncSession, request: Request, error: str = "oidc_failed"
+) -> RedirectResponse:
     return no_store(
         RedirectResponse(
             (await frontend_url(session, request)) + "/login?error=" + error,
@@ -132,6 +135,20 @@ async def provider_for_login(session: AsyncSession, slug: str) -> OIDCSettings:
     return provider
 
 
+def issuer_of(provider: OIDCSettings) -> str:
+    """The provider's issuer URL; providers without one cannot log in."""
+    if not provider.issuer_url:
+        raise ValueError("Missing OIDC issuer")
+    return provider.issuer_url
+
+
+def saved_id(value: int | None) -> int:
+    """Primary key of a stored row (set once it was flushed)."""
+    if value is None:
+        raise ValueError("Unsaved OIDC provider")
+    return value
+
+
 def endpoint(value: object, issuer: str) -> str:
     if not isinstance(value, str):
         raise ValueError("Missing OIDC endpoint")
@@ -149,13 +166,14 @@ def endpoint(value: object, issuer: str) -> str:
     return value
 
 
-async def discover(provider: OIDCSettings) -> dict:
+async def discover(provider: OIDCSettings) -> dict[str, Any]:
+    issuer = issuer_of(provider)
     url = (
         provider.discovery_url
-        or provider.issuer_url.rstrip("/") + "/.well-known/openid-configuration"
+        or issuer.rstrip("/") + "/.well-known/openid-configuration"
     )
     async with httpx2.AsyncClient(timeout=10, follow_redirects=False) as client:
-        response = await client.get(endpoint(url, provider.issuer_url))
+        response = await client.get(endpoint(url, issuer))
         response.raise_for_status()
         metadata = response.json()
     if not isinstance(metadata, dict) or TypeAdapter(HttpUrl).validate_python(
@@ -163,7 +181,7 @@ async def discover(provider: OIDCSettings) -> dict:
     ) != TypeAdapter(HttpUrl).validate_python(provider.issuer_url):
         raise ValueError("Discovery issuer mismatch")
     for key in ("authorization_endpoint", "token_endpoint", "jwks_uri"):
-        endpoint(metadata.get(key), provider.issuer_url)
+        endpoint(metadata.get(key), issuer)
     if "code" not in metadata.get("response_types_supported", ["code"]):
         raise ValueError("Authorization code flow is unsupported")
     if "S256" not in metadata.get("code_challenge_methods_supported", ["S256"]):
@@ -172,7 +190,7 @@ async def discover(provider: OIDCSettings) -> dict:
 
 
 def oauth_client(
-    provider: OIDCSettings, metadata: dict, redirect_uri: str
+    provider: OIDCSettings, metadata: dict[str, Any], redirect_uri: str
 ) -> AsyncOAuth2Client:
     secret = provider.get_client_secret()
     methods = metadata.get(
@@ -199,7 +217,7 @@ def oauth_client(
     )
 
 
-def check_at_hash(claims: dict, access_token: object, algorithm: str) -> None:
+def check_at_hash(claims: dict[str, Any], access_token: object, algorithm: str) -> None:
     """OIDC Core 3.1.3.6: `at_hash` is the left half of the access token's hash."""
     if "at_hash" not in claims:
         return
@@ -214,8 +232,8 @@ def check_at_hash(claims: dict, access_token: object, algorithm: str) -> None:
 
 
 async def verified_claims(
-    provider: OIDCSettings, metadata: dict, token: dict, nonce: str
-) -> dict:
+    provider: OIDCSettings, metadata: dict[str, Any], token: dict[str, Any], nonce: str
+) -> dict[str, Any]:
     encoded = token.get("id_token")
     if not isinstance(encoded, str):
         raise ValueError("ID token missing")
@@ -278,7 +296,7 @@ async def verified_claims(
             if not isinstance(access_token, str) or not access_token:
                 raise ValueError("Access token missing")
             response = await client.get(
-                endpoint(metadata["userinfo_endpoint"], provider.issuer_url),
+                endpoint(metadata["userinfo_endpoint"], issuer_of(provider)),
                 headers={"Authorization": "Bearer " + access_token},
             )
             response.raise_for_status()
@@ -302,7 +320,7 @@ async def verified_claims(
 async def resolve_identity(
     session: AsyncSession,
     provider: OIDCSettings,
-    claims: dict,
+    claims: dict[str, Any],
     link_user: User | None = None,
 ) -> OAuthIdentity:
     identity = (
@@ -375,20 +393,24 @@ async def resolve_identity(
     await session.exec(select(User.id).where(User.id == user.id).with_for_update())
     await session.exec(
         delete(OIDCRoleGrant).where(
-            OIDCRoleGrant.provider_id == provider.id, OIDCRoleGrant.user_id == user.id
+            col(OIDCRoleGrant.provider_id) == provider.id,
+            col(OIDCRoleGrant.user_id) == user.id,
         )
     )
     session.add_all(
         [
-            OIDCRoleGrant(provider_id=provider.id, user_id=user.id, role_id=role.id)
+            OIDCRoleGrant(
+                provider_id=saved_id(provider.id), user_id=user.id, role_id=role_id
+            )
             for role in roles
+            if (role_id := role.id) is not None
         ]
     )
     return identity
 
 
 @router.get("/{slug}/start", name="oidc_start")
-async def start(slug: str, session: SessionDep, request: Request):
+async def start(slug: str, session: SessionDep, request: Request) -> Any:
     provider = await provider_for_login(session, slug)
     return await begin_login(session, provider, request)
 
@@ -399,7 +421,7 @@ async def valid_link_session(
     record = (
         await session.exec(
             select(UserSession)
-            .join(User, User.id == UserSession.user_id)
+            .join(User, col(User.id) == col(UserSession.user_id))
             .where(
                 UserSession.id == session_id,
                 col(UserSession.revoked_at).is_(None),
@@ -419,7 +441,7 @@ async def begin_login(
     provider: OIDCSettings,
     request: Request,
     link_session_id: uuid.UUID | None = None,
-):
+) -> Response:
     from app.modules.auth.oidc import callback_template
 
     redirect_uri = (await callback_template(session, request)).replace(
@@ -449,12 +471,12 @@ async def begin_login(
         await session.exec(
             delete(OIDCAuthState)
             .execution_options(synchronize_session=False)
-            .where(OIDCAuthState.created_at < now - STATE_TTL)
+            .where(col(OIDCAuthState.created_at) < now - STATE_TTL)
         )
         await session.exec(
             delete(OIDCLoginTicket)
             .execution_options(synchronize_session=False)
-            .where(OIDCLoginTicket.expires_at < now)
+            .where(col(OIDCLoginTicket.expires_at) < now)
         )
         session.add(state)
         await commit(session)
@@ -476,7 +498,7 @@ async def begin_login(
 
 
 @router.get("/{slug}/callback", name="oidc_callback")
-async def callback(slug: str, session: SessionDep, request: Request):
+async def callback(slug: str, session: SessionDep, request: Request) -> Any:
     state_value = request.query_params.get("state", "")
     if not state_value or len(state_value) > 128:
         return await failed(session, request)
@@ -498,16 +520,16 @@ async def callback(slug: str, session: SessionDep, request: Request):
             )
         ):
             raise ValueError("Invalid browser state")
-        if linking:
+        if linking and state.link_session_id is not None:
             await valid_link_session(session, state.link_session_id)
         now = datetime.now(UTC)
         result = await session.exec(
             update(OIDCAuthState)
             .execution_options(synchronize_session=False)
             .where(
-                OIDCAuthState.id == state.id,
+                col(OIDCAuthState.id) == state.id,
                 col(OIDCAuthState.used_at).is_(None),
-                OIDCAuthState.created_at > now - STATE_TTL,
+                col(OIDCAuthState.created_at) > now - STATE_TTL,
             )
             .values(used_at=now)
         )
@@ -528,7 +550,7 @@ async def callback(slug: str, session: SessionDep, request: Request):
                 code_verifier=state.code_verifier,
             )
         claims = await verified_claims(provider, metadata, token, state.nonce)
-        if linking:
+        if linking and state.link_session_id is not None:
             await valid_link_session(session, state.link_session_id)
             # Only verified identity/profile data is retained for the authenticated final step.
             state.used_at = datetime.now(UTC)
@@ -559,7 +581,7 @@ async def callback(slug: str, session: SessionDep, request: Request):
             OIDCLoginTicket(
                 code_hash=digest(code),
                 browser_hash=digest(browser),
-                provider_id=provider.id,
+                provider_id=saved_id(provider.id),
                 identity_id=identity.id,
                 expires_at=datetime.now(UTC) + TICKET_TTL,
             )
@@ -607,7 +629,7 @@ class CompleteLogin(BaseModel):
 
 
 @router.post("/complete", response_model=Token)
-async def complete(body: CompleteLogin, session: SessionDep, request: Request):
+async def complete(body: CompleteLogin, session: SessionDep, request: Request) -> Any:
     frontend = await frontend_url(session, request)
     if request.headers.get("origin") != origin(frontend):
         raise HTTPException(403, "Invalid login origin")
@@ -627,7 +649,7 @@ async def complete(body: CompleteLogin, session: SessionDep, request: Request):
     await provider_for_login(session, provider.slug)
     identity = await session.get(OAuthIdentity, ticket.identity_id)
     user = await session.get(User, identity.user_id) if identity else None
-    if not user or not user.is_active or user.is_service_account:
+    if identity is None or not user or not user.is_active or user.is_service_account:
         raise HTTPException(400, "Account is unavailable")
     if TypeAdapter(HttpUrl).validate_python(identity.issuer) != TypeAdapter(
         HttpUrl
@@ -637,9 +659,9 @@ async def complete(body: CompleteLogin, session: SessionDep, request: Request):
         update(OIDCLoginTicket)
         .execution_options(synchronize_session=False)
         .where(
-            OIDCLoginTicket.code_hash == ticket.code_hash,
+            col(OIDCLoginTicket.code_hash) == ticket.code_hash,
             col(OIDCLoginTicket.used_at).is_(None),
-            OIDCLoginTicket.expires_at > now,
+            col(OIDCLoginTicket.expires_at) > now,
         )
         .values(used_at=now)
     )

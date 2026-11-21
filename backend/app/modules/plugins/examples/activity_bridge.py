@@ -29,14 +29,16 @@ type ActivityEvent = Literal[
 
 class ActivityConfig(PluginConfig):
     events: list[ActivityEvent] = Field(
-        default_factory=lambda: [
-            "auth.login_succeeded",
-            "apps.created",
-            "api_keys.created",
-            "users.updated",
-            "app.started",
-            "app.stopping",
-        ]
+        default_factory=lambda: list[ActivityEvent](
+            [
+                "auth.login_succeeded",
+                "apps.created",
+                "api_keys.created",
+                "users.updated",
+                "app.started",
+                "app.stopping",
+            ]
+        )
     )
 
 
@@ -85,7 +87,7 @@ async def info() -> dict[str, str]:
 )
 @route_prefix("/activity")
 async def supported_events() -> dict[str, list[str]]:
-    return {"events": ActivityConfig().events}
+    return {"events": list(ActivityConfig().events)}
 
 
 def summarize_activity(events: list[str]) -> dict[str, int]:

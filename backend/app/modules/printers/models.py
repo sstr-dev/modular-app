@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import (
     JSON,
@@ -33,7 +34,7 @@ class Printer(ORMModel, table=True):
     name: str = Field(max_length=128)
     provider: str = Field(max_length=64)
     provider_variant: str | None = Field(default=None, max_length=128)
-    provider_parms: dict = Field(
+    provider_parms: dict[str, Any] = Field(
         default_factory=dict, sa_column=Column(JSON, nullable=False)
     )
     model: str | None = Field(default=None, max_length=256)
@@ -66,7 +67,7 @@ class Printer(ORMModel, table=True):
     # Tools 1..n-1 keyed by index: material, color, spool_provider, spool_id,
     # profile_id (string).
     # Tool 0 uses the columns above, so single-tool printers are unchanged.
-    tool_slots: dict = Field(
+    tool_slots: dict[str, Any] = Field(
         default_factory=dict, sa_column=Column(JSON, nullable=False, default=dict)
     )
     # Cost overrides; None uses PrinterCostSettings. Changing them never bumps
@@ -75,10 +76,10 @@ class Printer(ORMModel, table=True):
     hourly_rate: float | None = Field(default=None, ge=0)
     # Smart plug measuring this printer (energy.EnergyMeter), read by the
     # backend; not part of the agent configuration.
-    energy_meter: dict | None = Field(default=None, sa_column=Column(JSON))
+    energy_meter: dict[str, Any] | None = Field(default=None, sa_column=Column(JSON))
     # Cameras read by the backend's proxy (camera.config.CameraStored; the
     # passwords are DB_ENC_KEY tokens). Not part of the agent configuration.
-    cameras: list = Field(
+    cameras: list[dict[str, Any]] = Field(
         default_factory=list,
         sa_column=Column(JSON, nullable=False, server_default="[]"),
     )
@@ -92,7 +93,7 @@ class Printer(ORMModel, table=True):
     )
 
     @property
-    def tools(self) -> list[dict]:
+    def tools(self) -> list[dict[str, Any]]:
         """Every tool's loaded filament and spool; index = slicer tool (T0..)."""
         result = [
             {
@@ -119,7 +120,7 @@ class Printer(ORMModel, table=True):
             )
         return result
 
-    def set_tool(self, index: int, **changes) -> None:
+    def set_tool(self, index: int, **changes: Any) -> None:
         """Update one tool; keys: material, color, spool_provider, spool_id,
         profile_id."""
         if not 0 <= index < self.tool_count:
@@ -182,9 +183,9 @@ class PrintJob(ORMModel, table=True):
     filament_used_mm: float | None = None
     # Slicer metadata reported by the agent from the printed file (e.g. .bgcode
     # on PrusaLink): gcode.GcodeMetadata fields, used when no print file matches.
-    file_metadata: dict | None = Field(default=None, sa_column=Column(JSON))
+    file_metadata: dict[str, Any] | None = Field(default=None, sa_column=Column(JSON))
     # Per-tool usage assigned when the print closed, see inventory.FilamentUsage.
-    filament_usage: list = Field(
+    filament_usage: list[dict[str, Any]] = Field(
         default_factory=list, sa_column=Column(JSON, nullable=False, default=list)
     )
     # Set once usage was evaluated; prevents double booking in the inventory.
@@ -196,7 +197,7 @@ class PrintJob(ORMModel, table=True):
     energy_kwh: float | None = None
     # Cost snapshot (costs.PrintCost) taken when the print closed, so later
     # price changes do not rewrite history; recalculation is explicit.
-    cost: dict | None = Field(default=None, sa_column=Column(JSON))
+    cost: dict[str, Any] | None = Field(default=None, sa_column=Column(JSON))
     started_at: datetime = Field(
         sa_column=Column(DateTime(timezone=True), nullable=False)
     )
@@ -456,7 +457,7 @@ class PrintFile(ORMModel, table=True):
     parts_per_plate: int = 1
     # Tools the file was sliced for and per-tool usage (gcode.ToolUsage dicts).
     tool_count: int | None = None
-    tools: list = Field(
+    tools: list[dict[str, Any]] = Field(
         default_factory=list, sa_column=Column(JSON, nullable=False, default=list)
     )
     notes: str = Field(default="", sa_column=Column(Text, nullable=False))

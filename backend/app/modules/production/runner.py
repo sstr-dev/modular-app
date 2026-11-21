@@ -7,11 +7,9 @@ concurrent runners cannot double-book a printer; at worst one attempt is refused
 import asyncio
 import contextlib
 import logging
-from collections.abc import Callable
 
-from sqlmodel.ext.asyncio.session import AsyncSession
-
-from app.core.domain_events import PRINT_EVENTS
+from app.core.database import SessionFactory
+from app.core.domain_events import PRINT_EVENTS, PrintEvent
 from app.core.event_bus import EventBus, EventScope
 from app.core.exceptions import DomainError
 from app.modules.printers.dashboard.overview import overview
@@ -30,12 +28,12 @@ TRIGGERS = (
 
 
 class ProductionRunner:
-    def __init__(self, bus: EventBus, sessions: Callable[[], AsyncSession]):
+    def __init__(self, bus: EventBus, sessions: SessionFactory) -> None:
         self.sessions = sessions
         self.scope: EventScope = bus.scope()
         self.lock = asyncio.Lock()
-        self.tasks: set[asyncio.Task] = set()
-        self.loop: asyncio.Task | None = None
+        self.tasks: set[asyncio.Task[int]] = set()
+        self.loop: asyncio.Task[None] | None = None
         # Set when a trigger arrives during a run; that run then repeats once.
         self.again = False
         for name in PRINT_EVENTS:
@@ -52,14 +50,18 @@ class ProductionRunner:
     def start(self) -> None:
         self.loop = asyncio.create_task(self._sweep(), name="production-sweep")
 
-    async def on_print(self, name: str, data, _caller=None) -> None:
+    async def on_print(
+        self, name: str, data: PrintEvent, _caller: str | None = None
+    ) -> None:
         try:
             async with self.sessions() as session:
                 await service.on_print_event(session, name, data)
         except Exception as exc:
             logger.error("Production tracking failed (%s)", type(exc).__name__)
 
-    async def on_trigger(self, _name: str, _data, _caller=None) -> None:
+    async def on_trigger(
+        self, _name: str, _data: object, _caller: str | None = None
+    ) -> None:
         self.trigger()
 
     def trigger(self) -> None:

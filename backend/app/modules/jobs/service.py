@@ -1,9 +1,11 @@
 import asyncio
 import json
 from time import time
+from typing import Any
 
 from pydantic import ValidationError
 from sqlalchemy import update
+from sqlmodel import col
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.database import commit
@@ -19,7 +21,7 @@ from app.modules.jobs.schemas import JobInput, RuleInput
 TASK_NAME = "app.jobs.run"
 
 
-def validate_payload(name: str, payload: dict) -> dict:
+def validate_payload(name: str, payload: dict[str, Any]) -> dict[str, Any]:
     handler = handlers.get(name)
     if handler is None:
         raise DomainError(status_code=422, detail="Unknown job handler")
@@ -29,7 +31,8 @@ def validate_payload(name: str, payload: dict) -> dict:
         encoded = json.dumps(result, allow_nan=False)
         if len(encoded.encode()) > 65536:
             raise ValueError()
-        return json.loads(encoded)
+        loaded: dict[str, Any] = json.loads(encoded)
+        return loaded
     except (ValidationError, ValueError, TypeError) as exc:
         raise DomainError(
             status_code=422, detail="Invalid job payload (maximum 64 KiB)"
@@ -89,11 +92,15 @@ async def save_rule(
             raise ValueError()
     except (ValueError, TypeError) as exc:
         raise DomainError(status_code=422, detail="Invalid rule conditions") from exc
-    rule = await session.get(EventRule, rule_id) if rule_id else EventRule()
-    if rule is None:
-        raise DomainError(status_code=404, detail="Rule not found")
-    for key, value in body.model_dump().items():
-        setattr(rule, key, config if key == "config" else value)
+    values = {**body.model_dump(), "config": config}
+    if rule_id:
+        rule = await session.get(EventRule, rule_id)
+        if rule is None:
+            raise DomainError(status_code=404, detail="Rule not found")
+        for key, value in values.items():
+            setattr(rule, key, value)
+    else:
+        rule = EventRule(**values)
     session.add(rule)
     await commit(session)
     return rule
@@ -105,10 +112,10 @@ async def execute(session: AsyncSession, job_id: str) -> float | None:
     claimed = await session.exec(
         update(Job)
         .where(
-            Job.id == job_id,
-            Job.status.in_(["queued", "retrying"]),
-            (Job.retry_at.is_(None) | (Job.retry_at <= now)),
-            Job.attempts < Job.max_attempts,
+            col(Job.id) == job_id,
+            col(Job.status).in_(["queued", "retrying"]),
+            (col(Job.retry_at).is_(None) | (col(Job.retry_at) <= now)),
+            col(Job.attempts) < col(Job.max_attempts),
         )
         .values(
             status="running",
@@ -117,7 +124,7 @@ async def execute(session: AsyncSession, job_id: str) -> float | None:
             retry_at=None,
             error=None,
         )
-        .returning(Job.id)
+        .returning(col(Job.id))
     )
     found = claimed.scalar_one_or_none()
     await commit(session)

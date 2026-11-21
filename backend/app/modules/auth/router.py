@@ -146,14 +146,14 @@ async def recover_password_html_content(
 @router.get("/login/sessions", response_model=list[UserSessionPublic])
 async def read_sessions(
     session: SessionDep, current_user: CurrentUser, token: TokenDep
-):
+) -> Any:
     return await service.list_user_sessions(session, current_user, token)
 
 
 @router.delete("/login/sessions/{session_id}", response_model=Message)
 async def revoke_session(
     session_id: uuid.UUID, session: SessionDep, current_user: CurrentUser
-):
+) -> Any:
     await service.revoke_user_session(session, current_user, session_id)
     return {"message": "Session revoked"}
 
@@ -177,7 +177,9 @@ async def refresh_session(
 
 
 @router.post("/login/logout", response_model=Message)
-async def logout(session: SessionDep, current_user: CurrentUser, token: TokenDep):
+async def logout(
+    session: SessionDep, current_user: CurrentUser, token: TokenDep
+) -> Any:
     if not token:
         raise HTTPException(400, "Bearer token required")
     await service.logout(session, current_user, token)

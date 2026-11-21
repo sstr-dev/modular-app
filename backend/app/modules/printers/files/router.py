@@ -12,6 +12,7 @@ from app.core.dependencies import SessionDep
 from app.core.exceptions import DomainError
 from app.core.schemas import ErrorResponse, Message
 from app.modules.printers.files import service as print_files
+from app.modules.printers.models import PrintFile
 from app.modules.printers.power import costs
 from app.modules.printers.schemas import (
     PrintFilePublic,
@@ -34,7 +35,7 @@ Reader = Annotated[User, Depends(require_permission("printers:read"))]
 Operator = Annotated[User, Depends(require_permission("printers:operate"))]
 
 
-async def file_response(item) -> Response:
+async def file_response(item: PrintFile) -> Response:
     try:
         return await storage.blob_response(
             print_files.blob_key(item), item.filename, "text/x-gcode"

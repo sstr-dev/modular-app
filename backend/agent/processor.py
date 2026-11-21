@@ -37,7 +37,7 @@ class MessageProcessor:
     ):
         self.modules, self.commands = modules, commands
         self.config_cache, self.settings = config_cache, settings
-        self.outgoing: asyncio.Queue[dict] = asyncio.Queue(maxsize=128)
+        self.outgoing: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=128)
         self.pending_messages: OrderedDict[uuid.UUID, dict[str, str | int]] = (
             OrderedDict()
         )
@@ -47,7 +47,7 @@ class MessageProcessor:
         self.ready = False
         self.config_task: asyncio.Task | None = None
 
-    def message(self, kind: MessageType, **data) -> dict:
+    def message(self, kind: MessageType, **data) -> dict[str, Any]:
         return AgentMessage.model_validate(
             {"version": 1, "id": uuid.uuid4(), "type": kind, **data},
             context={"max_message_bytes": self.settings.max_message_bytes},

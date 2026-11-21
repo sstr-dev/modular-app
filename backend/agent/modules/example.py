@@ -1,6 +1,7 @@
 """Example module: instance configuration, telemetry and an allowed command."""
 
 import asyncio
+from typing import Any
 
 from pydantic import Field
 
@@ -14,7 +15,7 @@ class ExampleConfig(StrictModel):
 
 
 class ExampleModule:
-    def __init__(self, context: ModuleContext, options: dict):
+    def __init__(self, context: ModuleContext, options: dict[str, Any]):
         self.context = context
         self.config = ExampleConfig.model_validate(options)
 

@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import JSON, Column, DateTime, Text
 from sqlmodel import Field
@@ -29,12 +30,14 @@ class Agent(ORMModel, table=True):
     session_id: uuid.UUID | None = None
     config_revision: int = 1
     applied_revision: int = 0
-    configuration: dict = Field(
+    configuration: dict[str, Any] = Field(
         default_factory=dict, sa_column=Column(JSON, nullable=False)
     )
-    capabilities: dict = Field(
+    capabilities: dict[str, Any] = Field(
         default_factory=dict, sa_column=Column(JSON, nullable=False)
     )
+    # Reported by the agent in its hello message; None for older agents.
+    agent_version: str | None = Field(default=None, max_length=64)
     config_error: str | None = Field(default=None, sa_column=Column(Text))
     last_seen_at: datetime | None = Field(
         default=None, sa_column=Column(DateTime(timezone=True))

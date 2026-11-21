@@ -6,9 +6,10 @@ import logging
 import math
 import time
 import uuid
+from collections.abc import Awaitable, Callable
 from contextlib import suppress
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, NoReturn
 
 from fastapi import APIRouter, HTTPException, Request, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -16,6 +17,7 @@ from redis.exceptions import RedisError
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.config import get_app_settings
+from app.core.database import SessionFactory
 from app.modules.auth.dependencies import get_current_user
 from app.modules.rbac.service import get_user_permission_keys
 from app.modules.users.models import User
@@ -41,10 +43,14 @@ class RpcError(Exception):
         self.code, self.message = code, message
 
 
+# handler(connection, validated params) -> JSON result
+type Handler = Callable[["Connection", Any], Awaitable[Any]]
+
+
 @dataclass(frozen=True)
 class Method:
     params: type[BaseModel]
-    handler: Any
+    handler: Handler
     permission: str | None = None
 
 
@@ -52,8 +58,12 @@ methods: dict[str, Method] = {}
 
 
 def register(
-    name: str, params: type[BaseModel], handler, *, permission: str | None = None
-):
+    name: str,
+    params: type[BaseModel],
+    handler: Handler,
+    *,
+    permission: str | None = None,
+) -> None:
     if name in methods or name in {
         "auth.login",
         "system.ping",
@@ -63,7 +73,7 @@ def register(
     methods[name] = Method(params, handler, permission)
 
 
-def error(identity, code, message):
+def error(identity: object, code: int, message: str) -> dict[str, Any]:
     return {
         "jsonrpc": "2.0",
         "id": identity,
@@ -72,13 +82,13 @@ def error(identity, code, message):
 
 
 class Connection:
-    def __init__(self, socket: WebSocket):
+    def __init__(self, socket: WebSocket) -> None:
         self.socket = socket
-        self.factory = socket.app.state.module_session_factory
+        self.factory: SessionFactory = socket.app.state.module_session_factory
         self.request = Request({**socket.scope, "type": "http", "method": "GET"})
         self.token: str | None = None
         self.lock = asyncio.Lock()
-        self.subscriptions: dict[str, asyncio.Task] = {}
+        self.subscriptions: dict[str, asyncio.Task[None]] = {}
         self.starts: list[asyncio.Event] = []
 
     async def authorize(
@@ -96,21 +106,21 @@ class Connection:
                 raise RpcError(-32003, "Permission denied")
         return user
 
-    async def send(self, value: dict[str, Any]) -> None:
+    async def send(self, value: dict[str, Any] | list[dict[str, Any]]) -> None:
         async with self.lock:
             await asyncio.wait_for(self.socket.send_json(value), timeout=10)
 
     async def notify(self, method: str, params: dict[str, Any]) -> None:
         await self.send({"jsonrpc": "2.0", "method": method, "params": params})
 
-    def subscribe(self, run) -> str:
+    def subscribe(self, run: Callable[[str], Awaitable[None]]) -> str:
         if len(self.subscriptions) >= 16:
             raise RpcError(-32000, "Subscription limit reached")
         identity = str(uuid.uuid4())
         ready = asyncio.Event()
         self.starts.append(ready)
 
-        async def watch():
+        async def watch() -> None:
             try:
                 await ready.wait()
                 await run(identity)
@@ -140,7 +150,7 @@ class Connection:
         self.subscriptions[identity] = asyncio.create_task(watch())
         return identity
 
-    async def dispatch(self, value):
+    async def dispatch(self, value: object) -> dict[str, Any] | None:
         if (
             not isinstance(value, dict)
             or value.get("jsonrpc") != "2.0"
@@ -181,8 +191,8 @@ class Connection:
                     Params.model_validate(params)
                     result = {"pong": True}
                 elif name == "subscriptions.unsubscribe":
-                    options = Unsubscribe.model_validate(params)
-                    task = self.subscriptions.pop(options.subscription, None)
+                    unsubscribe = Unsubscribe.model_validate(params)
+                    task = self.subscriptions.pop(unsubscribe.subscription, None)
                     if task:
                         task.cancel()
                         await asyncio.gather(task, return_exceptions=True)
@@ -205,7 +215,7 @@ class Connection:
             response = error(identity, -32603, "Internal error")
         return None if notification else response
 
-    async def run(self):
+    async def run(self) -> None:
         started, count = time.monotonic(), 0
         auth_deadline = started + 5
         try:
@@ -224,10 +234,10 @@ class Connection:
                     return
                 try:
 
-                    def invalid_constant(_):
+                    def invalid_constant(_: str) -> NoReturn:
                         raise ValueError()
 
-                    def finite_float(value):
+                    def finite_float(value: str) -> float:
                         parsed = float(value)
                         if not math.isfinite(parsed):
                             raise ValueError()
@@ -250,7 +260,7 @@ class Connection:
                 if count > 100:
                     await self.socket.close(code=1008)
                     return
-                responses = []
+                responses: list[dict[str, Any]] = []
                 for item in items:
                     response = await self.dispatch(item)
                     if response is not None:
@@ -268,7 +278,7 @@ class Connection:
 
 
 @router.websocket("/rpc/ws")
-async def websocket(socket: WebSocket):
+async def websocket(socket: WebSocket) -> Any:
     origin = socket.headers.get("origin")
     same_origin = (
         str(socket.base_url)
