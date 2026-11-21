@@ -50,7 +50,8 @@ jobs:
       - uses: astral-sh/setup-uv@v7
       - uses: oven-sh/setup-bun@v2
       - name: Backend
-        working-directory: backend
+        # absolute: the k8s runner plugin does not resolve relative paths against the workspace
+        working-directory: ${{ forgejo.workspace }}/backend
         run: |
           uv sync --locked
           uv run --locked ruff check app tests agent

@@ -25,7 +25,8 @@ jobs:
     container: node:24-trixie
     defaults:
       run:
-        working-directory: firmware/station
+        # absolute: the k8s runner plugin does not resolve relative paths against the workspace
+        working-directory: ${{ forgejo.workspace }}/firmware/station
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
