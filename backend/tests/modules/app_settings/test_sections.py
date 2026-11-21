@@ -1,5 +1,4 @@
 import pytest
-from cryptography.fernet import Fernet
 from pydantic import SecretStr
 from sqlmodel import select
 
@@ -14,15 +13,6 @@ from app.modules.printers.power import home_assistant
 from app.modules.printers.settings import home_assistant_config
 
 URL = "/api/v1/app-settings/sections"
-
-
-@pytest.fixture
-def encryption_key(monkeypatch):
-    settings = EncryptionSettings(
-        _env_file=None, DB_ENC_KEY=Fernet.generate_key().decode("ascii")
-    )
-    monkeypatch.setattr(encryption, "get_encryption_settings", lambda: settings)
-    monkeypatch.setattr(sections, "get_encryption_settings", lambda: settings)
 
 
 @pytest.fixture

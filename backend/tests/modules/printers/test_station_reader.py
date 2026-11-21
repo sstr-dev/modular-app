@@ -9,7 +9,7 @@ import pytest
 from app.modules.devices import remote
 from tests.modules.devices.test_api import device_auth, pair
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.usefixtures("encryption_key")]
 UID = "04A1B2C3D4E5F6"
 NTAG215_USER_BYTES = 496
 STATION_IP = "192.168.1.50"

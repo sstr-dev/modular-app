@@ -10,7 +10,7 @@ from app.modules.devices import firmware, remote
 from app.modules.devices.config import get_settings
 from tests.modules.devices.test_api import BASE, device_auth, pair
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.usefixtures("encryption_key")]
 S3_INVENTORY = {
     "ip": "192.168.1.50",
     "api_port": 80,

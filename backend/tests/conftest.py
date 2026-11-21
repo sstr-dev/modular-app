@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 import pytest
+from cryptography.fernet import Fernet
 from httpx2 import ASGITransport, AsyncClient
 from pydantic import SecretStr
 from sqlalchemy import event
@@ -20,6 +21,7 @@ os.environ["SECRET_KEY"] = "test-only-secret-key-not-for-deployment"
 
 from app.core.config import (  # noqa: E402
     DatabaseSettings,
+    EncryptionSettings,
     get_app_settings,
     get_database_settings,
 )
@@ -47,6 +49,18 @@ from tests.utils.utils import (  # noqa: E402
     TEST_SUPERUSER_EMAIL,
     TEST_USER_EMAIL,
 )
+
+
+@pytest.fixture
+def encryption_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.core import encryption
+    from app.modules.app_settings import sections
+
+    settings = EncryptionSettings(
+        _env_file=None, DB_ENC_KEY=Fernet.generate_key().decode("ascii")
+    )
+    monkeypatch.setattr(encryption, "get_encryption_settings", lambda: settings)
+    monkeypatch.setattr(sections, "get_encryption_settings", lambda: settings)
 
 
 @pytest.fixture

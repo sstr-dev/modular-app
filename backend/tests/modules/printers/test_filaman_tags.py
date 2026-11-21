@@ -16,7 +16,7 @@ from tests.modules.printers.test_station_reader import (
 )
 from tests.modules.printers.test_tag_bindings import StatefulFilaman
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.usefixtures("encryption_key")]
 
 
 def ntag_with(payload: dict) -> bytes:

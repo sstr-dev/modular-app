@@ -12,7 +12,7 @@ from app.modules.devices import service as devices_service
 from app.modules.devices.config import get_settings
 from app.modules.devices.models import DevicePairing
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.usefixtures("encryption_key")]
 BASE = "/api/v1/devices"
 PIN = "4711"
 
