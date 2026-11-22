@@ -57,7 +57,7 @@ def to_csv(header: Sequence[str], rows: Iterable[Sequence[Any]]) -> str:
     writer.writerow(header)
     for row in rows:
         writer.writerow([cell(value) for value in row])
-    return "﻿" + buffer.getvalue()
+    return "\ufeff" + buffer.getvalue()
 
 
 def csv_response(

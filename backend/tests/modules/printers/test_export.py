@@ -19,7 +19,7 @@ def rows(response) -> list[dict[str, str]]:
     assert response.headers["content-type"].startswith("text/csv")
     assert "attachment" in response.headers["content-disposition"]
     text = response.content.decode("utf-8")
-    assert text.startswith("﻿")
+    assert text.startswith("\ufeff")
     return list(csv.DictReader(io.StringIO(text[1:])))
 
 
