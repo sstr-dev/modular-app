@@ -32,6 +32,8 @@ failed, spool low, plate awaiting confirmation):
 | `printers.powered_off` | [Automatic switch-off](costs-energy.md#automatic-switch-off) cut the power |
 | `printers.offline` | A printer lost its connection for five minutes while printing or paused |
 | `production.awaiting_confirmation`, `production.dispatch_failed`, `production.project_completed` | [Production](production.md) progress |
+| `assets.consumable_low` | A consumable dropped below its minimum stock ([Assets](assets.md#consumables)) |
+| `assets.license_expiring`, `assets.contract_notice_due`, `assets.contract_ending`, `assets.warranty_ending` | A license expiry, contract notice deadline, contract end or warranty end is within `ASSET_REMINDER_DAYS` ([Assets](assets.md#reminders)) |
 
 Failed prints, offline printers and failed dispatches are marked urgent.
 Delivery runs in the background; a failing channel is logged and does not

@@ -28,12 +28,14 @@ from [`_blueprint/`](_blueprint/README.md).
 | `devices` | LAN devices (spool station): pairing, device tokens, heartbeats, signed requests, firmware ([Devices](../../../docs/devices.md)) |
 | `printers` | Print farm: printers, live state, recorded prints, files, filament, inventory, NFC, costs/energy, cameras; subpackages are described in its `__init__.py` |
 | `production` | Projects, parts, dispatches, dispatch runner and schedule projection ([Production](../../../docs/production.md)) |
+| `assets` | Asset management: locations, people, companies, asset types with custom fields (`fields.py`), models, assets, lifecycle (`lifecycle.py`) and history ([Assets](../../../docs/assets.md)) |
 | `registry.py` | Explicit model loading for every domain with ORM tables |
 
 `app/core/` holds configuration (`ModuleSettings`, `AppSettings`,
 `DatabaseSettings`, `EncryptionSettings`), ORM/Pydantic bases, the database
 lifecycle and session dependencies, security and password hashing, encryption,
-blob storage (`core/storage`), the local event bus and the domain event
+blob storage (`core/storage`), CSV/Excel export and import helpers
+(`core/tabular.py`), the local event bus and the domain event
 registry (`domain_events.EVENTS`), UTC helpers (`core/datetime.py`) and
 `DomainError`.
 

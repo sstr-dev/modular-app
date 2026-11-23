@@ -6,12 +6,9 @@ spreadsheets do not evaluate it. The printer export uses the columns of the CSV
 import and never contains credentials.
 """
 
-import csv
-import io
 import uuid
-from collections.abc import Iterable, Sequence
-from datetime import UTC, datetime
-from typing import Annotated, Any, Literal
+from datetime import datetime
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response
@@ -19,6 +16,7 @@ from sqlmodel import col, select
 
 from app.core.dependencies import SessionDep
 from app.core.schemas import ErrorResponse
+from app.core.tabular import CSV_RESPONSE, csv_response
 from app.modules.auth.dependencies import get_current_active_superuser
 from app.modules.printers.history import jobs as print_jobs
 from app.modules.printers.models import FilamentColor, FilamentType, Printer
@@ -29,46 +27,6 @@ router = APIRouter(
     tags=["printers"],
     responses={401: {"model": ErrorResponse}, 403: {"model": ErrorResponse}},
 )
-FORMULA = ("=", "+", "-", "@", "\t", "\r")
-CSV_RESPONSE: dict[int | str, dict[str, Any]] = {
-    200: {"content": {"text/csv": {}}, "description": "CSV file"}
-}
-
-
-def cell(value: Any) -> Any:
-    if value is None:
-        return ""
-    if isinstance(value, bool):
-        return "yes" if value else "no"
-    if isinstance(value, float):
-        return round(value, 4)
-    if isinstance(value, datetime):
-        return value.astimezone(UTC).isoformat(timespec="seconds")
-    if isinstance(value, uuid.UUID):
-        return str(value)
-    if isinstance(value, str) and value.startswith(FORMULA):
-        return f"'{value}"
-    return value
-
-
-def to_csv(header: Sequence[str], rows: Iterable[Sequence[Any]]) -> str:
-    buffer = io.StringIO()
-    writer = csv.writer(buffer, lineterminator="\r\n")
-    writer.writerow(header)
-    for row in rows:
-        writer.writerow([cell(value) for value in row])
-    return "\ufeff" + buffer.getvalue()
-
-
-def csv_response(
-    name: str, header: Sequence[str], rows: Iterable[Sequence[Any]]
-) -> Response:
-    stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M")
-    return Response(
-        to_csv(header, rows),
-        media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": f'attachment; filename="{name}-{stamp}.csv"'},
-    )
 
 
 def _hours(seconds: float | None) -> float | None:

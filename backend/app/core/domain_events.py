@@ -6,7 +6,7 @@ operation. Use durable jobs/outbox delivery for mandatory external effects.
 """
 
 import logging
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
@@ -105,6 +105,24 @@ class SpoolLow(PrinterEvent):
     threshold_g: float
 
 
+class AssetReminder(DomainEvent):
+    """Something in asset management needs attention (stock, expiry, notice)."""
+
+    subject_id: UUID
+    title: str
+    detail: str | None = None
+    due_date: date | None = None
+
+
+ASSET_REMINDERS = (
+    "assets.consumable_low",
+    "assets.license_expiring",
+    "assets.contract_notice_due",
+    "assets.contract_ending",
+    "assets.warranty_ending",
+)
+
+
 class ProductionEvent(DomainEvent):
     """Production progress; printer and dispatch fields are set where relevant."""
 
@@ -164,6 +182,7 @@ EVENTS: dict[str, type[DomainEvent]] = {
     **dict.fromkeys(PRINTER_OPERATION_EVENTS, PrinterOperation),
     **dict.fromkeys(PRODUCTION_EVENTS, ProductionEvent),
     "printers.spool_low": SpoolLow,
+    **dict.fromkeys(ASSET_REMINDERS, AssetReminder),
 }
 
 

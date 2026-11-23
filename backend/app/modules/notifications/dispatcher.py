@@ -53,6 +53,12 @@ def notice_for(event: str, data: Any) -> channels.Notice:
             message=f"#{data.spool_id} {data.spool_name}: {data.remaining_g:.0f} g "
             f"left (threshold {data.threshold_g:.0f} g)",
         )
+    if isinstance(data, domain_events.AssetReminder):
+        due = f"Due {data.due_date.isoformat()}" if data.due_date else None
+        return channels.Notice(
+            title=f"{label}: {data.title}",
+            message="\n".join(item for item in (data.detail, due) if item),
+        )
     if isinstance(data, domain_events.ProductionEvent):
         details = [
             data.part_name,

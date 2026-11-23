@@ -1,5 +1,6 @@
 import { Link as RouterLink, useRouterState } from "@tanstack/react-router"
 import { ChevronRight, type LucideIcon } from "lucide-react"
+import { type ReactNode, useEffect, useState } from "react"
 
 import {
   Collapsible,
@@ -40,6 +41,30 @@ interface MainProps {
   label?: string
 }
 
+type Child = NonNullable<Item["items"]>[number]
+
+/**
+ * Opens when its section becomes active (e.g. after navigating there), and
+ * otherwise stays as the user toggled it.
+ */
+function SectionCollapsible({
+  active,
+  children,
+}: {
+  active: boolean
+  children: ReactNode
+}) {
+  const [open, setOpen] = useState(active)
+  useEffect(() => {
+    if (active) setOpen(true)
+  }, [active])
+  return (
+    <Collapsible open={open} onOpenChange={setOpen} asChild>
+      {children}
+    </Collapsible>
+  )
+}
+
 export function Main({ items, label }: MainProps) {
   const { isMobile, setOpenMobile } = useSidebar()
   const router = useRouterState()
@@ -50,8 +75,14 @@ export function Main({ items, label }: MainProps) {
     Object.entries(search ?? {}).every(
       ([key, value]) => currentSearch[key] === value,
     )
-  const isChildActive = (child: NonNullable<Item["items"]>[number]) =>
-    matches(child.path, child.search)
+  // Search keys that siblings use must match too: "All assets" (no `tab`) is
+  // not active on ?tab=locations, where its sibling "Locations" is.
+  const isChildActive = (child: Child, siblings: Child[]) =>
+    matches(child.path, child.search) &&
+    siblings
+      .filter((sibling) => sibling.path === child.path)
+      .flatMap((sibling) => Object.keys(sibling.search ?? {}))
+      .every((key) => (child.search?.[key] ?? undefined) === currentSearch[key])
 
   const handleMenuClick = () => {
     if (isMobile) setOpenMobile(false)
@@ -66,7 +97,9 @@ export function Main({ items, label }: MainProps) {
             const isActive =
               matches(item.path, item.search) ||
               item.activePaths?.includes(currentPath) === true ||
-              item.items?.some(isChildActive) === true
+              item.items?.some((child) =>
+                isChildActive(child, item.items ?? []),
+              ) === true
             const hasChildren = !!item.items?.length
             const groupKey = `${item.path ?? item.title}:${JSON.stringify(item.search ?? {})}`
             const menuItem = (
@@ -130,8 +163,11 @@ export function Main({ items, label }: MainProps) {
                           key={`${child.path}:${JSON.stringify(child.search ?? {})}`}
                         >
                           <SidebarMenuSubButton
-                            isActive={isChildActive(child)}
-                            data-active={isChildActive(child) || undefined}
+                            isActive={isChildActive(child, item.items ?? [])}
+                            data-active={
+                              isChildActive(child, item.items ?? []) ||
+                              undefined
+                            }
                             asChild
                           >
                             <RouterLink
@@ -151,9 +187,9 @@ export function Main({ items, label }: MainProps) {
               </SidebarMenuItem>
             )
             return hasChildren ? (
-              <Collapsible key={groupKey} defaultOpen={isActive} asChild>
+              <SectionCollapsible key={groupKey} active={isActive}>
                 {menuItem}
-              </Collapsible>
+              </SectionCollapsible>
             ) : (
               menuItem
             )

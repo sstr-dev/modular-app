@@ -11,6 +11,7 @@ def load_models() -> None:
         "auth",
         "app_settings",
         "agents",
+        "assets",
         "devices",
         "printers",
         "production",

@@ -2,13 +2,21 @@ import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import {
   AppWindow,
+  Boxes,
+  Building2,
   CalendarClock,
   Factory,
+  FileSignature,
   Files,
   Gauge,
   History,
+  KeyRound,
   LayoutDashboard,
+  LibraryBig,
+  MapPin,
+  Network,
   Package,
+  PackageOpen,
   Printer,
   ShieldCheck,
   StickyNote,
@@ -76,6 +84,52 @@ export function AppSidebar() {
         search: { app: plugin.app_id },
       })),
     })
+  if (can("assets:read"))
+    items.push({
+      icon: Boxes,
+      title: "Assets",
+      path: "/assets",
+      items: [
+        { icon: Boxes, title: "All assets", path: "/assets" },
+        {
+          icon: MapPin,
+          title: "Locations",
+          path: "/assets",
+          search: { tab: "locations" },
+        },
+        {
+          icon: Building2,
+          title: "Companies",
+          path: "/assets",
+          search: { tab: "companies" },
+        },
+        {
+          icon: KeyRound,
+          title: "Licenses",
+          path: "/assets",
+          search: { tab: "licenses" },
+        },
+        {
+          icon: PackageOpen,
+          title: "Consumables",
+          path: "/assets",
+          search: { tab: "consumables" },
+        },
+        {
+          icon: FileSignature,
+          title: "Contracts",
+          path: "/assets",
+          search: { tab: "contracts" },
+        },
+        {
+          icon: Network,
+          title: "Services",
+          path: "/assets",
+          search: { tab: "services" },
+        },
+      ],
+    })
+  items.push({ icon: LibraryBig, title: "Service catalog", path: "/catalog" })
   const printerItems: Item[] = []
   if (can("printers:read"))
     printerItems.push(

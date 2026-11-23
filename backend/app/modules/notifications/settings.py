@@ -25,6 +25,11 @@ NotifyEvent = Literal[
     "production.awaiting_confirmation",
     "production.dispatch_failed",
     "production.project_completed",
+    "assets.consumable_low",
+    "assets.license_expiring",
+    "assets.contract_notice_due",
+    "assets.contract_ending",
+    "assets.warranty_ending",
 ]
 EVENT_LABELS: dict[str, str] = {
     "printers.print_completed": "Print completed",
@@ -37,6 +42,11 @@ EVENT_LABELS: dict[str, str] = {
     "production.awaiting_confirmation": "Plate awaiting confirmation",
     "production.dispatch_failed": "Dispatch failed",
     "production.project_completed": "Project completed",
+    "assets.consumable_low": "Consumable below minimum stock",
+    "assets.license_expiring": "License expiring",
+    "assets.contract_notice_due": "Contract notice deadline",
+    "assets.contract_ending": "Contract ending",
+    "assets.warranty_ending": "Warranty ending",
 }
 CHANNEL_LABELS: dict[str, str] = {
     "email": "Email",

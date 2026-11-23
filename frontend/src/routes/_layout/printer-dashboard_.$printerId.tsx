@@ -1,6 +1,7 @@
 import { skipToken, useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import { ArrowLeft } from "lucide-react"
+import { AssetLinkButton } from "@/components/Assets/Links"
 import { LiveFeedback } from "@/components/Common/DetailPanel"
 import { PageHeader } from "@/components/Common/PageHeader"
 import { QueryState } from "@/components/Common/QueryState"
@@ -64,6 +65,15 @@ function PrinterDetailPage() {
       <PageHeader
         title={printer?.name ?? "Printer details"}
         description="Printer information and latest reported state."
+        actions={
+          printer && (
+            <AssetLinkButton
+              objectType="printer"
+              objectId={printer.id}
+              name={printer.name}
+            />
+          )
+        }
       />
       <LiveFeedback
         updatedAt={overview.dataUpdatedAt}

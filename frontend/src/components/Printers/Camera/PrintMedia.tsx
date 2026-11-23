@@ -21,6 +21,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import useAuth from "@/hooks/useAuth"
+import { useBlobUrl } from "@/hooks/useBlobUrl"
 import useCustomToast from "@/hooks/useCustomToast"
 import { handleError } from "@/utils"
 
@@ -166,30 +167,17 @@ function MediaDialog({
   const cache = useQueryClient()
   const confirm = useConfirm()
   const { showErrorToast, showSuccessToast } = useCustomToast()
-  const content = useQuery({
-    queryKey: ["print-media", "content", media.id],
-    queryFn: async ({ signal }) =>
+  const { url, content } = useBlobUrl(
+    ["print-media", "content", media.id],
+    async (signal) =>
       (
         await PrintersService.downloadMedia({
           path: { media_id: media.id },
           responseType: "blob",
           signal,
         })
-      ).data as unknown as Blob,
-    staleTime: Number.POSITIVE_INFINITY,
-  })
-  // Created and revoked by the same effect: a cached file (second opening)
-  // gets a fresh URL even when React re-runs the effect (StrictMode).
-  const [url, setUrl] = useState<string>()
-  useEffect(() => {
-    if (!content.data) return
-    const created = URL.createObjectURL(content.data)
-    setUrl(created)
-    return () => {
-      URL.revokeObjectURL(created)
-      setUrl(undefined)
-    }
-  }, [content.data])
+      ).data,
+  )
   const remove = useMutation({
     mutationFn: async () => {
       const ok = await confirm({

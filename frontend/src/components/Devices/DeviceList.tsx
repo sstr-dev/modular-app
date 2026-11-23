@@ -14,6 +14,7 @@ import { useState } from "react"
 
 import { type DevicePublic, DevicesService } from "@/client"
 import { devicesListDevicesOptions } from "@/client/@tanstack/react-query.gen"
+import { AssetLinkButton } from "@/components/Assets/Links"
 import { ConfirmDialog } from "@/components/Common/ConfirmDialog"
 import { DataTable, type DataTableColumn } from "@/components/Common/DataTable"
 import { Pager } from "@/components/Common/Pager"
@@ -125,6 +126,13 @@ export function DeviceList() {
             {row.original.kind}
             {row.original.firmware ? ` · ${row.original.firmware}` : ""}
           </p>
+          <div className="mt-1">
+            <AssetLinkButton
+              objectType="device"
+              objectId={row.original.id}
+              name={row.original.name}
+            />
+          </div>
         </div>
       ),
     },

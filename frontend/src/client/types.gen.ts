@@ -912,6 +912,990 @@ export type ApplicationsPublic = {
 };
 
 /**
+ * AssetCreate
+ */
+export type AssetCreate = {
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Type Id
+   */
+  type_id: string;
+  /**
+   * Model Id
+   */
+  model_id?: string | null;
+  /**
+   * Asset Tag
+   */
+  asset_tag?: string | null;
+  /**
+   * Serial Number
+   */
+  serial_number?: string | null;
+  /**
+   * Hostname
+   */
+  hostname?: string | null;
+  /**
+   * Ownership
+   */
+  ownership?: 'owned' | 'leased' | 'rented' | 'cloud';
+  /**
+   * Location Id
+   */
+  location_id?: string | null;
+  /**
+   * Person Id
+   */
+  person_id?: string | null;
+  /**
+   * Parent Id
+   */
+  parent_id?: string | null;
+  /**
+   * Manufacturer Id
+   */
+  manufacturer_id?: string | null;
+  /**
+   * Supplier Id
+   */
+  supplier_id?: string | null;
+  /**
+   * Purchase Date
+   */
+  purchase_date?: string | null;
+  /**
+   * Purchase Price
+   */
+  purchase_price?: number | string | null;
+  /**
+   * Currency
+   */
+  currency?: string | null;
+  /**
+   * Order Number
+   */
+  order_number?: string | null;
+  /**
+   * Warranty End Date
+   */
+  warranty_end_date?: string | null;
+  /**
+   * In Service Date
+   */
+  in_service_date?: string | null;
+  /**
+   * Retired Date
+   */
+  retired_date?: string | null;
+  /**
+   * Extra Fields
+   */
+  extra_fields?: {
+    [key: string]: unknown;
+  };
+  /**
+   * Notes
+   */
+  notes?: string | null;
+  status?: AssetStatus;
+};
+
+/**
+ * AssetEventPublic
+ */
+export type AssetEventPublic = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Asset Id
+   */
+  asset_id: string;
+  /**
+   * Kind
+   */
+  kind: 'created' | 'status' | 'updated' | 'note';
+  /**
+   * Changes
+   */
+  changes: {
+    [key: string]: unknown;
+  };
+  /**
+   * Source
+   */
+  source: 'user' | 'agent' | 'wazuh' | 'netbox' | 'import' | 'internal';
+  /**
+   * Actor Id
+   */
+  actor_id: string | null;
+  /**
+   * Actor Name
+   */
+  actor_name: string | null;
+  /**
+   * Note
+   */
+  note: string | null;
+  /**
+   * Occurred At
+   */
+  occurred_at: string;
+};
+
+/**
+ * AssetEventsPublic
+ */
+export type AssetEventsPublic = {
+  /**
+   * Data
+   */
+  data: Array<AssetEventPublic>;
+  /**
+   * Count
+   */
+  count: number;
+};
+
+/**
+ * AssetImportField
+ *
+ * A target an import column can be mapped to.
+ */
+export type AssetImportField = {
+  /**
+   * Key
+   */
+  key: string;
+  /**
+   * Label
+   */
+  label: string;
+  /**
+   * Required
+   */
+  required: boolean;
+};
+
+/**
+ * AssetImportInspection
+ */
+export type AssetImportInspection = {
+  /**
+   * Filename
+   */
+  filename: string;
+  /**
+   * Sheets
+   */
+  sheets: Array<string>;
+  /**
+   * Sheet
+   */
+  sheet: string | null;
+  /**
+   * Columns
+   */
+  columns: Array<string>;
+  /**
+   * Sample
+   *
+   * First rows, for the preview.
+   */
+  sample: Array<Array<string>>;
+  /**
+   * Row Count
+   */
+  row_count: number;
+  /**
+   * Fields
+   *
+   * Targets for the chosen type.
+   */
+  fields: Array<AssetImportField>;
+  /**
+   * Suggested
+   *
+   * Column → field guessed from the headers.
+   */
+  suggested: {
+    [key: string]: string;
+  };
+};
+
+/**
+ * AssetImportOptions
+ *
+ * How rows are matched and written (stored with import profiles).
+ */
+export type AssetImportOptions_Input = {
+  /**
+   * Match On
+   */
+  match_on?: Array<string>;
+  /**
+   * On Duplicate
+   */
+  on_duplicate?: 'update' | 'skip';
+  /**
+   * Create Missing
+   */
+  create_missing?: boolean;
+  default_status?: AssetStatus;
+  /**
+   * Sheet
+   */
+  sheet?: string | null;
+};
+
+/**
+ * AssetImportOptions
+ *
+ * How rows are matched and written (stored with import profiles).
+ */
+export type AssetImportOptions_Output = {
+  /**
+   * Match On
+   */
+  match_on: Array<string>;
+  /**
+   * On Duplicate
+   */
+  on_duplicate: 'update' | 'skip';
+  /**
+   * Create Missing
+   */
+  create_missing: boolean;
+  default_status: AssetStatus;
+  /**
+   * Sheet
+   */
+  sheet: string | null;
+};
+
+/**
+ * AssetImportProfileFields
+ */
+export type AssetImportProfileFields = {
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Type Id
+   */
+  type_id?: string | null;
+  /**
+   * Mapping
+   */
+  mapping?: {
+    [key: string]: string;
+  };
+  options?: AssetImportOptions_Input;
+};
+
+/**
+ * AssetImportProfilePublic
+ */
+export type AssetImportProfilePublic = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Type Id
+   */
+  type_id: string | null;
+  /**
+   * Mapping
+   */
+  mapping: {
+    [key: string]: string;
+  };
+  options: AssetImportOptions_Output;
+  /**
+   * Updated At
+   */
+  updated_at: string;
+};
+
+/**
+ * AssetImportProfilesPublic
+ */
+export type AssetImportProfilesPublic = {
+  /**
+   * Data
+   */
+  data: Array<AssetImportProfilePublic>;
+};
+
+/**
+ * AssetImportResult
+ */
+export type AssetImportResult = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Dry Run
+   */
+  dry_run: boolean;
+  /**
+   * Total Rows
+   */
+  total_rows: number;
+  /**
+   * Created Count
+   */
+  created_count: number;
+  /**
+   * Updated Count
+   */
+  updated_count: number;
+  /**
+   * Skipped Count
+   */
+  skipped_count: number;
+  /**
+   * Error Count
+   */
+  error_count: number;
+  /**
+   * Errors
+   */
+  errors: Array<AssetImportRowError>;
+};
+
+/**
+ * AssetImportRowError
+ */
+export type AssetImportRowError = {
+  /**
+   * Row
+   *
+   * Row number in the file (header = 1).
+   */
+  row: number;
+  /**
+   * Message
+   */
+  message: string;
+};
+
+/**
+ * AssetImportRunPublic
+ */
+export type AssetImportRunPublic = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Profile Id
+   */
+  profile_id: string | null;
+  /**
+   * Filename
+   */
+  filename: string | null;
+  /**
+   * Dry Run
+   */
+  dry_run: boolean;
+  /**
+   * Total Rows
+   */
+  total_rows: number;
+  /**
+   * Created Count
+   */
+  created_count: number;
+  /**
+   * Updated Count
+   */
+  updated_count: number;
+  /**
+   * Skipped Count
+   */
+  skipped_count: number;
+  /**
+   * Error Count
+   */
+  error_count: number;
+  /**
+   * Started At
+   */
+  started_at: string;
+  /**
+   * Finished At
+   */
+  finished_at: string | null;
+};
+
+/**
+ * AssetImportRunsPublic
+ */
+export type AssetImportRunsPublic = {
+  /**
+   * Data
+   */
+  data: Array<AssetImportRunPublic>;
+};
+
+/**
+ * AssetModelFields
+ */
+export type AssetModelFields = {
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Type Id
+   */
+  type_id: string;
+  /**
+   * Manufacturer Id
+   */
+  manufacturer_id?: string | null;
+  /**
+   * Part Number
+   */
+  part_number?: string | null;
+  /**
+   * Default Extra Fields
+   */
+  default_extra_fields?: {
+    [key: string]: unknown;
+  };
+};
+
+/**
+ * AssetModelPublic
+ */
+export type AssetModelPublic = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Type Id
+   */
+  type_id: string;
+  /**
+   * Manufacturer Id
+   */
+  manufacturer_id: string | null;
+  /**
+   * Manufacturer Name
+   */
+  manufacturer_name: string | null;
+  /**
+   * Part Number
+   */
+  part_number: string | null;
+  /**
+   * Default Extra Fields
+   */
+  default_extra_fields: {
+    [key: string]: unknown;
+  };
+  /**
+   * Created At
+   */
+  created_at: string;
+  /**
+   * Updated At
+   */
+  updated_at: string;
+};
+
+/**
+ * AssetModelsPublic
+ */
+export type AssetModelsPublic = {
+  /**
+   * Data
+   */
+  data: Array<AssetModelPublic>;
+  /**
+   * Count
+   */
+  count: number;
+};
+
+/**
+ * AssetNode
+ */
+export type AssetNode = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Name
+   */
+  name: string;
+  status: AssetStatus;
+  /**
+   * Type Name
+   */
+  type_name: string;
+  /**
+   * Location Id
+   */
+  location_id: string | null;
+  /**
+   * Parent Id
+   */
+  parent_id: string | null;
+};
+
+/**
+ * AssetPublic
+ */
+export type AssetPublic = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Type Id
+   */
+  type_id: string;
+  /**
+   * Type Name
+   */
+  type_name: string;
+  /**
+   * Type Icon
+   */
+  type_icon: string | null;
+  /**
+   * Model Id
+   */
+  model_id: string | null;
+  /**
+   * Model Name
+   */
+  model_name: string | null;
+  /**
+   * Manufacturer Id
+   */
+  manufacturer_id: string | null;
+  /**
+   * Manufacturer Name
+   *
+   * The asset's own manufacturer, else its model's.
+   */
+  manufacturer_name: string | null;
+  /**
+   * Asset Tag
+   */
+  asset_tag: string | null;
+  /**
+   * Serial Number
+   */
+  serial_number: string | null;
+  /**
+   * Hostname
+   */
+  hostname: string | null;
+  status: AssetStatus;
+  /**
+   * Ownership
+   */
+  ownership: 'owned' | 'leased' | 'rented' | 'cloud';
+  /**
+   * Location Id
+   */
+  location_id: string | null;
+  /**
+   * Location Name
+   */
+  location_name: string | null;
+  /**
+   * Person Id
+   */
+  person_id: string | null;
+  /**
+   * Person Name
+   */
+  person_name: string | null;
+  /**
+   * Parent Id
+   */
+  parent_id: string | null;
+  /**
+   * Parent Name
+   */
+  parent_name: string | null;
+  /**
+   * Image Id
+   *
+   * Primary image of the asset, else of its model (thumbnail).
+   */
+  image_id: string | null;
+  /**
+   * Supplier Id
+   */
+  supplier_id: string | null;
+  /**
+   * Purchase Date
+   */
+  purchase_date: string | null;
+  /**
+   * Purchase Price
+   */
+  purchase_price: number | null;
+  /**
+   * Currency
+   */
+  currency: string | null;
+  /**
+   * Order Number
+   */
+  order_number: string | null;
+  /**
+   * Warranty End Date
+   */
+  warranty_end_date: string | null;
+  /**
+   * In Service Date
+   */
+  in_service_date: string | null;
+  /**
+   * Retired Date
+   */
+  retired_date: string | null;
+  /**
+   * Extra Fields
+   */
+  extra_fields: {
+    [key: string]: unknown;
+  };
+  /**
+   * Notes
+   */
+  notes: string | null;
+  /**
+   * Created At
+   */
+  created_at: string;
+  /**
+   * Updated At
+   */
+  updated_at: string;
+};
+
+/**
+ * AssetStatus
+ */
+export type AssetStatus = 'ordered' | 'in_stock' | 'in_use' | 'repair' | 'retired' | 'disposed';
+
+/**
+ * AssetTree
+ */
+export type AssetTree = {
+  /**
+   * Data
+   */
+  data: Array<AssetNode>;
+  /**
+   * Truncated
+   *
+   * More assets exist than were returned.
+   */
+  truncated: boolean;
+};
+
+/**
+ * AssetTypeFields
+ */
+export type AssetTypeFields = {
+  /**
+   * Key
+   */
+  key: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Category
+   */
+  category?: 'computer' | 'virtual' | 'peripheral' | 'network' | 'iot' | 'enclosure' | 'other';
+  /**
+   * Icon
+   */
+  icon?: string | null;
+  /**
+   * Field Definitions
+   */
+  field_definitions?: Array<FieldDefinition_Input>;
+  /**
+   * Inventory Capable
+   */
+  inventory_capable?: boolean;
+};
+
+/**
+ * AssetTypePublic
+ */
+export type AssetTypePublic = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Key
+   */
+  key: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Category
+   */
+  category: string;
+  /**
+   * Icon
+   */
+  icon: string | null;
+  /**
+   * Field Definitions
+   */
+  field_definitions: Array<FieldDefinition_Output>;
+  /**
+   * Inventory Capable
+   */
+  inventory_capable: boolean;
+  /**
+   * Asset Count
+   */
+  asset_count: number;
+  /**
+   * Created At
+   */
+  created_at: string;
+  /**
+   * Updated At
+   */
+  updated_at: string;
+};
+
+/**
+ * AssetTypesPublic
+ */
+export type AssetTypesPublic = {
+  /**
+   * Data
+   */
+  data: Array<AssetTypePublic>;
+  /**
+   * Count
+   */
+  count: number;
+};
+
+/**
+ * AssetUpdate
+ *
+ * Full update; the status changes through its own endpoint.
+ */
+export type AssetUpdate = {
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Type Id
+   */
+  type_id: string;
+  /**
+   * Model Id
+   */
+  model_id?: string | null;
+  /**
+   * Asset Tag
+   */
+  asset_tag?: string | null;
+  /**
+   * Serial Number
+   */
+  serial_number?: string | null;
+  /**
+   * Hostname
+   */
+  hostname?: string | null;
+  /**
+   * Ownership
+   */
+  ownership?: 'owned' | 'leased' | 'rented' | 'cloud';
+  /**
+   * Location Id
+   */
+  location_id?: string | null;
+  /**
+   * Person Id
+   */
+  person_id?: string | null;
+  /**
+   * Parent Id
+   */
+  parent_id?: string | null;
+  /**
+   * Manufacturer Id
+   */
+  manufacturer_id?: string | null;
+  /**
+   * Supplier Id
+   */
+  supplier_id?: string | null;
+  /**
+   * Purchase Date
+   */
+  purchase_date?: string | null;
+  /**
+   * Purchase Price
+   */
+  purchase_price?: number | string | null;
+  /**
+   * Currency
+   */
+  currency?: string | null;
+  /**
+   * Order Number
+   */
+  order_number?: string | null;
+  /**
+   * Warranty End Date
+   */
+  warranty_end_date?: string | null;
+  /**
+   * In Service Date
+   */
+  in_service_date?: string | null;
+  /**
+   * Retired Date
+   */
+  retired_date?: string | null;
+  /**
+   * Extra Fields
+   */
+  extra_fields?: {
+    [key: string]: unknown;
+  };
+  /**
+   * Notes
+   */
+  notes?: string | null;
+};
+
+/**
+ * AssetsPublic
+ */
+export type AssetsPublic = {
+  /**
+   * Data
+   */
+  data: Array<AssetPublic>;
+  /**
+   * Count
+   */
+  count: number;
+};
+
+/**
+ * AssignmentCreate
+ */
+export type AssignmentCreate = {
+  /**
+   * Asset Id
+   */
+  asset_id?: string | null;
+  /**
+   * Person Id
+   */
+  person_id?: string | null;
+  /**
+   * Note
+   */
+  note?: string | null;
+};
+
+/**
+ * AssignmentPublic
+ */
+export type AssignmentPublic = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * License Id
+   */
+  license_id: string;
+  /**
+   * License Name
+   */
+  license_name: string;
+  /**
+   * Asset Id
+   */
+  asset_id: string | null;
+  /**
+   * Asset Name
+   */
+  asset_name: string | null;
+  /**
+   * Person Id
+   */
+  person_id: string | null;
+  /**
+   * Person Name
+   */
+  person_name: string | null;
+  /**
+   * Note
+   */
+  note: string | null;
+  /**
+   * Assigned At
+   */
+  assigned_at: string;
+};
+
+/**
+ * AssignmentsPublic
+ */
+export type AssignmentsPublic = {
+  /**
+   * Data
+   */
+  data: Array<AssignmentPublic>;
+};
+
+/**
  * Assumptions
  */
 export type Assumptions = {
@@ -1071,6 +2055,190 @@ export type Body_apps_upload_application = {
    * Archive
    */
   archive: Blob | File;
+};
+
+/**
+ * Body_assets-add_document
+ */
+export type Body_assets_add_document = {
+  /**
+   * File
+   */
+  file?: Blob | File | null;
+  /**
+   * Url
+   */
+  url?: string | null;
+  /**
+   * Title
+   */
+  title?: string | null;
+  /**
+   * Document Type
+   */
+  document_type?: 'invoice' | 'warranty' | 'manual' | 'license' | 'contract' | 'other' | null;
+  /**
+   * Document Date
+   */
+  document_date?: string | null;
+};
+
+/**
+ * Body_assets-import_consumables
+ */
+export type Body_assets_import_consumables = {
+  /**
+   * Text
+   */
+  text?: string | null;
+  /**
+   * File
+   */
+  file?: Blob | File | null;
+  /**
+   * Format
+   */
+  format?: 'csv' | 'xlsx' | 'yaml' | 'json';
+  /**
+   * Dry Run
+   */
+  dry_run?: boolean;
+};
+
+/**
+ * Body_assets-import_definitions
+ */
+export type Body_assets_import_definitions = {
+  /**
+   * Text
+   */
+  text?: string | null;
+  /**
+   * File
+   */
+  file?: Blob | File | null;
+  /**
+   * Format
+   */
+  format?: 'yaml' | 'json';
+  /**
+   * Dry Run
+   */
+  dry_run?: boolean;
+};
+
+/**
+ * Body_assets-import_master_data
+ */
+export type Body_assets_import_master_data = {
+  /**
+   * Text
+   */
+  text?: string | null;
+  /**
+   * File
+   */
+  file?: Blob | File | null;
+  /**
+   * Format
+   */
+  format?: 'csv' | 'xlsx' | 'yaml' | 'json';
+  /**
+   * Dry Run
+   */
+  dry_run?: boolean;
+};
+
+/**
+ * Body_assets-import_services
+ */
+export type Body_assets_import_services = {
+  /**
+   * Text
+   */
+  text?: string | null;
+  /**
+   * File
+   */
+  file?: Blob | File | null;
+  /**
+   * Format
+   */
+  format?: 'yaml' | 'json';
+  /**
+   * Dry Run
+   */
+  dry_run?: boolean;
+};
+
+/**
+ * Body_assets-inspect_import
+ */
+export type Body_assets_inspect_import = {
+  /**
+   * File
+   */
+  file: Blob | File;
+  /**
+   * Sheet
+   */
+  sheet?: string | null;
+  /**
+   * Type Id
+   */
+  type_id?: string | null;
+};
+
+/**
+ * Body_assets-run_import
+ */
+export type Body_assets_run_import = {
+  /**
+   * File
+   */
+  file: Blob | File;
+  /**
+   * Settings
+   *
+   * AssetImportSettings as JSON
+   */
+  settings: string;
+};
+
+/**
+ * Body_assets-upload_image
+ */
+export type Body_assets_upload_image = {
+  /**
+   * File
+   */
+  file: Blob | File;
+  /**
+   * Thumbnail
+   */
+  thumbnail?: Blob | File | null;
+  /**
+   * Caption
+   */
+  caption?: string | null;
+  /**
+   * Width
+   */
+  width?: number | null;
+  /**
+   * Height
+   */
+  height?: number | null;
+};
+
+/**
+ * Body_assets-upload_logo
+ */
+export type Body_assets_upload_logo = {
+  /**
+   * File
+   */
+  file: Blob | File;
 };
 
 /**
@@ -1344,6 +2512,156 @@ export type CameraView = {
 };
 
 /**
+ * CatalogEntry
+ *
+ * What any signed-in user may see of a catalog service.
+ */
+export type CatalogEntry = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Description
+   */
+  description: string | null;
+  /**
+   * Status
+   */
+  status: 'planned' | 'active' | 'deprecated' | 'retired';
+  /**
+   * Catalog Category
+   */
+  catalog_category: string | null;
+  /**
+   * Url
+   */
+  url: string | null;
+  /**
+   * Documentation Url
+   */
+  documentation_url: string | null;
+  /**
+   * Owner Name
+   */
+  owner_name: string | null;
+  /**
+   * Owner Email
+   */
+  owner_email: string | null;
+};
+
+/**
+ * CatalogPublic
+ */
+export type CatalogPublic = {
+  /**
+   * Data
+   */
+  data: Array<CatalogEntry>;
+  /**
+   * Count
+   */
+  count: number;
+};
+
+/**
+ * CiGraph
+ */
+export type CiGraph = {
+  /**
+   * Nodes
+   */
+  nodes: Array<CiNode>;
+  /**
+   * Relations
+   */
+  relations: Array<RelationPublic>;
+  /**
+   * Truncated
+   */
+  truncated: boolean;
+};
+
+/**
+ * CiNode
+ */
+export type CiNode = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Type
+   */
+  type: 'asset' | 'service';
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Detail
+   *
+   * Asset type or service kind.
+   */
+  detail: string | null;
+  /**
+   * Status
+   */
+  status: string;
+  /**
+   * Criticality
+   */
+  criticality: string | null;
+  /**
+   * Depth
+   *
+   * Steps from the focused item (impact views).
+   */
+  depth: number | null;
+  /**
+   * Hard
+   *
+   * Reached only through required relations (impact views).
+   */
+  hard: boolean | null;
+};
+
+/**
+ * CiRef
+ *
+ * One end of a relation or a node in a graph.
+ */
+export type CiRef = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Type
+   */
+  type: 'asset' | 'service';
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Detail
+   *
+   * Asset type or service kind.
+   */
+  detail: string | null;
+  /**
+   * Status
+   */
+  status: string;
+};
+
+/**
  * CommandInput
  */
 export type CommandInput = {
@@ -1369,6 +2687,132 @@ export type CommandInput = {
    * Expires In
    */
   expires_in?: number;
+};
+
+/**
+ * CompaniesPublic
+ */
+export type CompaniesPublic = {
+  /**
+   * Data
+   */
+  data: Array<CompanyPublic>;
+  /**
+   * Count
+   */
+  count: number;
+};
+
+/**
+ * CompanyFields
+ */
+export type CompanyFields = {
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Roles
+   */
+  roles?: Array<'manufacturer' | 'supplier' | 'service_provider'>;
+  /**
+   * Website
+   */
+  website?: string | null;
+  /**
+   * Support Url
+   */
+  support_url?: string | null;
+  /**
+   * Support Email
+   */
+  support_email?: string | null;
+  /**
+   * Support Phone
+   */
+  support_phone?: string | null;
+  /**
+   * Customer Number
+   */
+  customer_number?: string | null;
+  /**
+   * Extra Fields
+   */
+  extra_fields?: {
+    [key: string]: unknown;
+  };
+  /**
+   * Notes
+   */
+  notes?: string | null;
+  /**
+   * Active
+   */
+  active?: boolean;
+};
+
+/**
+ * CompanyPublic
+ */
+export type CompanyPublic = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Roles
+   */
+  roles: Array<string>;
+  /**
+   * Website
+   */
+  website: string | null;
+  /**
+   * Support Url
+   */
+  support_url: string | null;
+  /**
+   * Support Email
+   */
+  support_email: string | null;
+  /**
+   * Support Phone
+   */
+  support_phone: string | null;
+  /**
+   * Customer Number
+   */
+  customer_number: string | null;
+  /**
+   * Has Logo
+   */
+  has_logo: boolean;
+  /**
+   * Extra Fields
+   */
+  extra_fields: {
+    [key: string]: unknown;
+  };
+  /**
+   * Notes
+   */
+  notes: string | null;
+  /**
+   * Active
+   */
+  active: boolean;
+  /**
+   * Created At
+   */
+  created_at: string;
+  /**
+   * Updated At
+   */
+  updated_at: string;
 };
 
 /**
@@ -1406,6 +2850,538 @@ export type ConfirmInput = {
    * Release the printer for the next print
    */
   release?: boolean;
+};
+
+/**
+ * ConsumableFields
+ */
+export type ConsumableFields = {
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Category
+   */
+  category?: string | null;
+  /**
+   * Manufacturer Id
+   */
+  manufacturer_id?: string | null;
+  /**
+   * Part Number
+   */
+  part_number?: string | null;
+  /**
+   * Unit
+   */
+  unit?: string;
+  /**
+   * Min Stock
+   */
+  min_stock?: number | null;
+  /**
+   * Compatible Model Ids
+   */
+  compatible_model_ids?: Array<string>;
+  /**
+   * Unit Price
+   */
+  unit_price?: number | string | null;
+  /**
+   * Currency
+   */
+  currency?: string | null;
+  /**
+   * Supplier Id
+   */
+  supplier_id?: string | null;
+  /**
+   * Extra Fields
+   */
+  extra_fields?: {
+    [key: string]: unknown;
+  };
+  /**
+   * Notes
+   */
+  notes?: string | null;
+};
+
+/**
+ * ConsumablePublic
+ */
+export type ConsumablePublic = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Category
+   */
+  category: string | null;
+  /**
+   * Manufacturer Id
+   */
+  manufacturer_id: string | null;
+  /**
+   * Manufacturer Name
+   */
+  manufacturer_name: string | null;
+  /**
+   * Part Number
+   */
+  part_number: string | null;
+  /**
+   * Unit
+   */
+  unit: string;
+  /**
+   * Min Stock
+   */
+  min_stock: number | null;
+  /**
+   * Compatible Model Ids
+   */
+  compatible_model_ids: Array<string>;
+  /**
+   * Unit Price
+   */
+  unit_price: number | null;
+  /**
+   * Currency
+   */
+  currency: string | null;
+  /**
+   * Supplier Id
+   */
+  supplier_id: string | null;
+  /**
+   * Extra Fields
+   */
+  extra_fields: {
+    [key: string]: unknown;
+  };
+  /**
+   * Notes
+   */
+  notes: string | null;
+  /**
+   * Total
+   */
+  total: number;
+  /**
+   * Low
+   */
+  low: boolean;
+  /**
+   * Stock
+   */
+  stock: Array<StockPublic>;
+  /**
+   * Created At
+   */
+  created_at: string;
+  /**
+   * Updated At
+   */
+  updated_at: string;
+};
+
+/**
+ * ConsumablesPublic
+ */
+export type ConsumablesPublic = {
+  /**
+   * Data
+   */
+  data: Array<ConsumablePublic>;
+  /**
+   * Count
+   */
+  count: number;
+};
+
+/**
+ * ContractFields
+ */
+export type ContractFields = {
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Contract Number
+   */
+  contract_number?: string | null;
+  /**
+   * Kind
+   */
+  kind?: 'maintenance' | 'support' | 'warranty_extension' | 'leasing' | 'rental' | 'subscription' | 'hosting' | 'service' | 'other';
+  /**
+   * Company Id
+   */
+  company_id?: string | null;
+  /**
+   * Contact Person Id
+   */
+  contact_person_id?: string | null;
+  /**
+   * Owner Person Id
+   */
+  owner_person_id?: string | null;
+  /**
+   * Status
+   */
+  status?: 'draft' | 'active' | 'terminated' | 'expired';
+  /**
+   * Start Date
+   */
+  start_date?: string | null;
+  /**
+   * End Date
+   */
+  end_date?: string | null;
+  /**
+   * Notice Period Days
+   */
+  notice_period_days?: number | null;
+  /**
+   * Auto Renew
+   */
+  auto_renew?: boolean;
+  /**
+   * Renewal Months
+   */
+  renewal_months?: number | null;
+  /**
+   * Terminated Date
+   */
+  terminated_date?: string | null;
+  /**
+   * Currency
+   */
+  currency?: string;
+  /**
+   * Customer Reference
+   */
+  customer_reference?: string | null;
+  /**
+   * Service Level
+   */
+  service_level?: string | null;
+  /**
+   * Extra Fields
+   */
+  extra_fields?: {
+    [key: string]: unknown;
+  };
+  /**
+   * Notes
+   */
+  notes?: string | null;
+};
+
+/**
+ * ContractItemFields
+ */
+export type ContractItemFields = {
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Kind
+   */
+  kind?: 'base' | 'addon' | 'ip' | 'storage' | 'traffic' | 'license' | 'support' | 'setup' | 'other';
+  /**
+   * Quantity
+   */
+  quantity?: number | string;
+  /**
+   * Unit
+   */
+  unit?: string | null;
+  /**
+   * Unit Price
+   */
+  unit_price?: number | string | null;
+  /**
+   * Billing Period
+   */
+  billing_period?: 'once' | 'monthly' | 'quarterly' | 'yearly' | 'usage';
+  /**
+   * Start Date
+   */
+  start_date?: string | null;
+  /**
+   * End Date
+   */
+  end_date?: string | null;
+  /**
+   * Capacity
+   */
+  capacity?: number | string | null;
+  /**
+   * External Id
+   */
+  external_id?: string | null;
+  /**
+   * Asset Id
+   */
+  asset_id?: string | null;
+  /**
+   * License Id
+   */
+  license_id?: string | null;
+  /**
+   * Service Id
+   */
+  service_id?: string | null;
+  /**
+   * Note
+   */
+  note?: string | null;
+  /**
+   * Sort Order
+   */
+  sort_order?: number;
+};
+
+/**
+ * ContractItemPublic
+ */
+export type ContractItemPublic = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Contract Id
+   */
+  contract_id: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Kind
+   */
+  kind: 'base' | 'addon' | 'ip' | 'storage' | 'traffic' | 'license' | 'support' | 'setup' | 'other';
+  /**
+   * Quantity
+   */
+  quantity: number;
+  /**
+   * Unit
+   */
+  unit: string | null;
+  /**
+   * Unit Price
+   */
+  unit_price: number | null;
+  /**
+   * Billing Period
+   */
+  billing_period: 'once' | 'monthly' | 'quarterly' | 'yearly' | 'usage';
+  /**
+   * Start Date
+   */
+  start_date: string | null;
+  /**
+   * End Date
+   */
+  end_date: string | null;
+  /**
+   * Capacity
+   */
+  capacity: number | null;
+  /**
+   * External Id
+   */
+  external_id: string | null;
+  /**
+   * Asset Id
+   */
+  asset_id: string | null;
+  /**
+   * Asset Name
+   */
+  asset_name: string | null;
+  /**
+   * License Id
+   */
+  license_id: string | null;
+  /**
+   * License Name
+   */
+  license_name: string | null;
+  /**
+   * Service Id
+   */
+  service_id: string | null;
+  /**
+   * Service Name
+   */
+  service_name: string | null;
+  /**
+   * Note
+   */
+  note: string | null;
+  /**
+   * Sort Order
+   */
+  sort_order: number;
+  /**
+   * Active
+   */
+  active: boolean;
+  /**
+   * Monthly Cost
+   */
+  monthly_cost: number | null;
+};
+
+/**
+ * ContractPublic
+ */
+export type ContractPublic = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Contract Number
+   */
+  contract_number: string | null;
+  /**
+   * Kind
+   */
+  kind: 'maintenance' | 'support' | 'warranty_extension' | 'leasing' | 'rental' | 'subscription' | 'hosting' | 'service' | 'other';
+  /**
+   * Company Id
+   */
+  company_id: string | null;
+  /**
+   * Company Name
+   */
+  company_name: string | null;
+  /**
+   * Contact Person Id
+   */
+  contact_person_id: string | null;
+  /**
+   * Owner Person Id
+   */
+  owner_person_id: string | null;
+  /**
+   * Status
+   */
+  status: 'draft' | 'active' | 'terminated' | 'expired';
+  /**
+   * Start Date
+   */
+  start_date: string | null;
+  /**
+   * End Date
+   */
+  end_date: string | null;
+  /**
+   * Notice Period Days
+   */
+  notice_period_days: number | null;
+  /**
+   * Auto Renew
+   */
+  auto_renew: boolean;
+  /**
+   * Renewal Months
+   */
+  renewal_months: number | null;
+  /**
+   * Terminated Date
+   */
+  terminated_date: string | null;
+  /**
+   * Currency
+   */
+  currency: string;
+  /**
+   * Customer Reference
+   */
+  customer_reference: string | null;
+  /**
+   * Service Level
+   */
+  service_level: string | null;
+  /**
+   * Extra Fields
+   */
+  extra_fields: {
+    [key: string]: unknown;
+  };
+  /**
+   * Notes
+   */
+  notes: string | null;
+  /**
+   * Current End Date
+   *
+   * End of the running term (auto-renewal applied).
+   */
+  current_end_date: string | null;
+  /**
+   * Notice Date
+   *
+   * Last day to give notice for the running term.
+   */
+  notice_date: string | null;
+  /**
+   * Monthly Cost
+   */
+  monthly_cost: number;
+  /**
+   * Yearly Cost
+   */
+  yearly_cost: number;
+  /**
+   * One Time Cost
+   */
+  one_time_cost: number;
+  /**
+   * Items
+   */
+  items: Array<ContractItemPublic>;
+  /**
+   * Created At
+   */
+  created_at: string;
+  /**
+   * Updated At
+   */
+  updated_at: string;
+};
+
+/**
+ * ContractsPublic
+ */
+export type ContractsPublic = {
+  /**
+   * Data
+   */
+  data: Array<ContractPublic>;
+  /**
+   * Count
+   */
+  count: number;
 };
 
 /**
@@ -2003,6 +3979,96 @@ export type DispatchesPublic = {
 };
 
 /**
+ * DocumentPublic
+ */
+export type DocumentPublic = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Storage
+   */
+  storage: 'local' | 'link';
+  /**
+   * Filename
+   */
+  filename: string | null;
+  /**
+   * Content Type
+   */
+  content_type: string | null;
+  /**
+   * Size Bytes
+   */
+  size_bytes: number | null;
+  /**
+   * Url
+   */
+  url: string | null;
+  /**
+   * Title
+   */
+  title: string;
+  /**
+   * Document Type
+   */
+  document_type: 'invoice' | 'warranty' | 'manual' | 'license' | 'contract' | 'other' | null;
+  /**
+   * Document Date
+   */
+  document_date: string | null;
+  /**
+   * Link Count
+   *
+   * Assets and models it is attached to.
+   */
+  link_count: number;
+  /**
+   * Inherited
+   *
+   * Document of the asset's model, not of the asset.
+   */
+  inherited: boolean;
+  /**
+   * Created At
+   */
+  created_at: string;
+};
+
+/**
+ * DocumentUpdate
+ */
+export type DocumentUpdate = {
+  /**
+   * Title
+   */
+  title: string;
+  /**
+   * Document Type
+   */
+  document_type?: 'invoice' | 'warranty' | 'manual' | 'license' | 'contract' | 'other' | null;
+  /**
+   * Document Date
+   */
+  document_date?: string | null;
+};
+
+/**
+ * DocumentsPublic
+ */
+export type DocumentsPublic = {
+  /**
+   * Data
+   */
+  data: Array<DocumentPublic>;
+  /**
+   * Count
+   */
+  count: number;
+};
+
+/**
  * EnergyHistory
  */
 export type EnergyHistory = {
@@ -2279,6 +4345,156 @@ export type ErrorResponse = {
 };
 
 /**
+ * ExternalLinkPublic
+ */
+export type ExternalLinkPublic = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Asset Id
+   */
+  asset_id: string | null;
+  /**
+   * Service Id
+   */
+  service_id: string | null;
+  /**
+   * Target Name
+   *
+   * Name of the linked asset or service.
+   */
+  target_name: string;
+  /**
+   * System
+   */
+  system: string;
+  /**
+   * Object Type
+   */
+  object_type: string;
+  /**
+   * External Id
+   */
+  external_id: string;
+  /**
+   * Name
+   *
+   * Name of the source object (last known).
+   */
+  name: string;
+  /**
+   * Url
+   */
+  url: string | null;
+  /**
+   * Missing
+   *
+   * The source object was deleted.
+   */
+  missing: boolean;
+  /**
+   * Only with read access to the source module.
+   */
+  details: LinkDetails | null;
+  /**
+   * Last Synced At
+   */
+  last_synced_at: string | null;
+};
+
+/**
+ * ExternalLinksPublic
+ */
+export type ExternalLinksPublic = {
+  /**
+   * Data
+   */
+  data: Array<ExternalLinkPublic>;
+  /**
+   * Count
+   */
+  count: number;
+};
+
+/**
+ * FieldDefinition
+ */
+export type FieldDefinition_Input = {
+  /**
+   * Key
+   */
+  key: string;
+  /**
+   * Label
+   */
+  label: string;
+  /**
+   * Type
+   */
+  type?: 'text' | 'number' | 'bool' | 'date' | 'select' | 'multiselect' | 'url';
+  /**
+   * Required
+   */
+  required?: boolean;
+  /**
+   * Options
+   */
+  options?: Array<string>;
+  /**
+   * Unit
+   */
+  unit?: string | null;
+  /**
+   * Help
+   */
+  help?: string | null;
+  /**
+   * Default
+   */
+  default?: unknown;
+};
+
+/**
+ * FieldDefinition
+ */
+export type FieldDefinition_Output = {
+  /**
+   * Key
+   */
+  key: string;
+  /**
+   * Label
+   */
+  label: string;
+  /**
+   * Type
+   */
+  type: 'text' | 'number' | 'bool' | 'date' | 'select' | 'multiselect' | 'url';
+  /**
+   * Required
+   */
+  required: boolean;
+  /**
+   * Options
+   */
+  options: Array<string>;
+  /**
+   * Unit
+   */
+  unit: string | null;
+  /**
+   * Help
+   */
+  help: string | null;
+  /**
+   * Default
+   */
+  default: unknown;
+};
+
+/**
  * FieldOption
  */
 export type FieldOption = {
@@ -2290,6 +4506,30 @@ export type FieldOption = {
    * Label
    */
   label: string;
+};
+
+/**
+ * FieldSetPublic
+ */
+export type FieldSetPublic = {
+  /**
+   * Entity
+   */
+  entity: 'company' | 'person' | 'location' | 'license' | 'consumable_item' | 'contract' | 'service';
+  /**
+   * Field Definitions
+   */
+  field_definitions: Array<FieldDefinition_Output>;
+};
+
+/**
+ * FieldSetUpdate
+ */
+export type FieldSetUpdate = {
+  /**
+   * Field Definitions
+   */
+  field_definitions: Array<FieldDefinition_Input>;
 };
 
 /**
@@ -2955,6 +5195,98 @@ export type HistoryImportResult = {
 };
 
 /**
+ * ImagePublic
+ */
+export type ImagePublic = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Asset Id
+   */
+  asset_id: string | null;
+  /**
+   * Model Id
+   */
+  model_id: string | null;
+  /**
+   * Filename
+   */
+  filename: string;
+  /**
+   * Content Type
+   */
+  content_type: string;
+  /**
+   * Size Bytes
+   */
+  size_bytes: number;
+  /**
+   * Width
+   */
+  width: number | null;
+  /**
+   * Height
+   */
+  height: number | null;
+  /**
+   * Caption
+   */
+  caption: string | null;
+  /**
+   * Is Primary
+   */
+  is_primary: boolean;
+  /**
+   * Sort Order
+   */
+  sort_order: number;
+  /**
+   * Has Thumbnail
+   */
+  has_thumbnail: boolean;
+  /**
+   * Inherited
+   *
+   * Image of the asset's model, not of the asset.
+   */
+  inherited: boolean;
+  /**
+   * Created At
+   */
+  created_at: string;
+};
+
+/**
+ * ImageUpdate
+ */
+export type ImageUpdate = {
+  /**
+   * Caption
+   */
+  caption?: string | null;
+  /**
+   * Is Primary
+   */
+  is_primary?: boolean;
+  /**
+   * Sort Order
+   */
+  sort_order?: number;
+};
+
+/**
+ * ImagesPublic
+ */
+export type ImagesPublic = {
+  /**
+   * Data
+   */
+  data: Array<ImagePublic>;
+};
+
+/**
  * ImportCounts
  */
 export type ImportCounts = {
@@ -2966,6 +5298,40 @@ export type ImportCounts = {
    * Colors Created
    */
   colors_created: number;
+};
+
+/**
+ * ImportIssue
+ */
+export type ImportIssue = {
+  /**
+   * Item
+   */
+  item: string;
+  /**
+   * Message
+   */
+  message: string;
+};
+
+/**
+ * ImportItem
+ */
+export type ImportItem = {
+  /**
+   * Kind
+   *
+   * type, model, location, company or person.
+   */
+  kind: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Action
+   */
+  action: 'created' | 'updated' | 'unchanged';
 };
 
 /**
@@ -3160,6 +5526,384 @@ export type JobPublic = {
 export type JsonValue = unknown;
 
 /**
+ * LicenseCreate
+ */
+export type LicenseCreate = {
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Product Id
+   */
+  product_id?: string | null;
+  /**
+   * License Type
+   */
+  license_type?: 'perpetual' | 'subscription' | 'oem' | 'volume' | 'free';
+  /**
+   * Seats
+   */
+  seats?: number | null;
+  /**
+   * Valid From Date
+   */
+  valid_from_date?: string | null;
+  /**
+   * Expires Date
+   */
+  expires_date?: string | null;
+  /**
+   * Purchase Date
+   */
+  purchase_date?: string | null;
+  /**
+   * Cost
+   */
+  cost?: number | string | null;
+  /**
+   * Currency
+   */
+  currency?: string | null;
+  /**
+   * Supplier Id
+   */
+  supplier_id?: string | null;
+  /**
+   * Order Number
+   */
+  order_number?: string | null;
+  /**
+   * Extra Fields
+   */
+  extra_fields?: {
+    [key: string]: unknown;
+  };
+  /**
+   * Notes
+   */
+  notes?: string | null;
+  /**
+   * License Key
+   */
+  license_key?: string | null;
+};
+
+/**
+ * LicenseKey
+ */
+export type LicenseKey = {
+  /**
+   * License Key
+   */
+  license_key: string | null;
+};
+
+/**
+ * LicensePublic
+ */
+export type LicensePublic = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Product Id
+   */
+  product_id: string | null;
+  /**
+   * Product Name
+   */
+  product_name: string | null;
+  /**
+   * License Type
+   */
+  license_type: 'perpetual' | 'subscription' | 'oem' | 'volume' | 'free';
+  /**
+   * Seats
+   */
+  seats: number | null;
+  /**
+   * Used Seats
+   */
+  used_seats: number;
+  /**
+   * Has Key
+   */
+  has_key: boolean;
+  /**
+   * Valid From Date
+   */
+  valid_from_date: string | null;
+  /**
+   * Expires Date
+   */
+  expires_date: string | null;
+  /**
+   * Purchase Date
+   */
+  purchase_date: string | null;
+  /**
+   * Cost
+   */
+  cost: number | null;
+  /**
+   * Currency
+   */
+  currency: string | null;
+  /**
+   * Supplier Id
+   */
+  supplier_id: string | null;
+  /**
+   * Order Number
+   */
+  order_number: string | null;
+  /**
+   * Extra Fields
+   */
+  extra_fields: {
+    [key: string]: unknown;
+  };
+  /**
+   * Notes
+   */
+  notes: string | null;
+  /**
+   * Created At
+   */
+  created_at: string;
+  /**
+   * Updated At
+   */
+  updated_at: string;
+};
+
+/**
+ * LicenseUpdate
+ */
+export type LicenseUpdate = {
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Product Id
+   */
+  product_id?: string | null;
+  /**
+   * License Type
+   */
+  license_type?: 'perpetual' | 'subscription' | 'oem' | 'volume' | 'free';
+  /**
+   * Seats
+   */
+  seats?: number | null;
+  /**
+   * Valid From Date
+   */
+  valid_from_date?: string | null;
+  /**
+   * Expires Date
+   */
+  expires_date?: string | null;
+  /**
+   * Purchase Date
+   */
+  purchase_date?: string | null;
+  /**
+   * Cost
+   */
+  cost?: number | string | null;
+  /**
+   * Currency
+   */
+  currency?: string | null;
+  /**
+   * Supplier Id
+   */
+  supplier_id?: string | null;
+  /**
+   * Order Number
+   */
+  order_number?: string | null;
+  /**
+   * Extra Fields
+   */
+  extra_fields?: {
+    [key: string]: unknown;
+  };
+  /**
+   * Notes
+   */
+  notes?: string | null;
+  /**
+   * License Key
+   */
+  license_key?: string | null;
+  /**
+   * Remove Key
+   */
+  remove_key?: boolean;
+};
+
+/**
+ * LicensesPublic
+ */
+export type LicensesPublic = {
+  /**
+   * Data
+   */
+  data: Array<LicensePublic>;
+  /**
+   * Count
+   */
+  count: number;
+};
+
+/**
+ * LinkCandidate
+ */
+export type LinkCandidate = {
+  /**
+   * Object Type
+   */
+  object_type: 'printer' | 'device' | 'agent';
+  /**
+   * External Id
+   */
+  external_id: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Detail
+   */
+  detail: string | null;
+  /**
+   * Model
+   */
+  model: string | null;
+};
+
+/**
+ * LinkCandidatesPublic
+ */
+export type LinkCandidatesPublic = {
+  /**
+   * Data
+   */
+  data: Array<LinkCandidate>;
+  /**
+   * Count
+   */
+  count: number;
+};
+
+/**
+ * LinkCreate
+ */
+export type LinkCreate = {
+  /**
+   * Object Type
+   */
+  object_type: 'printer' | 'device' | 'agent';
+  /**
+   * External Id
+   */
+  external_id: string;
+  /**
+   * Asset Id
+   */
+  asset_id?: string | null;
+  /**
+   * Service Id
+   */
+  service_id?: string | null;
+};
+
+/**
+ * LinkDetails
+ *
+ * Last state read from the source object.
+ */
+export type LinkDetails = {
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Detail
+   *
+   * Provider, kind or type.
+   */
+  detail: string | null;
+  /**
+   * Model
+   */
+  model: string | null;
+  /**
+   * Version
+   *
+   * Firmware or version.
+   */
+  version: string | null;
+  /**
+   * Active
+   */
+  active: boolean;
+  /**
+   * Last Seen At
+   */
+  last_seen_at: string | null;
+  /**
+   * Address
+   *
+   * Last known IP.
+   */
+  address: string | null;
+  /**
+   * Print Hours
+   */
+  print_hours: number | null;
+  /**
+   * Print Jobs
+   */
+  print_jobs: number | null;
+};
+
+/**
+ * LinkRecord
+ *
+ * Create the asset (printer, station) or service (agent) and link it.
+ */
+export type LinkRecord = {
+  /**
+   * Object Type
+   */
+  object_type: 'printer' | 'device' | 'agent';
+  /**
+   * External Id
+   */
+  external_id: string;
+  /**
+   * Type Id
+   *
+   * Asset type; required for printers and stations.
+   */
+  type_id?: string | null;
+  /**
+   * Location Id
+   */
+  location_id?: string | null;
+};
+
+/**
  * LoadedFilamentInput
  *
  * Both null clears the loaded filament; a color requires a material.
@@ -3352,6 +6096,106 @@ export type LocalSpoolValues = {
 };
 
 /**
+ * LocationFields
+ */
+export type LocationFields = {
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Parent Id
+   */
+  parent_id?: string | null;
+  /**
+   * Kind
+   */
+  kind?: 'site' | 'building' | 'room' | 'rack' | 'shelf' | 'datacenter' | 'other';
+  /**
+   * Description
+   */
+  description?: string | null;
+  /**
+   * Company Id
+   */
+  company_id?: string | null;
+  /**
+   * Extra Fields
+   */
+  extra_fields?: {
+    [key: string]: unknown;
+  };
+};
+
+/**
+ * LocationPublic
+ */
+export type LocationPublic = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Parent Id
+   */
+  parent_id: string | null;
+  /**
+   * Kind
+   */
+  kind: string;
+  /**
+   * Description
+   */
+  description: string | null;
+  /**
+   * Company Id
+   */
+  company_id: string | null;
+  /**
+   * Netbox Ref
+   */
+  netbox_ref: {
+    [key: string]: unknown;
+  } | null;
+  /**
+   * Extra Fields
+   */
+  extra_fields: {
+    [key: string]: unknown;
+  };
+  /**
+   * Asset Count
+   */
+  asset_count: number;
+  /**
+   * Created At
+   */
+  created_at: string;
+  /**
+   * Updated At
+   */
+  updated_at: string;
+};
+
+/**
+ * LocationsPublic
+ */
+export type LocationsPublic = {
+  /**
+   * Data
+   */
+  data: Array<LocationPublic>;
+  /**
+   * Count
+   */
+  count: number;
+};
+
+/**
  * LogPublic
  */
 export type LogPublic = {
@@ -3494,6 +6338,120 @@ export type Message = {
    * Message
    */
   message: string;
+};
+
+/**
+ * MovementCreate
+ */
+export type MovementCreate = {
+  /**
+   * Kind
+   */
+  kind: 'receipt' | 'issue' | 'adjust' | 'transfer';
+  /**
+   * Location Id
+   */
+  location_id: string;
+  /**
+   * Quantity
+   */
+  quantity: number;
+  /**
+   * To Location Id
+   */
+  to_location_id?: string | null;
+  /**
+   * Person Id
+   */
+  person_id?: string | null;
+  /**
+   * Asset Id
+   */
+  asset_id?: string | null;
+  /**
+   * Note
+   */
+  note?: string | null;
+};
+
+/**
+ * MovementPublic
+ */
+export type MovementPublic = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Item Id
+   */
+  item_id: string;
+  /**
+   * Kind
+   */
+  kind: 'receipt' | 'issue' | 'adjust' | 'transfer';
+  /**
+   * Location Id
+   */
+  location_id: string | null;
+  /**
+   * Location Name
+   */
+  location_name: string | null;
+  /**
+   * To Location Id
+   */
+  to_location_id: string | null;
+  /**
+   * To Location Name
+   */
+  to_location_name: string | null;
+  /**
+   * Quantity Delta
+   */
+  quantity_delta: number;
+  /**
+   * Person Id
+   */
+  person_id: string | null;
+  /**
+   * Person Name
+   */
+  person_name: string | null;
+  /**
+   * Asset Id
+   */
+  asset_id: string | null;
+  /**
+   * Asset Name
+   */
+  asset_name: string | null;
+  /**
+   * Actor Name
+   */
+  actor_name: string | null;
+  /**
+   * Note
+   */
+  note: string | null;
+  /**
+   * Occurred At
+   */
+  occurred_at: string;
+};
+
+/**
+ * MovementsPublic
+ */
+export type MovementsPublic = {
+  /**
+   * Data
+   */
+  data: Array<MovementPublic>;
+  /**
+   * Count
+   */
+  count: number;
 };
 
 /**
@@ -3676,6 +6634,16 @@ export type NfcTag = {
    * Written Blocks
    */
   written_blocks: Array<number> | null;
+};
+
+/**
+ * NoteCreate
+ */
+export type NoteCreate = {
+  /**
+   * Note
+   */
+  note: string;
 };
 
 /**
@@ -4481,6 +7449,20 @@ export type PendingUsage = {
 };
 
 /**
+ * PeoplePublic
+ */
+export type PeoplePublic = {
+  /**
+   * Data
+   */
+  data: Array<PersonPublic>;
+  /**
+   * Count
+   */
+  count: number;
+};
+
+/**
  * PermissionCreate
  *
  * Create a non-system permission. The is_system field cannot be supplied.
@@ -4564,6 +7546,98 @@ export type PermissionsPublic = {
    * Count
    */
   count: number;
+};
+
+/**
+ * PersonFields
+ */
+export type PersonFields = {
+  /**
+   * Display Name
+   */
+  display_name: string;
+  /**
+   * User Id
+   */
+  user_id?: string | null;
+  /**
+   * Email
+   */
+  email?: string | null;
+  /**
+   * Phone
+   */
+  phone?: string | null;
+  /**
+   * Department
+   */
+  department?: string | null;
+  /**
+   * Company Id
+   */
+  company_id?: string | null;
+  /**
+   * Extra Fields
+   */
+  extra_fields?: {
+    [key: string]: unknown;
+  };
+  /**
+   * Active
+   */
+  active?: boolean;
+};
+
+/**
+ * PersonPublic
+ */
+export type PersonPublic = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Display Name
+   */
+  display_name: string;
+  /**
+   * User Id
+   */
+  user_id: string | null;
+  /**
+   * Email
+   */
+  email: string | null;
+  /**
+   * Phone
+   */
+  phone: string | null;
+  /**
+   * Department
+   */
+  department: string | null;
+  /**
+   * Company Id
+   */
+  company_id: string | null;
+  /**
+   * Extra Fields
+   */
+  extra_fields: {
+    [key: string]: unknown;
+  };
+  /**
+   * Active
+   */
+  active: boolean;
+  /**
+   * Created At
+   */
+  created_at: string;
+  /**
+   * Updated At
+   */
+  updated_at: string;
 };
 
 /**
@@ -6461,6 +9535,116 @@ export type RecalculateResult = {
 };
 
 /**
+ * RelationCreate
+ */
+export type RelationCreate = {
+  /**
+   * Kind
+   */
+  kind: 'runs_on' | 'depends_on' | 'connected_to' | 'routes_through' | 'backed_up_by' | 'powered_by' | 'part_of' | 'member_of';
+  /**
+   * Required
+   *
+   * Hard dependency; empty uses the kind's default.
+   */
+  required?: boolean | null;
+  /**
+   * Note
+   */
+  note?: string | null;
+  /**
+   * Source Asset Id
+   */
+  source_asset_id?: string | null;
+  /**
+   * Source Service Id
+   */
+  source_service_id?: string | null;
+  /**
+   * Target Asset Id
+   */
+  target_asset_id?: string | null;
+  /**
+   * Target Service Id
+   */
+  target_service_id?: string | null;
+};
+
+/**
+ * RelationFields
+ */
+export type RelationFields = {
+  /**
+   * Kind
+   */
+  kind: 'runs_on' | 'depends_on' | 'connected_to' | 'routes_through' | 'backed_up_by' | 'powered_by' | 'part_of' | 'member_of';
+  /**
+   * Required
+   *
+   * Hard dependency; empty uses the kind's default.
+   */
+  required?: boolean | null;
+  /**
+   * Note
+   */
+  note?: string | null;
+};
+
+/**
+ * RelationPublic
+ */
+export type RelationPublic = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Kind
+   */
+  kind: 'runs_on' | 'depends_on' | 'connected_to' | 'routes_through' | 'backed_up_by' | 'powered_by' | 'part_of' | 'member_of';
+  source: CiRef;
+  target: CiRef;
+  /**
+   * Required
+   */
+  required: boolean;
+  /**
+   * Note
+   */
+  note: string | null;
+  /**
+   * Origin
+   *
+   * manual, suggested, netbox or import.
+   */
+  origin: string;
+  /**
+   * Dependent Id
+   *
+   * The end that is affected when the other one fails.
+   */
+  dependent_id: string;
+  /**
+   * Created At
+   */
+  created_at: string;
+};
+
+/**
+ * RelationsPublic
+ */
+export type RelationsPublic = {
+  /**
+   * Data
+   */
+  data: Array<RelationPublic>;
+  /**
+   * Count
+   */
+  count: number;
+};
+
+/**
  * Remap
  */
 export type Remap = {
@@ -7030,6 +10214,204 @@ export type SendFileInput = {
 };
 
 /**
+ * ServiceFields
+ */
+export type ServiceFields = {
+  /**
+   * Key
+   */
+  key: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Kind
+   */
+  kind?: 'business' | 'application' | 'technical';
+  /**
+   * Environment
+   */
+  environment?: 'prod' | 'staging' | 'test' | 'dev';
+  /**
+   * Status
+   */
+  status?: 'planned' | 'active' | 'deprecated' | 'retired';
+  /**
+   * Criticality
+   */
+  criticality?: 'low' | 'medium' | 'high' | 'critical';
+  /**
+   * Description
+   */
+  description?: string | null;
+  /**
+   * Owner Person Id
+   */
+  owner_person_id?: string | null;
+  /**
+   * Software Product Id
+   */
+  software_product_id?: string | null;
+  /**
+   * Version
+   */
+  version?: string | null;
+  /**
+   * Deployment
+   */
+  deployment?: 'container' | 'kubernetes' | 'vm' | 'bare_metal' | 'saas' | null;
+  /**
+   * Container Image
+   */
+  container_image?: string | null;
+  /**
+   * Container Name
+   */
+  container_name?: string | null;
+  /**
+   * Url
+   */
+  url?: string | null;
+  /**
+   * Documentation Url
+   */
+  documentation_url?: string | null;
+  /**
+   * Catalog Visible
+   */
+  catalog_visible?: boolean;
+  /**
+   * Catalog Category
+   */
+  catalog_category?: string | null;
+  /**
+   * Extra Fields
+   */
+  extra_fields?: {
+    [key: string]: unknown;
+  };
+};
+
+/**
+ * ServicePublic
+ */
+export type ServicePublic = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Key
+   */
+  key: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Kind
+   */
+  kind: 'business' | 'application' | 'technical';
+  /**
+   * Environment
+   */
+  environment: 'prod' | 'staging' | 'test' | 'dev';
+  /**
+   * Status
+   */
+  status: 'planned' | 'active' | 'deprecated' | 'retired';
+  /**
+   * Criticality
+   */
+  criticality: 'low' | 'medium' | 'high' | 'critical';
+  /**
+   * Description
+   */
+  description: string | null;
+  /**
+   * Owner Person Id
+   */
+  owner_person_id: string | null;
+  /**
+   * Owner Name
+   */
+  owner_name: string | null;
+  /**
+   * Software Product Id
+   */
+  software_product_id: string | null;
+  /**
+   * Product Name
+   */
+  product_name: string | null;
+  /**
+   * Version
+   */
+  version: string | null;
+  /**
+   * Deployment
+   */
+  deployment: 'container' | 'kubernetes' | 'vm' | 'bare_metal' | 'saas' | null;
+  /**
+   * Container Image
+   */
+  container_image: string | null;
+  /**
+   * Container Name
+   */
+  container_name: string | null;
+  /**
+   * Url
+   */
+  url: string | null;
+  /**
+   * Documentation Url
+   */
+  documentation_url: string | null;
+  /**
+   * Catalog Visible
+   */
+  catalog_visible: boolean;
+  /**
+   * Catalog Category
+   */
+  catalog_category: string | null;
+  /**
+   * Extra Fields
+   */
+  extra_fields: {
+    [key: string]: unknown;
+  };
+  /**
+   * Relation Count
+   */
+  relation_count: number;
+  /**
+   * Created At
+   */
+  created_at: string;
+  /**
+   * Updated At
+   */
+  updated_at: string;
+};
+
+/**
+ * ServicesPublic
+ */
+export type ServicesPublic = {
+  /**
+   * Data
+   */
+  data: Array<ServicePublic>;
+  /**
+   * Count
+   */
+  count: number;
+};
+
+/**
  * SettingField
  */
 export type SettingField = {
@@ -7124,6 +10506,84 @@ export type SettingsSection = {
    * Updated By
    */
   updated_by: string | null;
+};
+
+/**
+ * SoftwareProductFields
+ */
+export type SoftwareProductFields = {
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Manufacturer Id
+   */
+  manufacturer_id?: string | null;
+  /**
+   * Match Patterns
+   */
+  match_patterns?: Array<string>;
+  /**
+   * Ignored
+   */
+  ignored?: boolean;
+  /**
+   * Notes
+   */
+  notes?: string | null;
+};
+
+/**
+ * SoftwareProductPublic
+ */
+export type SoftwareProductPublic = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Manufacturer Id
+   */
+  manufacturer_id: string | null;
+  /**
+   * Manufacturer Name
+   */
+  manufacturer_name: string | null;
+  /**
+   * Match Patterns
+   */
+  match_patterns: Array<string>;
+  /**
+   * Ignored
+   */
+  ignored: boolean;
+  /**
+   * Notes
+   */
+  notes: string | null;
+  /**
+   * License Count
+   */
+  license_count: number;
+};
+
+/**
+ * SoftwareProductsPublic
+ */
+export type SoftwareProductsPublic = {
+  /**
+   * Data
+   */
+  data: Array<SoftwareProductPublic>;
+  /**
+   * Count
+   */
+  count: number;
 };
 
 /**
@@ -7343,6 +10803,17 @@ export type StandardFieldFill = {
 };
 
 /**
+ * StatusChange
+ */
+export type StatusChange = {
+  status: AssetStatus;
+  /**
+   * Note
+   */
+  note?: string | null;
+};
+
+/**
  * StatusUpdate
  */
 export type StatusUpdate = {
@@ -7350,6 +10821,24 @@ export type StatusUpdate = {
    * Status
    */
   status: string;
+};
+
+/**
+ * StockPublic
+ */
+export type StockPublic = {
+  /**
+   * Location Id
+   */
+  location_id: string;
+  /**
+   * Location Name
+   */
+  location_name: string;
+  /**
+   * Quantity
+   */
+  quantity: number;
 };
 
 /**
@@ -7404,6 +10893,44 @@ export type StorageStatus = {
    * Error
    */
   error: string | null;
+};
+
+/**
+ * StructuredImportResult
+ */
+export type StructuredImportResult = {
+  /**
+   * Dry Run
+   */
+  dry_run: boolean;
+  /**
+   * Created
+   */
+  created: number;
+  /**
+   * Updated
+   */
+  updated: number;
+  /**
+   * Unchanged
+   */
+  unchanged: number;
+  /**
+   * Error Count
+   */
+  error_count: number;
+  /**
+   * Items
+   *
+   * At most 1000 entries.
+   */
+  items: Array<ImportItem>;
+  /**
+   * Errors
+   *
+   * At most 200 entries.
+   */
+  errors: Array<ImportIssue>;
 };
 
 /**
@@ -7845,6 +11372,44 @@ export type UpdatePassword = {
    * New Password
    */
   new_password: string;
+};
+
+/**
+ * UserCandidate
+ */
+export type UserCandidate = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Email
+   */
+  email: string;
+  /**
+   * Full Name
+   */
+  full_name: string | null;
+  /**
+   * Active
+   */
+  active: boolean;
+  /**
+   * Person Id
+   *
+   * Person this user is already linked to, if any.
+   */
+  person_id: string | null;
+};
+
+/**
+ * UserCandidatesPublic
+ */
+export type UserCandidatesPublic = {
+  /**
+   * Data
+   */
+  data: Array<UserCandidate>;
 };
 
 /**
@@ -11454,6 +15019,8 @@ export type oidcOidcStartError = oidcOidcStartErrors[keyof oidcOidcStartErrors];
 
 export type oidcOidcStartResponses = {
   /**
+   * Response Oidc-Oidc Start
+   *
    * Successful Response
    */
   200: unknown;
@@ -11482,6 +15049,8 @@ export type oidcOidcCallbackError = oidcOidcCallbackErrors[keyof oidcOidcCallbac
 
 export type oidcOidcCallbackResponses = {
   /**
+   * Response Oidc-Oidc Callback
+   *
    * Successful Response
    */
   200: unknown;
@@ -18324,6 +21893,4798 @@ export type productionScheduleResponses = {
 };
 
 export type productionScheduleResponse = productionScheduleResponses[keyof productionScheduleResponses];
+
+export type assetsListImagesData = {
+  body?: never;
+  path: {
+    /**
+     * Target
+     */
+    target: 'asset' | 'model';
+    /**
+     * Target Id
+     */
+    target_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/attachments/{target}/{target_id}/images';
+};
+
+export type assetsListImagesErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsListImagesError = assetsListImagesErrors[keyof assetsListImagesErrors];
+
+export type assetsListImagesResponses = {
+  /**
+   * Successful Response
+   */
+  200: ImagesPublic;
+};
+
+export type assetsListImagesResponse = assetsListImagesResponses[keyof assetsListImagesResponses];
+
+export type assetsUploadImageData = {
+  body: Body_assets_upload_image;
+  path: {
+    /**
+     * Target
+     */
+    target: 'asset' | 'model';
+    /**
+     * Target Id
+     */
+    target_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/attachments/{target}/{target_id}/images';
+};
+
+export type assetsUploadImageErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Asset or model not found
+   */
+  404: ErrorResponse;
+  /**
+   * File too large
+   */
+  413: ErrorResponse;
+  /**
+   * Unsupported or empty file
+   */
+  422: ErrorResponse;
+};
+
+export type assetsUploadImageError = assetsUploadImageErrors[keyof assetsUploadImageErrors];
+
+export type assetsUploadImageResponses = {
+  /**
+   * Successful Response
+   */
+  201: ImagePublic;
+};
+
+export type assetsUploadImageResponse = assetsUploadImageResponses[keyof assetsUploadImageResponses];
+
+export type assetsDeleteImageData = {
+  body?: never;
+  path: {
+    /**
+     * Image Id
+     */
+    image_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/images/{image_id}';
+};
+
+export type assetsDeleteImageErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsDeleteImageError = assetsDeleteImageErrors[keyof assetsDeleteImageErrors];
+
+export type assetsDeleteImageResponses = {
+  /**
+   * Successful Response
+   */
+  204: void;
+};
+
+export type assetsDeleteImageResponse = assetsDeleteImageResponses[keyof assetsDeleteImageResponses];
+
+export type assetsUpdateImageData = {
+  body: ImageUpdate;
+  path: {
+    /**
+     * Image Id
+     */
+    image_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/images/{image_id}';
+};
+
+export type assetsUpdateImageErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsUpdateImageError = assetsUpdateImageErrors[keyof assetsUpdateImageErrors];
+
+export type assetsUpdateImageResponses = {
+  /**
+   * Successful Response
+   */
+  200: ImagePublic;
+};
+
+export type assetsUpdateImageResponse = assetsUpdateImageResponses[keyof assetsUpdateImageResponses];
+
+export type assetsGetImageContentData = {
+  body?: never;
+  path: {
+    /**
+     * Image Id
+     */
+    image_id: string;
+  };
+  query?: {
+    /**
+     * Thumbnail
+     */
+    thumbnail?: boolean;
+  };
+  url: '/api/v1/assets/images/{image_id}/content';
+};
+
+export type assetsGetImageContentErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsGetImageContentError = assetsGetImageContentErrors[keyof assetsGetImageContentErrors];
+
+export type assetsGetImageContentResponses = {
+  /**
+   * Successful Response
+   */
+  200: Blob | File;
+};
+
+export type assetsGetImageContentResponse = assetsGetImageContentResponses[keyof assetsGetImageContentResponses];
+
+export type assetsDeleteLogoData = {
+  body?: never;
+  path: {
+    /**
+     * Company Id
+     */
+    company_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/companies/{company_id}/logo';
+};
+
+export type assetsDeleteLogoErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsDeleteLogoError = assetsDeleteLogoErrors[keyof assetsDeleteLogoErrors];
+
+export type assetsDeleteLogoResponses = {
+  /**
+   * Successful Response
+   */
+  200: CompanyPublic;
+};
+
+export type assetsDeleteLogoResponse = assetsDeleteLogoResponses[keyof assetsDeleteLogoResponses];
+
+export type assetsGetLogoData = {
+  body?: never;
+  path: {
+    /**
+     * Company Id
+     */
+    company_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/companies/{company_id}/logo';
+};
+
+export type assetsGetLogoErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsGetLogoError = assetsGetLogoErrors[keyof assetsGetLogoErrors];
+
+export type assetsGetLogoResponses = {
+  /**
+   * Successful Response
+   */
+  200: Blob | File;
+};
+
+export type assetsGetLogoResponse = assetsGetLogoResponses[keyof assetsGetLogoResponses];
+
+export type assetsUploadLogoData = {
+  body: Body_assets_upload_logo;
+  path: {
+    /**
+     * Company Id
+     */
+    company_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/companies/{company_id}/logo';
+};
+
+export type assetsUploadLogoErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Asset or model not found
+   */
+  404: ErrorResponse;
+  /**
+   * File too large
+   */
+  413: ErrorResponse;
+  /**
+   * Unsupported or empty file
+   */
+  422: ErrorResponse;
+};
+
+export type assetsUploadLogoError = assetsUploadLogoErrors[keyof assetsUploadLogoErrors];
+
+export type assetsUploadLogoResponses = {
+  /**
+   * Successful Response
+   */
+  200: CompanyPublic;
+};
+
+export type assetsUploadLogoResponse = assetsUploadLogoResponses[keyof assetsUploadLogoResponses];
+
+export type assetsListDocumentsData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Q
+     */
+    q?: string | null;
+    /**
+     * Skip
+     */
+    skip?: number;
+    /**
+     * Limit
+     */
+    limit?: number;
+  };
+  url: '/api/v1/assets/documents';
+};
+
+export type assetsListDocumentsErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsListDocumentsError = assetsListDocumentsErrors[keyof assetsListDocumentsErrors];
+
+export type assetsListDocumentsResponses = {
+  /**
+   * Successful Response
+   */
+  200: DocumentsPublic;
+};
+
+export type assetsListDocumentsResponse = assetsListDocumentsResponses[keyof assetsListDocumentsResponses];
+
+export type assetsListTargetDocumentsData = {
+  body?: never;
+  path: {
+    /**
+     * Target
+     */
+    target: 'asset' | 'model' | 'license' | 'contract' | 'consumable' | 'service';
+    /**
+     * Target Id
+     */
+    target_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/attachments/{target}/{target_id}/documents';
+};
+
+export type assetsListTargetDocumentsErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsListTargetDocumentsError = assetsListTargetDocumentsErrors[keyof assetsListTargetDocumentsErrors];
+
+export type assetsListTargetDocumentsResponses = {
+  /**
+   * Successful Response
+   */
+  200: DocumentsPublic;
+};
+
+export type assetsListTargetDocumentsResponse = assetsListTargetDocumentsResponses[keyof assetsListTargetDocumentsResponses];
+
+export type assetsAddDocumentData = {
+  body?: Body_assets_add_document;
+  path: {
+    /**
+     * Target
+     */
+    target: 'asset' | 'model' | 'license' | 'contract' | 'consumable' | 'service';
+    /**
+     * Target Id
+     */
+    target_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/attachments/{target}/{target_id}/documents';
+};
+
+export type assetsAddDocumentErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Asset or model not found
+   */
+  404: ErrorResponse;
+  /**
+   * File too large
+   */
+  413: ErrorResponse;
+  /**
+   * Unsupported or empty file
+   */
+  422: ErrorResponse;
+};
+
+export type assetsAddDocumentError = assetsAddDocumentErrors[keyof assetsAddDocumentErrors];
+
+export type assetsAddDocumentResponses = {
+  /**
+   * Successful Response
+   */
+  201: DocumentPublic;
+};
+
+export type assetsAddDocumentResponse = assetsAddDocumentResponses[keyof assetsAddDocumentResponses];
+
+export type assetsDetachDocumentData = {
+  body?: never;
+  path: {
+    /**
+     * Target
+     */
+    target: 'asset' | 'model' | 'license' | 'contract' | 'consumable' | 'service';
+    /**
+     * Target Id
+     */
+    target_id: string;
+    /**
+     * Document Id
+     */
+    document_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/attachments/{target}/{target_id}/documents/{document_id}';
+};
+
+export type assetsDetachDocumentErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsDetachDocumentError = assetsDetachDocumentErrors[keyof assetsDetachDocumentErrors];
+
+export type assetsDetachDocumentResponses = {
+  /**
+   * Successful Response
+   */
+  204: void;
+};
+
+export type assetsDetachDocumentResponse = assetsDetachDocumentResponses[keyof assetsDetachDocumentResponses];
+
+export type assetsAttachDocumentData = {
+  body?: never;
+  path: {
+    /**
+     * Target
+     */
+    target: 'asset' | 'model' | 'license' | 'contract' | 'consumable' | 'service';
+    /**
+     * Target Id
+     */
+    target_id: string;
+    /**
+     * Document Id
+     */
+    document_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/attachments/{target}/{target_id}/documents/{document_id}';
+};
+
+export type assetsAttachDocumentErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Already attached
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsAttachDocumentError = assetsAttachDocumentErrors[keyof assetsAttachDocumentErrors];
+
+export type assetsAttachDocumentResponses = {
+  /**
+   * Successful Response
+   */
+  201: DocumentPublic;
+};
+
+export type assetsAttachDocumentResponse = assetsAttachDocumentResponses[keyof assetsAttachDocumentResponses];
+
+export type assetsUpdateDocumentData = {
+  body: DocumentUpdate;
+  path: {
+    /**
+     * Document Id
+     */
+    document_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/documents/{document_id}';
+};
+
+export type assetsUpdateDocumentErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsUpdateDocumentError = assetsUpdateDocumentErrors[keyof assetsUpdateDocumentErrors];
+
+export type assetsUpdateDocumentResponses = {
+  /**
+   * Successful Response
+   */
+  200: DocumentPublic;
+};
+
+export type assetsUpdateDocumentResponse = assetsUpdateDocumentResponses[keyof assetsUpdateDocumentResponses];
+
+export type assetsGetDocumentContentData = {
+  body?: never;
+  path: {
+    /**
+     * Document Id
+     */
+    document_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/documents/{document_id}/content';
+};
+
+export type assetsGetDocumentContentErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * External link, nothing stored
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsGetDocumentContentError = assetsGetDocumentContentErrors[keyof assetsGetDocumentContentErrors];
+
+export type assetsGetDocumentContentResponses = {
+  /**
+   * Successful Response
+   */
+  200: Blob | File;
+};
+
+export type assetsGetDocumentContentResponse = assetsGetDocumentContentResponses[keyof assetsGetDocumentContentResponses];
+
+export type assetsExportAssetsData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Format
+     */
+    format?: 'csv' | 'xlsx';
+    /**
+     * Q
+     */
+    q?: string | null;
+    /**
+     * Type Id
+     */
+    type_id?: string | null;
+    /**
+     * Status
+     */
+    status?: AssetStatus | null;
+    /**
+     * Location Id
+     */
+    location_id?: string | null;
+    /**
+     * Person Id
+     */
+    person_id?: string | null;
+    /**
+     * Manufacturer Id
+     */
+    manufacturer_id?: string | null;
+  };
+  url: '/api/v1/assets/export';
+};
+
+export type assetsExportAssetsErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsExportAssetsError = assetsExportAssetsErrors[keyof assetsExportAssetsErrors];
+
+export type assetsExportAssetsResponses = {
+  /**
+   * CSV or Excel file
+   */
+  200: unknown;
+};
+
+export type assetsExportMasterDataData = {
+  body?: never;
+  path: {
+    /**
+     * Entity
+     */
+    entity: 'locations' | 'companies' | 'people';
+  };
+  query?: {
+    /**
+     * Format
+     */
+    format?: 'csv' | 'xlsx';
+  };
+  url: '/api/v1/assets/export/{entity}';
+};
+
+export type assetsExportMasterDataErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsExportMasterDataError = assetsExportMasterDataErrors[keyof assetsExportMasterDataErrors];
+
+export type assetsExportMasterDataResponses = {
+  /**
+   * CSV or Excel file
+   */
+  200: unknown;
+};
+
+export type assetsInspectImportData = {
+  body: Body_assets_inspect_import;
+  path?: never;
+  query?: never;
+  url: '/api/v1/assets/imports/inspect';
+};
+
+export type assetsInspectImportErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * File or row count too large
+   */
+  413: ErrorResponse;
+  /**
+   * Unreadable file or invalid settings
+   */
+  422: ErrorResponse;
+};
+
+export type assetsInspectImportError = assetsInspectImportErrors[keyof assetsInspectImportErrors];
+
+export type assetsInspectImportResponses = {
+  /**
+   * Successful Response
+   */
+  200: AssetImportInspection;
+};
+
+export type assetsInspectImportResponse = assetsInspectImportResponses[keyof assetsInspectImportResponses];
+
+export type assetsRunImportData = {
+  body: Body_assets_run_import;
+  path?: never;
+  query?: never;
+  url: '/api/v1/assets/imports/run';
+};
+
+export type assetsRunImportErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * File or row count too large
+   */
+  413: ErrorResponse;
+  /**
+   * Unreadable file or invalid settings
+   */
+  422: ErrorResponse;
+};
+
+export type assetsRunImportError = assetsRunImportErrors[keyof assetsRunImportErrors];
+
+export type assetsRunImportResponses = {
+  /**
+   * Successful Response
+   */
+  200: AssetImportResult;
+};
+
+export type assetsRunImportResponse = assetsRunImportResponses[keyof assetsRunImportResponses];
+
+export type assetsListImportProfilesData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/assets/imports/profiles';
+};
+
+export type assetsListImportProfilesErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+};
+
+export type assetsListImportProfilesError = assetsListImportProfilesErrors[keyof assetsListImportProfilesErrors];
+
+export type assetsListImportProfilesResponses = {
+  /**
+   * Successful Response
+   */
+  200: AssetImportProfilesPublic;
+};
+
+export type assetsListImportProfilesResponse = assetsListImportProfilesResponses[keyof assetsListImportProfilesResponses];
+
+export type assetsCreateImportProfileData = {
+  body: AssetImportProfileFields;
+  path?: never;
+  query?: never;
+  url: '/api/v1/assets/imports/profiles';
+};
+
+export type assetsCreateImportProfileErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Name already used
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsCreateImportProfileError = assetsCreateImportProfileErrors[keyof assetsCreateImportProfileErrors];
+
+export type assetsCreateImportProfileResponses = {
+  /**
+   * Successful Response
+   */
+  201: AssetImportProfilePublic;
+};
+
+export type assetsCreateImportProfileResponse = assetsCreateImportProfileResponses[keyof assetsCreateImportProfileResponses];
+
+export type assetsDeleteImportProfileData = {
+  body?: never;
+  path: {
+    /**
+     * Profile Id
+     */
+    profile_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/imports/profiles/{profile_id}';
+};
+
+export type assetsDeleteImportProfileErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsDeleteImportProfileError = assetsDeleteImportProfileErrors[keyof assetsDeleteImportProfileErrors];
+
+export type assetsDeleteImportProfileResponses = {
+  /**
+   * Successful Response
+   */
+  200: Message;
+};
+
+export type assetsDeleteImportProfileResponse = assetsDeleteImportProfileResponses[keyof assetsDeleteImportProfileResponses];
+
+export type assetsUpdateImportProfileData = {
+  body: AssetImportProfileFields;
+  path: {
+    /**
+     * Profile Id
+     */
+    profile_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/imports/profiles/{profile_id}';
+};
+
+export type assetsUpdateImportProfileErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Name already used
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsUpdateImportProfileError = assetsUpdateImportProfileErrors[keyof assetsUpdateImportProfileErrors];
+
+export type assetsUpdateImportProfileResponses = {
+  /**
+   * Successful Response
+   */
+  200: AssetImportProfilePublic;
+};
+
+export type assetsUpdateImportProfileResponse = assetsUpdateImportProfileResponses[keyof assetsUpdateImportProfileResponses];
+
+export type assetsListImportRunsData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Limit
+     */
+    limit?: number;
+  };
+  url: '/api/v1/assets/imports/runs';
+};
+
+export type assetsListImportRunsErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsListImportRunsError = assetsListImportRunsErrors[keyof assetsListImportRunsErrors];
+
+export type assetsListImportRunsResponses = {
+  /**
+   * Successful Response
+   */
+  200: AssetImportRunsPublic;
+};
+
+export type assetsListImportRunsResponse = assetsListImportRunsResponses[keyof assetsListImportRunsResponses];
+
+export type assetsExportDefinitionsData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Format
+     */
+    format?: 'yaml' | 'json';
+  };
+  url: '/api/v1/assets/definitions/export';
+};
+
+export type assetsExportDefinitionsErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsExportDefinitionsError = assetsExportDefinitionsErrors[keyof assetsExportDefinitionsErrors];
+
+export type assetsExportDefinitionsResponses = {
+  /**
+   * Successful Response
+   */
+  200: unknown;
+};
+
+export type assetsImportDefinitionsData = {
+  body?: Body_assets_import_definitions;
+  path?: never;
+  query?: never;
+  url: '/api/v1/assets/definitions/import';
+};
+
+export type assetsImportDefinitionsErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * File or row count too large
+   */
+  413: ErrorResponse;
+  /**
+   * Unreadable file or invalid settings
+   */
+  422: ErrorResponse;
+};
+
+export type assetsImportDefinitionsError = assetsImportDefinitionsErrors[keyof assetsImportDefinitionsErrors];
+
+export type assetsImportDefinitionsResponses = {
+  /**
+   * Successful Response
+   */
+  200: StructuredImportResult;
+};
+
+export type assetsImportDefinitionsResponse = assetsImportDefinitionsResponses[keyof assetsImportDefinitionsResponses];
+
+export type assetsImportMasterDataData = {
+  body?: Body_assets_import_master_data;
+  path: {
+    /**
+     * Entity
+     */
+    entity: 'locations' | 'companies' | 'people';
+  };
+  query?: never;
+  url: '/api/v1/assets/imports/master/{entity}';
+};
+
+export type assetsImportMasterDataErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * File or row count too large
+   */
+  413: ErrorResponse;
+  /**
+   * Unreadable file or invalid settings
+   */
+  422: ErrorResponse;
+};
+
+export type assetsImportMasterDataError = assetsImportMasterDataErrors[keyof assetsImportMasterDataErrors];
+
+export type assetsImportMasterDataResponses = {
+  /**
+   * Successful Response
+   */
+  200: StructuredImportResult;
+};
+
+export type assetsImportMasterDataResponse = assetsImportMasterDataResponses[keyof assetsImportMasterDataResponses];
+
+export type assetsExportServicesData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Format
+     */
+    format?: 'yaml' | 'json';
+  };
+  url: '/api/v1/assets/services/export';
+};
+
+export type assetsExportServicesErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsExportServicesError = assetsExportServicesErrors[keyof assetsExportServicesErrors];
+
+export type assetsExportServicesResponses = {
+  /**
+   * Successful Response
+   */
+  200: unknown;
+};
+
+export type assetsImportServicesData = {
+  body?: Body_assets_import_services;
+  path?: never;
+  query?: never;
+  url: '/api/v1/assets/services/import';
+};
+
+export type assetsImportServicesErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * File or row count too large
+   */
+  413: ErrorResponse;
+  /**
+   * Unreadable file or invalid settings
+   */
+  422: ErrorResponse;
+};
+
+export type assetsImportServicesError = assetsImportServicesErrors[keyof assetsImportServicesErrors];
+
+export type assetsImportServicesResponses = {
+  /**
+   * Successful Response
+   */
+  200: StructuredImportResult;
+};
+
+export type assetsImportServicesResponse = assetsImportServicesResponses[keyof assetsImportServicesResponses];
+
+export type assetsExportConsumablesData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Format
+     */
+    format?: 'csv' | 'xlsx';
+  };
+  url: '/api/v1/assets/consumables/export';
+};
+
+export type assetsExportConsumablesErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsExportConsumablesError = assetsExportConsumablesErrors[keyof assetsExportConsumablesErrors];
+
+export type assetsExportConsumablesResponses = {
+  /**
+   * CSV or Excel file
+   */
+  200: unknown;
+};
+
+export type assetsImportConsumablesData = {
+  body?: Body_assets_import_consumables;
+  path?: never;
+  query?: never;
+  url: '/api/v1/assets/consumables/import';
+};
+
+export type assetsImportConsumablesErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * File or row count too large
+   */
+  413: ErrorResponse;
+  /**
+   * Unreadable file or invalid settings
+   */
+  422: ErrorResponse;
+};
+
+export type assetsImportConsumablesError = assetsImportConsumablesErrors[keyof assetsImportConsumablesErrors];
+
+export type assetsImportConsumablesResponses = {
+  /**
+   * Successful Response
+   */
+  200: StructuredImportResult;
+};
+
+export type assetsImportConsumablesResponse = assetsImportConsumablesResponses[keyof assetsImportConsumablesResponses];
+
+export type assetsListProductsData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Q
+     */
+    q?: string | null;
+    /**
+     * Skip
+     */
+    skip?: number;
+    /**
+     * Limit
+     */
+    limit?: number;
+  };
+  url: '/api/v1/assets/products';
+};
+
+export type assetsListProductsErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsListProductsError = assetsListProductsErrors[keyof assetsListProductsErrors];
+
+export type assetsListProductsResponses = {
+  /**
+   * Successful Response
+   */
+  200: SoftwareProductsPublic;
+};
+
+export type assetsListProductsResponse = assetsListProductsResponses[keyof assetsListProductsResponses];
+
+export type assetsCreateProductData = {
+  body: SoftwareProductFields;
+  path?: never;
+  query?: never;
+  url: '/api/v1/assets/products';
+};
+
+export type assetsCreateProductErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflicting data
+   */
+  409: ErrorResponse;
+  /**
+   * Invalid reference or value
+   */
+  422: ErrorResponse;
+};
+
+export type assetsCreateProductError = assetsCreateProductErrors[keyof assetsCreateProductErrors];
+
+export type assetsCreateProductResponses = {
+  /**
+   * Successful Response
+   */
+  201: SoftwareProductPublic;
+};
+
+export type assetsCreateProductResponse = assetsCreateProductResponses[keyof assetsCreateProductResponses];
+
+export type assetsDeleteProductData = {
+  body?: never;
+  path: {
+    /**
+     * Product Id
+     */
+    product_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/products/{product_id}';
+};
+
+export type assetsDeleteProductErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflicting data
+   */
+  409: ErrorResponse;
+  /**
+   * Invalid reference or value
+   */
+  422: ErrorResponse;
+};
+
+export type assetsDeleteProductError = assetsDeleteProductErrors[keyof assetsDeleteProductErrors];
+
+export type assetsDeleteProductResponses = {
+  /**
+   * Successful Response
+   */
+  200: Message;
+};
+
+export type assetsDeleteProductResponse = assetsDeleteProductResponses[keyof assetsDeleteProductResponses];
+
+export type assetsUpdateProductData = {
+  body: SoftwareProductFields;
+  path: {
+    /**
+     * Product Id
+     */
+    product_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/products/{product_id}';
+};
+
+export type assetsUpdateProductErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflicting data
+   */
+  409: ErrorResponse;
+  /**
+   * Invalid reference or value
+   */
+  422: ErrorResponse;
+};
+
+export type assetsUpdateProductError = assetsUpdateProductErrors[keyof assetsUpdateProductErrors];
+
+export type assetsUpdateProductResponses = {
+  /**
+   * Successful Response
+   */
+  200: SoftwareProductPublic;
+};
+
+export type assetsUpdateProductResponse = assetsUpdateProductResponses[keyof assetsUpdateProductResponses];
+
+export type assetsListLicensesData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Q
+     */
+    q?: string | null;
+    /**
+     * Product Id
+     */
+    product_id?: string | null;
+    /**
+     * Asset Id
+     */
+    asset_id?: string | null;
+    /**
+     * Person Id
+     */
+    person_id?: string | null;
+    /**
+     * Skip
+     */
+    skip?: number;
+    /**
+     * Limit
+     */
+    limit?: number;
+  };
+  url: '/api/v1/assets/licenses';
+};
+
+export type assetsListLicensesErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsListLicensesError = assetsListLicensesErrors[keyof assetsListLicensesErrors];
+
+export type assetsListLicensesResponses = {
+  /**
+   * Successful Response
+   */
+  200: LicensesPublic;
+};
+
+export type assetsListLicensesResponse = assetsListLicensesResponses[keyof assetsListLicensesResponses];
+
+export type assetsCreateLicenseData = {
+  body: LicenseCreate;
+  path?: never;
+  query?: never;
+  url: '/api/v1/assets/licenses';
+};
+
+export type assetsCreateLicenseErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflicting data
+   */
+  409: ErrorResponse;
+  /**
+   * Invalid reference or value
+   */
+  422: ErrorResponse;
+};
+
+export type assetsCreateLicenseError = assetsCreateLicenseErrors[keyof assetsCreateLicenseErrors];
+
+export type assetsCreateLicenseResponses = {
+  /**
+   * Successful Response
+   */
+  201: LicensePublic;
+};
+
+export type assetsCreateLicenseResponse = assetsCreateLicenseResponses[keyof assetsCreateLicenseResponses];
+
+export type assetsDeleteLicenseData = {
+  body?: never;
+  path: {
+    /**
+     * License Id
+     */
+    license_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/licenses/{license_id}';
+};
+
+export type assetsDeleteLicenseErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsDeleteLicenseError = assetsDeleteLicenseErrors[keyof assetsDeleteLicenseErrors];
+
+export type assetsDeleteLicenseResponses = {
+  /**
+   * Successful Response
+   */
+  200: Message;
+};
+
+export type assetsDeleteLicenseResponse = assetsDeleteLicenseResponses[keyof assetsDeleteLicenseResponses];
+
+export type assetsGetLicenseData = {
+  body?: never;
+  path: {
+    /**
+     * License Id
+     */
+    license_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/licenses/{license_id}';
+};
+
+export type assetsGetLicenseErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsGetLicenseError = assetsGetLicenseErrors[keyof assetsGetLicenseErrors];
+
+export type assetsGetLicenseResponses = {
+  /**
+   * Successful Response
+   */
+  200: LicensePublic;
+};
+
+export type assetsGetLicenseResponse = assetsGetLicenseResponses[keyof assetsGetLicenseResponses];
+
+export type assetsUpdateLicenseData = {
+  body: LicenseUpdate;
+  path: {
+    /**
+     * License Id
+     */
+    license_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/licenses/{license_id}';
+};
+
+export type assetsUpdateLicenseErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflicting data
+   */
+  409: ErrorResponse;
+  /**
+   * Invalid reference or value
+   */
+  422: ErrorResponse;
+};
+
+export type assetsUpdateLicenseError = assetsUpdateLicenseErrors[keyof assetsUpdateLicenseErrors];
+
+export type assetsUpdateLicenseResponses = {
+  /**
+   * Successful Response
+   */
+  200: LicensePublic;
+};
+
+export type assetsUpdateLicenseResponse = assetsUpdateLicenseResponses[keyof assetsUpdateLicenseResponses];
+
+export type assetsGetLicenseKeyData = {
+  body?: never;
+  path: {
+    /**
+     * License Id
+     */
+    license_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/licenses/{license_id}/key';
+};
+
+export type assetsGetLicenseKeyErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsGetLicenseKeyError = assetsGetLicenseKeyErrors[keyof assetsGetLicenseKeyErrors];
+
+export type assetsGetLicenseKeyResponses = {
+  /**
+   * Successful Response
+   */
+  200: LicenseKey;
+};
+
+export type assetsGetLicenseKeyResponse = assetsGetLicenseKeyResponses[keyof assetsGetLicenseKeyResponses];
+
+export type assetsListAssignmentsData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * License Id
+     */
+    license_id?: string | null;
+    /**
+     * Asset Id
+     */
+    asset_id?: string | null;
+    /**
+     * Person Id
+     */
+    person_id?: string | null;
+  };
+  url: '/api/v1/assets/license-assignments';
+};
+
+export type assetsListAssignmentsErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsListAssignmentsError = assetsListAssignmentsErrors[keyof assetsListAssignmentsErrors];
+
+export type assetsListAssignmentsResponses = {
+  /**
+   * Successful Response
+   */
+  200: AssignmentsPublic;
+};
+
+export type assetsListAssignmentsResponse = assetsListAssignmentsResponses[keyof assetsListAssignmentsResponses];
+
+export type assetsAssignLicenseData = {
+  body: AssignmentCreate;
+  path: {
+    /**
+     * License Id
+     */
+    license_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/licenses/{license_id}/assignments';
+};
+
+export type assetsAssignLicenseErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * No free seat or already assigned
+   */
+  409: ErrorResponse;
+  /**
+   * Invalid reference or value
+   */
+  422: ErrorResponse;
+};
+
+export type assetsAssignLicenseError = assetsAssignLicenseErrors[keyof assetsAssignLicenseErrors];
+
+export type assetsAssignLicenseResponses = {
+  /**
+   * Successful Response
+   */
+  201: AssignmentPublic;
+};
+
+export type assetsAssignLicenseResponse = assetsAssignLicenseResponses[keyof assetsAssignLicenseResponses];
+
+export type assetsRemoveAssignmentData = {
+  body?: never;
+  path: {
+    /**
+     * Assignment Id
+     */
+    assignment_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/license-assignments/{assignment_id}';
+};
+
+export type assetsRemoveAssignmentErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsRemoveAssignmentError = assetsRemoveAssignmentErrors[keyof assetsRemoveAssignmentErrors];
+
+export type assetsRemoveAssignmentResponses = {
+  /**
+   * Successful Response
+   */
+  200: Message;
+};
+
+export type assetsRemoveAssignmentResponse = assetsRemoveAssignmentResponses[keyof assetsRemoveAssignmentResponses];
+
+export type assetsListConsumablesData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Q
+     */
+    q?: string | null;
+    /**
+     * Category
+     */
+    category?: string | null;
+    /**
+     * Location Id
+     */
+    location_id?: string | null;
+    /**
+     * Low
+     */
+    low?: boolean;
+    /**
+     * Skip
+     */
+    skip?: number;
+    /**
+     * Limit
+     */
+    limit?: number;
+  };
+  url: '/api/v1/assets/consumables';
+};
+
+export type assetsListConsumablesErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsListConsumablesError = assetsListConsumablesErrors[keyof assetsListConsumablesErrors];
+
+export type assetsListConsumablesResponses = {
+  /**
+   * Successful Response
+   */
+  200: ConsumablesPublic;
+};
+
+export type assetsListConsumablesResponse = assetsListConsumablesResponses[keyof assetsListConsumablesResponses];
+
+export type assetsCreateConsumableData = {
+  body: ConsumableFields;
+  path?: never;
+  query?: never;
+  url: '/api/v1/assets/consumables';
+};
+
+export type assetsCreateConsumableErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflicting data
+   */
+  409: ErrorResponse;
+  /**
+   * Invalid reference or value
+   */
+  422: ErrorResponse;
+};
+
+export type assetsCreateConsumableError = assetsCreateConsumableErrors[keyof assetsCreateConsumableErrors];
+
+export type assetsCreateConsumableResponses = {
+  /**
+   * Successful Response
+   */
+  201: ConsumablePublic;
+};
+
+export type assetsCreateConsumableResponse = assetsCreateConsumableResponses[keyof assetsCreateConsumableResponses];
+
+export type assetsConsumableCategoriesData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/assets/consumables/categories';
+};
+
+export type assetsConsumableCategoriesErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+};
+
+export type assetsConsumableCategoriesError = assetsConsumableCategoriesErrors[keyof assetsConsumableCategoriesErrors];
+
+export type assetsConsumableCategoriesResponses = {
+  /**
+   * Response Assets-Consumable Categories
+   *
+   * Successful Response
+   */
+  200: Array<string>;
+};
+
+export type assetsConsumableCategoriesResponse = assetsConsumableCategoriesResponses[keyof assetsConsumableCategoriesResponses];
+
+export type assetsDeleteConsumableData = {
+  body?: never;
+  path: {
+    /**
+     * Item Id
+     */
+    item_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/consumables/{item_id}';
+};
+
+export type assetsDeleteConsumableErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsDeleteConsumableError = assetsDeleteConsumableErrors[keyof assetsDeleteConsumableErrors];
+
+export type assetsDeleteConsumableResponses = {
+  /**
+   * Successful Response
+   */
+  200: Message;
+};
+
+export type assetsDeleteConsumableResponse = assetsDeleteConsumableResponses[keyof assetsDeleteConsumableResponses];
+
+export type assetsGetConsumableData = {
+  body?: never;
+  path: {
+    /**
+     * Item Id
+     */
+    item_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/consumables/{item_id}';
+};
+
+export type assetsGetConsumableErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsGetConsumableError = assetsGetConsumableErrors[keyof assetsGetConsumableErrors];
+
+export type assetsGetConsumableResponses = {
+  /**
+   * Successful Response
+   */
+  200: ConsumablePublic;
+};
+
+export type assetsGetConsumableResponse = assetsGetConsumableResponses[keyof assetsGetConsumableResponses];
+
+export type assetsUpdateConsumableData = {
+  body: ConsumableFields;
+  path: {
+    /**
+     * Item Id
+     */
+    item_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/consumables/{item_id}';
+};
+
+export type assetsUpdateConsumableErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflicting data
+   */
+  409: ErrorResponse;
+  /**
+   * Invalid reference or value
+   */
+  422: ErrorResponse;
+};
+
+export type assetsUpdateConsumableError = assetsUpdateConsumableErrors[keyof assetsUpdateConsumableErrors];
+
+export type assetsUpdateConsumableResponses = {
+  /**
+   * Successful Response
+   */
+  200: ConsumablePublic;
+};
+
+export type assetsUpdateConsumableResponse = assetsUpdateConsumableResponses[keyof assetsUpdateConsumableResponses];
+
+export type assetsListMovementsData = {
+  body?: never;
+  path: {
+    /**
+     * Item Id
+     */
+    item_id: string;
+  };
+  query?: {
+    /**
+     * Skip
+     */
+    skip?: number;
+    /**
+     * Limit
+     */
+    limit?: number;
+  };
+  url: '/api/v1/assets/consumables/{item_id}/movements';
+};
+
+export type assetsListMovementsErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsListMovementsError = assetsListMovementsErrors[keyof assetsListMovementsErrors];
+
+export type assetsListMovementsResponses = {
+  /**
+   * Successful Response
+   */
+  200: MovementsPublic;
+};
+
+export type assetsListMovementsResponse = assetsListMovementsResponses[keyof assetsListMovementsResponses];
+
+export type assetsBookMovementData = {
+  body: MovementCreate;
+  path: {
+    /**
+     * Item Id
+     */
+    item_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/consumables/{item_id}/movements';
+};
+
+export type assetsBookMovementErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Not enough stock
+   */
+  409: ErrorResponse;
+  /**
+   * Invalid reference or value
+   */
+  422: ErrorResponse;
+};
+
+export type assetsBookMovementError = assetsBookMovementErrors[keyof assetsBookMovementErrors];
+
+export type assetsBookMovementResponses = {
+  /**
+   * Successful Response
+   */
+  201: ConsumablePublic;
+};
+
+export type assetsBookMovementResponse = assetsBookMovementResponses[keyof assetsBookMovementResponses];
+
+export type assetsListContractsData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Q
+     */
+    q?: string | null;
+    /**
+     * Status
+     */
+    status?: 'draft' | 'active' | 'terminated' | 'expired' | null;
+    /**
+     * Company Id
+     */
+    company_id?: string | null;
+    /**
+     * Asset Id
+     */
+    asset_id?: string | null;
+    /**
+     * License Id
+     */
+    license_id?: string | null;
+    /**
+     * Service Id
+     */
+    service_id?: string | null;
+    /**
+     * Skip
+     */
+    skip?: number;
+    /**
+     * Limit
+     */
+    limit?: number;
+  };
+  url: '/api/v1/assets/contracts';
+};
+
+export type assetsListContractsErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsListContractsError = assetsListContractsErrors[keyof assetsListContractsErrors];
+
+export type assetsListContractsResponses = {
+  /**
+   * Successful Response
+   */
+  200: ContractsPublic;
+};
+
+export type assetsListContractsResponse = assetsListContractsResponses[keyof assetsListContractsResponses];
+
+export type assetsCreateContractData = {
+  body: ContractFields;
+  path?: never;
+  query?: never;
+  url: '/api/v1/assets/contracts';
+};
+
+export type assetsCreateContractErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflicting data
+   */
+  409: ErrorResponse;
+  /**
+   * Invalid reference or value
+   */
+  422: ErrorResponse;
+};
+
+export type assetsCreateContractError = assetsCreateContractErrors[keyof assetsCreateContractErrors];
+
+export type assetsCreateContractResponses = {
+  /**
+   * Successful Response
+   */
+  201: ContractPublic;
+};
+
+export type assetsCreateContractResponse = assetsCreateContractResponses[keyof assetsCreateContractResponses];
+
+export type assetsDeleteContractData = {
+  body?: never;
+  path: {
+    /**
+     * Contract Id
+     */
+    contract_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/contracts/{contract_id}';
+};
+
+export type assetsDeleteContractErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsDeleteContractError = assetsDeleteContractErrors[keyof assetsDeleteContractErrors];
+
+export type assetsDeleteContractResponses = {
+  /**
+   * Successful Response
+   */
+  200: Message;
+};
+
+export type assetsDeleteContractResponse = assetsDeleteContractResponses[keyof assetsDeleteContractResponses];
+
+export type assetsGetContractData = {
+  body?: never;
+  path: {
+    /**
+     * Contract Id
+     */
+    contract_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/contracts/{contract_id}';
+};
+
+export type assetsGetContractErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsGetContractError = assetsGetContractErrors[keyof assetsGetContractErrors];
+
+export type assetsGetContractResponses = {
+  /**
+   * Successful Response
+   */
+  200: ContractPublic;
+};
+
+export type assetsGetContractResponse = assetsGetContractResponses[keyof assetsGetContractResponses];
+
+export type assetsUpdateContractData = {
+  body: ContractFields;
+  path: {
+    /**
+     * Contract Id
+     */
+    contract_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/contracts/{contract_id}';
+};
+
+export type assetsUpdateContractErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflicting data
+   */
+  409: ErrorResponse;
+  /**
+   * Invalid reference or value
+   */
+  422: ErrorResponse;
+};
+
+export type assetsUpdateContractError = assetsUpdateContractErrors[keyof assetsUpdateContractErrors];
+
+export type assetsUpdateContractResponses = {
+  /**
+   * Successful Response
+   */
+  200: ContractPublic;
+};
+
+export type assetsUpdateContractResponse = assetsUpdateContractResponses[keyof assetsUpdateContractResponses];
+
+export type assetsCreateContractItemData = {
+  body: ContractItemFields;
+  path: {
+    /**
+     * Contract Id
+     */
+    contract_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/contracts/{contract_id}/items';
+};
+
+export type assetsCreateContractItemErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflicting data
+   */
+  409: ErrorResponse;
+  /**
+   * Invalid reference or value
+   */
+  422: ErrorResponse;
+};
+
+export type assetsCreateContractItemError = assetsCreateContractItemErrors[keyof assetsCreateContractItemErrors];
+
+export type assetsCreateContractItemResponses = {
+  /**
+   * Successful Response
+   */
+  201: ContractPublic;
+};
+
+export type assetsCreateContractItemResponse = assetsCreateContractItemResponses[keyof assetsCreateContractItemResponses];
+
+export type assetsDeleteContractItemData = {
+  body?: never;
+  path: {
+    /**
+     * Contract Id
+     */
+    contract_id: string;
+    /**
+     * Item Id
+     */
+    item_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/contracts/{contract_id}/items/{item_id}';
+};
+
+export type assetsDeleteContractItemErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsDeleteContractItemError = assetsDeleteContractItemErrors[keyof assetsDeleteContractItemErrors];
+
+export type assetsDeleteContractItemResponses = {
+  /**
+   * Successful Response
+   */
+  200: ContractPublic;
+};
+
+export type assetsDeleteContractItemResponse = assetsDeleteContractItemResponses[keyof assetsDeleteContractItemResponses];
+
+export type assetsUpdateContractItemData = {
+  body: ContractItemFields;
+  path: {
+    /**
+     * Contract Id
+     */
+    contract_id: string;
+    /**
+     * Item Id
+     */
+    item_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/contracts/{contract_id}/items/{item_id}';
+};
+
+export type assetsUpdateContractItemErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflicting data
+   */
+  409: ErrorResponse;
+  /**
+   * Invalid reference or value
+   */
+  422: ErrorResponse;
+};
+
+export type assetsUpdateContractItemError = assetsUpdateContractItemErrors[keyof assetsUpdateContractItemErrors];
+
+export type assetsUpdateContractItemResponses = {
+  /**
+   * Successful Response
+   */
+  200: ContractPublic;
+};
+
+export type assetsUpdateContractItemResponse = assetsUpdateContractItemResponses[keyof assetsUpdateContractItemResponses];
+
+export type assetsServiceCatalogData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Q
+     */
+    q?: string | null;
+  };
+  url: '/api/v1/assets/catalog';
+};
+
+export type assetsServiceCatalogErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsServiceCatalogError = assetsServiceCatalogErrors[keyof assetsServiceCatalogErrors];
+
+export type assetsServiceCatalogResponses = {
+  /**
+   * Successful Response
+   */
+  200: CatalogPublic;
+};
+
+export type assetsServiceCatalogResponse = assetsServiceCatalogResponses[keyof assetsServiceCatalogResponses];
+
+export type assetsListServicesData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Q
+     */
+    q?: string | null;
+    /**
+     * Kind
+     */
+    kind?: 'business' | 'application' | 'technical' | null;
+    /**
+     * Status
+     */
+    status?: 'planned' | 'active' | 'deprecated' | 'retired' | null;
+    /**
+     * Environment
+     */
+    environment?: 'prod' | 'staging' | 'test' | 'dev' | null;
+    /**
+     * Owner Person Id
+     */
+    owner_person_id?: string | null;
+    /**
+     * Catalog
+     */
+    catalog?: boolean | null;
+    /**
+     * Skip
+     */
+    skip?: number;
+    /**
+     * Limit
+     */
+    limit?: number;
+  };
+  url: '/api/v1/assets/services';
+};
+
+export type assetsListServicesErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsListServicesError = assetsListServicesErrors[keyof assetsListServicesErrors];
+
+export type assetsListServicesResponses = {
+  /**
+   * Successful Response
+   */
+  200: ServicesPublic;
+};
+
+export type assetsListServicesResponse = assetsListServicesResponses[keyof assetsListServicesResponses];
+
+export type assetsCreateServiceData = {
+  body: ServiceFields;
+  path?: never;
+  query?: never;
+  url: '/api/v1/assets/services';
+};
+
+export type assetsCreateServiceErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Duplicate or cycle
+   */
+  409: ErrorResponse;
+  /**
+   * Invalid reference or value
+   */
+  422: ErrorResponse;
+};
+
+export type assetsCreateServiceError = assetsCreateServiceErrors[keyof assetsCreateServiceErrors];
+
+export type assetsCreateServiceResponses = {
+  /**
+   * Successful Response
+   */
+  201: ServicePublic;
+};
+
+export type assetsCreateServiceResponse = assetsCreateServiceResponses[keyof assetsCreateServiceResponses];
+
+export type assetsDeleteServiceData = {
+  body?: never;
+  path: {
+    /**
+     * Service Id
+     */
+    service_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/services/{service_id}';
+};
+
+export type assetsDeleteServiceErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsDeleteServiceError = assetsDeleteServiceErrors[keyof assetsDeleteServiceErrors];
+
+export type assetsDeleteServiceResponses = {
+  /**
+   * Successful Response
+   */
+  200: Message;
+};
+
+export type assetsDeleteServiceResponse = assetsDeleteServiceResponses[keyof assetsDeleteServiceResponses];
+
+export type assetsGetServiceData = {
+  body?: never;
+  path: {
+    /**
+     * Service Id
+     */
+    service_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/services/{service_id}';
+};
+
+export type assetsGetServiceErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsGetServiceError = assetsGetServiceErrors[keyof assetsGetServiceErrors];
+
+export type assetsGetServiceResponses = {
+  /**
+   * Successful Response
+   */
+  200: ServicePublic;
+};
+
+export type assetsGetServiceResponse = assetsGetServiceResponses[keyof assetsGetServiceResponses];
+
+export type assetsUpdateServiceData = {
+  body: ServiceFields;
+  path: {
+    /**
+     * Service Id
+     */
+    service_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/services/{service_id}';
+};
+
+export type assetsUpdateServiceErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Duplicate or cycle
+   */
+  409: ErrorResponse;
+  /**
+   * Invalid reference or value
+   */
+  422: ErrorResponse;
+};
+
+export type assetsUpdateServiceError = assetsUpdateServiceErrors[keyof assetsUpdateServiceErrors];
+
+export type assetsUpdateServiceResponses = {
+  /**
+   * Successful Response
+   */
+  200: ServicePublic;
+};
+
+export type assetsUpdateServiceResponse = assetsUpdateServiceResponses[keyof assetsUpdateServiceResponses];
+
+export type assetsListRelationsData = {
+  body?: never;
+  path?: never;
+  query: {
+    /**
+     * Item Id
+     */
+    item_id: string;
+  };
+  url: '/api/v1/assets/relations';
+};
+
+export type assetsListRelationsErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsListRelationsError = assetsListRelationsErrors[keyof assetsListRelationsErrors];
+
+export type assetsListRelationsResponses = {
+  /**
+   * Successful Response
+   */
+  200: RelationsPublic;
+};
+
+export type assetsListRelationsResponse = assetsListRelationsResponses[keyof assetsListRelationsResponses];
+
+export type assetsCreateRelationData = {
+  body: RelationCreate;
+  path?: never;
+  query?: never;
+  url: '/api/v1/assets/relations';
+};
+
+export type assetsCreateRelationErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Duplicate or cycle
+   */
+  409: ErrorResponse;
+  /**
+   * Invalid reference or value
+   */
+  422: ErrorResponse;
+};
+
+export type assetsCreateRelationError = assetsCreateRelationErrors[keyof assetsCreateRelationErrors];
+
+export type assetsCreateRelationResponses = {
+  /**
+   * Successful Response
+   */
+  201: RelationPublic;
+};
+
+export type assetsCreateRelationResponse = assetsCreateRelationResponses[keyof assetsCreateRelationResponses];
+
+export type assetsDeleteRelationData = {
+  body?: never;
+  path: {
+    /**
+     * Relation Id
+     */
+    relation_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/relations/{relation_id}';
+};
+
+export type assetsDeleteRelationErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsDeleteRelationError = assetsDeleteRelationErrors[keyof assetsDeleteRelationErrors];
+
+export type assetsDeleteRelationResponses = {
+  /**
+   * Successful Response
+   */
+  200: Message;
+};
+
+export type assetsDeleteRelationResponse = assetsDeleteRelationResponses[keyof assetsDeleteRelationResponses];
+
+export type assetsUpdateRelationData = {
+  body: RelationFields;
+  path: {
+    /**
+     * Relation Id
+     */
+    relation_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/relations/{relation_id}';
+};
+
+export type assetsUpdateRelationErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Duplicate or cycle
+   */
+  409: ErrorResponse;
+  /**
+   * Invalid reference or value
+   */
+  422: ErrorResponse;
+};
+
+export type assetsUpdateRelationError = assetsUpdateRelationErrors[keyof assetsUpdateRelationErrors];
+
+export type assetsUpdateRelationResponses = {
+  /**
+   * Successful Response
+   */
+  200: RelationPublic;
+};
+
+export type assetsUpdateRelationResponse = assetsUpdateRelationResponses[keyof assetsUpdateRelationResponses];
+
+export type assetsCmdbGraphData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Focus Id
+     */
+    focus_id?: string | null;
+    /**
+     * Direction
+     */
+    direction?: 'up' | 'down' | 'both';
+    /**
+     * Depth
+     */
+    depth?: number;
+  };
+  url: '/api/v1/assets/cmdb/graph';
+};
+
+export type assetsCmdbGraphErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsCmdbGraphError = assetsCmdbGraphErrors[keyof assetsCmdbGraphErrors];
+
+export type assetsCmdbGraphResponses = {
+  /**
+   * Successful Response
+   */
+  200: CiGraph;
+};
+
+export type assetsCmdbGraphResponse = assetsCmdbGraphResponses[keyof assetsCmdbGraphResponses];
+
+export type assetsListLinksData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Asset Id
+     */
+    asset_id?: string | null;
+    /**
+     * Service Id
+     */
+    service_id?: string | null;
+  };
+  url: '/api/v1/assets/links';
+};
+
+export type assetsListLinksErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Give asset_id or service_id
+   */
+  422: ErrorResponse;
+};
+
+export type assetsListLinksError = assetsListLinksErrors[keyof assetsListLinksErrors];
+
+export type assetsListLinksResponses = {
+  /**
+   * Successful Response
+   */
+  200: ExternalLinksPublic;
+};
+
+export type assetsListLinksResponse = assetsListLinksResponses[keyof assetsListLinksResponses];
+
+export type assetsCreateLinkData = {
+  body: LinkCreate;
+  path?: never;
+  query?: never;
+  url: '/api/v1/assets/links';
+};
+
+export type assetsCreateLinkErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Duplicate or cycle
+   */
+  409: ErrorResponse;
+  /**
+   * Invalid reference or value
+   */
+  422: ErrorResponse;
+};
+
+export type assetsCreateLinkError = assetsCreateLinkErrors[keyof assetsCreateLinkErrors];
+
+export type assetsCreateLinkResponses = {
+  /**
+   * Successful Response
+   */
+  201: ExternalLinkPublic;
+};
+
+export type assetsCreateLinkResponse = assetsCreateLinkResponses[keyof assetsCreateLinkResponses];
+
+export type assetsLookupLinkData = {
+  body?: never;
+  path?: never;
+  query: {
+    /**
+     * Object Type
+     */
+    object_type: 'printer' | 'device' | 'agent';
+    /**
+     * External Id
+     */
+    external_id: string;
+  };
+  url: '/api/v1/assets/links/lookup';
+};
+
+export type assetsLookupLinkErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsLookupLinkError = assetsLookupLinkErrors[keyof assetsLookupLinkErrors];
+
+export type assetsLookupLinkResponses = {
+  /**
+   * Response Assets-Lookup Link
+   *
+   * Successful Response
+   */
+  200: ExternalLinkPublic | null;
+};
+
+export type assetsLookupLinkResponse = assetsLookupLinkResponses[keyof assetsLookupLinkResponses];
+
+export type assetsLinkCandidatesData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/assets/links/candidates';
+};
+
+export type assetsLinkCandidatesErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+};
+
+export type assetsLinkCandidatesError = assetsLinkCandidatesErrors[keyof assetsLinkCandidatesErrors];
+
+export type assetsLinkCandidatesResponses = {
+  /**
+   * Successful Response
+   */
+  200: LinkCandidatesPublic;
+};
+
+export type assetsLinkCandidatesResponse = assetsLinkCandidatesResponses[keyof assetsLinkCandidatesResponses];
+
+export type assetsRecordLinkData = {
+  body: LinkRecord;
+  path?: never;
+  query?: never;
+  url: '/api/v1/assets/links/record';
+};
+
+export type assetsRecordLinkErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Duplicate or cycle
+   */
+  409: ErrorResponse;
+  /**
+   * Invalid reference or value
+   */
+  422: ErrorResponse;
+};
+
+export type assetsRecordLinkError = assetsRecordLinkErrors[keyof assetsRecordLinkErrors];
+
+export type assetsRecordLinkResponses = {
+  /**
+   * Successful Response
+   */
+  201: ExternalLinkPublic;
+};
+
+export type assetsRecordLinkResponse = assetsRecordLinkResponses[keyof assetsRecordLinkResponses];
+
+export type assetsDeleteLinkData = {
+  body?: never;
+  path: {
+    /**
+     * Link Id
+     */
+    link_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/links/{link_id}';
+};
+
+export type assetsDeleteLinkErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsDeleteLinkError = assetsDeleteLinkErrors[keyof assetsDeleteLinkErrors];
+
+export type assetsDeleteLinkResponses = {
+  /**
+   * Successful Response
+   */
+  200: Message;
+};
+
+export type assetsDeleteLinkResponse = assetsDeleteLinkResponses[keyof assetsDeleteLinkResponses];
+
+export type assetsListLocationsData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/assets/locations';
+};
+
+export type assetsListLocationsErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+};
+
+export type assetsListLocationsError = assetsListLocationsErrors[keyof assetsListLocationsErrors];
+
+export type assetsListLocationsResponses = {
+  /**
+   * Successful Response
+   */
+  200: LocationsPublic;
+};
+
+export type assetsListLocationsResponse = assetsListLocationsResponses[keyof assetsListLocationsResponses];
+
+export type assetsCreateLocationData = {
+  body: LocationFields;
+  path?: never;
+  query?: never;
+  url: '/api/v1/assets/locations';
+};
+
+export type assetsCreateLocationErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Conflicting data
+   */
+  409: ErrorResponse;
+  /**
+   * Invalid reference or value
+   */
+  422: ErrorResponse;
+};
+
+export type assetsCreateLocationError = assetsCreateLocationErrors[keyof assetsCreateLocationErrors];
+
+export type assetsCreateLocationResponses = {
+  /**
+   * Successful Response
+   */
+  201: LocationPublic;
+};
+
+export type assetsCreateLocationResponse = assetsCreateLocationResponses[keyof assetsCreateLocationResponses];
+
+export type assetsDeleteLocationData = {
+  body?: never;
+  path: {
+    /**
+     * Location Id
+     */
+    location_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/locations/{location_id}';
+};
+
+export type assetsDeleteLocationErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Still in use
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsDeleteLocationError = assetsDeleteLocationErrors[keyof assetsDeleteLocationErrors];
+
+export type assetsDeleteLocationResponses = {
+  /**
+   * Successful Response
+   */
+  200: Message;
+};
+
+export type assetsDeleteLocationResponse = assetsDeleteLocationResponses[keyof assetsDeleteLocationResponses];
+
+export type assetsUpdateLocationData = {
+  body: LocationFields;
+  path: {
+    /**
+     * Location Id
+     */
+    location_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/locations/{location_id}';
+};
+
+export type assetsUpdateLocationErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflicting data
+   */
+  409: ErrorResponse;
+  /**
+   * Invalid reference or value
+   */
+  422: ErrorResponse;
+};
+
+export type assetsUpdateLocationError = assetsUpdateLocationErrors[keyof assetsUpdateLocationErrors];
+
+export type assetsUpdateLocationResponses = {
+  /**
+   * Successful Response
+   */
+  200: LocationPublic;
+};
+
+export type assetsUpdateLocationResponse = assetsUpdateLocationResponses[keyof assetsUpdateLocationResponses];
+
+export type assetsListCompaniesData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Q
+     */
+    q?: string | null;
+    /**
+     * Role
+     */
+    role?: 'manufacturer' | 'supplier' | 'service_provider' | null;
+    /**
+     * Skip
+     */
+    skip?: number;
+    /**
+     * Limit
+     */
+    limit?: number;
+  };
+  url: '/api/v1/assets/companies';
+};
+
+export type assetsListCompaniesErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsListCompaniesError = assetsListCompaniesErrors[keyof assetsListCompaniesErrors];
+
+export type assetsListCompaniesResponses = {
+  /**
+   * Successful Response
+   */
+  200: CompaniesPublic;
+};
+
+export type assetsListCompaniesResponse = assetsListCompaniesResponses[keyof assetsListCompaniesResponses];
+
+export type assetsCreateCompanyData = {
+  body: CompanyFields;
+  path?: never;
+  query?: never;
+  url: '/api/v1/assets/companies';
+};
+
+export type assetsCreateCompanyErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Conflicting data
+   */
+  409: ErrorResponse;
+  /**
+   * Invalid reference or value
+   */
+  422: ErrorResponse;
+};
+
+export type assetsCreateCompanyError = assetsCreateCompanyErrors[keyof assetsCreateCompanyErrors];
+
+export type assetsCreateCompanyResponses = {
+  /**
+   * Successful Response
+   */
+  201: CompanyPublic;
+};
+
+export type assetsCreateCompanyResponse = assetsCreateCompanyResponses[keyof assetsCreateCompanyResponses];
+
+export type assetsDeleteCompanyData = {
+  body?: never;
+  path: {
+    /**
+     * Company Id
+     */
+    company_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/companies/{company_id}';
+};
+
+export type assetsDeleteCompanyErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Still in use
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsDeleteCompanyError = assetsDeleteCompanyErrors[keyof assetsDeleteCompanyErrors];
+
+export type assetsDeleteCompanyResponses = {
+  /**
+   * Successful Response
+   */
+  200: Message;
+};
+
+export type assetsDeleteCompanyResponse = assetsDeleteCompanyResponses[keyof assetsDeleteCompanyResponses];
+
+export type assetsGetCompanyData = {
+  body?: never;
+  path: {
+    /**
+     * Company Id
+     */
+    company_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/companies/{company_id}';
+};
+
+export type assetsGetCompanyErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsGetCompanyError = assetsGetCompanyErrors[keyof assetsGetCompanyErrors];
+
+export type assetsGetCompanyResponses = {
+  /**
+   * Successful Response
+   */
+  200: CompanyPublic;
+};
+
+export type assetsGetCompanyResponse = assetsGetCompanyResponses[keyof assetsGetCompanyResponses];
+
+export type assetsUpdateCompanyData = {
+  body: CompanyFields;
+  path: {
+    /**
+     * Company Id
+     */
+    company_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/companies/{company_id}';
+};
+
+export type assetsUpdateCompanyErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflicting data
+   */
+  409: ErrorResponse;
+  /**
+   * Invalid reference or value
+   */
+  422: ErrorResponse;
+};
+
+export type assetsUpdateCompanyError = assetsUpdateCompanyErrors[keyof assetsUpdateCompanyErrors];
+
+export type assetsUpdateCompanyResponses = {
+  /**
+   * Successful Response
+   */
+  200: CompanyPublic;
+};
+
+export type assetsUpdateCompanyResponse = assetsUpdateCompanyResponses[keyof assetsUpdateCompanyResponses];
+
+export type assetsListPeopleData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Q
+     */
+    q?: string | null;
+    /**
+     * Active
+     */
+    active?: boolean | null;
+    /**
+     * Skip
+     */
+    skip?: number;
+    /**
+     * Limit
+     */
+    limit?: number;
+  };
+  url: '/api/v1/assets/people';
+};
+
+export type assetsListPeopleErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsListPeopleError = assetsListPeopleErrors[keyof assetsListPeopleErrors];
+
+export type assetsListPeopleResponses = {
+  /**
+   * Successful Response
+   */
+  200: PeoplePublic;
+};
+
+export type assetsListPeopleResponse = assetsListPeopleResponses[keyof assetsListPeopleResponses];
+
+export type assetsCreatePersonData = {
+  body: PersonFields;
+  path?: never;
+  query?: never;
+  url: '/api/v1/assets/people';
+};
+
+export type assetsCreatePersonErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Conflicting data
+   */
+  409: ErrorResponse;
+  /**
+   * Invalid reference or value
+   */
+  422: ErrorResponse;
+};
+
+export type assetsCreatePersonError = assetsCreatePersonErrors[keyof assetsCreatePersonErrors];
+
+export type assetsCreatePersonResponses = {
+  /**
+   * Successful Response
+   */
+  201: PersonPublic;
+};
+
+export type assetsCreatePersonResponse = assetsCreatePersonResponses[keyof assetsCreatePersonResponses];
+
+export type assetsDeletePersonData = {
+  body?: never;
+  path: {
+    /**
+     * Person Id
+     */
+    person_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/people/{person_id}';
+};
+
+export type assetsDeletePersonErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Still in use
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsDeletePersonError = assetsDeletePersonErrors[keyof assetsDeletePersonErrors];
+
+export type assetsDeletePersonResponses = {
+  /**
+   * Successful Response
+   */
+  200: Message;
+};
+
+export type assetsDeletePersonResponse = assetsDeletePersonResponses[keyof assetsDeletePersonResponses];
+
+export type assetsUpdatePersonData = {
+  body: PersonFields;
+  path: {
+    /**
+     * Person Id
+     */
+    person_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/people/{person_id}';
+};
+
+export type assetsUpdatePersonErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflicting data
+   */
+  409: ErrorResponse;
+  /**
+   * Invalid reference or value
+   */
+  422: ErrorResponse;
+};
+
+export type assetsUpdatePersonError = assetsUpdatePersonErrors[keyof assetsUpdatePersonErrors];
+
+export type assetsUpdatePersonResponses = {
+  /**
+   * Successful Response
+   */
+  200: PersonPublic;
+};
+
+export type assetsUpdatePersonResponse = assetsUpdatePersonResponses[keyof assetsUpdatePersonResponses];
+
+export type assetsListUserCandidatesData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Q
+     */
+    q?: string | null;
+    /**
+     * Limit
+     */
+    limit?: number;
+  };
+  url: '/api/v1/assets/people/user-candidates';
+};
+
+export type assetsListUserCandidatesErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsListUserCandidatesError = assetsListUserCandidatesErrors[keyof assetsListUserCandidatesErrors];
+
+export type assetsListUserCandidatesResponses = {
+  /**
+   * Successful Response
+   */
+  200: UserCandidatesPublic;
+};
+
+export type assetsListUserCandidatesResponse = assetsListUserCandidatesResponses[keyof assetsListUserCandidatesResponses];
+
+export type assetsGetFieldSetData = {
+  body?: never;
+  path: {
+    /**
+     * Entity
+     */
+    entity: 'company' | 'person' | 'location' | 'license' | 'consumable_item' | 'contract' | 'service';
+  };
+  query?: never;
+  url: '/api/v1/assets/field-sets/{entity}';
+};
+
+export type assetsGetFieldSetErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsGetFieldSetError = assetsGetFieldSetErrors[keyof assetsGetFieldSetErrors];
+
+export type assetsGetFieldSetResponses = {
+  /**
+   * Successful Response
+   */
+  200: FieldSetPublic;
+};
+
+export type assetsGetFieldSetResponse = assetsGetFieldSetResponses[keyof assetsGetFieldSetResponses];
+
+export type assetsUpdateFieldSetData = {
+  body: FieldSetUpdate;
+  path: {
+    /**
+     * Entity
+     */
+    entity: 'company' | 'person' | 'location' | 'license' | 'consumable_item' | 'contract' | 'service';
+  };
+  query?: never;
+  url: '/api/v1/assets/field-sets/{entity}';
+};
+
+export type assetsUpdateFieldSetErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Invalid definitions
+   */
+  422: ErrorResponse;
+};
+
+export type assetsUpdateFieldSetError = assetsUpdateFieldSetErrors[keyof assetsUpdateFieldSetErrors];
+
+export type assetsUpdateFieldSetResponses = {
+  /**
+   * Successful Response
+   */
+  200: FieldSetPublic;
+};
+
+export type assetsUpdateFieldSetResponse = assetsUpdateFieldSetResponses[keyof assetsUpdateFieldSetResponses];
+
+export type assetsListTypesData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/assets/types';
+};
+
+export type assetsListTypesErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+};
+
+export type assetsListTypesError = assetsListTypesErrors[keyof assetsListTypesErrors];
+
+export type assetsListTypesResponses = {
+  /**
+   * Successful Response
+   */
+  200: AssetTypesPublic;
+};
+
+export type assetsListTypesResponse = assetsListTypesResponses[keyof assetsListTypesResponses];
+
+export type assetsCreateTypeData = {
+  body: AssetTypeFields;
+  path?: never;
+  query?: never;
+  url: '/api/v1/assets/types';
+};
+
+export type assetsCreateTypeErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Conflicting data
+   */
+  409: ErrorResponse;
+  /**
+   * Invalid reference or value
+   */
+  422: ErrorResponse;
+};
+
+export type assetsCreateTypeError = assetsCreateTypeErrors[keyof assetsCreateTypeErrors];
+
+export type assetsCreateTypeResponses = {
+  /**
+   * Successful Response
+   */
+  201: AssetTypePublic;
+};
+
+export type assetsCreateTypeResponse = assetsCreateTypeResponses[keyof assetsCreateTypeResponses];
+
+export type assetsDeleteTypeData = {
+  body?: never;
+  path: {
+    /**
+     * Type Id
+     */
+    type_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/types/{type_id}';
+};
+
+export type assetsDeleteTypeErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Still in use
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsDeleteTypeError = assetsDeleteTypeErrors[keyof assetsDeleteTypeErrors];
+
+export type assetsDeleteTypeResponses = {
+  /**
+   * Successful Response
+   */
+  200: Message;
+};
+
+export type assetsDeleteTypeResponse = assetsDeleteTypeResponses[keyof assetsDeleteTypeResponses];
+
+export type assetsUpdateTypeData = {
+  body: AssetTypeFields;
+  path: {
+    /**
+     * Type Id
+     */
+    type_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/types/{type_id}';
+};
+
+export type assetsUpdateTypeErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflicting data
+   */
+  409: ErrorResponse;
+  /**
+   * Invalid reference or value
+   */
+  422: ErrorResponse;
+};
+
+export type assetsUpdateTypeError = assetsUpdateTypeErrors[keyof assetsUpdateTypeErrors];
+
+export type assetsUpdateTypeResponses = {
+  /**
+   * Successful Response
+   */
+  200: AssetTypePublic;
+};
+
+export type assetsUpdateTypeResponse = assetsUpdateTypeResponses[keyof assetsUpdateTypeResponses];
+
+export type assetsListModelsData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Type Id
+     */
+    type_id?: string | null;
+    /**
+     * Q
+     */
+    q?: string | null;
+    /**
+     * Skip
+     */
+    skip?: number;
+    /**
+     * Limit
+     */
+    limit?: number;
+  };
+  url: '/api/v1/assets/models';
+};
+
+export type assetsListModelsErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsListModelsError = assetsListModelsErrors[keyof assetsListModelsErrors];
+
+export type assetsListModelsResponses = {
+  /**
+   * Successful Response
+   */
+  200: AssetModelsPublic;
+};
+
+export type assetsListModelsResponse = assetsListModelsResponses[keyof assetsListModelsResponses];
+
+export type assetsCreateModelData = {
+  body: AssetModelFields;
+  path?: never;
+  query?: never;
+  url: '/api/v1/assets/models';
+};
+
+export type assetsCreateModelErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Conflicting data
+   */
+  409: ErrorResponse;
+  /**
+   * Invalid reference or value
+   */
+  422: ErrorResponse;
+};
+
+export type assetsCreateModelError = assetsCreateModelErrors[keyof assetsCreateModelErrors];
+
+export type assetsCreateModelResponses = {
+  /**
+   * Successful Response
+   */
+  201: AssetModelPublic;
+};
+
+export type assetsCreateModelResponse = assetsCreateModelResponses[keyof assetsCreateModelResponses];
+
+export type assetsDeleteModelData = {
+  body?: never;
+  path: {
+    /**
+     * Model Id
+     */
+    model_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/models/{model_id}';
+};
+
+export type assetsDeleteModelErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Still in use
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsDeleteModelError = assetsDeleteModelErrors[keyof assetsDeleteModelErrors];
+
+export type assetsDeleteModelResponses = {
+  /**
+   * Successful Response
+   */
+  200: Message;
+};
+
+export type assetsDeleteModelResponse = assetsDeleteModelResponses[keyof assetsDeleteModelResponses];
+
+export type assetsUpdateModelData = {
+  body: AssetModelFields;
+  path: {
+    /**
+     * Model Id
+     */
+    model_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/models/{model_id}';
+};
+
+export type assetsUpdateModelErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflicting data
+   */
+  409: ErrorResponse;
+  /**
+   * Invalid reference or value
+   */
+  422: ErrorResponse;
+};
+
+export type assetsUpdateModelError = assetsUpdateModelErrors[keyof assetsUpdateModelErrors];
+
+export type assetsUpdateModelResponses = {
+  /**
+   * Successful Response
+   */
+  200: AssetModelPublic;
+};
+
+export type assetsUpdateModelResponse = assetsUpdateModelResponses[keyof assetsUpdateModelResponses];
+
+export type assetsAssetTreeData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/assets/tree';
+};
+
+export type assetsAssetTreeErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+};
+
+export type assetsAssetTreeError = assetsAssetTreeErrors[keyof assetsAssetTreeErrors];
+
+export type assetsAssetTreeResponses = {
+  /**
+   * Successful Response
+   */
+  200: AssetTree;
+};
+
+export type assetsAssetTreeResponse = assetsAssetTreeResponses[keyof assetsAssetTreeResponses];
+
+export type assetsListAssetsData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Q
+     */
+    q?: string | null;
+    /**
+     * Type Id
+     */
+    type_id?: string | null;
+    /**
+     * Status
+     */
+    status?: AssetStatus | null;
+    /**
+     * Location Id
+     */
+    location_id?: string | null;
+    /**
+     * Person Id
+     */
+    person_id?: string | null;
+    /**
+     * Parent Id
+     */
+    parent_id?: string | null;
+    /**
+     * Manufacturer Id
+     */
+    manufacturer_id?: string | null;
+    /**
+     * Sort
+     */
+    sort?: 'name' | '-name' | 'status' | '-status' | 'updated_at' | '-updated_at' | 'warranty_end_date' | '-warranty_end_date';
+    /**
+     * Skip
+     */
+    skip?: number;
+    /**
+     * Limit
+     */
+    limit?: number;
+  };
+  url: '/api/v1/assets';
+};
+
+export type assetsListAssetsErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsListAssetsError = assetsListAssetsErrors[keyof assetsListAssetsErrors];
+
+export type assetsListAssetsResponses = {
+  /**
+   * Successful Response
+   */
+  200: AssetsPublic;
+};
+
+export type assetsListAssetsResponse = assetsListAssetsResponses[keyof assetsListAssetsResponses];
+
+export type assetsCreateAssetData = {
+  body: AssetCreate;
+  path?: never;
+  query?: never;
+  url: '/api/v1/assets';
+};
+
+export type assetsCreateAssetErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Conflicting data
+   */
+  409: ErrorResponse;
+  /**
+   * Invalid reference or value
+   */
+  422: ErrorResponse;
+};
+
+export type assetsCreateAssetError = assetsCreateAssetErrors[keyof assetsCreateAssetErrors];
+
+export type assetsCreateAssetResponses = {
+  /**
+   * Successful Response
+   */
+  201: AssetPublic;
+};
+
+export type assetsCreateAssetResponse = assetsCreateAssetResponses[keyof assetsCreateAssetResponses];
+
+export type assetsDeleteAssetData = {
+  body?: never;
+  path: {
+    /**
+     * Asset Id
+     */
+    asset_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/{asset_id}';
+};
+
+export type assetsDeleteAssetErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsDeleteAssetError = assetsDeleteAssetErrors[keyof assetsDeleteAssetErrors];
+
+export type assetsDeleteAssetResponses = {
+  /**
+   * Successful Response
+   */
+  200: Message;
+};
+
+export type assetsDeleteAssetResponse = assetsDeleteAssetResponses[keyof assetsDeleteAssetResponses];
+
+export type assetsGetAssetData = {
+  body?: never;
+  path: {
+    /**
+     * Asset Id
+     */
+    asset_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/{asset_id}';
+};
+
+export type assetsGetAssetErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsGetAssetError = assetsGetAssetErrors[keyof assetsGetAssetErrors];
+
+export type assetsGetAssetResponses = {
+  /**
+   * Successful Response
+   */
+  200: AssetPublic;
+};
+
+export type assetsGetAssetResponse = assetsGetAssetResponses[keyof assetsGetAssetResponses];
+
+export type assetsUpdateAssetData = {
+  body: AssetUpdate;
+  path: {
+    /**
+     * Asset Id
+     */
+    asset_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/{asset_id}';
+};
+
+export type assetsUpdateAssetErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflicting data
+   */
+  409: ErrorResponse;
+  /**
+   * Invalid reference or value
+   */
+  422: ErrorResponse;
+};
+
+export type assetsUpdateAssetError = assetsUpdateAssetErrors[keyof assetsUpdateAssetErrors];
+
+export type assetsUpdateAssetResponses = {
+  /**
+   * Successful Response
+   */
+  200: AssetPublic;
+};
+
+export type assetsUpdateAssetResponse = assetsUpdateAssetResponses[keyof assetsUpdateAssetResponses];
+
+export type assetsChangeStatusData = {
+  body: StatusChange;
+  path: {
+    /**
+     * Asset Id
+     */
+    asset_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/{asset_id}/status';
+};
+
+export type assetsChangeStatusErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Transition not allowed
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsChangeStatusError = assetsChangeStatusErrors[keyof assetsChangeStatusErrors];
+
+export type assetsChangeStatusResponses = {
+  /**
+   * Successful Response
+   */
+  200: AssetPublic;
+};
+
+export type assetsChangeStatusResponse = assetsChangeStatusResponses[keyof assetsChangeStatusResponses];
+
+export type assetsListEventsData = {
+  body?: never;
+  path: {
+    /**
+     * Asset Id
+     */
+    asset_id: string;
+  };
+  query?: {
+    /**
+     * Skip
+     */
+    skip?: number;
+    /**
+     * Limit
+     */
+    limit?: number;
+  };
+  url: '/api/v1/assets/{asset_id}/events';
+};
+
+export type assetsListEventsErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsListEventsError = assetsListEventsErrors[keyof assetsListEventsErrors];
+
+export type assetsListEventsResponses = {
+  /**
+   * Successful Response
+   */
+  200: AssetEventsPublic;
+};
+
+export type assetsListEventsResponse = assetsListEventsResponses[keyof assetsListEventsResponses];
+
+export type assetsAddNoteData = {
+  body: NoteCreate;
+  path: {
+    /**
+     * Asset Id
+     */
+    asset_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/{asset_id}/events';
+};
+
+export type assetsAddNoteErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsAddNoteError = assetsAddNoteErrors[keyof assetsAddNoteErrors];
+
+export type assetsAddNoteResponses = {
+  /**
+   * Successful Response
+   */
+  201: AssetEventPublic;
+};
+
+export type assetsAddNoteResponse = assetsAddNoteResponses[keyof assetsAddNoteResponses];
 
 export type jobsListHandlersData = {
   body?: never;

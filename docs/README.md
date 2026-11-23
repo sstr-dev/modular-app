@@ -25,6 +25,7 @@ work, and integration ideas. Menu names match the English interface.
 | Page | Contents |
 | --- | --- |
 | [User guide](user-guide.md) | Pages and permissions, apps, notes, plugins, jobs and workers |
+| [Assets](assets.md) | Devices and infrastructure: asset types with custom fields, lifecycle and history, locations, people, companies |
 | [Authentication and SSO](authentication.md) | Login options, OIDC providers, group mappings |
 | [Jobs and schedules](jobs.md) | Webhooks, event rules, recurring cleanup |
 | [Plugins and modules](plugins.md) | Using and writing plugins, adding a domain module |

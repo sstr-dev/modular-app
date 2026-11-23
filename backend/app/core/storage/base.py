@@ -27,7 +27,12 @@ BLOB_GRACE_PERIOD = timedelta(hours=1)
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 NAMESPACE = re.compile(r"^[a-z][a-z0-9-]{0,63}$")
 # Namespaces whose blobs may be restored from backups.
-NAMESPACES: set[str] = {"print-files", "print-media"}
+NAMESPACES: set[str] = {
+    "print-files",
+    "print-media",
+    "asset-images",
+    "asset-documents",
+}
 
 
 class StorageSettings(ModuleSettings):

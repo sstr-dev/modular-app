@@ -14,6 +14,7 @@ import { AgentDetails } from "@/components/Agents/AgentDetails"
 import { CreateAgentDialog } from "@/components/Agents/CreateAgentDialog"
 import { agentKeys } from "@/components/Agents/queryKeys"
 import { RegistrationDialog } from "@/components/Agents/RegistrationDialog"
+import { AssetLinkButton } from "@/components/Assets/Links"
 import { ConfirmDialog } from "@/components/Common/ConfirmDialog"
 import { DataTable, type DataTableColumn } from "@/components/Common/DataTable"
 import { PageHeader } from "@/components/Common/PageHeader"
@@ -82,6 +83,13 @@ function Agents() {
           <p className="font-mono text-xs text-muted-foreground">
             {row.original.id}
           </p>
+          <div className="mt-1">
+            <AssetLinkButton
+              objectType="agent"
+              objectId={row.original.id}
+              name={row.original.name}
+            />
+          </div>
         </div>
       ),
     },

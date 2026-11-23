@@ -16,6 +16,7 @@ from app.core.exceptions import DomainError, domain_error_handler
 from app.core.lifecycle import emit_lifecycle, register_lifecycle_events
 from app.core.logging import setup_logging
 from app.modules.app_settings import sections as module_settings
+from app.modules.assets.reminders import AssetReminders
 from app.modules.jobs.events import RuleReceiver
 from app.modules.notifications.dispatcher import NotificationDispatcher
 from app.modules.notifications.event_handlers import register_event_handlers
@@ -126,6 +127,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         scan_watcher = ScanWatcher(manager.events, session_factory)
         notifier = NotificationDispatcher(manager.events, session_factory)
         auto_power = AutoPowerOff(session_factory)
+        asset_reminders = AssetReminders(session_factory)
         usage_retry = PendingUsageRetry(session_factory)
         offline_watch = OfflineWatch(session_factory)
         production_runner = ProductionRunner(manager.events, session_factory)
@@ -136,6 +138,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             await emit_lifecycle(manager.events, "app.started", "fastapi", app)
             production_runner.start()
             auto_power.start()
+            asset_reminders.start()
             usage_retry.start()
             offline_watch.start()
             print_capture.start()
@@ -150,6 +153,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 scan_watcher.close()
                 await notifier.close()
                 await auto_power.close()
+                await asset_reminders.close()
                 await usage_retry.close()
                 await offline_watch.close()
                 await print_capture.close()

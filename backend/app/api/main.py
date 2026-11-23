@@ -7,6 +7,11 @@ from app.modules.agents import router as agents
 from app.modules.api_keys import router as api_keys
 from app.modules.app_settings import router as app_settings
 from app.modules.apps import router as apps
+from app.modules.assets import attachment_router as asset_attachments
+from app.modules.assets import cmdb_router as asset_cmdb
+from app.modules.assets import register_router as asset_registers
+from app.modules.assets import router as assets
+from app.modules.assets import transfer_router as asset_transfer
 from app.modules.audit import router as audit
 from app.modules.auth import oidc
 from app.modules.auth import router as auth
@@ -40,6 +45,13 @@ api_router.include_router(notes.router)
 for printer_router in printer_routes.ROUTERS:
     api_router.include_router(printer_router)
 api_router.include_router(production.router)
+# Before assets.router: its /assets/{asset_id} would catch /assets/documents.
+api_router.include_router(asset_attachments.router)
+api_router.include_router(asset_transfer.router)
+api_router.include_router(asset_registers.router)
+api_router.include_router(asset_cmdb.catalog_router)
+api_router.include_router(asset_cmdb.router)
+api_router.include_router(assets.router)
 api_router.include_router(rpc.router)
 api_router.include_router(jobs.router)
 api_router.include_router(audit.router)

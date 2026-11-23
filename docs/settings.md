@@ -146,6 +146,18 @@ Source: [core/storage](../backend/app/core/storage/base.py). See
 | `S3_ADDRESSING_STYLE` | `auto` | `auto`, `path` or `virtual` |
 | `S3_TIMEOUT_SECONDS` | `30` | Timeout for S3 requests |
 
+## Assets
+
+Source: [assets/config.py](../backend/app/modules/assets/config.py). Files are
+kept in the [file storage](#file-storage) (namespaces `asset-images` and
+`asset-documents`); see [Assets](assets.md#images-and-documents).
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| `ASSET_IMAGE_MAX_BYTES` | `10485760` (10 MiB) | Largest image upload; the browser downsizes photos before upload |
+| `ASSET_DOCUMENT_MAX_BYTES` | `52428800` (50 MiB) | Largest document upload |
+| `ASSET_REMINDER_DAYS` | `30` | Lead time of reminders for license expiry, contract notice/end and warranty end (1–365 days) |
+
 ## Devices
 
 Source: [Device settings](../backend/app/modules/devices/config.py). See [Devices](devices.md).

@@ -22,6 +22,8 @@ import { Route as LayoutApiDocsRouteImport } from './routes/_layout/api-docs'
 import { Route as LayoutAppSettingsRouteImport } from './routes/_layout/app-settings'
 import { Route as LayoutApplicationsRouteImport } from './routes/_layout/applications'
 import { Route as LayoutAppsRouteImport } from './routes/_layout/apps'
+import { Route as LayoutAssetsRouteImport } from './routes/_layout/assets'
+import { Route as LayoutCatalogRouteImport } from './routes/_layout/catalog'
 import { Route as LayoutDatastoreRouteImport } from './routes/_layout/datastore'
 import { Route as LayoutDevicesRouteImport } from './routes/_layout/devices'
 import { Route as LayoutFilamentsRouteImport } from './routes/_layout/filaments'
@@ -40,6 +42,7 @@ import { Route as LayoutProjectsRouteImport } from './routes/_layout/projects'
 import { Route as LayoutScheduleRouteImport } from './routes/_layout/schedule'
 import { Route as LayoutSettingsRouteImport } from './routes/_layout/settings'
 import { Route as LayoutWorkersRouteImport } from './routes/_layout/workers'
+import { Route as LayoutAssetsAssetIdRouteImport } from './routes/_layout/assets_.$assetId'
 import { Route as LayoutPrinterDashboardPrinterIdRouteImport } from './routes/_layout/printer-dashboard_.$printerId'
 import { Route as LayoutProjectsProjectIdRouteImport } from './routes/_layout/projects_.$projectId'
 
@@ -105,6 +108,16 @@ const LayoutApplicationsRoute = LayoutApplicationsRouteImport.update({
 const LayoutAppsRoute = LayoutAppsRouteImport.update({
   id: '/apps',
   path: '/apps',
+  getParentRoute: () => LayoutRoute,
+} as any)
+const LayoutAssetsRoute = LayoutAssetsRouteImport.update({
+  id: '/assets',
+  path: '/assets',
+  getParentRoute: () => LayoutRoute,
+} as any)
+const LayoutCatalogRoute = LayoutCatalogRouteImport.update({
+  id: '/catalog',
+  path: '/catalog',
   getParentRoute: () => LayoutRoute,
 } as any)
 const LayoutDatastoreRoute = LayoutDatastoreRouteImport.update({
@@ -197,6 +210,11 @@ const LayoutWorkersRoute = LayoutWorkersRouteImport.update({
   path: '/workers',
   getParentRoute: () => LayoutRoute,
 } as any)
+const LayoutAssetsAssetIdRoute = LayoutAssetsAssetIdRouteImport.update({
+  id: '/assets_/$assetId',
+  path: '/assets/$assetId',
+  getParentRoute: () => LayoutRoute,
+} as any)
 const LayoutPrinterDashboardPrinterIdRoute =
   LayoutPrinterDashboardPrinterIdRouteImport.update({
     id: '/printer-dashboard_/$printerId',
@@ -222,6 +240,8 @@ export interface FileRoutesByFullPath {
   '/app-settings': typeof LayoutAppSettingsRoute
   '/applications': typeof LayoutApplicationsRoute
   '/apps': typeof LayoutAppsRoute
+  '/assets': typeof LayoutAssetsRoute
+  '/catalog': typeof LayoutCatalogRoute
   '/datastore': typeof LayoutDatastoreRoute
   '/devices': typeof LayoutDevicesRoute
   '/filaments': typeof LayoutFilamentsRoute
@@ -240,6 +260,7 @@ export interface FileRoutesByFullPath {
   '/schedule': typeof LayoutScheduleRoute
   '/settings': typeof LayoutSettingsRoute
   '/workers': typeof LayoutWorkersRoute
+  '/assets/$assetId': typeof LayoutAssetsAssetIdRoute
   '/printer-dashboard/$printerId': typeof LayoutPrinterDashboardPrinterIdRoute
   '/projects/$projectId': typeof LayoutProjectsProjectIdRoute
 }
@@ -255,6 +276,8 @@ export interface FileRoutesByTo {
   '/app-settings': typeof LayoutAppSettingsRoute
   '/applications': typeof LayoutApplicationsRoute
   '/apps': typeof LayoutAppsRoute
+  '/assets': typeof LayoutAssetsRoute
+  '/catalog': typeof LayoutCatalogRoute
   '/datastore': typeof LayoutDatastoreRoute
   '/devices': typeof LayoutDevicesRoute
   '/filaments': typeof LayoutFilamentsRoute
@@ -274,6 +297,7 @@ export interface FileRoutesByTo {
   '/settings': typeof LayoutSettingsRoute
   '/workers': typeof LayoutWorkersRoute
   '/': typeof LayoutIndexRoute
+  '/assets/$assetId': typeof LayoutAssetsAssetIdRoute
   '/printer-dashboard/$printerId': typeof LayoutPrinterDashboardPrinterIdRoute
   '/projects/$projectId': typeof LayoutProjectsProjectIdRoute
 }
@@ -291,6 +315,8 @@ export interface FileRoutesById {
   '/_layout/app-settings': typeof LayoutAppSettingsRoute
   '/_layout/applications': typeof LayoutApplicationsRoute
   '/_layout/apps': typeof LayoutAppsRoute
+  '/_layout/assets': typeof LayoutAssetsRoute
+  '/_layout/catalog': typeof LayoutCatalogRoute
   '/_layout/datastore': typeof LayoutDatastoreRoute
   '/_layout/devices': typeof LayoutDevicesRoute
   '/_layout/filaments': typeof LayoutFilamentsRoute
@@ -310,6 +336,7 @@ export interface FileRoutesById {
   '/_layout/settings': typeof LayoutSettingsRoute
   '/_layout/workers': typeof LayoutWorkersRoute
   '/_layout/': typeof LayoutIndexRoute
+  '/_layout/assets_/$assetId': typeof LayoutAssetsAssetIdRoute
   '/_layout/printer-dashboard_/$printerId': typeof LayoutPrinterDashboardPrinterIdRoute
   '/_layout/projects_/$projectId': typeof LayoutProjectsProjectIdRoute
 }
@@ -328,6 +355,8 @@ export interface FileRouteTypes {
     | '/app-settings'
     | '/applications'
     | '/apps'
+    | '/assets'
+    | '/catalog'
     | '/datastore'
     | '/devices'
     | '/filaments'
@@ -346,6 +375,7 @@ export interface FileRouteTypes {
     | '/schedule'
     | '/settings'
     | '/workers'
+    | '/assets/$assetId'
     | '/printer-dashboard/$printerId'
     | '/projects/$projectId'
   fileRoutesByTo: FileRoutesByTo
@@ -361,6 +391,8 @@ export interface FileRouteTypes {
     | '/app-settings'
     | '/applications'
     | '/apps'
+    | '/assets'
+    | '/catalog'
     | '/datastore'
     | '/devices'
     | '/filaments'
@@ -380,6 +412,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/workers'
     | '/'
+    | '/assets/$assetId'
     | '/printer-dashboard/$printerId'
     | '/projects/$projectId'
   id:
@@ -396,6 +429,8 @@ export interface FileRouteTypes {
     | '/_layout/app-settings'
     | '/_layout/applications'
     | '/_layout/apps'
+    | '/_layout/assets'
+    | '/_layout/catalog'
     | '/_layout/datastore'
     | '/_layout/devices'
     | '/_layout/filaments'
@@ -415,6 +450,7 @@ export interface FileRouteTypes {
     | '/_layout/settings'
     | '/_layout/workers'
     | '/_layout/'
+    | '/_layout/assets_/$assetId'
     | '/_layout/printer-dashboard_/$printerId'
     | '/_layout/projects_/$projectId'
   fileRoutesById: FileRoutesById
@@ -518,6 +554,20 @@ declare module '@tanstack/react-router' {
       path: '/apps'
       fullPath: '/apps'
       preLoaderRoute: typeof LayoutAppsRouteImport
+      parentRoute: typeof LayoutRoute
+    }
+    '/_layout/assets': {
+      id: '/_layout/assets'
+      path: '/assets'
+      fullPath: '/assets'
+      preLoaderRoute: typeof LayoutAssetsRouteImport
+      parentRoute: typeof LayoutRoute
+    }
+    '/_layout/catalog': {
+      id: '/_layout/catalog'
+      path: '/catalog'
+      fullPath: '/catalog'
+      preLoaderRoute: typeof LayoutCatalogRouteImport
       parentRoute: typeof LayoutRoute
     }
     '/_layout/datastore': {
@@ -646,6 +696,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutWorkersRouteImport
       parentRoute: typeof LayoutRoute
     }
+    '/_layout/assets_/$assetId': {
+      id: '/_layout/assets_/$assetId'
+      path: '/assets/$assetId'
+      fullPath: '/assets/$assetId'
+      preLoaderRoute: typeof LayoutAssetsAssetIdRouteImport
+      parentRoute: typeof LayoutRoute
+    }
     '/_layout/printer-dashboard_/$printerId': {
       id: '/_layout/printer-dashboard_/$printerId'
       path: '/printer-dashboard/$printerId'
@@ -671,6 +728,8 @@ interface LayoutRouteChildren {
   LayoutAppSettingsRoute: typeof LayoutAppSettingsRoute
   LayoutApplicationsRoute: typeof LayoutApplicationsRoute
   LayoutAppsRoute: typeof LayoutAppsRoute
+  LayoutAssetsRoute: typeof LayoutAssetsRoute
+  LayoutCatalogRoute: typeof LayoutCatalogRoute
   LayoutDatastoreRoute: typeof LayoutDatastoreRoute
   LayoutDevicesRoute: typeof LayoutDevicesRoute
   LayoutFilamentsRoute: typeof LayoutFilamentsRoute
@@ -690,6 +749,7 @@ interface LayoutRouteChildren {
   LayoutSettingsRoute: typeof LayoutSettingsRoute
   LayoutWorkersRoute: typeof LayoutWorkersRoute
   LayoutIndexRoute: typeof LayoutIndexRoute
+  LayoutAssetsAssetIdRoute: typeof LayoutAssetsAssetIdRoute
   LayoutPrinterDashboardPrinterIdRoute: typeof LayoutPrinterDashboardPrinterIdRoute
   LayoutProjectsProjectIdRoute: typeof LayoutProjectsProjectIdRoute
 }
@@ -702,6 +762,8 @@ const LayoutRouteChildren: LayoutRouteChildren = {
   LayoutAppSettingsRoute: LayoutAppSettingsRoute,
   LayoutApplicationsRoute: LayoutApplicationsRoute,
   LayoutAppsRoute: LayoutAppsRoute,
+  LayoutAssetsRoute: LayoutAssetsRoute,
+  LayoutCatalogRoute: LayoutCatalogRoute,
   LayoutDatastoreRoute: LayoutDatastoreRoute,
   LayoutDevicesRoute: LayoutDevicesRoute,
   LayoutFilamentsRoute: LayoutFilamentsRoute,
@@ -721,6 +783,7 @@ const LayoutRouteChildren: LayoutRouteChildren = {
   LayoutSettingsRoute: LayoutSettingsRoute,
   LayoutWorkersRoute: LayoutWorkersRoute,
   LayoutIndexRoute: LayoutIndexRoute,
+  LayoutAssetsAssetIdRoute: LayoutAssetsAssetIdRoute,
   LayoutPrinterDashboardPrinterIdRoute: LayoutPrinterDashboardPrinterIdRoute,
   LayoutProjectsProjectIdRoute: LayoutProjectsProjectIdRoute,
 }
