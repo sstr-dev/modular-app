@@ -225,11 +225,11 @@ export const EXAMPLE_TYPES = `types:
     name: Server
     category: computer
     fields:
-      - {key: cpu, label: CPU, type: text}
-      - {key: ram_gb, label: RAM, type: number, unit: GB}
-      - {key: storage, label: Storage, type: text}
-      - {key: os, label: OS / hypervisor, type: select, options: [Proxmox, Unraid, Debian, Ubuntu, Windows, Other]}
-      - {key: oob_url, label: Out-of-band access, type: url}
+      - {key: cpu, label: CPU, type: text, group: Hardware}
+      - {key: ram_gb, label: RAM, type: number, unit: GB, group: Hardware}
+      - {key: storage, label: Storage, type: text, group: Hardware}
+      - {key: os, label: OS / hypervisor, type: select, options: [Proxmox, Unraid, Debian, Ubuntu, Windows, Other], group: Management}
+      - {key: oob_url, label: Out-of-band access, type: url, group: Management}
   - key: root_server
     name: Root server (rented)
     category: computer

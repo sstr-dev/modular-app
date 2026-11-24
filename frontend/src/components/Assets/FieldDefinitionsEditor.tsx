@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label"
 import { NativeSelect } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea"
 import type { FieldDefinition } from "./common"
-import { FieldInput } from "./ExtraFields"
+import { FieldInput, usedGroups } from "./ExtraFields"
 
 const fieldTypes: Record<FieldDefinition["type"], string> = {
   text: "Text",
@@ -110,6 +110,7 @@ export const emptyField = (): FieldDefinition => ({
   unit: null,
   help: null,
   default: null,
+  group: null,
 })
 
 /**
@@ -125,6 +126,7 @@ export function FieldDefinitionsEditor({
   onChange: (value: FieldDefinition[]) => void
 }) {
   const base = useId()
+  const groups = usedGroups(value)
   const update = (index: number, patch: Partial<FieldDefinition>) =>
     onChange(
       value.map((item, at) => (at === index ? { ...item, ...patch } : item)),
@@ -280,6 +282,19 @@ export function FieldDefinitionsEditor({
               />
             </div>
             <div className="space-y-1 sm:col-span-3">
+              <Label htmlFor={`${id}-group`}>Section</Label>
+              <Input
+                id={`${id}-group`}
+                list={`${base}-groups`}
+                value={item.group ?? ""}
+                maxLength={64}
+                placeholder="e.g. Hardware, Network (groups the form)"
+                onChange={(event) =>
+                  update(index, { group: event.target.value || null })
+                }
+              />
+            </div>
+            <div className="space-y-1 sm:col-span-3">
               <Label htmlFor={`${id}-help`}>Help text</Label>
               <Input
                 id={`${id}-help`}
@@ -293,11 +308,21 @@ export function FieldDefinitionsEditor({
           </fieldset>
         )
       })}
+      <datalist id={`${base}-groups`}>
+        {groups.map((group) => (
+          <option key={group} value={group} />
+        ))}
+      </datalist>
       <Button
         type="button"
         variant="outline"
         size="sm"
-        onClick={() => onChange([...value, emptyField()])}
+        onClick={() =>
+          onChange([
+            ...value,
+            { ...emptyField(), group: value.at(-1)?.group ?? null },
+          ])
+        }
       >
         <Plus /> Add field
       </Button>

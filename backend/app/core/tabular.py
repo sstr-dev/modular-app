@@ -12,6 +12,7 @@ with values only (no formulas, no macros).
 
 import csv
 import io
+import json
 import uuid
 import zipfile
 from collections.abc import Iterable, Sequence
@@ -20,6 +21,7 @@ from datetime import UTC, date, datetime, time
 from decimal import Decimal
 from typing import Any
 
+import yaml
 from fastapi.responses import Response
 from openpyxl import Workbook, load_workbook
 
@@ -210,11 +212,58 @@ def _read_xlsx(content: bytes, sheet: str | None, max_rows: int) -> Table:
     return Table(header=header, rows=rows, sheets=names, sheet=name)
 
 
+def _cell_text(value: Any) -> str:
+    if isinstance(value, bool):
+        return "yes" if value else "no"
+    if isinstance(value, list):
+        return ", ".join(_cell_text(item) for item in value)
+    return _text(value)
+
+
+def _read_document(content: bytes, json_format: bool, max_rows: int) -> Table:
+    """A YAML or JSON list of mappings as a table: keys become columns (in
+    order of appearance), nested mappings `stock: {Office: 5}` become
+    columns `stock: Office`, lists are joined with ", "."""
+    text = content.decode("utf-8-sig", errors="replace")
+    try:
+        data = json.loads(text) if json_format else yaml.safe_load(text)
+    except (json.JSONDecodeError, yaml.YAMLError) as error:
+        kind = "JSON" if json_format else "YAML"
+        raise DomainError(status_code=422, detail=f"Invalid {kind}: {error}") from None
+    if isinstance(data, dict) and len(data) == 1:
+        data = next(iter(data.values()))  # e.g. `assets: [...]`
+    if not isinstance(data, list) or not all(isinstance(item, dict) for item in data):
+        raise DomainError(
+            status_code=422, detail="Expected a list of entries (key: value)"
+        )
+    rows: list[dict[str, str]] = []
+    for item in data:
+        row: dict[str, str] = {}
+        for key, value in item.items():
+            if isinstance(value, dict):
+                for sub, inner in value.items():
+                    row[f"{key}: {sub}"] = _cell_text(inner)
+            else:
+                row[str(key)] = _cell_text(value)
+        rows.append(row)
+    if not rows:
+        raise DomainError(status_code=422, detail="The text contains no entries")
+    if len(rows) > max_rows:
+        raise DomainError(status_code=413, detail=f"At most {max_rows} rows per import")
+    header = list(dict.fromkeys(key for row in rows for key in row))
+    return Table(
+        header=header, rows=[[row.get(key, "") for key in header] for row in rows]
+    )
+
+
 def read_table(
     content: bytes, filename: str, sheet: str | None = None, max_rows: int = 5000
 ) -> Table:
-    """Parse an uploaded CSV or .xlsx file (by extension or zip signature)."""
+    """Parse an uploaded CSV, .xlsx, YAML or JSON file (by extension; .xlsx
+    also by zip signature)."""
     lower = filename.lower()
+    if lower.endswith((".yaml", ".yml", ".json")):
+        return _read_document(content, lower.endswith(".json"), max_rows)
     if lower.endswith(".xlsm"):
         raise DomainError(
             status_code=422, detail="Workbooks with macros are not accepted"

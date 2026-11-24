@@ -48,7 +48,31 @@ export type AssetFilters = {
   page?: number
 }
 
-const PAGE_SIZE = 50
+export const PAGE_SIZE = 50
+
+const text = (value: unknown) =>
+  typeof value === "string" && value ? value.slice(0, 128) : undefined
+
+/** List filters from URL search params (asset list and asset page). */
+export function parseAssetFilters(
+  search: Record<string, unknown>,
+): AssetFilters {
+  return {
+    q: text(search.q),
+    type: text(search.type),
+    status:
+      typeof search.status === "string" && search.status in statusLabels
+        ? (search.status as AssetStatus)
+        : undefined,
+    location: text(search.location),
+    person: text(search.person),
+    manufacturer: text(search.manufacturer),
+    page:
+      Number.isInteger(search.page) && (search.page as number) > 0
+        ? (search.page as number)
+        : undefined,
+  }
+}
 
 export function AssetList({
   filters,
@@ -111,6 +135,7 @@ export function AssetList({
             <Link
               to="/assets/$assetId"
               params={{ assetId: row.original.id }}
+              search={filters}
               className="font-medium underline-offset-4 hover:underline"
             >
               {row.original.name}

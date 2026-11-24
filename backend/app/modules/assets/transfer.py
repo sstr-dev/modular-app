@@ -27,7 +27,7 @@ from app.core.database import commit
 from app.core.datetime import get_datetime_utc
 from app.core.exceptions import DomainError
 from app.modules.assets import service
-from app.modules.assets.fields import FieldDefinition, validate_values
+from app.modules.assets.fields import FieldDefinition, grouped, validate_values
 from app.modules.assets.lifecycle import AssetStatus
 from app.modules.assets.models import (
     Asset,
@@ -100,7 +100,7 @@ async def _definitions_for(
         for raw in kind.field_definitions:
             definition = FieldDefinition.model_validate(raw)
             seen.setdefault(definition.key, definition)
-    return list(seen.values())
+    return grouped(list(seen.values()))
 
 
 async def _location_paths(session: AsyncSession) -> dict[uuid.UUID, str]:
@@ -169,10 +169,12 @@ async def export_master_data(
 ) -> Response:
     """Locations, companies or people with their custom fields."""
     field_set = {"locations": "location", "companies": "company", "people": "person"}
-    definitions = [
-        FieldDefinition.model_validate(raw)
-        for raw in await service.field_definitions(session, field_set[entity])  # type: ignore[arg-type]
-    ]
+    definitions = grouped(
+        [
+            FieldDefinition.model_validate(raw)
+            for raw in await service.field_definitions(session, field_set[entity])  # type: ignore[arg-type]
+        ]
+    )
     companies = {
         item.id: item.name for item in (await session.exec(select(Company))).all()
     }

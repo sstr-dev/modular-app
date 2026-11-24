@@ -292,3 +292,35 @@ async def test_consumables_import(client, headers):
         files={"file": ("consumables.xlsx", exported.content)},
     )  # fmt: skip
     assert (back["created"], back["updated"], back["error_count"]) == (0, 0, 0)
+
+
+async def test_field_groups(client, headers):
+    document = """
+types:
+  - key: server
+    name: Server
+    fields:
+      - {key: notes_url, label: Wiki, type: url}
+      - {key: cpu, label: CPU, group: Hardware}
+      - {key: ip, label: IP, group: Network}
+      - {key: ram, label: RAM, type: number, group: Hardware}
+      - {key: blank, label: Blank, group: "  "}
+"""
+    await post(client, headers, "/definitions/import", text=document, dry_run=False)
+    kind = (await client.get(f"{BASE}/types", headers=headers)).json()["data"][0]
+    assert [f["group"] for f in kind["field_definitions"]] == [
+        None, "Hardware", "Network", "Hardware", None,
+    ]  # fmt: skip
+    exported = await client.get(
+        f"{BASE}/definitions/export", headers=headers, params={"format": "json"}
+    )
+    fields = exported.json()["types"][0]["fields"]
+    assert fields[1] == {"key": "cpu", "label": "CPU", "group": "Hardware"}
+    assert "group" not in fields[0]
+    # Export columns: without category first, then by category
+    await create(client, headers, "", {"name": "Box", "type_id": kind["id"]})
+    table = await client.get(
+        BASE + "/export", headers=headers, params={"format": "csv"}
+    )
+    header = table.text.lstrip("﻿").splitlines()[0].split(",")
+    assert header[-5:] == ["Wiki", "Blank", "CPU", "RAM", "IP"]

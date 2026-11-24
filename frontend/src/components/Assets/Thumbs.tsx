@@ -5,17 +5,29 @@ import { cn } from "@/lib/utils"
 
 const box = "size-9 shrink-0 overflow-hidden rounded-md border bg-muted"
 
-function Placeholder({ company }: { company?: boolean }) {
+function Placeholder({
+  company,
+  className,
+}: {
+  company?: boolean
+  className?: string
+}) {
   const Icon = company ? Building2 : Boxes
   return (
-    <span className={cn(box, "flex items-center justify-center")}>
+    <span className={cn(box, "flex items-center justify-center", className)}>
       <Icon className="size-4 text-muted-foreground" aria-hidden="true" />
     </span>
   )
 }
 
 /** Small thumbnail of an asset image for lists. */
-export function AssetThumb({ imageId }: { imageId?: string | null }) {
+export function AssetThumb({
+  imageId,
+  className,
+}: {
+  imageId?: string | null
+  className?: string
+}) {
   const { url } = useBlobUrl(
     ["asset-image", imageId, true],
     async (signal) =>
@@ -29,8 +41,8 @@ export function AssetThumb({ imageId }: { imageId?: string | null }) {
       ).data,
     !!imageId,
   )
-  if (!url) return <Placeholder />
-  return <img src={url} alt="" className={cn(box, "object-cover")} />
+  if (!url) return <Placeholder className={className} />
+  return <img src={url} alt="" className={cn(box, "object-cover", className)} />
 }
 
 /** Company logo (or a placeholder); `refreshAssets` reloads changed logos. */

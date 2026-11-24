@@ -45,6 +45,7 @@ import { type ExtraFields, useAssetMutation, useFieldSet } from "./common"
 import { DocumentList } from "./Documents"
 import { EditDialog } from "./EditDialog"
 import {
+  CustomFieldsSection,
   ExtraFieldsInputs,
   pickDefined,
   usePrefilledDefaults,
@@ -668,6 +669,7 @@ function LicenseDetail({
       )}
       <h3 className="font-medium">Seats</h3>
       <Assignments license={license} canWrite={can("assets:write")} />
+      <CustomFieldsSection entity="license" values={license.extra_fields} />
       <h3 className="font-medium">Documents</h3>
       <DocumentList
         target="license"

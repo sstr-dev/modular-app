@@ -1005,6 +1005,9 @@ class RelationsPublic(Schema):
 
 class CiNode(CiRef):
     criticality: str | None = None
+    environment: str | None = Field(
+        default=None, description="Services only: prod, staging, test or dev."
+    )
     depth: int | None = Field(
         default=None, description="Steps from the focused item (impact views)."
     )
@@ -1121,3 +1124,7 @@ class StructuredImportResult(Schema):
     error_count: int
     items: list[ImportItem] = Field(description="At most 1000 entries.")
     errors: list[ImportIssue] = Field(description="At most 200 entries.")
+
+
+class ImageFetch(Input):
+    url: str = Field(min_length=1, max_length=2048)

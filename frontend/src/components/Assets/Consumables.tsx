@@ -50,6 +50,7 @@ import {
 import { DocumentList } from "./Documents"
 import { EditDialog } from "./EditDialog"
 import {
+  CustomFieldsSection,
   ExtraFieldsInputs,
   pickDefined,
   usePrefilledDefaults,
@@ -515,6 +516,10 @@ function ConsumableDetail({
           hideWhenSinglePage
         />
       )}
+      <CustomFieldsSection
+        entity="consumable_item"
+        values={item.extra_fields}
+      />
       <h3 className="font-medium">Documents</h3>
       <DocumentList
         target="consumable"

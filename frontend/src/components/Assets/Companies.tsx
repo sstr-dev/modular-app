@@ -1,15 +1,8 @@
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import {
-  Building2,
-  ExternalLink,
-  ImageUp,
-  Pencil,
-  Plus,
-  Trash2,
-} from "lucide-react"
-import { useRef, useState } from "react"
+import { Building2, ExternalLink, Pencil, Plus, Trash2 } from "lucide-react"
+import { useState } from "react"
 import { Controller, useForm } from "react-hook-form"
 import { z } from "zod"
 import { AssetsService, type CompanyPublic } from "@/client"
@@ -42,6 +35,7 @@ import {
   pickDefined,
   usePrefilledDefaults,
 } from "./ExtraFields"
+import { ImageSource } from "./ImageSource"
 import { prepareImage } from "./imageFiles"
 import { MasterImportButton } from "./StructuredImport"
 import { CompanyLogo } from "./Thumbs"
@@ -64,7 +58,6 @@ type Values = z.infer<typeof schema>
 
 /** Upload or remove the logo of an existing company (saved immediately). */
 function LogoField({ company }: { company: CompanyPublic }) {
-  const input = useRef<HTMLInputElement>(null)
   const [hasLogo, setHasLogo] = useState(company.has_logo)
   const upload = useAssetMutation(
     async (file: File) => {
@@ -89,37 +82,23 @@ function LogoField({ company }: { company: CompanyPublic }) {
         hasLogo={hasLogo}
         className="size-12"
       />
-      <input
-        ref={input}
-        type="file"
-        accept="image/*"
-        hidden
-        onChange={(event) => {
-          const file = event.target.files?.[0]
-          event.target.value = ""
-          if (file) upload.mutate(file)
-        }}
-      />
-      <LoadingButton
-        type="button"
-        variant="outline"
-        size="sm"
-        loading={upload.isPending}
-        onClick={() => input.current?.click()}
+      <ImageSource
+        label={hasLogo ? "Replace logo" : "Upload logo"}
+        pending={upload.isPending}
+        onFiles={([file]) => file && upload.mutate(file)}
       >
-        <ImageUp /> {hasLogo ? "Replace logo" : "Upload logo"}
-      </LoadingButton>
-      {hasLogo && (
-        <LoadingButton
-          type="button"
-          variant="ghost"
-          size="sm"
-          loading={remove.isPending}
-          onClick={() => remove.mutate(undefined)}
-        >
-          Remove logo
-        </LoadingButton>
-      )}
+        {hasLogo && (
+          <LoadingButton
+            type="button"
+            variant="ghost"
+            size="sm"
+            loading={remove.isPending}
+            onClick={() => remove.mutate(undefined)}
+          >
+            Remove logo
+          </LoadingButton>
+        )}
+      </ImageSource>
     </div>
   )
 }

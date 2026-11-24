@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 import { FileUp } from "lucide-react"
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import {
   type AssetImportInspection,
   type AssetImportOptions_Output,
@@ -32,6 +32,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { Textarea } from "@/components/ui/textarea"
 import { statusLabels, useAssetLookups, useAssetMutation } from "./common"
 
 type Options = AssetImportOptions_Output
@@ -47,7 +48,8 @@ const defaults: Options = {
 const IGNORE = ""
 
 /**
- * Import assets from a CSV or .xlsx file: choose a type and file, map the
+ * Import assets from CSV, .xlsx, YAML or JSON (file or pasted text): choose a
+ * type and source, map the
  * columns (guessed from the headers or taken from a saved profile), check
  * with a dry run, then import.
  */
@@ -56,7 +58,21 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
   const profiles = useQuery(assetsListImportProfilesOptions())
   const [typeId, setTypeId] = useState("")
   const [profileId, setProfileId] = useState("")
-  const [file, setFile] = useState<File | null>(null)
+  const [chosen, setChosen] = useState<File | null>(null)
+  const [source, setSource] = useState<"file" | "paste">("file")
+  const [pasteFormat, setPasteFormat] = useState<"csv" | "yaml" | "json">("csv")
+  const [pasted, setPasted] = useState("")
+  // Pasted text travels as a small file, so mapping, dry run and profiles
+  // work the same for both sources.
+  const file = useMemo(
+    () =>
+      source === "file"
+        ? chosen
+        : pasted.trim()
+          ? new File([pasted], `pasted.${pasteFormat}`, { type: "text/plain" })
+          : null,
+    [source, chosen, pasted, pasteFormat],
+  )
   const [inspection, setInspection] = useState<AssetImportInspection | null>(
     null,
   )
@@ -154,8 +170,8 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
         <DialogHeader>
           <DialogTitle>Import assets</DialogTitle>
           <DialogDescription>
-            CSV or Excel (.xlsx), up to 5 MiB and 5000 rows. Check the result
-            with a dry run before importing.
+            CSV, Excel (.xlsx), YAML or JSON (file or pasted), up to 5 MiB and
+            5000 rows. Check the result with a dry run before importing.
           </DialogDescription>
         </DialogHeader>
 
@@ -206,18 +222,76 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
             </NativeSelect>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="import-file">File</Label>
-            <Input
-              id="import-file"
-              type="file"
-              accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            <Label htmlFor="import-source">Source</Label>
+            <NativeSelect
+              id="import-source"
+              value={source}
               onChange={(event) => {
-                setFile(event.target.files?.[0] ?? null)
+                setSource(event.target.value as "file" | "paste")
+                setInspection(null)
+              }}
+            >
+              <option value="file">File</option>
+              <option value="paste">Paste text</option>
+            </NativeSelect>
+          </div>
+          {source === "file" ? (
+            <div className="space-y-2">
+              <Label htmlFor="import-file">File</Label>
+              <Input
+                id="import-file"
+                type="file"
+                accept=".csv,.xlsx,.yaml,.yml,.json,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                onChange={(event) => {
+                  setChosen(event.target.files?.[0] ?? null)
+                  setInspection(null)
+                }}
+              />
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <Label htmlFor="import-format">Format</Label>
+              <NativeSelect
+                id="import-format"
+                value={pasteFormat}
+                onChange={(event) => {
+                  setPasteFormat(event.target.value as "csv" | "yaml" | "json")
+                  setInspection(null)
+                }}
+              >
+                <option value="csv">CSV</option>
+                <option value="yaml">YAML</option>
+                <option value="json">JSON</option>
+              </NativeSelect>
+            </div>
+          )}
+        </div>
+        {source === "paste" && (
+          <div className="space-y-2">
+            <Label htmlFor="import-text">Text</Label>
+            <Textarea
+              id="import-text"
+              className="max-h-[40vh] min-h-40 overflow-y-auto font-mono text-xs [field-sizing:fixed]"
+              spellCheck={false}
+              value={pasted}
+              placeholder={
+                pasteFormat === "csv"
+                  ? "Name;Serial number;Location\nDoor sensor;SN-1;House / Hall"
+                  : pasteFormat === "yaml"
+                    ? "- Name: Door sensor\n  Serial number: SN-1\n  Location: House / Hall"
+                    : '[{"Name": "Door sensor", "Location": "House / Hall"}]'
+              }
+              onChange={(event) => {
+                setPasted(event.target.value)
                 setInspection(null)
               }}
             />
+            <p className="text-xs text-muted-foreground">
+              First line (CSV) or keys (YAML/JSON) are the column names; they
+              are mapped to fields in the next step.
+            </p>
           </div>
-        </div>
+        )}
         <LoadingButton
           variant="outline"
           className="self-start"
@@ -225,7 +299,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
           loading={inspect.isPending}
           onClick={() => inspect.mutate(options.sheet ?? null)}
         >
-          <FileUp /> Read file
+          <FileUp /> {source === "file" ? "Read file" : "Read text"}
         </LoadingButton>
 
         {inspection && (

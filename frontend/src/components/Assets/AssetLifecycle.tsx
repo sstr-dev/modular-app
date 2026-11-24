@@ -170,9 +170,14 @@ const PAGE_SIZE = 20
 export function AssetHistory({
   assetId,
   canWrite,
+  limit,
+  onShowAll,
 }: {
   assetId: string
   canWrite: boolean
+  /** Show only the newest entries (overview) with a "Show all" button. */
+  limit?: number
+  onShowAll?: () => void
 }) {
   const cache = useQueryClient()
   const { showSuccessToast, showErrorToast } = useCustomToast()
@@ -181,7 +186,7 @@ export function AssetHistory({
   const events = useQuery(
     assetsListEventsOptions({
       path: { asset_id: assetId },
-      query: { skip: page * PAGE_SIZE, limit: PAGE_SIZE },
+      query: { skip: limit ? 0 : page * PAGE_SIZE, limit: limit ?? PAGE_SIZE },
     }),
   )
   const add = useMutation({
@@ -264,7 +269,12 @@ export function AssetHistory({
           ))}
         </ol>
       )}
-      {events.data && (
+      {events.data && limit && events.data.count > limit && onShowAll && (
+        <Button type="button" variant="ghost" size="sm" onClick={onShowAll}>
+          Show all {events.data.count} entries
+        </Button>
+      )}
+      {events.data && !limit && (
         <Pager
           page={page}
           onPageChange={setPage}

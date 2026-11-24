@@ -277,3 +277,67 @@ async def test_logo_tree_and_thumbnails(client, headers, blob_storage):
     nodes = {node["name"]: node for node in tree["data"]}
     assert nodes["Server"]["parent_id"] == rack["id"]
     assert nodes["Rack"]["type_name"] == "PC"
+
+
+async def test_import_yaml_and_json(client, headers):
+    kind = await create(
+        client, headers, "/types",
+        {"key": "iot", "name": "IoT", "field_definitions": FIELDS},
+    )  # fmt: skip
+    document = b"""
+assets:
+  - Name: Door sensor
+    IEEE: "00:11"
+    Protocol: zigbee
+    Battery: true
+    tags: [hall, door]
+  - {Name: Plug, IEEE: "00:22", Protocol: Matter, Watts: 1.5}
+"""
+    inspection = await client.post(
+        f"{BASE}/imports/inspect",
+        headers=headers,
+        files={"file": ("pasted.yaml", document)},
+        data={"type_id": kind["id"]},
+    )
+    assert inspection.status_code == 200, inspection.text
+    found = inspection.json()
+    assert found["columns"] == ["Name", "IEEE", "Protocol", "Battery", "tags", "Watts"]
+    assert found["sample"][0] == [
+        "Door sensor",
+        "00:11",
+        "zigbee",
+        "yes",
+        "hall, door",
+        "",
+    ]
+    settings = {
+        "type_id": kind["id"],
+        "mapping": {**found["suggested"], "Name": "name"},
+        "dry_run": False,
+    }
+    result = await run(client, headers, document, settings, filename="pasted.yaml")
+    assert (result["created_count"], result["error_count"]) == (2, 0)
+    plug = next(
+        item
+        for item in (await client.get(BASE, headers=headers)).json()["data"]
+        if item["name"] == "Plug"
+    )
+    assert plug["extra_fields"]["watts"] == 1.5
+
+    as_json = b'[{"Name": "Lamp", "Protocol": "Thread"}]'
+    response = await client.post(
+        f"{BASE}/imports/inspect",
+        headers=headers,
+        files={"file": ("pasted.json", as_json)},
+        data={"type_id": kind["id"]},
+    )
+    assert response.json()["columns"] == ["Name", "Protocol"]
+    for bad, detail in ((b"- [1, 2]", "list of entries"), (b"a: [", "Invalid YAML")):
+        response = await client.post(
+            f"{BASE}/imports/inspect",
+            headers=headers,
+            files={"file": ("pasted.yaml", bad)},
+            data={"type_id": kind["id"]},
+        )
+        assert response.status_code == 422
+        assert detail in response.json()["detail"]

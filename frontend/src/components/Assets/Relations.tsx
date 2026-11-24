@@ -30,13 +30,17 @@ import { CheckboxField, TextField } from "@/components/Common/FormFields"
 import {
   Graph,
   type GraphEdge,
+  type GraphLegendItem,
   type GraphNode,
+  type GraphStatus,
   type GraphTone,
 } from "@/components/Common/Graph"
 import { QueryState } from "@/components/Common/QueryState"
 import { RowActionsMenu } from "@/components/Common/RowActionsMenu"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { NativeSelect } from "@/components/ui/native-select"
 import useAuth from "@/hooks/useAuth"
@@ -455,13 +459,56 @@ const statusText = (node: CiNode) =>
     ? (statusLabels[node.status as AssetStatus] ?? node.status)
     : node.status.charAt(0).toUpperCase() + node.status.slice(1)
 
-function toGraphNode(node: CiNode, tone?: GraphTone): GraphNode {
+/** Left border colour per item kind. */
+const accents = {
+  asset: "var(--chart-4)",
+  business: "var(--chart-3)",
+  application: "var(--chart-1)",
+  technical: "var(--muted-foreground)",
+} as const
+
+function accentOf(node: CiNode) {
+  if (node.type === "asset") return accents.asset
+  if (node.detail?.startsWith("business")) return accents.business
+  if (node.detail?.startsWith("application")) return accents.application
+  return accents.technical
+}
+
+function statusOf(node: CiNode): GraphStatus {
+  if (node.type === "service")
+    return (
+      ({ active: "ok", planned: "unknown", deprecated: "warn", retired: "off" }[
+        node.status
+      ] as GraphStatus | undefined) ?? "unknown"
+    )
+  return (
+    (
+      {
+        in_use: "ok",
+        ordered: "unknown",
+        in_stock: "unknown",
+        repair: "warn",
+        retired: "off",
+        disposed: "off",
+      } as Record<string, GraphStatus>
+    )[node.status] ?? "unknown"
+  )
+}
+
+function toGraphNode(
+  node: CiNode,
+  tone?: GraphTone,
+  parentId?: string,
+): GraphNode {
   return {
     id: node.id,
     label: node.name,
     sublabel: [node.detail, statusText(node)].filter(Boolean).join(" · "),
     icon: ciIcon(node),
     variant: node.type === "asset" ? "muted" : "default",
+    accent: accentOf(node),
+    status: statusOf(node),
+    parentId,
     badge:
       node.criticality === "high" || node.criticality === "critical" ? (
         <Badge variant={criticalityVariant[node.criticality]}>
@@ -470,6 +517,18 @@ function toGraphNode(node: CiNode, tone?: GraphTone): GraphNode {
       ) : undefined,
     tone,
   }
+}
+
+/** Line colour per relation kind (graph and legend). */
+export const relationColors: Record<RelationKind, string> = {
+  runs_on: "var(--muted-foreground)",
+  depends_on: "var(--chart-1)",
+  part_of: "var(--chart-3)",
+  member_of: "var(--chart-3)",
+  powered_by: "var(--chart-4)",
+  routes_through: "var(--chart-2)",
+  connected_to: "var(--chart-5)",
+  backed_up_by: "var(--chart-5)",
 }
 
 /** Drawn from the dependent item (top) to its dependency (bottom). */
@@ -482,14 +541,20 @@ function toGraphEdge(relation: RelationPublic, tone?: GraphEdge["tone"]) {
     target: forward ? relation.target.id : relation.source.id,
     label: forward ? spec.label : spec.inverse,
     dashed: !relation.required,
+    color: relationColors[relation.kind],
     tone,
   }
 }
+
+const environments = ["prod", "staging", "test", "dev"] as const
 
 /**
  * Dependency graph: all services and related assets, or the items around
  * `focusId`. Click an item to highlight what fails when it fails; drag from
  * an item's lower dot onto another item to relate them; click a line to edit.
+ * Services that run on an asset are drawn inside it (collapsible). The
+ * toolbar filters kinds, assets and environments and finds an item; dragged
+ * positions are remembered per view in this browser.
  */
 export function CmdbGraph({
   focusId,
@@ -504,6 +569,13 @@ export function CmdbGraph({
   const { can } = useAuth()
   const navigate = useNavigate()
   const [selected, setSelected] = useState<string | null>(null)
+  const [hiddenKinds, setHiddenKinds] = useState<Set<RelationKind>>(new Set())
+  const [showAssets, setShowAssets] = useState(true)
+  const [grouped, setGrouped] = useState(true)
+  const [environment, setEnvironment] = useState("")
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
+  const [search, setSearch] = useState("")
+  const [centreOn, setCentreOn] = useState<string | undefined>()
   const [dialog, setDialog] = useState<{
     item: Ci
     other?: Ci
@@ -521,8 +593,36 @@ export function CmdbGraph({
     enabled: Boolean(selected),
   })
   const canWrite = can("assets:write")
-  const nodes = graph.data?.nodes ?? []
-  const byId = new Map(nodes.map((node) => [node.id, node]))
+  const allNodes = graph.data?.nodes ?? []
+  const allRelations = graph.data?.relations ?? []
+  const byId = new Map(allNodes.map((node) => [node.id, node]))
+  // Filters: assets, environment (the focused item always stays).
+  const nodes = allNodes.filter(
+    (node) =>
+      node.id === focusId ||
+      ((showAssets || node.type !== "asset") &&
+        (!environment ||
+          node.type === "asset" ||
+          (node.environment ?? "prod") === environment)),
+  )
+  const shown = new Set(nodes.map((node) => node.id))
+  const relations = allRelations.filter(
+    (relation) =>
+      !hiddenKinds.has(relation.kind) &&
+      shown.has(relation.source.id) &&
+      shown.has(relation.target.id),
+  )
+  // Group: a service (or asset) that runs on an asset is drawn inside it.
+  const parents = new Map<string, string>()
+  if (grouped)
+    for (const relation of allRelations) {
+      if (relation.kind !== "runs_on" || relation.target.type !== "asset")
+        continue
+      if (!shown.has(relation.source.id) || !shown.has(relation.target.id))
+        continue
+      if (!parents.has(relation.source.id))
+        parents.set(relation.source.id, relation.target.id)
+    }
   const affected = new Map(
     selected && impact.data
       ? impact.data.nodes.map((node) => [node.id, node])
@@ -537,8 +637,10 @@ export function CmdbGraph({
     const node = affected.get(id)
     return node ? (node.hard ? "strong" : "weak") : "dim"
   }
-  const graphNodes = nodes.map((node) => toGraphNode(node, tone(node.id)))
-  const graphEdges = (graph.data?.relations ?? []).map((relation) =>
+  const graphNodes = nodes.map((node) =>
+    toGraphNode(node, tone(node.id), parents.get(node.id)),
+  )
+  const graphEdges = relations.map((relation) =>
     toGraphEdge(
       relation,
       !selected || !impact.data
@@ -548,6 +650,27 @@ export function CmdbGraph({
           : "dim",
     ),
   )
+  const present = new Set(allRelations.map((relation) => relation.kind))
+  const legend: GraphLegendItem[] = kindKeys
+    .filter((kind) => present.has(kind))
+    .map((kind) => ({
+      label: relationKinds[kind].label,
+      color: relationColors[kind],
+      active: !hiddenKinds.has(kind),
+      onToggle: () =>
+        setHiddenKinds((previous) => {
+          const next = new Set(previous)
+          if (next.has(kind)) next.delete(kind)
+          else next.add(kind)
+          return next
+        }),
+    }))
+  if (allRelations.some((relation) => !relation.required))
+    legend.push({
+      label: "optional",
+      color: "var(--muted-foreground)",
+      dashed: true,
+    })
   const asCi = (id: string): Ci | undefined => {
     const node = byId.get(id)
     return node ? { id, type: node.type, name: node.name } : undefined
@@ -561,11 +684,31 @@ export function CmdbGraph({
     else
       void navigate({ to: "/assets", search: { tab: "services", service: id } })
   }
+  const find = (text: string) => {
+    const wanted = text.trim().toLowerCase()
+    if (!wanted) return
+    const match =
+      nodes.find((node) => node.name.toLowerCase() === wanted) ??
+      nodes.find((node) => node.name.toLowerCase().includes(wanted))
+    if (!match) return
+    // A member of a collapsed group becomes visible first.
+    const parent = parents.get(match.id)
+    if (parent && collapsed.has(parent))
+      setCollapsed((previous) => {
+        const next = new Set(previous)
+        next.delete(parent)
+        return next
+      })
+    setSelected(match.id)
+    setCentreOn(undefined)
+    requestAnimationFrame(() => setCentreOn(match.id))
+  }
   const current = selected ? byId.get(selected) : undefined
   const affectedCount = Math.max(0, affected.size - 1)
   const hardCount = [...affected.values()].filter(
     (node) => node.hard && node.id !== selected,
   ).length
+  const listId = `cmdb-items-${focusId ?? "all"}`
   return (
     <div className="space-y-2">
       <QueryState
@@ -577,6 +720,70 @@ export function CmdbGraph({
       />
       {graph.data && (
         <>
+          <div className="flex flex-wrap items-end gap-3 text-sm">
+            <form
+              className="space-y-1"
+              onSubmit={(event) => {
+                event.preventDefault()
+                find(search)
+              }}
+            >
+              <Label htmlFor={`${listId}-search`}>Find</Label>
+              <Input
+                id={`${listId}-search`}
+                type="search"
+                list={listId}
+                className="w-48"
+                placeholder="Name, then Enter"
+                value={search}
+                onChange={(event) => {
+                  setSearch(event.target.value)
+                  if (nodes.some((node) => node.name === event.target.value))
+                    find(event.target.value)
+                }}
+              />
+              <datalist id={listId}>
+                {nodes.map((node) => (
+                  <option key={node.id} value={node.name} />
+                ))}
+              </datalist>
+            </form>
+            <div className="space-y-1">
+              <Label htmlFor={`${listId}-env`}>Environment</Label>
+              <NativeSelect
+                id={`${listId}-env`}
+                value={environment}
+                onChange={(event) => setEnvironment(event.target.value)}
+              >
+                <option value="">All</option>
+                {environments.map((value) => (
+                  <option key={value} value={value}>
+                    {value}
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
+            <div className="flex items-center gap-2 pb-2">
+              <Checkbox
+                id={`${listId}-assets`}
+                checked={showAssets}
+                onCheckedChange={(value) => setShowAssets(value === true)}
+              />
+              <Label htmlFor={`${listId}-assets`} className="font-normal">
+                Assets
+              </Label>
+            </div>
+            <div className="flex items-center gap-2 pb-2">
+              <Checkbox
+                id={`${listId}-grouped`}
+                checked={grouped}
+                onCheckedChange={(value) => setGrouped(value === true)}
+              />
+              <Label htmlFor={`${listId}-grouped`} className="font-normal">
+                Services inside their host
+              </Label>
+            </div>
+          </div>
           <div className="flex min-h-9 flex-wrap items-center gap-2 text-sm">
             {current ? (
               <>
@@ -605,7 +812,8 @@ export function CmdbGraph({
               </>
             ) : (
               <span className="text-muted-foreground">
-                Click an item to see what depends on it.
+                Click an item to see what depends on it; click a kind in the
+                legend to hide it.
                 {canWrite &&
                   " Drag from the dot below an item onto another to relate them; click a line to edit it."}
               </span>
@@ -616,10 +824,22 @@ export function CmdbGraph({
               </span>
             )}
           </div>
-          {nodes.length > (focusId ? 1 : 0) ? (
+          {allNodes.length > (focusId ? 1 : 0) ? (
             <Graph
               label="Dependencies"
               layout="layers"
+              legend={legend}
+              collapsed={collapsed}
+              onToggleGroup={(id) =>
+                setCollapsed((previous) => {
+                  const next = new Set(previous)
+                  if (next.has(id)) next.delete(id)
+                  else next.add(id)
+                  return next
+                })
+              }
+              storageKey={`cmdb:${focusId ?? "all"}:${grouped ? "grouped" : "flat"}`}
+              focusId={centreOn}
               className={className}
               nodes={graphNodes}
               edges={graphEdges}
@@ -627,9 +847,7 @@ export function CmdbGraph({
                 setSelected((previous) => (previous === id ? null : id))
               }
               onEdgeClick={(id) => {
-                const relation = graph.data.relations.find(
-                  (item) => item.id === id,
-                )
+                const relation = allRelations.find((item) => item.id === id)
                 const source = relation && asCi(relation.source.id)
                 if (relation && source && canWrite)
                   setDialog({ item: source, relation })

@@ -24,7 +24,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.core.exceptions import DomainError
 from app.core.schemas import Schema
 from app.modules.assets import cmdb, service
-from app.modules.assets.fields import FieldDefinition, validate_values
+from app.modules.assets.fields import FieldDefinition, grouped, validate_values
 from app.modules.assets.models import (
     Asset,
     CiRelation,
@@ -557,10 +557,12 @@ async def import_consumables(
 async def export_consumables(session: AsyncSession, fmt: ExportFormat) -> Response:
     """Consumables with one `Stock: <location>` column per stocked location;
     the import reads the same columns."""
-    definitions = [
-        FieldDefinition.model_validate(raw)
-        for raw in await service.field_definitions(session, "consumable_item")
-    ]
+    definitions = grouped(
+        [
+            FieldDefinition.model_validate(raw)
+            for raw in await service.field_definitions(session, "consumable_item")
+        ]
+    )
     companies = dict((await session.exec(select(Company.id, Company.name))).all())
     paths = await _location_paths(session)
     stock: dict[uuid.UUID, dict[uuid.UUID, int]] = {}

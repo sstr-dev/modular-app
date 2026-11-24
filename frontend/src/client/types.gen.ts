@@ -2618,6 +2618,12 @@ export type CiNode = {
    */
   criticality: string | null;
   /**
+   * Environment
+   *
+   * Services only: prod, staging, test or dev.
+   */
+  environment: string | null;
+  /**
    * Depth
    *
    * Steps from the focused item (impact views).
@@ -4451,6 +4457,10 @@ export type FieldDefinition_Input = {
    */
   help?: string | null;
   /**
+   * Group
+   */
+  group?: string | null;
+  /**
    * Default
    */
   default?: unknown;
@@ -4488,6 +4498,10 @@ export type FieldDefinition_Output = {
    * Help
    */
   help: string | null;
+  /**
+   * Group
+   */
+  group: string | null;
   /**
    * Default
    */
@@ -5192,6 +5206,16 @@ export type HistoryImportResult = {
    * Truncated
    */
   truncated: boolean;
+};
+
+/**
+ * ImageFetch
+ */
+export type ImageFetch = {
+  /**
+   * Url
+   */
+  url: string;
 };
 
 /**
@@ -22580,6 +22604,45 @@ export type assetsGetDocumentContentResponses = {
 };
 
 export type assetsGetDocumentContentResponse = assetsGetDocumentContentResponses[keyof assetsGetDocumentContentResponses];
+
+export type assetsFetchImageData = {
+  body: ImageFetch;
+  path?: never;
+  query?: never;
+  url: '/api/v1/assets/attachments/fetch-image';
+};
+
+export type assetsFetchImageErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Image too large
+   */
+  413: ErrorResponse;
+  /**
+   * Not a public image address
+   */
+  422: ErrorResponse;
+  /**
+   * The image could not be loaded
+   */
+  502: ErrorResponse;
+};
+
+export type assetsFetchImageError = assetsFetchImageErrors[keyof assetsFetchImageErrors];
+
+export type assetsFetchImageResponses = {
+  /**
+   * Successful Response
+   */
+  200: unknown;
+};
 
 export type assetsExportAssetsData = {
   body?: never;

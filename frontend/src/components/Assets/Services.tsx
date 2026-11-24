@@ -38,7 +38,7 @@ import { DocumentList } from "./Documents"
 import { EditDialog } from "./EditDialog"
 import {
   ExtraFieldsInputs,
-  formatExtraValue,
+  ExtraFieldsView,
   pickDefined,
   usePrefilledDefaults,
 } from "./ExtraFields"
@@ -451,16 +451,6 @@ function ServiceDetail({
                 ],
                 ["Image", service.container_image],
                 ["Container name", service.container_name],
-                ...definitions.map(
-                  (definition) =>
-                    [
-                      definition.label,
-                      formatExtraValue(
-                        definition,
-                        service.extra_fields[definition.key],
-                      ),
-                    ] as const,
-                ),
               ] as const
             )
               .filter(([, value]) => value && value !== "—")
@@ -471,6 +461,12 @@ function ServiceDetail({
                 </div>
               ))}
           </dl>
+          {definitions.length > 0 && (
+            <ExtraFieldsView
+              definitions={definitions}
+              values={service.extra_fields}
+            />
+          )}
           {(service.url || service.documentation_url) && (
             <div className="flex flex-wrap gap-3 text-sm">
               {service.url && (

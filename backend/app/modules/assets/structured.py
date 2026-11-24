@@ -398,7 +398,7 @@ def _document_response(document: Any, fmt: DocumentFormat, name: str) -> Respons
 def _compact(definition: dict[str, Any]) -> dict[str, Any]:
     """Field definition without empty or default keys (readable files)."""
     defaults = {"type": "text", "required": False, "options": [], "unit": None,
-                "help": None, "default": None}  # fmt: skip
+                "help": None, "default": None, "group": None}  # fmt: skip
     return {
         key: value
         for key, value in definition.items()
@@ -503,36 +503,16 @@ def _bool(text: str, label: str) -> bool:
 async def _rows(
     content: bytes | None, filename: str | None, text: str | None, fmt: MasterFormat
 ) -> list[dict[str, str]]:
-    """Rows as {column: text} from a file or pasted text."""
-    if fmt in ("csv", "xlsx"):
-        raw = content if content is not None else (text or "").encode()
-        if len(raw) > MAX_IMPORT_BYTES:
-            raise DomainError(status_code=413, detail="At most 5 MiB per import")
-        table = await asyncio.to_thread(
-            tabular.read_table,
-            raw,
-            filename or f"import.{fmt}",
-            None,
-            MAX_IMPORT_ROWS,
-        )
-        return [dict(zip(table.header, row, strict=True)) for row in table.rows]
-    source = text if text is not None else (content or b"").decode("utf-8-sig")
-    document: DocumentFormat = "json" if fmt == "json" else "yaml"
-    rows = []
-    for index, item in enumerate(
-        _entries(parse_document(source, document), "items"), 1
-    ):
-        if not isinstance(item, dict):
-            raise DomainError(status_code=422, detail=f"Entry {index} is not a mapping")
-        row: dict[str, str] = {}
-        for key, value in item.items():
-            if isinstance(value, dict):  # e.g. stock: {Office: 5}
-                for sub, inner in value.items():
-                    row[f"{key}: {sub}"] = _text(inner)
-            else:
-                row[str(key)] = _text(value)
-        rows.append(row)
-    return rows
+    """Rows as {column: text} from a file or pasted text (CSV, .xlsx, YAML or
+    JSON, all read by `tabular.read_table`)."""
+    raw = content if content is not None else (text or "").encode()
+    if len(raw) > MAX_IMPORT_BYTES:
+        raise DomainError(status_code=413, detail="At most 5 MiB per import")
+    name = filename if content is not None and filename else f"import.{fmt}"
+    table = await asyncio.to_thread(
+        tabular.read_table, raw, name, None, MAX_IMPORT_ROWS
+    )
+    return [dict(zip(table.header, row, strict=True)) for row in table.rows]
 
 
 def split_path(path: str) -> list[str]:

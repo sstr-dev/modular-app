@@ -14,7 +14,7 @@ from starlette.responses import Response
 
 from app.core.dependencies import SessionDep
 from app.core.schemas import ErrorResponse
-from app.modules.assets import attachments
+from app.modules.assets import attachments, remote_image
 from app.modules.assets.schemas import (
     AttachmentTarget,
     CompanyPublic,
@@ -22,6 +22,7 @@ from app.modules.assets.schemas import (
     DocumentsPublic,
     DocumentType,
     DocumentUpdate,
+    ImageFetch,
     ImagePublic,
     ImagesPublic,
     ImageTarget,
@@ -309,3 +310,22 @@ async def update_document(
 async def get_document_content(document_id: uuid.UUID, session: SessionDep) -> Response:
     """The stored file as a download."""
     return await attachments.document_content(session, document_id)
+
+
+@router.post(
+    "/attachments/fetch-image",
+    summary="Load image from address",
+    response_class=Response,
+    responses={
+        200: {"content": {"image/*": {}}},
+        413: _error("Image too large"),
+        422: _error("Not a public image address"),
+        502: _error("The image could not be loaded"),
+    },
+)
+async def fetch_image(body: ImageFetch, _user: Writer) -> Response:
+    """Fetch an image from a public web address and return it, so the browser
+    can downsize and upload it like a local file (most hosts block direct
+    browser access). Private and internal addresses are refused."""
+    content, kind = await remote_image.fetch(body.url)
+    return Response(content=content, media_type=kind)

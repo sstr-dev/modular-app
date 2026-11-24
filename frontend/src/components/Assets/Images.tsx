@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
-import { ImageOff, ImagePlus, Star, Trash2 } from "lucide-react"
-import { useRef, useState } from "react"
+import { ImageOff, Star, Trash2 } from "lucide-react"
+import { useState } from "react"
 import { AssetsService, type ImagePublic } from "@/client"
 import { assetsListImagesOptions } from "@/client/@tanstack/react-query.gen"
 import { useConfirm } from "@/components/Common/ConfirmProvider"
@@ -22,6 +22,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { useBlobUrl } from "@/hooks/useBlobUrl"
 import { formatBytes } from "@/lib/utils"
 import { useAssetMutation } from "./common"
+import { ImageSource } from "./ImageSource"
 import { prepareImage } from "./imageFiles"
 
 export type ImageTarget = "asset" | "model"
@@ -224,7 +225,6 @@ export function ImageGallery({
   targetId: string
   canWrite: boolean
 }) {
-  const input = useRef<HTMLInputElement>(null)
   const [open, setOpen] = useState<ImagePublic | null>(null)
   const images = useQuery(
     assetsListImagesOptions({ path: { target, target_id: targetId } }),
@@ -268,31 +268,12 @@ export function ImageGallery({
         </div>
       )}
       {canWrite && (
-        <>
-          <input
-            ref={input}
-            type="file"
-            accept="image/*"
-            multiple
-            hidden
-            onChange={(event) => {
-              const files = [...(event.target.files ?? [])]
-              event.target.value = ""
-              if (files.length) upload.mutate(files)
-            }}
-          />
-          <LoadingButton
-            variant="outline"
-            size="sm"
-            loading={upload.isPending}
-            onClick={() => input.current?.click()}
-          >
-            <ImagePlus /> Add images
-          </LoadingButton>
-          <p className="text-xs text-muted-foreground">
-            Photos are downsized and their location data removed before upload.
-          </p>
-        </>
+        <ImageSource
+          multiple
+          label="Add images"
+          pending={upload.isPending}
+          onFiles={(files) => upload.mutate(files)}
+        />
       )}
       {open && (
         <ImageDialog

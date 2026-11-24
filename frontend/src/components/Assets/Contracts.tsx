@@ -32,6 +32,7 @@ import { type ExtraFields, useAssetMutation, useFieldSet } from "./common"
 import { DocumentList } from "./Documents"
 import { EditDialog } from "./EditDialog"
 import {
+  CustomFieldsSection,
   ExtraFieldsInputs,
   pickDefined,
   usePrefilledDefaults,
@@ -675,6 +676,7 @@ function ContractDetail({
           <Plus /> Add line
         </Button>
       )}
+      <CustomFieldsSection entity="contract" values={contract.extra_fields} />
       <h3 className="font-medium">Documents</h3>
       <DocumentList
         target="contract"

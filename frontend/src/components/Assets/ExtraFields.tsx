@@ -10,7 +10,12 @@ import {
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { NativeSelect } from "@/components/ui/native-select"
-import type { ExtraFields, FieldDefinition } from "./common"
+import {
+  type ExtraFields,
+  type FieldDefinition,
+  type FieldSetEntity,
+  useFieldSet,
+} from "./common"
 
 /** Keep only values of currently defined fields (the API rejects others). */
 export function pickDefined(
@@ -94,6 +99,98 @@ export function usePrefilledDefaults(
     )
     prefilled.current = next
   }, [key])
+}
+
+/**
+ * Fields in display order: without category first, then one entry per
+ * category in the order it first appears (mirrors `grouped` in
+ * backend/app/modules/assets/fields.py).
+ */
+export function groupFields(
+  definitions: FieldDefinition[],
+): { group: string | null; fields: FieldDefinition[] }[] {
+  const groups = new Map<string | null, FieldDefinition[]>([[null, []]])
+  for (const definition of definitions) {
+    const group = definition.group?.trim() || null
+    groups.set(group, [...(groups.get(group) ?? []), definition])
+  }
+  return [...groups.entries()]
+    .filter(([, fields]) => fields.length)
+    .map(([group, fields]) => ({ group, fields }))
+}
+
+/** Categories already used, for the suggestions in the field editor. */
+export function usedGroups(definitions: FieldDefinition[]) {
+  return [
+    ...new Set(
+      definitions
+        .map((definition) => definition.group?.trim())
+        .filter((group): group is string => Boolean(group)),
+    ),
+  ]
+}
+
+/** Custom field values of a record, grouped by category (detail views). */
+export function ExtraFieldsView({
+  definitions,
+  values,
+}: {
+  definitions: FieldDefinition[]
+  values: ExtraFields
+}) {
+  return (
+    <div className="space-y-4">
+      {groupFields(definitions).map(({ group, fields }) => (
+        <div key={group ?? ""} className="space-y-2">
+          {group && (
+            <h3 className="text-sm font-medium text-muted-foreground">
+              {group}
+            </h3>
+          )}
+          <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+            {fields.map((definition) => (
+              <div key={definition.key}>
+                <dt className="text-muted-foreground">{definition.label}</dt>
+                <dd className="break-words">
+                  {definition.type === "url" &&
+                  typeof values[definition.key] === "string" ? (
+                    <a
+                      href={values[definition.key] as string}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="underline-offset-4 hover:underline"
+                    >
+                      {values[definition.key] as string}
+                    </a>
+                  ) : (
+                    formatExtraValue(definition, values[definition.key])
+                  )}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** "Custom fields" heading and values of a field set (detail panels). */
+export function CustomFieldsSection({
+  entity,
+  values,
+}: {
+  entity: FieldSetEntity
+  values: ExtraFields
+}) {
+  const definitions = useFieldSet(entity)
+  if (!definitions.length) return null
+  return (
+    <>
+      <h3 className="font-medium">Custom fields</h3>
+      <ExtraFieldsView definitions={definitions} values={values} />
+    </>
+  )
 }
 
 /** Readable value for detail views. */
@@ -211,60 +308,70 @@ export function ExtraFieldsInputs({
 }) {
   const base = useId()
   if (!definitions.length) return null
+  const renderField = (definition: FieldDefinition) => {
+    const id = `${base}-${definition.key}`
+    const describedBy = definition.help ? `${id}-help` : undefined
+    const label = `${definition.label}${definition.unit ? ` (${definition.unit})` : ""}${definition.required ? " *" : ""}`
+    const input = (
+      <FieldInput
+        key={definition.key}
+        id={id}
+        definition={definition}
+        value={values[definition.key]}
+        describedBy={describedBy}
+        onChange={(next) => {
+          const updated = { ...values }
+          if (next === undefined) delete updated[definition.key]
+          else updated[definition.key] = next
+          onChange(updated)
+        }}
+      />
+    )
+    return definition.type === "bool" ? (
+      <Field
+        key={definition.key}
+        orientation="horizontal"
+        className="items-start self-end"
+      >
+        {input}
+        <div className="space-y-1">
+          <FieldLabel htmlFor={id} className="font-normal">
+            {label}
+          </FieldLabel>
+          {definition.help && (
+            <FieldDescription id={describedBy}>
+              {definition.help}
+            </FieldDescription>
+          )}
+        </div>
+      </Field>
+    ) : (
+      <Field key={definition.key}>
+        <FieldLabel htmlFor={id}>{label}</FieldLabel>
+        {input}
+        {definition.help && (
+          <FieldDescription id={describedBy}>
+            {definition.help}
+          </FieldDescription>
+        )}
+      </Field>
+    )
+  }
   return (
     <FieldSet>
       <FieldLegend variant="label">{legend}</FieldLegend>
-      <div className="grid gap-4 sm:grid-cols-2">
-        {definitions.map((definition) => {
-          const id = `${base}-${definition.key}`
-          const describedBy = definition.help ? `${id}-help` : undefined
-          const label = `${definition.label}${definition.unit ? ` (${definition.unit})` : ""}${definition.required ? " *" : ""}`
-          const input = (
-            <FieldInput
-              key={definition.key}
-              id={id}
-              definition={definition}
-              value={values[definition.key]}
-              describedBy={describedBy}
-              onChange={(next) => {
-                const updated = { ...values }
-                if (next === undefined) delete updated[definition.key]
-                else updated[definition.key] = next
-                onChange(updated)
-              }}
-            />
-          )
-          return definition.type === "bool" ? (
-            <Field
-              key={definition.key}
-              orientation="horizontal"
-              className="items-start self-end"
-            >
-              {input}
-              <div className="space-y-1">
-                <FieldLabel htmlFor={id} className="font-normal">
-                  {label}
-                </FieldLabel>
-                {definition.help && (
-                  <FieldDescription id={describedBy}>
-                    {definition.help}
-                  </FieldDescription>
-                )}
-              </div>
-            </Field>
-          ) : (
-            <Field key={definition.key}>
-              <FieldLabel htmlFor={id}>{label}</FieldLabel>
-              {input}
-              {definition.help && (
-                <FieldDescription id={describedBy}>
-                  {definition.help}
-                </FieldDescription>
-              )}
-            </Field>
-          )
-        })}
-      </div>
+      {groupFields(definitions).map(({ group, fields }) => (
+        <div key={group ?? ""} className="space-y-3">
+          {group && (
+            <h4 className="border-b pb-1 text-sm font-medium text-muted-foreground">
+              {group}
+            </h4>
+          )}
+          <div className="grid gap-4 sm:grid-cols-2">
+            {fields.map(renderField)}
+          </div>
+        </div>
+      ))}
     </FieldSet>
   )
 }

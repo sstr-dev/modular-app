@@ -34,6 +34,8 @@ class FieldDefinition(Schema):
     options: list[str] = Field(default_factory=list, max_length=200)
     unit: str | None = Field(default=None, max_length=16)
     help: str | None = Field(default=None, max_length=500)
+    # Category for display (free text; forms and detail pages group by it).
+    group: str | None = Field(default=None, max_length=64)
     # Must be a valid value of this field (checked below); None = no default.
     default: Any = None
 
@@ -56,6 +58,15 @@ class FieldDefinition(Schema):
         return self
 
 
+def grouped(definitions: list[FieldDefinition]) -> list[FieldDefinition]:
+    """Display order: fields without category first, then each category in
+    the order it first appears (mirrors `groupFields` in the frontend)."""
+    order: dict[str | None, int] = {None: -1}
+    for item in definitions:
+        order.setdefault(item.group, len(order))
+    return sorted(definitions, key=lambda item: order[item.group])
+
+
 def check_definitions(definitions: list[FieldDefinition]) -> list[dict[str, Any]]:
     """Validate a definition list and return it in storable form."""
     if len(definitions) > MAX_FIELDS:
@@ -63,6 +74,8 @@ def check_definitions(definitions: list[FieldDefinition]) -> list[dict[str, Any]
     keys = [item.key for item in definitions]
     if len(set(keys)) != len(keys):
         raise DomainError(status_code=422, detail="Field keys must be unique")
+    for item in definitions:
+        item.group = (item.group or "").strip() or None
     return [item.model_dump(mode="json") for item in definitions]
 
 

@@ -155,6 +155,7 @@ kept in the [file storage](#file-storage) (namespaces `asset-images` and
 | Setting | Default | Effect |
 | --- | --- | --- |
 | `ASSET_IMAGE_MAX_BYTES` | `10485760` (10 MiB) | Largest image upload; the browser downsizes photos before upload |
+| `ASSET_IMAGE_FETCH_MAX_BYTES` | `26214400` (25 MiB) | Largest image loaded from a web address (*From address*), before the browser downsizes it |
 | `ASSET_DOCUMENT_MAX_BYTES` | `52428800` (50 MiB) | Largest document upload |
 | `ASSET_REMINDER_DAYS` | `30` | Lead time of reminders for license expiry, contract notice/end and warranty end (1–365 days) |
 

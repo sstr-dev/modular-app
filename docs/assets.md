@@ -38,6 +38,23 @@ visible.
 | Person | Someone assets are assigned to, with or without an app login; may belong to a company (external contact). Linking a person to an app user needs `assets:manage`; each user can be linked to one person |
 | Company | Manufacturer, supplier and/or service provider with support portal, email, phone and your customer number |
 
+## Asset page
+
+The asset page shows the key facts at the top (image, status, type, location,
+assigned person, asset tag, serial number, hostname) and notices such as
+*Warranty ends in 10 days*, an upcoming contract notice date, a deleted or
+inactive linked printer, or how many items depend on the asset. Below are
+tabs: **Overview** (general data and recent activity), **Details** (purchase,
+dates, custom fields), **Files** (images, documents), **Dependencies**
+(relations, impact, installed assets, linked printer or station, graph),
+**Licenses & contracts** and **History**. The tab is part of the address, so
+links and the browser's back button keep it; nothing reloads.
+
+- The pencil on *General*, *Purchase & dates* and the custom fields card edits
+  just that card in place; **Edit** opens the full form.
+- Opened from the asset list, **Previous / Next** (or the keys **K** / **J**)
+  step through that list with its filters; **All assets** returns to it.
+
 ## Lifecycle
 
 | Status | Can change to |
@@ -72,6 +89,16 @@ them upright, downsizes them to at most 2560 px, removes the location and
 camera data (EXIF) and creates a thumbnail before uploading. The first image
 becomes the primary image; open an image to change its caption, make another
 one primary or delete it.
+
+Images (and company logos) can be added in four ways: **choose files**,
+**drop** them on the image area (also images dragged from another browser
+tab), **paste** a screenshot or copied image with Ctrl+V (anywhere on the
+page or dialog, as long as the cursor is not in a text field), or **From
+address**: the server loads the image from a public web address (JPEG, PNG,
+WebP, GIF, AVIF or BMP, at most `ASSET_IMAGE_FETCH_MAX_BYTES`) and the browser
+then processes it like a local file. Addresses in private or local networks
+(e.g. `192.168.…`, `10.…`, `localhost`) are refused, also after redirects, so
+this cannot be used to read internal services; upload such images as a file.
 
 **Documents** (assets, models, licenses, contracts, consumables) can be an uploaded file (stored on the server, downloaded with
 your login), a link to somewhere else, or an existing document attached again:
@@ -188,7 +215,21 @@ in") stays separate.
 **Impact:** asset pages and service details list what fails (or runs degraded)
 when the item fails, across any number of steps. **Services → Graph** draws
 all services and every asset with a relation, dependents above their
-dependencies (optional relations dashed). Click an item to highlight its
+dependencies: each item sits just above what it depends on (a service right
+above its host). Lines are coloured by kind (legend in the corner), optional
+relations are dashed, and the kind is shown when the pointer is on a line.
+
+- Services that run on an asset are drawn **inside** it (the host), with its
+  internal dependencies; the arrow at the host's name hides or shows them,
+  and the lines of hidden services then attach to the host. *Services inside
+  their host* switches this off.
+- **Find** jumps to an item and shows its impact; **Environment** shows only
+  services of one environment; **Assets** hides assets; clicking a kind in
+  the legend hides those lines.
+- Items show their kind by the colour of the left edge (business, application,
+  technical service, asset) and their status by a dot.
+- Dragged items keep their place per view in this browser; **Reset layout**
+  returns to the automatic layout. Click an item to highlight its
 impact, drag from the dot below an item onto another to relate them, click a
 line to edit it. Asset pages show the same graph around the asset.
 
@@ -246,8 +287,10 @@ Cells starting with `=`, `+`, `-` or `@` are prefixed with `'` so spreadsheets
 do not run them as formulas.
 
 **Import** (button on the asset list, needs `assets:write`) reads CSV
-(comma, semicolon or tab) or Excel (.xlsx, first or chosen sheet; no `.xls`
-or `.xlsm`), up to 5 MiB and 5000 rows:
+(comma, semicolon or tab), Excel (.xlsx, first or chosen sheet; no `.xls`
+or `.xlsm`), YAML or JSON, up to 5 MiB and 5000 rows. Choose **File** or
+**Paste text** (CSV, YAML or JSON); YAML/JSON is a list of entries whose keys
+are the columns, e.g. `- {Name: UPS-1, Model: Eaton 3S 550, Location: Office}`:
 
 1. Choose the asset type and the file and read it.
 2. Assign a field to each column. Headers that match a field name or custom
@@ -377,6 +420,11 @@ are not shown; at most 5000 assets are drawn.
 
 ## Custom fields
 
+Licenses, contracts, consumables and services show their custom fields in the
+detail panel (grouped by section); companies, people and locations show them
+in the edit dialog.
+
+
 Asset types define the custom fields of their assets (**Assets → Types &
 models**). Companies, people and locations share one set of custom fields each
 (**Assets → Custom fields**, needs `assets:manage`); so do licenses,
@@ -390,6 +438,13 @@ consumables, contracts and services.
 | Date | Calendar date |
 | Choice / Multiple choice | One or several of the listed options |
 | Link (URL) | `http(s)` address, shown as a link |
+
+A field can have a **section** (e.g. *Hardware*, *Network*): forms and
+detail pages show the fields under one heading per section, fields without a
+section first, then the sections in the order they first appear. Sections are
+free text; the editor suggests the ones already used. In YAML the key is
+`group` (`- {key: cpu, label: CPU, group: Hardware}`); exports order the custom
+field columns the same way.
 
 A field can have a **default value**. Empty fields are filled when a record is
 saved: for assets first from the selected model's defaults, then from the

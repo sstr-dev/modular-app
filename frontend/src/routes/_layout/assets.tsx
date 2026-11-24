@@ -1,11 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { Boxes } from "lucide-react"
-import type { AssetStatus } from "@/client"
-import { type AssetFilters, AssetList } from "@/components/Assets/AssetList"
+import {
+  type AssetFilters,
+  AssetList,
+  parseAssetFilters,
+} from "@/components/Assets/AssetList"
 import { CompaniesPanel } from "@/components/Assets/Companies"
 import { ConsumablesPanel } from "@/components/Assets/Consumables"
 import { ContractsPanel } from "@/components/Assets/Contracts"
-import { statusLabels } from "@/components/Assets/common"
 import { FieldSetsPanel } from "@/components/Assets/FieldSets"
 import { LicensesPanel } from "@/components/Assets/Licenses"
 import { LocationsPanel } from "@/components/Assets/Locations"
@@ -33,27 +35,15 @@ type Tab = (typeof TABS)[number]
 
 type Search = AssetFilters & { tab?: Tab; service?: string }
 
-const text = (value: unknown) =>
-  typeof value === "string" && value ? value.slice(0, 128) : undefined
-
 export const Route = createFileRoute("/_layout/assets")({
   staticData: { breadcrumb: "Assets" },
   component: Assets,
   validateSearch: (search: Record<string, unknown>): Search => ({
     tab: TABS.includes(search.tab as Tab) ? (search.tab as Tab) : undefined,
-    q: text(search.q),
-    type: text(search.type),
-    status:
-      typeof search.status === "string" && search.status in statusLabels
-        ? (search.status as AssetStatus)
-        : undefined,
-    location: text(search.location),
-    person: text(search.person),
-    manufacturer: text(search.manufacturer),
-    service: text(search.service),
-    page:
-      Number.isInteger(search.page) && (search.page as number) > 0
-        ? (search.page as number)
+    ...parseAssetFilters(search),
+    service:
+      typeof search.service === "string" && search.service
+        ? search.service.slice(0, 128)
         : undefined,
   }),
   head: () => ({ meta: [{ title: "Assets" }] }),

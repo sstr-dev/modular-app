@@ -151,6 +151,7 @@ async def _refs(
             "id": item_id, "type": "service", "name": name,
             "detail": kind if environment == "prod" else f"{kind} · {environment}",
             "status": status, "criticality": criticality,
+            "environment": environment,
         }  # fmt: skip
     return refs
 

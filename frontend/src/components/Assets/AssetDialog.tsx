@@ -14,7 +14,6 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
@@ -101,16 +100,26 @@ const tabOf = (errors: FieldErrors<Values>): Tab =>
 const NONE = ""
 const orNull = (value: string) => (value.trim() ? value.trim() : null)
 
-/** Create or edit an asset; `asset` switches to edit mode. */
+export type AssetSection = Tab
+
+/**
+ * Create or edit an asset; `asset` switches to edit mode. With `section` only
+ * that part of the form is shown (no tabs); `inline` renders it in the page
+ * instead of a dialog (edit a single card on the asset page).
+ */
 export function AssetDialog({
   asset,
   defaults,
+  section,
+  inline = false,
   onClose,
   onSaved,
 }: {
   asset?: AssetPublic
   /** Prefill for new assets, e.g. the location of the current filter. */
   defaults?: Partial<Pick<Values, "type_id" | "location_id" | "parent_id">>
+  section?: AssetSection
+  inline?: boolean
   onClose: () => void
   onSaved: (asset: AssetPublic) => void
 }) {
@@ -224,6 +233,319 @@ export function AssetDialog({
     })),
   ]
 
+  const formBody = (
+    <form
+      className="space-y-4"
+      onSubmit={form.handleSubmit(
+        (values) => save.mutate(values),
+        (errors) => {
+          if (section) {
+            const first = Object.keys(errors)[0]
+            showErrorToast(
+              `Check ${first ?? "the form"} in the full edit dialog`,
+            )
+          } else setTab(tabOf(errors))
+        },
+      )}
+      onKeyDown={(event) => {
+        if (inline && event.key === "Escape" && !save.isPending) onClose()
+      }}
+    >
+      <Tabs
+        value={section ?? tab}
+        onValueChange={(next) => setTab(next as Tab)}
+      >
+        {!section && (
+          <TabsList>
+            <TabsTrigger value="general">General</TabsTrigger>
+            <TabsTrigger value="purchase">Purchase &amp; dates</TabsTrigger>
+            {definitions.length > 0 && (
+              <TabsTrigger value="custom">Custom fields</TabsTrigger>
+            )}
+          </TabsList>
+        )}
+        <TabsContent value="general" className="space-y-4 pt-2">
+          <TextField form={form} name="name" label="Name" maxLength={128} />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="asset-type">Type</Label>
+              <NativeSelect
+                id="asset-type"
+                aria-invalid={!!form.formState.errors.type_id}
+                {...form.register("type_id", {
+                  onChange: () =>
+                    form.setValue("model_id", NONE, { shouldDirty: true }),
+                })}
+              >
+                <option value="">Choose a type…</option>
+                {(types.data?.data ?? []).map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+              </NativeSelect>
+              {form.formState.errors.type_id && (
+                <p className="text-sm text-destructive">
+                  {form.formState.errors.type_id.message}
+                </p>
+              )}
+            </div>
+            <Controller
+              control={form.control}
+              name="model_id"
+              render={({ field }) => (
+                <SelectField
+                  id="asset-model"
+                  label="Model"
+                  value={field.value}
+                  disabled={!typeId}
+                  onChange={field.onChange}
+                  options={[
+                    { value: NONE, label: "No model" },
+                    ...(models.data?.data ?? []).map((item) => ({
+                      value: item.id,
+                      label: item.name,
+                      description: item.manufacturer_name ?? undefined,
+                    })),
+                  ]}
+                />
+              )}
+            />
+            <Controller
+              control={form.control}
+              name="manufacturer_id"
+              render={({ field }) => {
+                const fromModel = models.data?.data.find(
+                  (item) => item.id === modelId,
+                )?.manufacturer_name
+                return (
+                  <SelectField
+                    id="asset-manufacturer"
+                    label="Manufacturer"
+                    value={field.value}
+                    onChange={field.onChange}
+                    options={[
+                      {
+                        value: NONE,
+                        label: fromModel
+                          ? `From model (${fromModel})`
+                          : "Unknown",
+                      },
+                      ...manufacturerOptions,
+                    ]}
+                  />
+                )
+              }}
+            />
+            {!asset && (
+              <div className="space-y-2">
+                <Label htmlFor="asset-status">Status</Label>
+                <NativeSelect id="asset-status" {...form.register("status")}>
+                  {Object.entries(statusLabels).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </div>
+            )}
+            <TextField
+              form={form}
+              name="asset_tag"
+              label="Asset tag"
+              maxLength={64}
+              autoComplete="off"
+            />
+            <TextField
+              form={form}
+              name="serial_number"
+              label="Serial number"
+              maxLength={128}
+              autoComplete="off"
+            />
+            <TextField
+              form={form}
+              name="hostname"
+              label="Hostname"
+              maxLength={255}
+              autoComplete="off"
+            />
+            <Controller
+              control={form.control}
+              name="location_id"
+              render={({ field }) => (
+                <SelectField
+                  id="asset-location"
+                  label="Location"
+                  value={field.value}
+                  onChange={field.onChange}
+                  options={locationOptions(locations.data?.data ?? [])}
+                />
+              )}
+            />
+            <Controller
+              control={form.control}
+              name="person_id"
+              render={({ field }) => (
+                <SelectField
+                  id="asset-person"
+                  label="Assigned to"
+                  value={field.value}
+                  onChange={field.onChange}
+                  options={[
+                    { value: NONE, label: "Nobody" },
+                    ...(people.data?.data ?? []).map((item) => ({
+                      value: item.id,
+                      label: item.display_name,
+                      description: item.department ?? undefined,
+                    })),
+                  ]}
+                />
+              )}
+            />
+            <Controller
+              control={form.control}
+              name="parent_id"
+              render={({ field }) => (
+                <SelectField
+                  id="asset-parent"
+                  label="Installed in"
+                  value={field.value}
+                  onChange={field.onChange}
+                  options={[
+                    {
+                      value: NONE,
+                      label: "Not installed in another asset",
+                    },
+                    ...(parents.data?.data ?? [])
+                      .filter((item) => item.id !== asset?.id)
+                      .map((item) => ({
+                        value: item.id,
+                        label: item.name,
+                        description: item.type_name,
+                      })),
+                  ]}
+                />
+              )}
+            />
+          </div>
+          <TextField
+            form={form}
+            name="notes"
+            label="Notes"
+            multiline
+            rows={3}
+          />
+        </TabsContent>
+        <TabsContent value="purchase" className="space-y-4 pt-2">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="asset-ownership">Ownership</Label>
+              <NativeSelect
+                id="asset-ownership"
+                {...form.register("ownership")}
+              >
+                {Object.entries(ownershipLabels).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
+            <Controller
+              control={form.control}
+              name="supplier_id"
+              render={({ field }) => (
+                <SelectField
+                  id="asset-supplier"
+                  label="Supplier"
+                  value={field.value}
+                  onChange={field.onChange}
+                  options={companyOptions}
+                />
+              )}
+            />
+            <TextField
+              form={form}
+              name="purchase_date"
+              label="Purchase date"
+              type="date"
+            />
+            <TextField
+              form={form}
+              name="order_number"
+              label="Order number"
+              maxLength={64}
+            />
+            <TextField
+              form={form}
+              name="purchase_price"
+              label="Purchase price (net)"
+              inputMode="decimal"
+              placeholder="0.00"
+            />
+            <TextField
+              form={form}
+              name="currency"
+              label="Currency"
+              maxLength={3}
+              placeholder="EUR"
+            />
+            <TextField
+              form={form}
+              name="warranty_end_date"
+              label="Warranty until"
+              type="date"
+            />
+            <TextField
+              form={form}
+              name="in_service_date"
+              label="In service since"
+              type="date"
+              description="Set automatically when the status first becomes “In use”."
+            />
+            <TextField
+              form={form}
+              name="retired_date"
+              label="Retired on"
+              type="date"
+              description="Set automatically when the asset is retired."
+            />
+          </div>
+        </TabsContent>
+        {definitions.length > 0 && (
+          <TabsContent value="custom" className="pt-2">
+            <Controller
+              control={form.control}
+              name="extra_fields"
+              render={({ field }) => (
+                <ExtraFieldsInputs
+                  legend={`${type?.name ?? "Type"} fields`}
+                  definitions={definitions}
+                  values={field.value as ExtraFields}
+                  onChange={field.onChange}
+                />
+              )}
+            />
+          </TabsContent>
+        )}
+      </Tabs>
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          disabled={save.isPending}
+          onClick={onClose}
+        >
+          Cancel
+        </Button>
+        <LoadingButton type="submit" loading={save.isPending}>
+          {asset ? "Save" : "Create asset"}
+        </LoadingButton>
+      </div>
+    </form>
+  )
+  if (inline) return formBody
   return (
     <Dialog
       open
@@ -245,304 +567,7 @@ export function AssetDialog({
               : "The type decides which custom fields the asset has."}
           </DialogDescription>
         </DialogHeader>
-        <form
-          className="space-y-4"
-          onSubmit={form.handleSubmit(
-            (values) => save.mutate(values),
-            (errors) => setTab(tabOf(errors)),
-          )}
-        >
-          <Tabs value={tab} onValueChange={(next) => setTab(next as Tab)}>
-            <TabsList>
-              <TabsTrigger value="general">General</TabsTrigger>
-              <TabsTrigger value="purchase">Purchase &amp; dates</TabsTrigger>
-              {definitions.length > 0 && (
-                <TabsTrigger value="custom">Custom fields</TabsTrigger>
-              )}
-            </TabsList>
-            <TabsContent value="general" className="space-y-4 pt-2">
-              <TextField form={form} name="name" label="Name" maxLength={128} />
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="asset-type">Type</Label>
-                  <NativeSelect
-                    id="asset-type"
-                    aria-invalid={!!form.formState.errors.type_id}
-                    {...form.register("type_id", {
-                      onChange: () =>
-                        form.setValue("model_id", NONE, { shouldDirty: true }),
-                    })}
-                  >
-                    <option value="">Choose a type…</option>
-                    {(types.data?.data ?? []).map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.name}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                  {form.formState.errors.type_id && (
-                    <p className="text-sm text-destructive">
-                      {form.formState.errors.type_id.message}
-                    </p>
-                  )}
-                </div>
-                <Controller
-                  control={form.control}
-                  name="model_id"
-                  render={({ field }) => (
-                    <SelectField
-                      id="asset-model"
-                      label="Model"
-                      value={field.value}
-                      disabled={!typeId}
-                      onChange={field.onChange}
-                      options={[
-                        { value: NONE, label: "No model" },
-                        ...(models.data?.data ?? []).map((item) => ({
-                          value: item.id,
-                          label: item.name,
-                          description: item.manufacturer_name ?? undefined,
-                        })),
-                      ]}
-                    />
-                  )}
-                />
-                <Controller
-                  control={form.control}
-                  name="manufacturer_id"
-                  render={({ field }) => {
-                    const fromModel = models.data?.data.find(
-                      (item) => item.id === modelId,
-                    )?.manufacturer_name
-                    return (
-                      <SelectField
-                        id="asset-manufacturer"
-                        label="Manufacturer"
-                        value={field.value}
-                        onChange={field.onChange}
-                        options={[
-                          {
-                            value: NONE,
-                            label: fromModel
-                              ? `From model (${fromModel})`
-                              : "Unknown",
-                          },
-                          ...manufacturerOptions,
-                        ]}
-                      />
-                    )
-                  }}
-                />
-                {!asset && (
-                  <div className="space-y-2">
-                    <Label htmlFor="asset-status">Status</Label>
-                    <NativeSelect
-                      id="asset-status"
-                      {...form.register("status")}
-                    >
-                      {Object.entries(statusLabels).map(([value, label]) => (
-                        <option key={value} value={value}>
-                          {label}
-                        </option>
-                      ))}
-                    </NativeSelect>
-                  </div>
-                )}
-                <TextField
-                  form={form}
-                  name="asset_tag"
-                  label="Asset tag"
-                  maxLength={64}
-                  autoComplete="off"
-                />
-                <TextField
-                  form={form}
-                  name="serial_number"
-                  label="Serial number"
-                  maxLength={128}
-                  autoComplete="off"
-                />
-                <TextField
-                  form={form}
-                  name="hostname"
-                  label="Hostname"
-                  maxLength={255}
-                  autoComplete="off"
-                />
-                <Controller
-                  control={form.control}
-                  name="location_id"
-                  render={({ field }) => (
-                    <SelectField
-                      id="asset-location"
-                      label="Location"
-                      value={field.value}
-                      onChange={field.onChange}
-                      options={locationOptions(locations.data?.data ?? [])}
-                    />
-                  )}
-                />
-                <Controller
-                  control={form.control}
-                  name="person_id"
-                  render={({ field }) => (
-                    <SelectField
-                      id="asset-person"
-                      label="Assigned to"
-                      value={field.value}
-                      onChange={field.onChange}
-                      options={[
-                        { value: NONE, label: "Nobody" },
-                        ...(people.data?.data ?? []).map((item) => ({
-                          value: item.id,
-                          label: item.display_name,
-                          description: item.department ?? undefined,
-                        })),
-                      ]}
-                    />
-                  )}
-                />
-                <Controller
-                  control={form.control}
-                  name="parent_id"
-                  render={({ field }) => (
-                    <SelectField
-                      id="asset-parent"
-                      label="Installed in"
-                      value={field.value}
-                      onChange={field.onChange}
-                      options={[
-                        {
-                          value: NONE,
-                          label: "Not installed in another asset",
-                        },
-                        ...(parents.data?.data ?? [])
-                          .filter((item) => item.id !== asset?.id)
-                          .map((item) => ({
-                            value: item.id,
-                            label: item.name,
-                            description: item.type_name,
-                          })),
-                      ]}
-                    />
-                  )}
-                />
-              </div>
-              <TextField
-                form={form}
-                name="notes"
-                label="Notes"
-                multiline
-                rows={3}
-              />
-            </TabsContent>
-            <TabsContent value="purchase" className="space-y-4 pt-2">
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="asset-ownership">Ownership</Label>
-                  <NativeSelect
-                    id="asset-ownership"
-                    {...form.register("ownership")}
-                  >
-                    {Object.entries(ownershipLabels).map(([value, label]) => (
-                      <option key={value} value={value}>
-                        {label}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                </div>
-                <Controller
-                  control={form.control}
-                  name="supplier_id"
-                  render={({ field }) => (
-                    <SelectField
-                      id="asset-supplier"
-                      label="Supplier"
-                      value={field.value}
-                      onChange={field.onChange}
-                      options={companyOptions}
-                    />
-                  )}
-                />
-                <TextField
-                  form={form}
-                  name="purchase_date"
-                  label="Purchase date"
-                  type="date"
-                />
-                <TextField
-                  form={form}
-                  name="order_number"
-                  label="Order number"
-                  maxLength={64}
-                />
-                <TextField
-                  form={form}
-                  name="purchase_price"
-                  label="Purchase price (net)"
-                  inputMode="decimal"
-                  placeholder="0.00"
-                />
-                <TextField
-                  form={form}
-                  name="currency"
-                  label="Currency"
-                  maxLength={3}
-                  placeholder="EUR"
-                />
-                <TextField
-                  form={form}
-                  name="warranty_end_date"
-                  label="Warranty until"
-                  type="date"
-                />
-                <TextField
-                  form={form}
-                  name="in_service_date"
-                  label="In service since"
-                  type="date"
-                  description="Set automatically when the status first becomes “In use”."
-                />
-                <TextField
-                  form={form}
-                  name="retired_date"
-                  label="Retired on"
-                  type="date"
-                  description="Set automatically when the asset is retired."
-                />
-              </div>
-            </TabsContent>
-            {definitions.length > 0 && (
-              <TabsContent value="custom" className="pt-2">
-                <Controller
-                  control={form.control}
-                  name="extra_fields"
-                  render={({ field }) => (
-                    <ExtraFieldsInputs
-                      legend={`${type?.name ?? "Type"} fields`}
-                      definitions={definitions}
-                      values={field.value as ExtraFields}
-                      onChange={field.onChange}
-                    />
-                  )}
-                />
-              </TabsContent>
-            )}
-          </Tabs>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={save.isPending}
-              onClick={onClose}
-            >
-              Cancel
-            </Button>
-            <LoadingButton type="submit" loading={save.isPending}>
-              {asset ? "Save" : "Create asset"}
-            </LoadingButton>
-          </DialogFooter>
-        </form>
+        {formBody}
       </DialogContent>
     </Dialog>
   )
