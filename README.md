@@ -42,5 +42,6 @@ planned work, and ideas.
 
 - [Installation and operations](docs/operations.md) — setup, Docker, and updates.
 - [Documentation](docs/README.md) — user, operator, and developer guides.
+- [Security policy](SECURITY.md) — how to report vulnerabilities privately.
 
 Built with FastAPI and React. License: [MIT](LICENSE).
