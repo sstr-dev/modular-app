@@ -16,7 +16,7 @@ function ForgejoIcon(props: SVGProps<SVGSVGElement>) {
 const socialLinks = [
   {
     icon: ForgejoIcon,
-    href: "https://code.sstr.dev/sstr-dev/modular-app-core",
+    href: "https://code.sstr.dev/sstr-dev/modular-app",
     label: "Forge",
   },
 ]
