@@ -23,7 +23,7 @@ from app.core.database import commit
 from app.core.datetime import get_datetime_utc
 from app.core.exceptions import DomainError
 from app.modules.agents.models import Agent
-from app.modules.assets import cmdb
+from app.modules.assets import cmdb, host_inventory, inventory_links
 from app.modules.assets.lifecycle import AssetStatus
 from app.modules.assets.models import (
     Asset,
@@ -58,6 +58,18 @@ def can_read(object_type: str, user: User, keys: frozenset[str]) -> bool:
     if user.is_superuser:
         return True
     return object_type == "printer" and "printers:read" in keys
+
+
+def _visible(ref: AssetExternalRef, user: User, keys: frozenset[str]) -> bool:
+    """External inventories: everyone who sees the asset; this app's
+    objects: only with read access to their module."""
+    return ref.system != SYSTEM or can_read(ref.object_type, user, keys)
+
+
+def _label(ref: AssetExternalRef) -> str:
+    if ref.system == SYSTEM:
+        return LABELS.get(ref.object_type, ref.object_type)
+    return inventory_links.label(ref.system, ref.object_type)
 
 
 def _iso(value: datetime | None) -> str | None:
@@ -190,7 +202,9 @@ def _public(ref: AssetExternalRef, target_name: str, visible: bool) -> dict[str,
     return {
         **ref.model_dump(),
         "target_name": target_name,
-        "name": data.get("name") or f"{LABELS.get(ref.object_type, ref.object_type)}",
+        "name": data.get("name") or _label(ref),
+        "label": _label(ref),
+        "host_inventory": ref.system != SYSTEM and host_inventory.supports(ref.system),
         "missing": ref.missing_since is not None,
         "details": data if visible and data else None,
     }
@@ -229,6 +243,9 @@ async def _refresh(session: AsyncSession, refs: list[AssetExternalRef]) -> None:
                             source="internal",
                         )
                     )
+    external = [ref for ref in refs if ref.system != SYSTEM]
+    if external and await inventory_links.refresh(session, external):
+        changed = True
     if changed or by_type:
         await commit(session)
 
@@ -255,7 +272,7 @@ async def _target_names(
     return names
 
 
-async def _publish(
+async def publish(
     session: AsyncSession,
     refs: list[AssetExternalRef],
     user: User,
@@ -267,7 +284,7 @@ async def _publish(
         _public(
             ref,
             names.get(ref.asset_id or ref.service_id or uuid.uuid4(), ""),
-            can_read(ref.object_type, user, keys),
+            _visible(ref, user, keys),
         )
         for ref in refs
     ]
@@ -293,7 +310,7 @@ async def list_links(
             )
         ).all()
     )
-    data = await _publish(session, refs, user, keys)
+    data = await publish(session, refs, user, keys)
     return {"data": data, "count": len(data)}
 
 
@@ -314,7 +331,7 @@ async def lookup(
             )
         )
     ).first()
-    return (await _publish(session, [ref], user, keys))[0] if ref else None
+    return (await publish(session, [ref], user, keys))[0] if ref else None
 
 
 async def candidates(
@@ -484,7 +501,7 @@ async def link(
         message=f"{body.object_type} {data['name']}",
     )
     await commit(session)
-    return (await _publish(session, [ref], user, keys))[0]
+    return (await publish(session, [ref], user, keys))[0]
 
 
 def _slug(name: str) -> str:
@@ -492,7 +509,7 @@ def _slug(name: str) -> str:
     return key[:60] or "agent"
 
 
-async def _free_key(session: AsyncSession, name: str) -> str:
+async def free_key(session: AsyncSession, name: str) -> str:
     base = _slug(name)
     key = base
     for number in range(2, 1000):
@@ -527,7 +544,7 @@ async def record(
             session,
             None,
             ServiceFields(
-                key=await _free_key(session, data["name"]),
+                key=await free_key(session, data["name"]),
                 name=data["name"],
                 kind="technical",
                 version=data.get("version"),
@@ -573,7 +590,7 @@ async def unlink(session: AsyncSession, link_id: uuid.UUID, user: User) -> None:
             AssetEvent(
                 asset_id=ref.asset_id,
                 kind="note",
-                note=f"Unlinked from {LABELS.get(ref.object_type, ref.object_type)} {name}",
+                note=f"Unlinked from {_label(ref)} {name}",
                 source="user",
                 actor_id=user.id,
             )

@@ -8,13 +8,13 @@
 | --- | --- | --- |
 | Root `.env` / process environment | Backend, database, storage, workers, integrations | Getters cache per process; restart affected API/worker/Beat/monitor processes |
 | `frontend/.env` | `VITE_*` | Rebuild the frontend; restart the development server |
-| **App settings** page (superusers) | General (name, public URL, login options), [Notifications](notifications.md), [Spool inventory](filaments.md#spool-inventory-spoolman-or-filaman), [Home Assistant](costs-energy.md#smart-plugs-home-assistant), [Costs](costs-energy.md#print-costs), Storage (read-only) | Immediately in the saving process, within about 10 seconds in other processes |
+| **App settings** page (superusers) | General (name, public URL, login options), [Notifications](notifications.md), [Spool inventory](filaments.md#spool-inventory-spoolman-or-filaman), [Home Assistant](costs-energy.md#smart-plugs-home-assistant), [Paperless-ngx](assets.md#paperless-ngx), [NetBox](assets.md#netbox), [Wazuh](assets.md#wazuh), [Costs](costs-energy.md#print-costs), Storage (read-only) | Immediately in the saving process, within about 10 seconds in other processes |
 | Database / administration UI | OIDC provider, plugin configuration, event rules, schedules, app catalog, printers, cameras, plugs | Without a restart; configuration changes restart active plugins |
 
 On the App settings page, a field whose environment variable is set to a
 non-default value is shown **locked**: the environment wins over the stored
-value. Secret fields (SMTP password, FilaMan API key, Home Assistant token,
-Pushover keys) are write-only and stored encrypted with `DB_ENC_KEY`; without
+value. Secret fields (SMTP password, FilaMan API key, Home Assistant, Paperless and
+NetBox tokens, Wazuh passwords, Pushover keys) are write-only and stored encrypted with `DB_ENC_KEY`; without
 the key they can only be set in the environment. Connection sections have a
 **Test** button.
 
@@ -124,6 +124,22 @@ inventory and Home Assistant can also be set under **App settings**.
 | `HOMEASSISTANT_URL` | unset | [Home Assistant](costs-energy.md#smart-plugs-home-assistant) for smart plugs and notifications; requires `HOMEASSISTANT_TOKEN` |
 | `HOMEASSISTANT_TOKEN` | unset | Long-lived access token |
 | `HOMEASSISTANT_TIMEOUT_SECONDS` | `10` | Timeout for Home Assistant requests |
+| `PAPERLESS_URL` | unset | [Paperless-ngx](assets.md#paperless-ngx) for documents by reference; requires `PAPERLESS_TOKEN` |
+| `PAPERLESS_PUBLIC_URL` | unset | Paperless address for links in the browser, if it differs from `PAPERLESS_URL` |
+| `PAPERLESS_TOKEN` | unset | Paperless API auth token |
+| `PAPERLESS_TIMEOUT_SECONDS` | `10` | Timeout for Paperless requests |
+| `NETBOX_URL` | unset | [NetBox](assets.md#netbox) devices and VMs linked to assets; requires `NETBOX_TOKEN` |
+| `NETBOX_PUBLIC_URL` | unset | NetBox address for links in the browser, if it differs from `NETBOX_URL` |
+| `NETBOX_TOKEN` | unset | NetBox API token (read access to DCIM and virtualization) |
+| `NETBOX_TIMEOUT_SECONDS` | `10` | Timeout for NetBox requests |
+| `WAZUH_URL` | unset | [Wazuh](assets.md#wazuh) server API, e.g. `https://wazuh:55000`; requires `WAZUH_USER` and `WAZUH_PASSWORD` |
+| `WAZUH_USER`, `WAZUH_PASSWORD` | unset | Read-only API user (`agent:read`, `group:read`, `manager:read`) |
+| `WAZUH_INDEXER_URL` | unset | Wazuh indexer, e.g. `https://wazuh-indexer:9200`, for inventory and vulnerabilities |
+| `WAZUH_INDEXER_USER`, `WAZUH_INDEXER_PASSWORD` | unset | Indexer user that may read `wazuh-states-inventory-*` and `wazuh-states-vulnerabilities-*` |
+| `WAZUH_DASHBOARD_URL` | unset | Dashboard address for links |
+| `WAZUH_VERIFY_TLS` | `true` | Check certificates; turn off only for a self-signed certificate without CA file |
+| `WAZUH_CA_FILE` | unset | CA certificate (PEM) inside the backend container for a self-signed certificate |
+| `WAZUH_TIMEOUT_SECONDS` | `10` | Timeout for Wazuh requests |
 | `PRODUCTION_CHANGEOVER_MINUTES` | `15` | Operator time between plates in the [schedule](production.md#schedule) |
 | `PRODUCTION_STAFFED_HOURS` | `06:00-22:00` | Server-local hours when plates are confirmed; empty means always |
 | `PRODUCTION_DEFAULT_PRINT_MINUTES` | `60` | Assumed duration for files without a slicer estimate |
@@ -158,6 +174,14 @@ kept in the [file storage](#file-storage) (namespaces `asset-images` and
 | `ASSET_IMAGE_FETCH_MAX_BYTES` | `26214400` (25 MiB) | Largest image loaded from a web address (*From address*), before the browser downsizes it |
 | `ASSET_DOCUMENT_MAX_BYTES` | `52428800` (50 MiB) | Largest document upload |
 | `ASSET_REMINDER_DAYS` | `30` | Lead time of reminders for license expiry, contract notice/end and warranty end (1–365 days) |
+
+## Graphs
+
+Settings page tab **Graphs** (or the environment variable, which wins):
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `GRAPH_SERVER_LAYOUTS` | `false` | Store positions dragged in graph views (locations, services, dependencies, agent topology) on the server, shared by all devices and by everyone who may edit that graph. Off: each browser keeps its own layout. Layouts are kept in the datastore (namespace `graph-layouts`); switching it off keeps them but stops saving |
 
 ## Devices
 

@@ -7,10 +7,10 @@ without a length, by weight.
 from typing import Any
 
 from app.core.exceptions import DomainError
+from app.integrations.base import request_json
 from app.modules.printers.inventory.base import (
     InventoryFilament,
     Spool,
-    request_json,
 )
 from app.modules.printers.materials.colors import color_hex
 

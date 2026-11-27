@@ -5,13 +5,12 @@ import re
 import uuid
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Literal
+from typing import Literal
 
-import httpx2 as httpx
 from pydantic import BaseModel, computed_field
 
-from app.core.exceptions import DomainError
 from app.core.schemas import STRICT_RESPONSE_SCHEMA
+from app.integrations.base import IntegrationError
 
 type ProviderName = Literal["spoolman", "filaman", "local"]
 LABELS: dict[str, str] = {
@@ -73,16 +72,10 @@ class SpoolStatus(BaseModel):
     label: str
 
 
-class InventoryError(DomainError):
-    """The inventory could not be reached or answered unexpectedly.
-
-    `may_have_arrived` is False when the request certainly did not change
-    anything (no connection, client error), so a retry cannot book twice.
-    """
-
-    def __init__(self, detail: str, may_have_arrived: bool = True):
-        super().__init__(status_code=502, detail=detail)
-        self.may_have_arrived = may_have_arrived
+# Shared with all integrations (`app.integrations.base`); the inventory's own
+# name stays until the providers move behind a contract (integrations plan,
+# step 3).
+InventoryError = IntegrationError
 
 
 class InventoryStatus(BaseModel):
@@ -168,42 +161,3 @@ def grams(
         return None
     volume_cm3 = math.pi * (diameter_mm / 2) ** 2 * length_mm / 1000
     return volume_cm3 * density
-
-
-async def request_json(
-    label: str,
-    method: str,
-    url: str,
-    *,
-    timeout: float,
-    headers: dict[str, str] | None = None,
-    **kwargs: Any,
-) -> Any:
-    try:
-        async with httpx.AsyncClient(
-            timeout=timeout, follow_redirects=False, trust_env=False
-        ) as client:
-            response = await client.request(method, url, headers=headers, **kwargs)
-    except httpx.HTTPError as exc:
-        # Without a connection nothing was sent; timeouts may have arrived.
-        sent = not isinstance(exc, httpx.ConnectError | httpx.ConnectTimeout)
-        raise InventoryError(
-            f"{label} is unreachable ({type(exc).__name__})", may_have_arrived=sent
-        ) from exc
-    if response.status_code == 404:
-        raise DomainError(status_code=404, detail=f"Not found in {label}")
-    if response.status_code in (401, 403):
-        raise InventoryError(
-            f"{label} rejected the credentials", may_have_arrived=False
-        )
-    if response.status_code >= 400:
-        raise InventoryError(
-            f"{label} returned HTTP {response.status_code}",
-            may_have_arrived=response.status_code >= 500,
-        )
-    if response.status_code == 204 or not response.content:
-        return None
-    try:
-        return response.json()
-    except ValueError as exc:
-        raise InventoryError(f"{label} returned invalid JSON") from exc

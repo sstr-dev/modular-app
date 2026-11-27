@@ -6,13 +6,7 @@ from typing import Literal, Self
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 
-from app.core.config import ModuleSettings
-
-
-def http_url(value: str | None) -> str | None:
-    if value and not value.startswith(("http://", "https://")):
-        raise ValueError("Use an HTTP(S) URL")
-    return value.rstrip("/") if value else value
+from app.core.config import ModuleSettings, http_url
 
 
 class PrinterSettings(ModuleSettings):
@@ -38,17 +32,12 @@ class PrinterSettings(ModuleSettings):
     # Spool inventory receiving filament usage. Unset picks the only configured
     # one; required when both SPOOLMAN_URL and FILAMAN_URL are set.
     SPOOL_INVENTORY: Literal["spoolman", "filaman"] | None = None
-    # Home Assistant for smart-plug energy per printer, e.g. http://homeassistant:8123,
-    # with a long-lived access token (Profile -> Security). Unset disables it.
-    HOMEASSISTANT_URL: str | None = None
-    HOMEASSISTANT_TOKEN: SecretStr | None = None
-    HOMEASSISTANT_TIMEOUT_SECONDS: float = Field(default=10, gt=0, le=120)
     # How long a send-to-printer request waits for the agent.
     PRINT_SEND_TIMEOUT_SECONDS: int = Field(default=300, ge=10, le=3600)
 
-    _urls = field_validator(
-        "PRINT_FILES_PUBLIC_URL", "SPOOLMAN_URL", "FILAMAN_URL", "HOMEASSISTANT_URL"
-    )(http_url)
+    _urls = field_validator("PRINT_FILES_PUBLIC_URL", "SPOOLMAN_URL", "FILAMAN_URL")(
+        http_url
+    )
 
     @model_validator(mode="after")
     def inventory_choice(self) -> Self:

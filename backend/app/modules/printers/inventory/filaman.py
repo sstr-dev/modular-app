@@ -13,6 +13,7 @@ from pydantic import BaseModel, JsonValue
 
 from app.core.exceptions import DomainError
 from app.core.schemas import STRICT_RESPONSE_SCHEMA
+from app.integrations.base import request_json
 from app.modules.printers.inventory import custom_fields
 from app.modules.printers.inventory.base import (
     InventoryFilament,
@@ -20,7 +21,6 @@ from app.modules.printers.inventory.base import (
     SpoolStatus,
     grams,
     normalize_uid,
-    request_json,
 )
 from app.modules.printers.materials.colors import color_hex
 

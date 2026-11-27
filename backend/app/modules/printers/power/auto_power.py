@@ -23,8 +23,10 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.core.database import SessionFactory
 from app.core.datetime import get_datetime_utc
 from app.core.exceptions import DomainError
+from app.integrations import homeassistant
+from app.integrations.contracts import EntityStates
 from app.modules.printers.models import Printer, PrinterLogEntry, PrintJob
-from app.modules.printers.power import energy, home_assistant
+from app.modules.printers.power import energy, smart_plug
 from app.modules.printers.power import live as plug_live
 
 logger = logging.getLogger(__name__)
@@ -68,10 +70,10 @@ async def _already_off(
 
 
 async def check_printer(
-    session: AsyncSession, printer: Printer, ha: home_assistant.HomeAssistant
+    session: AsyncSession, printer: Printer, ha: EntityStates
 ) -> str | None:
     """Switch off if due; returns the log note when switched."""
-    meter = home_assistant.meter_of(printer)
+    meter = smart_plug.meter_of(printer)
     if meter is None or not meter.auto_off or not meter.switch_entity:
         return None
     job = await _latest_job(session, printer)
@@ -109,7 +111,7 @@ async def check_printer(
 
 
 async def sweep(session: AsyncSession) -> int:
-    ha = await home_assistant.client(session)
+    ha = await homeassistant.client(session)
     if ha is None:
         return 0
     printers = (

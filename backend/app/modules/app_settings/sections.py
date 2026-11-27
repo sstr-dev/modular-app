@@ -43,6 +43,11 @@ logger = logging.getLogger(__name__)
 SECTION_MODULES = (
     "app.modules.notifications.settings",
     "app.modules.printers.settings",
+    "app.integrations.homeassistant.settings",
+    "app.integrations.paperless.settings",
+    "app.integrations.netbox.settings",
+    "app.integrations.wazuh.settings",
+    "app.modules.layouts.settings",
 )
 CACHE_SECONDS = 10.0
 SUGGESTIONS_TIMEOUT = 5.0

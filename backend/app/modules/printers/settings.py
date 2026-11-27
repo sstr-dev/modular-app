@@ -10,9 +10,10 @@ from pydantic import BaseModel, Field, SecretStr, field_validator
 from pydantic.config import JsonDict
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.core.config import http_url
 from app.core.exceptions import DomainError
 from app.modules.app_settings import sections
-from app.modules.printers.config import get_settings, http_url
+from app.modules.printers.config import get_settings
 
 URL: JsonDict = {"kind": "url"}
 # Custom fields left by FilaMan's Spoolman import and common FilaMan extra fields.
@@ -124,38 +125,6 @@ async def _test_inventory(config: InventoryConfig, _user: str) -> str:
     return f"Connected to {LABELS[name]}" + (f" {version}" if version else "")
 
 
-class HomeAssistantConfig(BaseModel):
-    url: str | None = Field(
-        default=None,
-        title="URL",
-        description="e.g. http://homeassistant:8123",
-        json_schema_extra=URL,
-    )
-    token: SecretStr | None = Field(
-        default=None,
-        title="Access token",
-        description="Long-lived access token (Profile → Security).",
-    )
-    timeout_seconds: float = Field(default=10, gt=0, le=120, title="Timeout (seconds)")
-
-    _url = field_validator("url")(http_url)
-
-
-def _check_home_assistant(config: HomeAssistantConfig) -> None:
-    if config.url and not config.token:
-        raise ValueError("The Home Assistant URL requires an access token")
-
-
-async def _test_home_assistant(config: HomeAssistantConfig, _user: str) -> str:
-    from app.modules.printers.power.home_assistant import client_for
-
-    ha = client_for(config)
-    if ha is None:
-        raise DomainError(status_code=409, detail="Home Assistant is not configured")
-    version = (await ha.config()).get("version")
-    return "Connected to Home Assistant" + (f" {version}" if version else "")
-
-
 INVENTORY = sections.register(
     sections.Section(
         key="inventory",
@@ -189,30 +158,6 @@ INVENTORY = sections.register(
     )
 )
 
-HOME_ASSISTANT = sections.register(
-    sections.Section(
-        key="homeassistant",
-        label="Home Assistant",
-        description="Smart plugs per printer: measured energy, live power, switching.",
-        model=HomeAssistantConfig,
-        env=get_settings,
-        env_names={
-            "url": "HOMEASSISTANT_URL",
-            "token": "HOMEASSISTANT_TOKEN",
-            "timeout_seconds": "HOMEASSISTANT_TIMEOUT_SECONDS",
-        },
-        order=30,
-        check=_check_home_assistant,
-        test=_test_home_assistant,
-    )
-)
-
 
 async def inventory_config(session: AsyncSession | None = None) -> InventoryConfig:
     return await sections.resolve(INVENTORY, session)
-
-
-async def home_assistant_config(
-    session: AsyncSession | None = None,
-) -> HomeAssistantConfig:
-    return await sections.resolve(HOME_ASSISTANT, session)

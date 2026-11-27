@@ -7,7 +7,7 @@ from sqlmodel import select
 
 from app.core.datetime import get_datetime_utc
 from app.modules.printers.models import Printer, PrinterLogEntry, PrintJob
-from app.modules.printers.power import auto_power, home_assistant
+from app.modules.printers.power import auto_power, smart_plug
 from app.modules.printers.power import live as plug_live
 from tests.modules.printers.test_energy import SWITCH, ha  # noqa: F401
 
@@ -35,7 +35,7 @@ def views(monkeypatch, *items):
 
 def test_auto_off_needs_a_switch():
     with pytest.raises(ValidationError, match="switch entity"):
-        home_assistant.EnergyMeter(power_entity="sensor.plug_power", auto_off=True)
+        smart_plug.EnergyMeter(power_entity="sensor.plug_power", auto_off=True)
 
 
 async def test_switches_off_once_after_cooling(db, ha, monkeypatch):  # noqa: F811

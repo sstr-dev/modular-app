@@ -2,6 +2,7 @@ import { useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   createFileRoute,
   Link,
+  type LinkProps,
   Outlet,
   redirect,
   retainSearchParams,
@@ -49,6 +50,8 @@ import { refreshSession } from "@/lib/session"
 declare module "@tanstack/react-router" {
   interface StaticDataRouteOption {
     breadcrumb?: ReactNode
+    /** Crumb linking back to the list a detail page belongs to. */
+    breadcrumbParent?: { label: string; to: string }
   }
 }
 
@@ -145,11 +148,21 @@ function Layout() {
   const appsMenu = useAppsMenu()
   const matches = useMatches()
   const location = useRouterState({ select: (state) => state.location })
-  const crumbs = matches.flatMap((match) =>
-    match.staticData.breadcrumb
-      ? [{ label: match.staticData.breadcrumb, path: match.pathname }]
-      : [],
-  )
+  const crumbs: { label: ReactNode; path: string; link?: boolean }[] =
+    matches.flatMap((match) => [
+      ...(match.staticData.breadcrumbParent
+        ? [
+            {
+              label: match.staticData.breadcrumbParent.label,
+              path: match.staticData.breadcrumbParent.to,
+              link: true,
+            },
+          ]
+        : []),
+      ...(match.staticData.breadcrumb
+        ? [{ label: match.staticData.breadcrumb, path: match.pathname }]
+        : []),
+    ])
   const tabLabels: Record<string, Record<string, string>> = {
     "/admin": { users: "Users", roles: "Roles", permissions: "Permissions" },
     "/settings": {
@@ -238,6 +251,12 @@ function Layout() {
                           ) : crumb.path === "/administration" ? (
                             <BreadcrumbLink asChild>
                               <Link to="/administration">{crumb.label}</Link>
+                            </BreadcrumbLink>
+                          ) : crumb.link ? (
+                            <BreadcrumbLink asChild>
+                              <Link to={crumb.path as LinkProps["to"]}>
+                                {crumb.label}
+                              </Link>
                             </BreadcrumbLink>
                           ) : crumb.path === "/applications" ? (
                             <BreadcrumbLink asChild>

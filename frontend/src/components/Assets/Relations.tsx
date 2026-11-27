@@ -40,11 +40,10 @@ import { RowActionsMenu } from "@/components/Common/RowActionsMenu"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { NativeSelect } from "@/components/ui/native-select"
 import useAuth from "@/hooks/useAuth"
-import { statusLabels, useAssetMutation } from "./common"
+import { assetGraphStatus, statusLabels, useAssetMutation } from "./common"
 import { EditDialog } from "./EditDialog"
 import { SelectField, usePickerOptions } from "./Pickers"
 
@@ -481,18 +480,7 @@ function statusOf(node: CiNode): GraphStatus {
         node.status
       ] as GraphStatus | undefined) ?? "unknown"
     )
-  return (
-    (
-      {
-        in_use: "ok",
-        ordered: "unknown",
-        in_stock: "unknown",
-        repair: "warn",
-        retired: "off",
-        disposed: "off",
-      } as Record<string, GraphStatus>
-    )[node.status] ?? "unknown"
-  )
+  return assetGraphStatus(node.status)
 }
 
 function toGraphNode(
@@ -574,8 +562,6 @@ export function CmdbGraph({
   const [grouped, setGrouped] = useState(true)
   const [environment, setEnvironment] = useState("")
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
-  const [search, setSearch] = useState("")
-  const [centreOn, setCentreOn] = useState<string | undefined>()
   const [dialog, setDialog] = useState<{
     item: Ci
     other?: Ci
@@ -684,25 +670,6 @@ export function CmdbGraph({
     else
       void navigate({ to: "/assets", search: { tab: "services", service: id } })
   }
-  const find = (text: string) => {
-    const wanted = text.trim().toLowerCase()
-    if (!wanted) return
-    const match =
-      nodes.find((node) => node.name.toLowerCase() === wanted) ??
-      nodes.find((node) => node.name.toLowerCase().includes(wanted))
-    if (!match) return
-    // A member of a collapsed group becomes visible first.
-    const parent = parents.get(match.id)
-    if (parent && collapsed.has(parent))
-      setCollapsed((previous) => {
-        const next = new Set(previous)
-        next.delete(parent)
-        return next
-      })
-    setSelected(match.id)
-    setCentreOn(undefined)
-    requestAnimationFrame(() => setCentreOn(match.id))
-  }
   const current = selected ? byId.get(selected) : undefined
   const affectedCount = Math.max(0, affected.size - 1)
   const hardCount = [...affected.values()].filter(
@@ -721,33 +688,6 @@ export function CmdbGraph({
       {graph.data && (
         <>
           <div className="flex flex-wrap items-end gap-3 text-sm">
-            <form
-              className="space-y-1"
-              onSubmit={(event) => {
-                event.preventDefault()
-                find(search)
-              }}
-            >
-              <Label htmlFor={`${listId}-search`}>Find</Label>
-              <Input
-                id={`${listId}-search`}
-                type="search"
-                list={listId}
-                className="w-48"
-                placeholder="Name, then Enter"
-                value={search}
-                onChange={(event) => {
-                  setSearch(event.target.value)
-                  if (nodes.some((node) => node.name === event.target.value))
-                    find(event.target.value)
-                }}
-              />
-              <datalist id={listId}>
-                {nodes.map((node) => (
-                  <option key={node.id} value={node.name} />
-                ))}
-              </datalist>
-            </form>
             <div className="space-y-1">
               <Label htmlFor={`${listId}-env`}>Environment</Label>
               <NativeSelect
@@ -839,7 +779,8 @@ export function CmdbGraph({
                 })
               }
               storageKey={`cmdb:${focusId ?? "all"}:${grouped ? "grouped" : "flat"}`}
-              focusId={centreOn}
+              searchable
+              onFound={(id) => setSelected(id)}
               className={className}
               nodes={graphNodes}
               edges={graphEdges}

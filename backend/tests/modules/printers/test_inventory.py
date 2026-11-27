@@ -10,6 +10,7 @@ from app.core import domain_events
 from app.core.datetime import get_datetime_utc
 from app.core.event_bus import EventBus
 from app.core.exceptions import DomainError
+from app.integrations import base as integration_base
 from app.modules.printers import inventory
 from app.modules.printers.config import PrinterSettings
 from app.modules.printers.inventory import base, filaman, spoolman, usage
@@ -524,7 +525,7 @@ async def test_http_request_errors(monkeypatch, settings):
 
     original = httpx.AsyncClient
     monkeypatch.setattr(
-        base.httpx,
+        integration_base.httpx,
         "AsyncClient",
         lambda **kwargs: original(transport=httpx.MockTransport(handler), **kwargs),
     )

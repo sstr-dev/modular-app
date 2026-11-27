@@ -4,13 +4,14 @@ from sqlmodel import select
 
 from app.core import encryption
 from app.core.config import EncryptionSettings
+from app.integrations.homeassistant import api as home_assistant
+from app.integrations.homeassistant.config import get_settings as ha_settings
+from app.integrations.homeassistant.settings import home_assistant_config
 from app.modules.app_settings import sections
 from app.modules.app_settings.models import ModuleSetting
 from app.modules.audit.models import AuditLog
 from app.modules.notifications import config as notification_config
 from app.modules.printers.config import get_settings as printer_settings
-from app.modules.printers.power import home_assistant
-from app.modules.printers.settings import home_assistant_config
 
 URL = "/api/v1/app-settings/sections"
 
@@ -25,10 +26,10 @@ def no_encryption_key(monkeypatch):
 @pytest.fixture
 def no_ha_env(monkeypatch):
     """Ignore integrations configured in a local .env."""
+    for name in ("HOMEASSISTANT_URL", "HOMEASSISTANT_TOKEN"):
+        monkeypatch.setattr(ha_settings(), name, None)
     current = printer_settings()
     for name in (
-        "HOMEASSISTANT_URL",
-        "HOMEASSISTANT_TOKEN",
         "SPOOLMAN_URL",
         "FILAMAN_URL",
         "FILAMAN_API_KEY",
@@ -54,7 +55,15 @@ async def test_sections_store_values_and_encrypted_secrets(
     response = await client.get(URL, headers=superuser_token_headers)
     assert response.status_code == 200
     listed = by_key(response.json())
-    assert list(listed) == ["notifications", "inventory", "homeassistant"]
+    assert list(listed) == [
+        "notifications",
+        "inventory",
+        "homeassistant",
+        "paperless",
+        "netbox",
+        "wazuh",
+        "graphs",
+    ]
     ha = fields(listed["homeassistant"])
     assert ha["url"] == {
         "name": "url",
@@ -186,7 +195,7 @@ async def test_sections_store_values_and_encrypted_secrets(
 async def test_environment_takes_precedence(
     client, superuser_token_headers, monkeypatch
 ):
-    env = printer_settings()
+    env = ha_settings()
     monkeypatch.setattr(env, "HOMEASSISTANT_URL", "http://env-ha:8123")
     monkeypatch.setattr(env, "HOMEASSISTANT_TOKEN", SecretStr("env-token"))
     listed = by_key((await client.get(URL, headers=superuser_token_headers)).json())

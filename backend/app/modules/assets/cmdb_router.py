@@ -7,22 +7,34 @@ signed-in user. Registered before the main asset router, whose
 """
 
 import uuid
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Path, Query
 
 from app.core.dependencies import SessionDep
 from app.core.schemas import ErrorResponse, Message
-from app.modules.assets import cmdb, links
+from app.integrations.contracts import InventoryRows, Vulnerabilities
+from app.modules.assets import cmdb, host_inventory, inventory_links, links
 from app.modules.assets.schemas import (
+    AssetVulnerabilitySummary,
     CatalogPublic,
     CiGraph,
     Environment,
     ExternalLinkPublic,
     ExternalLinksPublic,
+    HostInventoryOverview,
+    InventoryLinkCreate,
+    InventoryLinkRecord,
+    InventoryMasterImport,
+    InventoryMasterPreview,
+    InventoryObjects,
+    InventoryRecordResult,
+    InventorySourcePublic,
+    InventorySync,
     LinkCandidatesPublic,
     LinkCreate,
     LinkedObjectType,
+    LinkFillResult,
     LinkRecord,
     RelationCreate,
     RelationFields,
@@ -33,6 +45,7 @@ from app.modules.assets.schemas import (
     ServicePublic,
     ServicesPublic,
     ServiceStatus,
+    StructuredImportResult,
 )
 from app.modules.auth.dependencies import CurrentUser
 from app.modules.rbac.dependencies import PermissionKeysDep, require_permission
@@ -313,6 +326,202 @@ async def record_link(
     """Create an asset (printer, station; `type_id` required) or a service
     (agent) from the object and link it."""
     return await links.record(session, body, user, keys)
+
+
+# Links to objects in external inventories (NetBox, …)
+
+INTEGRATION_ERRORS: Responses = {
+    409: _error("Not configured or already linked"),
+    502: _error("The external system failed"),
+}
+
+
+@router.get(
+    "/links/sources",
+    response_model=list[InventorySourcePublic],
+    summary="External inventories",
+)
+async def inventory_sources(session: SessionDep, _user: Writer) -> Any:
+    """Configured integrations whose devices or VMs can be linked."""
+    return await inventory_links.sources(session)
+
+
+@router.get(
+    "/links/inventory",
+    response_model=InventoryObjects,
+    summary="Search an external inventory",
+    responses=INTEGRATION_ERRORS,
+)
+async def search_inventory(
+    session: SessionDep,
+    _user: Writer,
+    system: Annotated[str, Query(max_length=16)],
+    object_type: Annotated[str, Query(max_length=32)],
+    q: Annotated[str | None, Query(max_length=200)] = None,
+    limit: Annotated[int, Query(ge=1, le=50)] = 20,
+) -> Any:
+    """Objects of an external inventory with their link here, if any."""
+    return await inventory_links.search(session, system, object_type, q, limit)
+
+
+@router.post(
+    "/links/inventory",
+    response_model=ExternalLinkPublic,
+    status_code=201,
+    summary="Link external object",
+    responses={**CHANGE, **INTEGRATION_ERRORS},
+)
+async def create_inventory_link(
+    body: InventoryLinkCreate,
+    session: SessionDep,
+    user: Writer,
+    keys: PermissionKeysDep,
+) -> Any:
+    """Link a NetBox device or VM (or another inventory's object) to an
+    asset or service."""
+    ref = await inventory_links.link(session, body, user)
+    return (await links.publish(session, [ref], user, keys))[0]
+
+
+@router.post(
+    "/links/inventory/record",
+    response_model=InventoryRecordResult,
+    summary="Record external objects as assets or services",
+    responses={**CHANGE, **INTEGRATION_ERRORS},
+)
+async def record_inventory_link(
+    body: InventoryLinkRecord,
+    session: SessionDep,
+    user: Writer,
+    keys: PermissionKeysDep,
+) -> Any:
+    """Create assets from devices or VMs (name, serial number, asset tag,
+    location, manufacturer and model) or services from NetBox services
+    ("runs on" their linked host), and link them. Each object on its own;
+    failures are listed in `errors`."""
+    result = await inventory_links.record(session, body, user)
+    result["created"] = await links.publish(session, result["created"], user, keys)
+    return result
+
+
+@router.get(
+    "/links/inventory/master",
+    response_model=InventoryMasterPreview,
+    summary="Master data of an external inventory",
+    responses=INTEGRATION_ERRORS,
+)
+async def preview_inventory_master(
+    session: SessionDep,
+    _user: Writer,
+    system: Annotated[str, Query(max_length=16)],
+) -> Any:
+    """Sites, locations and racks (with device counts) and manufacturers
+    (with devices, installed components and catalog types), each marked if
+    it exists here, to choose what to import."""
+    return await inventory_links.master_preview(session, system)
+
+
+@router.post(
+    "/links/inventory/master",
+    response_model=StructuredImportResult,
+    summary="Import master data from an external inventory",
+    responses=INTEGRATION_ERRORS,
+)
+async def import_inventory_master(
+    body: InventoryMasterImport, session: SessionDep, user: Writer
+) -> Any:
+    """The chosen locations (by path) and manufacturers (as companies);
+    existing ones are kept. With `dry_run` (default) nothing is written."""
+    return await inventory_links.import_master_data(session, body, user)
+
+
+@router.post(
+    "/links/inventory/sync",
+    response_model=StructuredImportResult,
+    summary="Fill in empty asset fields from all linked inventory objects",
+    responses=INTEGRATION_ERRORS,
+)
+async def sync_inventory(body: InventorySync, session: SessionDep, user: Writer) -> Any:
+    """For every asset linked to NetBox, Wazuh, …: take over serial number,
+    host name, asset tag, model, location and specs (CPU, RAM, OS, … into
+    the type's custom fields of the same key) where the asset has none.
+    With `dry_run` (default) nothing is written; the report lists what
+    would be filled in."""
+    return await inventory_links.sync(session, body.system, body.dry_run, user)
+
+
+@router.post(
+    "/links/{link_id}/fill",
+    response_model=LinkFillResult,
+    summary="Fill in empty asset fields from the linked object",
+    responses={**CHANGE, **INTEGRATION_ERRORS},
+)
+async def fill_from_link(link_id: uuid.UUID, session: SessionDep, user: Writer) -> Any:
+    """Take over serial number, host name, asset tag, model or manufacturer
+    and location where the asset has none (linking does the same)."""
+    return {"filled": await inventory_links.fill_from_link(session, link_id, user)}
+
+
+# Host inventory and vulnerabilities (Wazuh), read live
+
+
+@router.get(
+    "/links/{link_id}/host-inventory",
+    response_model=HostInventoryOverview,
+    summary="Inventory lists and vulnerability counts of a linked host",
+    responses={**NOT_FOUND, **INTEGRATION_ERRORS},
+)
+async def host_inventory_overview(link_id: uuid.UUID, session: SessionDep) -> Any:
+    return await host_inventory.overview(session, link_id)
+
+
+@router.get(
+    "/links/{link_id}/host-inventory/{kind}",
+    response_model=InventoryRows,
+    summary="One inventory list of a linked host",
+    responses={**NOT_FOUND, **INTEGRATION_ERRORS},
+)
+async def host_inventory_list(
+    link_id: uuid.UUID,
+    kind: Annotated[str, Path(max_length=32)],
+    session: SessionDep,
+    q: Annotated[str | None, Query(max_length=128)] = None,
+    limit: Annotated[int, Query(ge=1, le=500)] = 100,
+) -> Any:
+    """Packages, open ports, processes, … (`kind` from the overview's
+    lists), filtered by name."""
+    return await host_inventory.inventory_list(session, link_id, kind, q, limit)
+
+
+@router.get(
+    "/links/{link_id}/vulnerabilities",
+    response_model=Vulnerabilities,
+    summary="Vulnerabilities of a linked host",
+    responses={**NOT_FOUND, **INTEGRATION_ERRORS},
+)
+async def host_vulnerabilities(
+    link_id: uuid.UUID,
+    session: SessionDep,
+    severity: Annotated[
+        Literal["critical", "high", "medium", "low", "other"] | None, Query()
+    ] = None,
+    q: Annotated[str | None, Query(max_length=128)] = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> Any:
+    """Most severe first; `summary` counts all of the host's, the items
+    follow `severity` and `q` (CVE or package)."""
+    return await host_inventory.vulnerabilities(session, link_id, severity, q, limit)
+
+
+@router.get(
+    "/vulnerability-summary",
+    response_model=list[AssetVulnerabilitySummary],
+    summary="Vulnerability counts per asset",
+)
+async def vulnerability_summary(session: SessionDep) -> Any:
+    """For assets linked to hosts with vulnerability data; systems that
+    cannot be reached are left out."""
+    return await host_inventory.summaries(session)
 
 
 @router.delete(

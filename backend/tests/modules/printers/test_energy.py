@@ -7,7 +7,8 @@ from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.exceptions import DomainError
-from app.modules.printers.config import get_settings
+from app.integrations.homeassistant import api as home_assistant
+from app.integrations.homeassistant.config import get_settings
 from app.modules.printers.inventory import usage
 from app.modules.printers.models import (
     Printer,
@@ -15,7 +16,7 @@ from app.modules.printers.models import (
     PrinterLogEntry,
     PrintJob,
 )
-from app.modules.printers.power import energy, home_assistant
+from app.modules.printers.power import energy, smart_plug
 from app.modules.printers.power import live as plug_live
 
 pytestmark = pytest.mark.anyio
@@ -134,20 +135,20 @@ def test_meter_delta_power_integral_and_validation():
     power = energy.samples(HISTORY[POWER], START)
     assert energy.power_integral(power, END) == pytest.approx(400)
     with pytest.raises(ValidationError):
-        home_assistant.EnergyMeter()
+        smart_plug.EnergyMeter()
     with pytest.raises(ValidationError):
-        home_assistant.EnergyMeter(energy_entity="not an entity")
+        smart_plug.EnergyMeter(energy_entity="not an entity")
 
 
 async def test_measure_prefers_energy_and_falls_back_to_power(ha):
     client = await home_assistant.client()
-    meter = home_assistant.EnergyMeter(energy_entity=ENERGY, power_entity=POWER)
+    meter = smart_plug.EnergyMeter(energy_entity=ENERGY, power_entity=POWER)
     result = await energy.measure(client, meter, START, END)
     assert (result.kwh, result.method) == (pytest.approx(0.25), "energy")
     path, params = ha[0]
     assert path == "/api/history/period/2026-11-14T08%3A00%3A00%2B00%3A00"
     assert params["filter_entity_id"] == ENERGY
-    power_only = home_assistant.EnergyMeter(power_entity=POWER)
+    power_only = smart_plug.EnergyMeter(power_entity=POWER)
     result = await energy.measure(client, power_only, START, END)
     assert (result.kwh, result.method) == (pytest.approx(0.4), "power")
     assert await energy.measure(client, meter, END, START) is None
@@ -399,7 +400,7 @@ async def test_switch_power_and_offline_printers(
 
 
 def test_switch_entity_validation():
-    assert home_assistant.EnergyMeter(switch_entity="switch.plug").switch_entity
-    assert home_assistant.EnergyMeter(switch_entity="input_boolean.plug").switch_entity
+    assert smart_plug.EnergyMeter(switch_entity="switch.plug").switch_entity
+    assert smart_plug.EnergyMeter(switch_entity="input_boolean.plug").switch_entity
     with pytest.raises(ValidationError):
-        home_assistant.EnergyMeter(switch_entity="sensor.plug")
+        smart_plug.EnergyMeter(switch_entity="sensor.plug")

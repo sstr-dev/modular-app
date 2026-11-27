@@ -421,3 +421,17 @@ async def test_linking_people_to_users_needs_manage(
     await create(
         client, headers, "/people", {"display_name": "Twin", "user_id": me["id"]}, 409
     )
+
+
+async def test_people_by_company(client, headers):
+    acme = await create(client, headers, "/companies", {"name": "Acme"})
+    await create(
+        client, headers, "/people", {"display_name": "Ann", "company_id": acme["id"]}
+    )
+    await create(client, headers, "/people", {"display_name": "Bob"})
+    listed = (
+        await client.get(
+            f"{BASE}/people", headers=headers, params={"company_id": acme["id"]}
+        )
+    ).json()
+    assert [item["display_name"] for item in listed["data"]] == ["Ann"]

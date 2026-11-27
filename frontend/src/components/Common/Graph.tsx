@@ -4,6 +4,8 @@ import {
   type Connection,
   Controls,
   type Edge,
+  getNodesBounds,
+  getViewportForBounds,
   Handle,
   MarkerType,
   MiniMap,
@@ -15,9 +17,19 @@ import {
   useNodesState,
   useReactFlow,
 } from "@xyflow/react"
-import { ChevronDown, ChevronRight, type LucideIcon } from "lucide-react"
-import { type ReactNode, useEffect, useMemo, useState } from "react"
+import { toPng, toSvg } from "html-to-image"
+import {
+  ChevronDown,
+  ChevronRight,
+  Copy,
+  Download,
+  type LucideIcon,
+} from "lucide-react"
+import { type ReactNode, useEffect, useId, useMemo, useState } from "react"
+import { downloadBlob } from "@/components/Common/CsvExportButton"
+import useCustomToast from "@/hooks/useCustomToast"
 import { cn } from "@/lib/utils"
+import { useGraphLayout } from "./graphLayout"
 
 /** Highlight of a node: the selected one, strongly/weakly affected, faded. */
 export type GraphTone = "focus" | "strong" | "weak" | "dim"
@@ -518,30 +530,242 @@ function edgeStyle(edge: GraphEdge) {
   }
 }
 
-const storageName = (key: string) => `graph-positions:${key}`
+/** CSS variable → its current value (SVG markers and image export). */
+function resolveColor(value: string) {
+  const match = /^var\((--[\w-]+)\)$/.exec(value)
+  if (!match || typeof document === "undefined") return value
+  return (
+    getComputedStyle(document.documentElement)
+      .getPropertyValue(match[1])
+      .trim() || value
+  )
+}
 
-function loadPositions(key?: string): Record<string, { x: number; y: number }> {
-  if (!key) return {}
-  try {
-    return JSON.parse(localStorage.getItem(storageName(key)) ?? "{}")
-  } catch {
-    return {}
+const slug = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "") || "graph"
+
+/** The browser may write images to the clipboard (HTTPS or localhost). */
+const canCopy = () =>
+  typeof window !== "undefined" &&
+  window.isSecureContext &&
+  typeof navigator.clipboard?.write === "function" &&
+  typeof ClipboardItem !== "undefined"
+
+/**
+ * PNG or SVG of the whole graph (all nodes, at full size up to 8000 px),
+ * rendered from the canvas with the current theme: download it or copy it
+ * to the clipboard (PNG as image, SVG as markup and, where supported, image).
+ */
+function ExportImage({ name }: { name: string }) {
+  const flow = useReactFlow()
+  const { showSuccessToast, showErrorToast } = useCustomToast()
+  const [busy, setBusy] = useState(false)
+  const render = async (format: "png" | "svg") => {
+    const viewport = document.querySelector<HTMLElement>(
+      `[data-graph="${name}"] .react-flow__viewport`,
+    )
+    if (!viewport) throw new Error("The graph is not shown")
+    const bounds = getNodesBounds(flow.getNodes())
+    const pad = 40
+    const scale = Math.min(1, 8000 / Math.max(bounds.width, bounds.height))
+    const width = Math.ceil(bounds.width * scale + 2 * pad)
+    const height = Math.ceil(bounds.height * scale + 2 * pad)
+    const { x, y, zoom } = getViewportForBounds(
+      bounds,
+      width,
+      height,
+      scale,
+      scale,
+      pad,
+    )
+    const options = {
+      backgroundColor: getComputedStyle(document.body).backgroundColor,
+      width,
+      height,
+      style: {
+        width: `${width}px`,
+        height: `${height}px`,
+        transform: `translate(${x}px, ${y}px) scale(${zoom})`,
+      },
+    }
+    return format === "png"
+      ? toPng(viewport, options)
+      : toSvg(viewport, options)
   }
+  const toBlob = async (url: string) => (await fetch(url)).blob()
+  const act = async (format: "png" | "svg", action: "download" | "copy") => {
+    setBusy(true)
+    try {
+      if (action === "download") {
+        downloadBlob(
+          await toBlob(await render(format)),
+          `${slug(name)}-${new Date().toISOString().slice(0, 10)}.${format}`,
+        )
+        return
+      }
+      if (format === "png") {
+        // Pass the pending blob right away: Safari only allows clipboard
+        // writes started directly by the click.
+        await navigator.clipboard.write([
+          new ClipboardItem({
+            "image/png": render("png").then(toBlob),
+          }),
+        ])
+      } else {
+        const url = await render("svg")
+        const markup = decodeURIComponent(url.slice(url.indexOf(",") + 1))
+        const items: Record<string, Blob> = {
+          "text/plain": new Blob([markup], { type: "text/plain" }),
+        }
+        if (ClipboardItem.supports?.("image/svg+xml"))
+          items["image/svg+xml"] = new Blob([markup], { type: "image/svg+xml" })
+        await navigator.clipboard.write([new ClipboardItem(items)])
+      }
+      showSuccessToast(
+        format === "png"
+          ? "Image copied to the clipboard"
+          : "SVG copied to the clipboard",
+      )
+    } catch (error) {
+      showErrorToast(
+        error instanceof Error && error.message
+          ? `Export failed: ${error.message}`
+          : "Export failed",
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+  const copy = canCopy()
+  return (
+    <div className="flex items-center gap-1 rounded-md border bg-card/90 px-2 py-1 text-xs shadow-xs">
+      <span className="text-muted-foreground">Export</span>
+      {(["png", "svg"] as const).map((format) => (
+        <span key={format} className="flex items-center">
+          <span className="px-1 uppercase">{format}</span>
+          <button
+            type="button"
+            disabled={busy}
+            aria-label={`Download ${format.toUpperCase()}`}
+            title={`Download ${format.toUpperCase()}`}
+            className="rounded p-1 hover:bg-muted disabled:opacity-50"
+            onClick={() => void act(format, "download")}
+          >
+            <Download className="size-3.5" />
+          </button>
+          {copy && (
+            <button
+              type="button"
+              disabled={busy}
+              aria-label={`Copy ${format.toUpperCase()}`}
+              title={`Copy ${format.toUpperCase()} to the clipboard`}
+              className="rounded p-1 hover:bg-muted disabled:opacity-50"
+              onClick={() => void act(format, "copy")}
+            >
+              <Copy className="size-3.5" />
+            </button>
+          )}
+        </span>
+      ))}
+    </div>
+  )
 }
 
 /** Pans to a node when `id` changes (inside the ReactFlow provider). */
-function FocusOn({ id }: { id?: string }) {
+type FocusRequest = { id: string; n: number }
+
+/**
+ * Pans to a node when a request comes in, keeping the zoom level (inside
+ * the ReactFlow provider). Waits briefly for nodes that are just mounting,
+ * e.g. after a group was expanded to reveal the node.
+ */
+function FocusOn({ request }: { request?: FocusRequest }) {
   const flow = useReactFlow()
   useEffect(() => {
-    if (!id) return
-    const node = flow.getInternalNode(id)
-    if (!node) return
-    const { x, y } = node.internals.positionAbsolute
-    const w = node.measured.width ?? WIDTH
-    const h = node.measured.height ?? HEIGHT
-    void flow.setCenter(x + w / 2, y + h / 2, { zoom: 1.1, duration: 400 })
-  }, [id, flow])
+    if (!request) return
+    let tries = 0
+    let timer: ReturnType<typeof setTimeout>
+    const attempt = () => {
+      const node = flow.getInternalNode(request.id)
+      if (!node?.measured.width) {
+        if (tries++ < 20) timer = setTimeout(attempt, 50)
+        return
+      }
+      const { x, y } = node.internals.positionAbsolute
+      const w = node.measured.width ?? WIDTH
+      const h = node.measured.height ?? HEIGHT
+      void flow.setCenter(x + w / 2, y + h / 2, {
+        zoom: flow.getZoom(),
+        duration: 400,
+      })
+    }
+    attempt()
+    return () => clearTimeout(timer)
+  }, [request, flow])
   return null
+}
+
+/** "Find" box and "Show all" in the graph's top-left corner. */
+function Finder({
+  nodes,
+  onPick,
+}: {
+  nodes: GraphNode[]
+  onPick: (id: string) => void
+}) {
+  const flow = useReactFlow()
+  const listId = useId()
+  const [text, setText] = useState("")
+  const pick = (value: string) => {
+    const wanted = value.trim().toLowerCase()
+    if (!wanted) return
+    const match =
+      nodes.find((node) => node.label.toLowerCase() === wanted) ??
+      nodes.find((node) => node.label.toLowerCase().includes(wanted))
+    if (match) onPick(match.id)
+  }
+  return (
+    <div className="flex items-center gap-1 rounded-md border bg-card/90 p-1 shadow-xs">
+      <form
+        onSubmit={(event) => {
+          event.preventDefault()
+          pick(text)
+        }}
+      >
+        <label htmlFor={`${listId}-find`} className="sr-only">
+          Find in graph
+        </label>
+        <input
+          id={`${listId}-find`}
+          type="search"
+          list={`${listId}-names`}
+          placeholder="Find…"
+          className="h-7 w-44 rounded border bg-background px-2 text-xs"
+          value={text}
+          onChange={(event) => {
+            setText(event.target.value)
+            if (nodes.some((node) => node.label === event.target.value))
+              pick(event.target.value)
+          }}
+        />
+        <datalist id={`${listId}-names`}>
+          {nodes.map((node) => (
+            <option key={node.id} value={node.label} />
+          ))}
+        </datalist>
+      </form>
+      <button
+        type="button"
+        className="h-7 rounded px-2 text-xs hover:bg-muted"
+        onClick={() => void flow.fitView({ duration: 400 })}
+      >
+        Show all
+      </button>
+    </div>
+  )
 }
 
 function Legend({ items }: { items: GraphLegendItem[] }) {
@@ -603,8 +827,10 @@ function Canvas({
   onConnect,
   legend,
   hoverLabels,
-  storageKey,
-  focusId,
+  onSave,
+  exportName,
+  request,
+  onPick,
   toolbar,
 }: {
   initial: FlowNode[]
@@ -617,8 +843,12 @@ function Canvas({
   legend?: GraphLegendItem[]
   /** Show edge labels only while the pointer is on the edge. */
   hoverLabels: boolean
-  storageKey?: string
-  focusId?: string
+  /** Called with all positions after a node was dragged. */
+  onSave?: (positions: Record<string, { x: number; y: number }>) => void
+  exportName: string
+  request?: FocusRequest
+  /** Shows the find box; called with the chosen node. */
+  onPick?: (id: string) => void
   toolbar?: ReactNode
 }) {
   const [flowNodes, setFlowNodes, onNodesChange] = useNodesState(initial)
@@ -649,15 +879,18 @@ function Canvas({
       onNodesChange={onNodesChange}
       onEdgeMouseEnter={(_, edge) => setHovered(edge.id)}
       onEdgeMouseLeave={() => setHovered(null)}
-      onNodeDragStop={() => {
-        if (!storageKey) return
+      onNodeDragStop={(_, _node, dragged) => {
+        if (!onSave) return
         // Saved per view; positions of members are relative to their group.
-        setFlowNodes((current) => {
-          const saved = loadPositions(storageKey)
-          for (const node of current) saved[node.id] = node.position
-          localStorage.setItem(storageName(storageKey), JSON.stringify(saved))
-          return current
-        })
+        const moved = new Map(dragged.map((node) => [node.id, node.position]))
+        onSave(
+          Object.fromEntries(
+            flowNodes.map((node) => [
+              node.id,
+              moved.get(node.id) ?? node.position,
+            ]),
+          ),
+        )
       }}
       nodeTypes={nodeTypes}
       onNodeClick={(_, node) => onNodeClick?.(node.id)}
@@ -674,13 +907,17 @@ function Canvas({
       <Background />
       <Controls showInteractive={false} />
       <MiniMap pannable zoomable />
-      <FocusOn id={focusId} />
-      {(legend?.length || toolbar) && (
-        <Panel position="top-right" className="space-y-2">
-          {toolbar}
-          {legend && legend.length > 0 && <Legend items={legend} />}
+      <FocusOn request={request} />
+      {onPick && (
+        <Panel position="top-left">
+          <Finder nodes={nodes} onPick={onPick} />
         </Panel>
       )}
+      <Panel position="top-right" className="space-y-2">
+        <ExportImage name={exportName} />
+        {toolbar}
+        {legend && legend.length > 0 && <Legend items={legend} />}
+      </Panel>
     </ReactFlow>
   )
 }
@@ -693,7 +930,9 @@ function Canvas({
  * Layered graphs (`layout="layers"`) draw members (`parentId`) inside their
  * group node; `collapsed` groups hide them and take over their edges
  * (`onToggleGroup`). With `storageKey`, dragged positions are kept per view
- * in the browser; `focusId` pans to a node.
+ * in the browser; `focusId` pans to a node. `searchable` adds a find box
+ * (members of collapsed groups are revealed) and "Show all"; `onFound` gets
+ * the found node.
  */
 export function Graph({
   nodes,
@@ -707,6 +946,8 @@ export function Graph({
   onToggleGroup,
   storageKey,
   focusId,
+  searchable = false,
+  onFound,
   toolbar,
   className,
   label,
@@ -723,6 +964,8 @@ export function Graph({
   onToggleGroup?: (id: string) => void
   storageKey?: string
   focusId?: string
+  searchable?: boolean
+  onFound?: (id: string) => void
   /** Extra controls in the top-right corner (above the legend). */
   toolbar?: ReactNode
   className?: string
@@ -732,6 +975,23 @@ export function Graph({
   const connectable = Boolean(onConnect)
   const layered = layout === "layers"
   const [resets, setResets] = useState(0)
+  const saved = useGraphLayout(storageKey)
+  const [request, setRequest] = useState<FocusRequest | undefined>()
+  useEffect(() => {
+    if (focusId)
+      setRequest((previous) => ({ id: focusId, n: (previous?.n ?? 0) + 1 }))
+  }, [focusId])
+  const find = (id: string) => {
+    // Reveal the node: expand every collapsed group around it.
+    const parents = new Map(nodes.map((node) => [node.id, node.parentId]))
+    let current = parents.get(id)
+    for (let depth = 0; current && depth < 32; depth++) {
+      if (collapsed?.has(current)) onToggleGroup?.(current)
+      current = parents.get(current)
+    }
+    onFound?.(id)
+    setRequest((previous) => ({ id, n: (previous?.n ?? 0) + 1 }))
+  }
   const closed = collapsed ?? new Set<string>()
   const structure = JSON.stringify([
     layout,
@@ -740,10 +1000,12 @@ export function Graph({
     [...closed].sort(),
     storageKey,
     resets,
+    saved.ready,
+    saved.server,
   ])
   // biome-ignore lint/correctness/useExhaustiveDependencies: layout only changes with the structure; highlights are synced by Canvas.
   const { initial, visible } = useMemo(() => {
-    const saved = loadPositions(storageKey)
+    const savedPositions = saved.positions
     if (!layered) {
       const positions = layoutTree(nodes, edges)
       return {
@@ -752,7 +1014,7 @@ export function Graph({
           (node): FlowNode => ({
             id: node.id,
             type: "item",
-            position: saved[node.id] ??
+            position: savedPositions[node.id] ??
               positions.get(node.id) ?? { x: 0, y: 0 },
             data: { ...node, connectable } as Data,
             draggable: true,
@@ -774,7 +1036,7 @@ export function Graph({
         flow.push({
           id,
           type: expanded ? "group" : "item",
-          position: saved[id] ?? item.position,
+          position: savedPositions[id] ?? item.position,
           ...(item.parentId
             ? { parentId: item.parentId, extent: "parent" as const }
             : {}),
@@ -826,20 +1088,21 @@ export function Graph({
       markerEnd: layered
         ? {
             type: MarkerType.ArrowClosed,
-            color:
+            color: resolveColor(
               edge.tone === "strong"
                 ? "var(--destructive)"
                 : (edge.color ?? "var(--muted-foreground)"),
+            ),
           }
         : undefined,
       labelBgStyle: { fill: "var(--card)" },
       labelStyle: { fill: "var(--muted-foreground)" },
     })
   }
-  const saved = storageKey ? Object.keys(loadPositions(storageKey)).length : 0
   return (
     <section
       aria-label={label}
+      data-graph={label}
       className={cn(
         "h-[70vh] min-h-96 overflow-hidden rounded-md border",
         "[--xy-background-color:var(--background)] [--xy-edge-stroke:var(--muted-foreground)] [--xy-minimap-background-color:var(--card)] [--xy-controls-button-background-color:var(--card)] [--xy-controls-button-color:var(--foreground)] [--xy-controls-button-border-color:var(--border)]",
@@ -847,39 +1110,50 @@ export function Graph({
       )}
     >
       {/* A new structure re-mounts the canvas (fresh layout and fit). */}
-      <Canvas
-        key={structure}
-        initial={initial}
-        nodes={nodes}
-        edges={flowEdges}
-        connectable={connectable}
-        onNodeClick={onNodeClick}
-        onEdgeClick={onEdgeClick}
-        onConnect={onConnect}
-        legend={legend}
-        hoverLabels={layered}
-        storageKey={storageKey}
-        focusId={focusId}
-        toolbar={
-          storageKey && saved > 0 ? (
-            <>
-              {toolbar}
-              <button
-                type="button"
-                className="w-full rounded-md border bg-card/90 px-2 py-1 text-xs shadow-xs hover:bg-muted"
-                onClick={() => {
-                  localStorage.removeItem(storageName(storageKey))
-                  setResets((count) => count + 1)
-                }}
-              >
-                Reset layout
-              </button>
-            </>
-          ) : (
-            toolbar
-          )
-        }
-      />
+      {!saved.ready ? (
+        <p className="p-4 text-sm text-muted-foreground">Loading layout…</p>
+      ) : (
+        <Canvas
+          key={structure}
+          initial={initial}
+          nodes={nodes}
+          edges={flowEdges}
+          connectable={connectable}
+          onNodeClick={onNodeClick}
+          onEdgeClick={onEdgeClick}
+          onConnect={onConnect}
+          legend={legend}
+          hoverLabels={layered}
+          onSave={storageKey ? saved.save : undefined}
+          exportName={label}
+          request={request}
+          onPick={searchable ? find : undefined}
+          toolbar={
+            storageKey && saved.count > 0 ? (
+              <>
+                {toolbar}
+                <button
+                  type="button"
+                  className="w-full rounded-md border bg-card/90 px-2 py-1 text-xs shadow-xs hover:bg-muted"
+                  title={
+                    saved.server
+                      ? "Saved on the server for everyone"
+                      : "Saved in this browser"
+                  }
+                  onClick={async () => {
+                    await saved.reset()
+                    setResets((count) => count + 1)
+                  }}
+                >
+                  Reset layout
+                </button>
+              </>
+            ) : (
+              toolbar
+            )
+          }
+        />
+      )}
     </section>
   )
 }

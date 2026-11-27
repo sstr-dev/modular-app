@@ -1812,6 +1812,17 @@ export type AssetUpdate = {
 };
 
 /**
+ * AssetVulnerabilitySummary
+ */
+export type AssetVulnerabilitySummary = {
+  /**
+   * Asset Id
+   */
+  asset_id: string;
+  summary: VulnerabilitySummary;
+};
+
+/**
  * AssetsPublic
  */
 export type AssetsPublic = {
@@ -3995,7 +4006,11 @@ export type DocumentPublic = {
   /**
    * Storage
    */
-  storage: 'local' | 'link';
+  storage: 'local' | 'link' | 'paperless';
+  /**
+   * Paperless Document Id
+   */
+  paperless_document_id: number | null;
   /**
    * Filename
    */
@@ -4390,6 +4405,18 @@ export type ExternalLinkPublic = {
    * Name of the source object (last known).
    */
   name: string;
+  /**
+   * Label
+   *
+   * Source and object type, e.g. "NetBox device".
+   */
+  label: string;
+  /**
+   * Host Inventory
+   *
+   * The source offers installed software, ports and vulnerabilities of this host (Wazuh).
+   */
+  host_inventory: boolean;
   /**
    * Url
    */
@@ -5209,6 +5236,17 @@ export type HistoryImportResult = {
 };
 
 /**
+ * HostInventoryOverview
+ */
+export type HostInventoryOverview = {
+  /**
+   * Lists
+   */
+  lists: Array<InventoryObjectType>;
+  summary: VulnerabilitySummary;
+};
+
+/**
  * ImageFetch
  */
 export type ImageFetch = {
@@ -5399,6 +5437,434 @@ export type ImportRow = {
 };
 
 /**
+ * IntegrationPublic
+ */
+export type IntegrationPublic = {
+  /**
+   * Key
+   */
+  key: string;
+  /**
+   * Label
+   */
+  label: string;
+  /**
+   * Description
+   */
+  description: string;
+  /**
+   * Configured
+   */
+  configured: boolean;
+  /**
+   * Capabilities
+   */
+  capabilities: Array<string>;
+};
+
+/**
+ * InventoryColumn
+ */
+export type InventoryColumn = {
+  /**
+   * Key
+   */
+  key: string;
+  /**
+   * Label
+   */
+  label: string;
+};
+
+/**
+ * InventoryLinkCreate
+ */
+export type InventoryLinkCreate = {
+  /**
+   * System
+   */
+  system: string;
+  /**
+   * Object Type
+   */
+  object_type: string;
+  /**
+   * External Id
+   */
+  external_id: string;
+  /**
+   * Asset Id
+   */
+  asset_id?: string | null;
+  /**
+   * Service Id
+   */
+  service_id?: string | null;
+};
+
+/**
+ * InventoryLinkRecord
+ *
+ * Create assets (devices, VMs) or services from external objects and
+ * link them. Location, manufacturer and model are taken from the object
+ * unless `location_id` is given; services run on their linked host.
+ */
+export type InventoryLinkRecord = {
+  /**
+   * System
+   */
+  system: string;
+  /**
+   * Object Type
+   */
+  object_type: string;
+  /**
+   * Items
+   */
+  items: Array<InventoryRecordItem>;
+  /**
+   * Location Id
+   */
+  location_id?: string | null;
+};
+
+/**
+ * InventoryMasterImport
+ */
+export type InventoryMasterImport = {
+  /**
+   * System
+   */
+  system: string;
+  /**
+   * Locations
+   *
+   * Paths to import.
+   */
+  locations?: Array<string>;
+  /**
+   * Manufacturers
+   */
+  manufacturers?: Array<string>;
+  /**
+   * Dry Run
+   */
+  dry_run?: boolean;
+};
+
+/**
+ * InventoryMasterLocation
+ */
+export type InventoryMasterLocation = {
+  /**
+   * Path
+   *
+   * e.g. "Home / Office / Rack A".
+   */
+  path: string;
+  /**
+   * Kind
+   *
+   * site, location or rack.
+   */
+  kind: string;
+  /**
+   * Devices
+   *
+   * Devices there, with nested ones.
+   */
+  devices: number | null;
+  /**
+   * Exists
+   *
+   * A location with this path exists here.
+   */
+  exists: boolean;
+};
+
+/**
+ * InventoryMasterManufacturer
+ */
+export type InventoryMasterManufacturer = {
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Devices
+   */
+  devices: number;
+  /**
+   * Components
+   *
+   * Installed modules and inventory items.
+   */
+  components: number;
+  /**
+   * Types
+   *
+   * Device and module types (catalog).
+   */
+  types: number;
+  /**
+   * Platforms
+   */
+  platforms: number;
+  /**
+   * Exists
+   *
+   * A company with this name exists here.
+   */
+  exists: boolean;
+  /**
+   * Is Manufacturer
+   *
+   * It has the manufacturer role.
+   */
+  is_manufacturer: boolean;
+};
+
+/**
+ * InventoryMasterPreview
+ */
+export type InventoryMasterPreview = {
+  /**
+   * Locations
+   */
+  locations: Array<InventoryMasterLocation>;
+  /**
+   * Manufacturers
+   */
+  manufacturers: Array<InventoryMasterManufacturer>;
+};
+
+/**
+ * InventoryObject
+ *
+ * A device or VM in an external inventory, with its link here if any.
+ */
+export type InventoryObject = {
+  /**
+   * System
+   */
+  system: string;
+  /**
+   * Object Type
+   */
+  object_type: string;
+  /**
+   * External Id
+   */
+  external_id: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Detail
+   */
+  detail: string | null;
+  /**
+   * Model
+   */
+  model: string | null;
+  /**
+   * Manufacturer
+   */
+  manufacturer: string | null;
+  /**
+   * Serial
+   */
+  serial: string | null;
+  /**
+   * Asset Tag
+   */
+  asset_tag: string | null;
+  /**
+   * Status
+   */
+  status: string | null;
+  /**
+   * Active
+   */
+  active: boolean;
+  /**
+   * Location
+   */
+  location: string | null;
+  /**
+   * Address
+   */
+  address: string | null;
+  /**
+   * Url
+   */
+  url: string | null;
+  /**
+   * Platform
+   *
+   * e.g. Proxmox LXC.
+   */
+  platform: string | null;
+  /**
+   * Hostname
+   */
+  hostname: string | null;
+  /**
+   * Version
+   *
+   * Agent version.
+   */
+  version: string | null;
+  /**
+   * Last Seen At
+   */
+  last_seen_at: string | null;
+  /**
+   * Link Id
+   */
+  link_id: string | null;
+  /**
+   * Linked To
+   *
+   * Name of the asset or service it is linked to.
+   */
+  linked_to: string | null;
+  /**
+   * Same Serial
+   *
+   * Name of an asset with the same serial number (not linked yet: link to it instead of creating another).
+   */
+  same_serial: string | null;
+};
+
+/**
+ * InventoryObjectType
+ */
+export type InventoryObjectType = {
+  /**
+   * Key
+   */
+  key: string;
+  /**
+   * Label
+   */
+  label: string;
+};
+
+/**
+ * InventoryObjects
+ */
+export type InventoryObjects = {
+  /**
+   * Data
+   */
+  data: Array<InventoryObject>;
+};
+
+/**
+ * InventoryRecordIssue
+ */
+export type InventoryRecordIssue = {
+  /**
+   * External Id
+   */
+  external_id: string;
+  /**
+   * Name
+   */
+  name: string | null;
+  /**
+   * Message
+   */
+  message: string;
+};
+
+/**
+ * InventoryRecordItem
+ */
+export type InventoryRecordItem = {
+  /**
+   * External Id
+   */
+  external_id: string;
+  /**
+   * Type Id
+   *
+   * Asset type; required except for services.
+   */
+  type_id?: string | null;
+};
+
+/**
+ * InventoryRecordResult
+ */
+export type InventoryRecordResult = {
+  /**
+   * Created
+   */
+  created: Array<ExternalLinkPublic>;
+  /**
+   * Errors
+   */
+  errors: Array<InventoryRecordIssue>;
+  /**
+   * Notes
+   *
+   * E.g. services whose host is not linked.
+   */
+  notes: Array<string>;
+};
+
+/**
+ * InventoryRows
+ *
+ * One inventory list of a host (packages, ports, …) as a table.
+ */
+export type InventoryRows = {
+  /**
+   * Columns
+   */
+  columns: Array<InventoryColumn>;
+  /**
+   * Rows
+   */
+  rows: Array<{
+    [key: string]: string | number | number | boolean | null;
+  }>;
+  /**
+   * Total
+   */
+  total: number;
+};
+
+/**
+ * InventorySourcePublic
+ *
+ * A configured external inventory (integration) objects can be linked from.
+ */
+export type InventorySourcePublic = {
+  /**
+   * System
+   */
+  system: string;
+  /**
+   * Label
+   */
+  label: string;
+  /**
+   * Object Types
+   */
+  object_types: Array<InventoryObjectType>;
+  /**
+   * Master Data
+   *
+   * Offers locations and manufacturers to import (NetBox).
+   */
+  master_data: boolean;
+};
+
+/**
  * InventoryStatus
  */
 export type InventoryStatus = {
@@ -5435,6 +5901,24 @@ export type InventoryStatus = {
    * Foreign References
    */
   foreign_references: number;
+};
+
+/**
+ * InventorySync
+ *
+ * Fill in empty fields of linked assets from their inventories.
+ */
+export type InventorySync = {
+  /**
+   * System
+   *
+   * One inventory; all when empty.
+   */
+  system?: string | null;
+  /**
+   * Dry Run
+   */
+  dry_run?: boolean;
 };
 
 /**
@@ -5548,6 +6032,54 @@ export type JobPublic = {
 };
 
 export type JsonValue = unknown;
+
+/**
+ * LayoutConfig
+ */
+export type LayoutConfig = {
+  /**
+   * Server
+   *
+   * Layouts are stored on the server.
+   */
+  server: boolean;
+};
+
+/**
+ * LayoutInput
+ */
+export type LayoutInput = {
+  /**
+   * Positions
+   */
+  positions: {
+    [key: string]: Point;
+  };
+};
+
+/**
+ * LayoutPublic
+ */
+export type LayoutPublic = {
+  /**
+   * View
+   */
+  view: string;
+  /**
+   * Positions
+   */
+  positions: {
+    [key: string]: Point;
+  };
+  /**
+   * Updated At
+   */
+  updated_at?: string | null;
+  /**
+   * Updated By
+   */
+  updated_by?: string | null;
+};
 
 /**
  * LicenseCreate
@@ -5899,6 +6431,48 @@ export type LinkDetails = {
    * Print Jobs
    */
   print_jobs: number | null;
+  /**
+   * Manufacturer
+   */
+  manufacturer: string | null;
+  /**
+   * Serial
+   */
+  serial: string | null;
+  /**
+   * Asset Tag
+   */
+  asset_tag: string | null;
+  /**
+   * Status
+   */
+  status: string | null;
+  /**
+   * Location
+   *
+   * Site, rack or cluster.
+   */
+  location: string | null;
+  /**
+   * Platform
+   */
+  platform: string | null;
+  /**
+   * Hostname
+   */
+  hostname: string | null;
+};
+
+/**
+ * LinkFillResult
+ */
+export type LinkFillResult = {
+  /**
+   * Filled
+   *
+   * Fields filled in, e.g. "serial number".
+   */
+  filled: Array<string>;
 };
 
 /**
@@ -7271,6 +7845,66 @@ export type PairingStatus = {
 };
 
 /**
+ * PaperlessAttach
+ */
+export type PaperlessAttach = {
+  /**
+   * Paperless Document Id
+   */
+  paperless_document_id: number;
+  /**
+   * Document Type
+   */
+  document_type?: 'invoice' | 'warranty' | 'manual' | 'license' | 'contract' | 'other' | null;
+};
+
+/**
+ * PaperlessDocument
+ *
+ * A document found in Paperless-ngx.
+ */
+export type PaperlessDocument = {
+  /**
+   * Id
+   */
+  id: number;
+  /**
+   * Title
+   */
+  title: string;
+  /**
+   * Created
+   */
+  created: string | null;
+  /**
+   * Filename
+   */
+  filename: string | null;
+  /**
+   * Url
+   *
+   * Opens the document in Paperless.
+   */
+  url: string;
+  /**
+   * Attached Document Id
+   *
+   * Already attached somewhere in this app.
+   */
+  attached_document_id: string | null;
+};
+
+/**
+ * PaperlessDocuments
+ */
+export type PaperlessDocuments = {
+  /**
+   * Data
+   */
+  data: Array<PaperlessDocument>;
+};
+
+/**
  * PartCreate
  */
 export type PartCreate = {
@@ -7913,6 +8547,20 @@ export type PluginsPublic = {
    * Count
    */
   count: number;
+};
+
+/**
+ * Point
+ */
+export type Point = {
+  /**
+   * X
+   */
+  x: number;
+  /**
+   * Y
+   */
+  y: number;
 };
 
 /**
@@ -11801,6 +12449,99 @@ export type VersionInfo = {
 };
 
 /**
+ * Vulnerabilities
+ */
+export type Vulnerabilities = {
+  summary: VulnerabilitySummary;
+  /**
+   * Items
+   */
+  items: Array<Vulnerability>;
+  /**
+   * Total
+   */
+  total: number;
+};
+
+/**
+ * Vulnerability
+ */
+export type Vulnerability = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Severity
+   */
+  severity?: string | null;
+  /**
+   * Score
+   */
+  score?: number | null;
+  /**
+   * Package
+   */
+  package?: string | null;
+  /**
+   * Version
+   */
+  version?: string | null;
+  /**
+   * Condition
+   */
+  condition?: string | null;
+  /**
+   * Description
+   */
+  description?: string | null;
+  /**
+   * Url
+   */
+  url?: string | null;
+  /**
+   * Published At
+   */
+  published_at?: string | null;
+  /**
+   * Detected At
+   */
+  detected_at?: string | null;
+};
+
+/**
+ * VulnerabilitySummary
+ *
+ * Open vulnerabilities by severity.
+ */
+export type VulnerabilitySummary = {
+  /**
+   * Critical
+   */
+  critical?: number;
+  /**
+   * High
+   */
+  high?: number;
+  /**
+   * Medium
+   */
+  medium?: number;
+  /**
+   * Low
+   */
+  low?: number;
+  /**
+   * Other
+   */
+  other?: number;
+  /**
+   * Total
+   */
+  readonly total: number;
+};
+
+/**
  * WorkerPublic
  */
 export type WorkerPublic = {
@@ -12171,6 +12912,17 @@ export type ApplicationsPublicWritable = {
 };
 
 /**
+ * AssetVulnerabilitySummary
+ */
+export type AssetVulnerabilitySummaryWritable = {
+  /**
+   * Asset Id
+   */
+  asset_id: string;
+  summary: VulnerabilitySummaryWritable;
+};
+
+/**
  * CredentialInput
  */
 export type CredentialInputWritable = {
@@ -12384,6 +13136,17 @@ export type FilamentProfilePublicWritable = {
    * Locked Fields
    */
   locked_fields: Array<string>;
+};
+
+/**
+ * HostInventoryOverview
+ */
+export type HostInventoryOverviewWritable = {
+  /**
+   * Lists
+   */
+  lists: Array<InventoryObjectType>;
+  summary: VulnerabilitySummaryWritable;
 };
 
 /**
@@ -12916,6 +13679,49 @@ export type TagScanWritable = {
    * Error
    */
   error: string | null;
+};
+
+/**
+ * Vulnerabilities
+ */
+export type VulnerabilitiesWritable = {
+  summary: VulnerabilitySummaryWritable;
+  /**
+   * Items
+   */
+  items: Array<Vulnerability>;
+  /**
+   * Total
+   */
+  total: number;
+};
+
+/**
+ * VulnerabilitySummary
+ *
+ * Open vulnerabilities by severity.
+ */
+export type VulnerabilitySummaryWritable = {
+  /**
+   * Critical
+   */
+  critical?: number;
+  /**
+   * High
+   */
+  high?: number;
+  /**
+   * Medium
+   */
+  medium?: number;
+  /**
+   * Low
+   */
+  low?: number;
+  /**
+   * Other
+   */
+  other?: number;
 };
 
 export type agentsListingData = {
@@ -22413,6 +23219,208 @@ export type assetsAddDocumentResponses = {
 
 export type assetsAddDocumentResponse = assetsAddDocumentResponses[keyof assetsAddDocumentResponses];
 
+export type assetsSearchPaperlessData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Q
+     */
+    q?: string | null;
+    /**
+     * Limit
+     */
+    limit?: number;
+  };
+  url: '/api/v1/assets/paperless/documents';
+};
+
+export type assetsSearchPaperlessErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Paperless is not configured
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+  /**
+   * Paperless failed
+   */
+  502: ErrorResponse;
+};
+
+export type assetsSearchPaperlessError = assetsSearchPaperlessErrors[keyof assetsSearchPaperlessErrors];
+
+export type assetsSearchPaperlessResponses = {
+  /**
+   * Successful Response
+   */
+  200: PaperlessDocuments;
+};
+
+export type assetsSearchPaperlessResponse = assetsSearchPaperlessResponses[keyof assetsSearchPaperlessResponses];
+
+export type assetsAttachPaperlessData = {
+  body: PaperlessAttach;
+  path: {
+    /**
+     * Target
+     */
+    target: 'asset' | 'model' | 'license' | 'contract' | 'consumable' | 'service';
+    /**
+     * Target Id
+     */
+    target_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/attachments/{target}/{target_id}/documents/paperless';
+};
+
+export type assetsAttachPaperlessErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Target or Paperless document not found
+   */
+  404: ErrorResponse;
+  /**
+   * Paperless is not configured or already attached
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+  /**
+   * Paperless failed
+   */
+  502: ErrorResponse;
+};
+
+export type assetsAttachPaperlessError = assetsAttachPaperlessErrors[keyof assetsAttachPaperlessErrors];
+
+export type assetsAttachPaperlessResponses = {
+  /**
+   * Successful Response
+   */
+  201: DocumentPublic;
+};
+
+export type assetsAttachPaperlessResponse = assetsAttachPaperlessResponses[keyof assetsAttachPaperlessResponses];
+
+export type assetsRefreshPaperlessData = {
+  body?: never;
+  path: {
+    /**
+     * Document Id
+     */
+    document_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/documents/{document_id}/refresh';
+};
+
+export type assetsRefreshPaperlessErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Not a Paperless document
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+  /**
+   * Paperless failed
+   */
+  502: ErrorResponse;
+};
+
+export type assetsRefreshPaperlessError = assetsRefreshPaperlessErrors[keyof assetsRefreshPaperlessErrors];
+
+export type assetsRefreshPaperlessResponses = {
+  /**
+   * Successful Response
+   */
+  200: DocumentPublic;
+};
+
+export type assetsRefreshPaperlessResponse = assetsRefreshPaperlessResponses[keyof assetsRefreshPaperlessResponses];
+
+export type assetsGetDocumentThumbnailData = {
+  body?: never;
+  path: {
+    /**
+     * Document Id
+     */
+    document_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/documents/{document_id}/thumbnail';
+};
+
+export type assetsGetDocumentThumbnailErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * No preview
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+  /**
+   * Paperless failed
+   */
+  502: ErrorResponse;
+};
+
+export type assetsGetDocumentThumbnailError = assetsGetDocumentThumbnailErrors[keyof assetsGetDocumentThumbnailErrors];
+
+export type assetsGetDocumentThumbnailResponses = {
+  /**
+   * Successful Response
+   */
+  200: unknown;
+};
+
 export type assetsDetachDocumentData = {
   body?: never;
   path: {
@@ -25285,6 +26293,570 @@ export type assetsRecordLinkResponses = {
 
 export type assetsRecordLinkResponse = assetsRecordLinkResponses[keyof assetsRecordLinkResponses];
 
+export type assetsInventorySourcesData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/assets/links/sources';
+};
+
+export type assetsInventorySourcesErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+};
+
+export type assetsInventorySourcesError = assetsInventorySourcesErrors[keyof assetsInventorySourcesErrors];
+
+export type assetsInventorySourcesResponses = {
+  /**
+   * Response Assets-Inventory Sources
+   *
+   * Successful Response
+   */
+  200: Array<InventorySourcePublic>;
+};
+
+export type assetsInventorySourcesResponse = assetsInventorySourcesResponses[keyof assetsInventorySourcesResponses];
+
+export type assetsSearchInventoryData = {
+  body?: never;
+  path?: never;
+  query: {
+    /**
+     * System
+     */
+    system: string;
+    /**
+     * Object Type
+     */
+    object_type: string;
+    /**
+     * Q
+     */
+    q?: string | null;
+    /**
+     * Limit
+     */
+    limit?: number;
+  };
+  url: '/api/v1/assets/links/inventory';
+};
+
+export type assetsSearchInventoryErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not configured or already linked
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+  /**
+   * The external system failed
+   */
+  502: ErrorResponse;
+};
+
+export type assetsSearchInventoryError = assetsSearchInventoryErrors[keyof assetsSearchInventoryErrors];
+
+export type assetsSearchInventoryResponses = {
+  /**
+   * Successful Response
+   */
+  200: InventoryObjects;
+};
+
+export type assetsSearchInventoryResponse = assetsSearchInventoryResponses[keyof assetsSearchInventoryResponses];
+
+export type assetsCreateInventoryLinkData = {
+  body: InventoryLinkCreate;
+  path?: never;
+  query?: never;
+  url: '/api/v1/assets/links/inventory';
+};
+
+export type assetsCreateInventoryLinkErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Not configured or already linked
+   */
+  409: ErrorResponse;
+  /**
+   * Invalid reference or value
+   */
+  422: ErrorResponse;
+  /**
+   * The external system failed
+   */
+  502: ErrorResponse;
+};
+
+export type assetsCreateInventoryLinkError = assetsCreateInventoryLinkErrors[keyof assetsCreateInventoryLinkErrors];
+
+export type assetsCreateInventoryLinkResponses = {
+  /**
+   * Successful Response
+   */
+  201: ExternalLinkPublic;
+};
+
+export type assetsCreateInventoryLinkResponse = assetsCreateInventoryLinkResponses[keyof assetsCreateInventoryLinkResponses];
+
+export type assetsRecordInventoryLinkData = {
+  body: InventoryLinkRecord;
+  path?: never;
+  query?: never;
+  url: '/api/v1/assets/links/inventory/record';
+};
+
+export type assetsRecordInventoryLinkErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Not configured or already linked
+   */
+  409: ErrorResponse;
+  /**
+   * Invalid reference or value
+   */
+  422: ErrorResponse;
+  /**
+   * The external system failed
+   */
+  502: ErrorResponse;
+};
+
+export type assetsRecordInventoryLinkError = assetsRecordInventoryLinkErrors[keyof assetsRecordInventoryLinkErrors];
+
+export type assetsRecordInventoryLinkResponses = {
+  /**
+   * Successful Response
+   */
+  200: InventoryRecordResult;
+};
+
+export type assetsRecordInventoryLinkResponse = assetsRecordInventoryLinkResponses[keyof assetsRecordInventoryLinkResponses];
+
+export type assetsPreviewInventoryMasterData = {
+  body?: never;
+  path?: never;
+  query: {
+    /**
+     * System
+     */
+    system: string;
+  };
+  url: '/api/v1/assets/links/inventory/master';
+};
+
+export type assetsPreviewInventoryMasterErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not configured or already linked
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+  /**
+   * The external system failed
+   */
+  502: ErrorResponse;
+};
+
+export type assetsPreviewInventoryMasterError = assetsPreviewInventoryMasterErrors[keyof assetsPreviewInventoryMasterErrors];
+
+export type assetsPreviewInventoryMasterResponses = {
+  /**
+   * Successful Response
+   */
+  200: InventoryMasterPreview;
+};
+
+export type assetsPreviewInventoryMasterResponse = assetsPreviewInventoryMasterResponses[keyof assetsPreviewInventoryMasterResponses];
+
+export type assetsImportInventoryMasterData = {
+  body: InventoryMasterImport;
+  path?: never;
+  query?: never;
+  url: '/api/v1/assets/links/inventory/master';
+};
+
+export type assetsImportInventoryMasterErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not configured or already linked
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+  /**
+   * The external system failed
+   */
+  502: ErrorResponse;
+};
+
+export type assetsImportInventoryMasterError = assetsImportInventoryMasterErrors[keyof assetsImportInventoryMasterErrors];
+
+export type assetsImportInventoryMasterResponses = {
+  /**
+   * Successful Response
+   */
+  200: StructuredImportResult;
+};
+
+export type assetsImportInventoryMasterResponse = assetsImportInventoryMasterResponses[keyof assetsImportInventoryMasterResponses];
+
+export type assetsSyncInventoryData = {
+  body: InventorySync;
+  path?: never;
+  query?: never;
+  url: '/api/v1/assets/links/inventory/sync';
+};
+
+export type assetsSyncInventoryErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not configured or already linked
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+  /**
+   * The external system failed
+   */
+  502: ErrorResponse;
+};
+
+export type assetsSyncInventoryError = assetsSyncInventoryErrors[keyof assetsSyncInventoryErrors];
+
+export type assetsSyncInventoryResponses = {
+  /**
+   * Successful Response
+   */
+  200: StructuredImportResult;
+};
+
+export type assetsSyncInventoryResponse = assetsSyncInventoryResponses[keyof assetsSyncInventoryResponses];
+
+export type assetsFillFromLinkData = {
+  body?: never;
+  path: {
+    /**
+     * Link Id
+     */
+    link_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/links/{link_id}/fill';
+};
+
+export type assetsFillFromLinkErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Not configured or already linked
+   */
+  409: ErrorResponse;
+  /**
+   * Invalid reference or value
+   */
+  422: ErrorResponse;
+  /**
+   * The external system failed
+   */
+  502: ErrorResponse;
+};
+
+export type assetsFillFromLinkError = assetsFillFromLinkErrors[keyof assetsFillFromLinkErrors];
+
+export type assetsFillFromLinkResponses = {
+  /**
+   * Successful Response
+   */
+  200: LinkFillResult;
+};
+
+export type assetsFillFromLinkResponse = assetsFillFromLinkResponses[keyof assetsFillFromLinkResponses];
+
+export type assetsHostInventoryOverviewData = {
+  body?: never;
+  path: {
+    /**
+     * Link Id
+     */
+    link_id: string;
+  };
+  query?: never;
+  url: '/api/v1/assets/links/{link_id}/host-inventory';
+};
+
+export type assetsHostInventoryOverviewErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Not configured or already linked
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+  /**
+   * The external system failed
+   */
+  502: ErrorResponse;
+};
+
+export type assetsHostInventoryOverviewError = assetsHostInventoryOverviewErrors[keyof assetsHostInventoryOverviewErrors];
+
+export type assetsHostInventoryOverviewResponses = {
+  /**
+   * Successful Response
+   */
+  200: HostInventoryOverview;
+};
+
+export type assetsHostInventoryOverviewResponse = assetsHostInventoryOverviewResponses[keyof assetsHostInventoryOverviewResponses];
+
+export type assetsHostInventoryListData = {
+  body?: never;
+  path: {
+    /**
+     * Link Id
+     */
+    link_id: string;
+    /**
+     * Kind
+     */
+    kind: string;
+  };
+  query?: {
+    /**
+     * Q
+     */
+    q?: string | null;
+    /**
+     * Limit
+     */
+    limit?: number;
+  };
+  url: '/api/v1/assets/links/{link_id}/host-inventory/{kind}';
+};
+
+export type assetsHostInventoryListErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Not configured or already linked
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+  /**
+   * The external system failed
+   */
+  502: ErrorResponse;
+};
+
+export type assetsHostInventoryListError = assetsHostInventoryListErrors[keyof assetsHostInventoryListErrors];
+
+export type assetsHostInventoryListResponses = {
+  /**
+   * Successful Response
+   */
+  200: InventoryRows;
+};
+
+export type assetsHostInventoryListResponse = assetsHostInventoryListResponses[keyof assetsHostInventoryListResponses];
+
+export type assetsHostVulnerabilitiesData = {
+  body?: never;
+  path: {
+    /**
+     * Link Id
+     */
+    link_id: string;
+  };
+  query?: {
+    /**
+     * Severity
+     */
+    severity?: 'critical' | 'high' | 'medium' | 'low' | 'other' | null;
+    /**
+     * Q
+     */
+    q?: string | null;
+    /**
+     * Limit
+     */
+    limit?: number;
+  };
+  url: '/api/v1/assets/links/{link_id}/vulnerabilities';
+};
+
+export type assetsHostVulnerabilitiesErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Not found
+   */
+  404: ErrorResponse;
+  /**
+   * Not configured or already linked
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+  /**
+   * The external system failed
+   */
+  502: ErrorResponse;
+};
+
+export type assetsHostVulnerabilitiesError = assetsHostVulnerabilitiesErrors[keyof assetsHostVulnerabilitiesErrors];
+
+export type assetsHostVulnerabilitiesResponses = {
+  /**
+   * Successful Response
+   */
+  200: Vulnerabilities;
+};
+
+export type assetsHostVulnerabilitiesResponse = assetsHostVulnerabilitiesResponses[keyof assetsHostVulnerabilitiesResponses];
+
+export type assetsVulnerabilitySummaryData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/assets/vulnerability-summary';
+};
+
+export type assetsVulnerabilitySummaryErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+};
+
+export type assetsVulnerabilitySummaryError = assetsVulnerabilitySummaryErrors[keyof assetsVulnerabilitySummaryErrors];
+
+export type assetsVulnerabilitySummaryResponses = {
+  /**
+   * Response Assets-Vulnerability Summary
+   *
+   * Successful Response
+   */
+  200: Array<AssetVulnerabilitySummary>;
+};
+
+export type assetsVulnerabilitySummaryResponse = assetsVulnerabilitySummaryResponses[keyof assetsVulnerabilitySummaryResponses];
+
 export type assetsDeleteLinkData = {
   body?: never;
   path: {
@@ -25718,6 +27290,10 @@ export type assetsListPeopleData = {
      * Active
      */
     active?: boolean | null;
+    /**
+     * Company Id
+     */
+    company_id?: string | null;
     /**
      * Skip
      */
@@ -26748,6 +28324,179 @@ export type assetsAddNoteResponses = {
 };
 
 export type assetsAddNoteResponse = assetsAddNoteResponses[keyof assetsAddNoteResponses];
+
+export type graphLayoutsLayoutConfigData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/graph-layouts/config';
+};
+
+export type graphLayoutsLayoutConfigErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+};
+
+export type graphLayoutsLayoutConfigError = graphLayoutsLayoutConfigErrors[keyof graphLayoutsLayoutConfigErrors];
+
+export type graphLayoutsLayoutConfigResponses = {
+  /**
+   * Successful Response
+   */
+  200: LayoutConfig;
+};
+
+export type graphLayoutsLayoutConfigResponse = graphLayoutsLayoutConfigResponses[keyof graphLayoutsLayoutConfigResponses];
+
+export type graphLayoutsResetLayoutData = {
+  body?: never;
+  path: {
+    /**
+     * View
+     */
+    view: string;
+  };
+  query?: never;
+  url: '/api/v1/graph-layouts/{view}';
+};
+
+export type graphLayoutsResetLayoutErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Not allowed
+   */
+  403: ErrorResponse;
+  /**
+   * Unknown view
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type graphLayoutsResetLayoutError = graphLayoutsResetLayoutErrors[keyof graphLayoutsResetLayoutErrors];
+
+export type graphLayoutsResetLayoutResponses = {
+  /**
+   * Successful Response
+   */
+  200: Message;
+};
+
+export type graphLayoutsResetLayoutResponse = graphLayoutsResetLayoutResponses[keyof graphLayoutsResetLayoutResponses];
+
+export type graphLayoutsReadLayoutData = {
+  body?: never;
+  path: {
+    /**
+     * View
+     */
+    view: string;
+  };
+  query?: never;
+  url: '/api/v1/graph-layouts/{view}';
+};
+
+export type graphLayoutsReadLayoutErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Not allowed
+   */
+  403: ErrorResponse;
+  /**
+   * Unknown view
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type graphLayoutsReadLayoutError = graphLayoutsReadLayoutErrors[keyof graphLayoutsReadLayoutErrors];
+
+export type graphLayoutsReadLayoutResponses = {
+  /**
+   * Successful Response
+   */
+  200: LayoutPublic;
+};
+
+export type graphLayoutsReadLayoutResponse = graphLayoutsReadLayoutResponses[keyof graphLayoutsReadLayoutResponses];
+
+export type graphLayoutsSaveLayoutData = {
+  body: LayoutInput;
+  path: {
+    /**
+     * View
+     */
+    view: string;
+  };
+  query?: never;
+  url: '/api/v1/graph-layouts/{view}';
+};
+
+export type graphLayoutsSaveLayoutErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Not allowed
+   */
+  403: ErrorResponse;
+  /**
+   * Unknown view
+   */
+  404: ErrorResponse;
+  /**
+   * Server layouts are switched off
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type graphLayoutsSaveLayoutError = graphLayoutsSaveLayoutErrors[keyof graphLayoutsSaveLayoutErrors];
+
+export type graphLayoutsSaveLayoutResponses = {
+  /**
+   * Successful Response
+   */
+  200: LayoutPublic;
+};
+
+export type graphLayoutsSaveLayoutResponse = graphLayoutsSaveLayoutResponses[keyof graphLayoutsSaveLayoutResponses];
+
+export type integrationsListIntegrationsData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/integrations/';
+};
+
+export type integrationsListIntegrationsResponses = {
+  /**
+   * Response Integrations-List Integrations
+   *
+   * Successful Response
+   */
+  200: Array<IntegrationPublic>;
+};
+
+export type integrationsListIntegrationsResponse = integrationsListIntegrationsResponses[keyof integrationsListIntegrationsResponses];
 
 export type jobsListHandlersData = {
   body?: never;

@@ -3,6 +3,7 @@ from fastapi import APIRouter
 from app.api import rpc
 from app.api.routes import health
 from app.core.config import get_app_settings
+from app.integrations import router as integrations
 from app.modules.agents import router as agents
 from app.modules.api_keys import router as api_keys
 from app.modules.app_settings import router as app_settings
@@ -18,6 +19,7 @@ from app.modules.auth import router as auth
 from app.modules.datastore import router as datastore
 from app.modules.devices import router as devices
 from app.modules.jobs import router as jobs
+from app.modules.layouts import router as layouts
 from app.modules.notes import router as notes
 from app.modules.notifications import router as notifications
 from app.modules.plugins import router as plugins
@@ -52,6 +54,8 @@ api_router.include_router(asset_registers.router)
 api_router.include_router(asset_cmdb.catalog_router)
 api_router.include_router(asset_cmdb.router)
 api_router.include_router(assets.router)
+api_router.include_router(layouts.router)
+api_router.include_router(integrations.router)
 api_router.include_router(rpc.router)
 api_router.include_router(jobs.router)
 api_router.include_router(audit.router)

@@ -27,6 +27,8 @@ from app.modules.assets.schemas import (
     ImagesPublic,
     ImageTarget,
     ImageUpdate,
+    PaperlessAttach,
+    PaperlessDocuments,
 )
 from app.modules.rbac.dependencies import require_permission
 from app.modules.users.models import User
@@ -253,6 +255,84 @@ async def add_document(
             await file.close()
 
 
+@router.get(
+    "/paperless/documents",
+    response_model=PaperlessDocuments,
+    summary="Search Paperless",
+    responses={
+        409: _error("Paperless is not configured"),
+        502: _error("Paperless failed"),
+    },
+)
+async def search_paperless(
+    session: SessionDep,
+    _user: Writer,
+    q: Annotated[str | None, Query(max_length=200)] = None,
+    limit: Annotated[int, Query(ge=1, le=50)] = 20,
+) -> Any:
+    """Paperless documents to attach (full-text search; without text the
+    newest). Needs assets:write, since it shows Paperless content."""
+    return await attachments.paperless_search(session, q, limit)
+
+
+@router.post(
+    f"{TARGET}/documents/paperless",
+    response_model=DocumentPublic,
+    status_code=201,
+    summary="Attach Paperless document",
+    responses={
+        404: _error("Target or Paperless document not found"),
+        409: _error("Paperless is not configured or already attached"),
+        502: _error("Paperless failed"),
+    },
+)
+async def attach_paperless(
+    target: AttachmentTarget,
+    target_id: uuid.UUID,
+    body: PaperlessAttach,
+    session: SessionDep,
+    user: Writer,
+) -> Any:
+    """Reference a Paperless document (no copy); title and date come from
+    Paperless."""
+    return await attachments.attach_paperless(session, target, target_id, body, user)
+
+
+@router.post(
+    "/documents/{document_id}/refresh",
+    response_model=DocumentPublic,
+    summary="Refresh Paperless document",
+    responses={
+        **NOT_FOUND,
+        409: _error("Not a Paperless document"),
+        502: _error("Paperless failed"),
+    },
+)
+async def refresh_paperless(
+    document_id: uuid.UUID, session: SessionDep, _user: Writer
+) -> Any:
+    """Take title, date and link from Paperless again."""
+    return await attachments.refresh_paperless(session, document_id)
+
+
+@router.get(
+    "/documents/{document_id}/thumbnail",
+    summary="Document preview",
+    response_class=Response,
+    responses={
+        200: {"content": {"image/webp": {}}},
+        **NOT_FOUND,
+        409: _error("No preview"),
+        502: _error("Paperless failed"),
+    },
+)
+async def get_document_thumbnail(
+    document_id: uuid.UUID, session: SessionDep
+) -> Response:
+    """Preview image of a Paperless document (fetched, not stored)."""
+    return await attachments.document_thumbnail(session, document_id)
+
+
 @router.post(
     f"{TARGET}/documents/{{document_id}}",
     response_model=DocumentPublic,
@@ -308,7 +388,8 @@ async def update_document(
     responses={**FILE_RESPONSE, 409: _error("External link, nothing stored")},
 )
 async def get_document_content(document_id: uuid.UUID, session: SessionDep) -> Response:
-    """The stored file as a download."""
+    """The stored file as a download (Paperless documents are fetched from
+    Paperless, not kept)."""
     return await attachments.document_content(session, document_id)
 
 

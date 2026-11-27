@@ -88,6 +88,15 @@ reconnecting with unchanged configuration keeps modules running.
 Disabling revokes access and cancels queued commands, but does not stop running
 actions. Re-enabling reuses the credential; registration rotation replaces it.
 
+**Topology** (button next to *List*) draws the connections read-only: this
+app → agents → the printers and readers they run → the printers' cameras, and
+the stations. A dot shows the state (green online, yellow enabled but not
+connected, grey disabled; for printers the last connection state), a badge
+*config error* or *pending* an agent whose configuration failed or is not
+applied yet. Printers that no agent is configured for hang directly under the
+app, marked *no agent*. Click an agent for its details, a printer or camera
+for the printer page; *Find* jumps to an item.
+
 ## Settings
 
 ### Agent `.env`

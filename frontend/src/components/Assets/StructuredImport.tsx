@@ -159,7 +159,7 @@ export function StructuredImportDialog<F extends string>({
   )
 }
 
-function ImportReport({ result }: { result: StructuredImportResult }) {
+export function ImportReport({ result }: { result: StructuredImportResult }) {
   return (
     <section aria-label="Import result" className="space-y-2 text-sm">
       <div className="flex flex-wrap items-center gap-2">

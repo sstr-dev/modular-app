@@ -18,9 +18,9 @@ from pydantic import (
     model_validator,
 )
 
+from app.core.config import http_url
 from app.core.schemas import STRICT_RESPONSE_SCHEMA
 from app.modules.printers.camera.feed import CameraError, Source
-from app.modules.printers.config import http_url
 
 MAX_CAMERAS = 8
 type Rotation = Literal[0, 90, 180, 270]

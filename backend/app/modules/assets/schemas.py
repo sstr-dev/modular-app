@@ -6,6 +6,7 @@ from typing import Any, Literal
 from pydantic import ConfigDict, EmailStr, Field, model_validator
 
 from app.core.schemas import Schema
+from app.integrations.contracts import VulnerabilitySummary
 from app.modules.assets.fields import FieldDefinition
 from app.modules.assets.lifecycle import AssetStatus
 
@@ -396,7 +397,8 @@ class ImageUpdate(Input):
 
 class DocumentPublic(Schema):
     id: uuid.UUID
-    storage: Literal["local", "link"]
+    storage: Literal["local", "link", "paperless"]
+    paperless_document_id: int | None = None
     filename: str | None
     content_type: str | None
     size_bytes: int | None
@@ -416,6 +418,28 @@ class DocumentPublic(Schema):
 class DocumentsPublic(Schema):
     data: list[DocumentPublic]
     count: int
+
+
+class PaperlessDocument(Schema):
+    """A document found in Paperless-ngx."""
+
+    id: int
+    title: str
+    created: date | None
+    filename: str | None
+    url: str = Field(description="Opens the document in Paperless.")
+    attached_document_id: uuid.UUID | None = Field(
+        default=None, description="Already attached somewhere in this app."
+    )
+
+
+class PaperlessDocuments(Schema):
+    data: list[PaperlessDocument]
+
+
+class PaperlessAttach(Input):
+    paperless_document_id: int = Field(gt=0)
+    document_type: DocumentType | None = None
 
 
 class DocumentUpdate(Input):
@@ -1040,6 +1064,14 @@ class LinkDetails(Schema):
     address: str | None = Field(default=None, description="Last known IP.")
     print_hours: float | None = None
     print_jobs: int | None = None
+    # From external inventories (NetBox, …)
+    manufacturer: str | None = None
+    serial: str | None = None
+    asset_tag: str | None = None
+    status: str | None = None
+    location: str | None = Field(default=None, description="Site, rack or cluster.")
+    platform: str | None = None
+    hostname: str | None = None
 
 
 class ExternalLinkPublic(Schema):
@@ -1051,6 +1083,12 @@ class ExternalLinkPublic(Schema):
     object_type: str
     external_id: str
     name: str = Field(description="Name of the source object (last known).")
+    label: str = Field(description='Source and object type, e.g. "NetBox device".')
+    host_inventory: bool = Field(
+        default=False,
+        description="The source offers installed software, ports and "
+        "vulnerabilities of this host (Wazuh).",
+    )
     url: str | None
     missing: bool = Field(description="The source object was deleted.")
     details: LinkDetails | None = Field(
@@ -1063,6 +1101,136 @@ class ExternalLinkPublic(Schema):
 class ExternalLinksPublic(Schema):
     data: list[ExternalLinkPublic]
     count: int
+
+
+class InventoryObjectType(Schema):
+    key: str
+    label: str
+
+
+class InventorySourcePublic(Schema):
+    """A configured external inventory (integration) objects can be linked from."""
+
+    system: str
+    label: str
+    object_types: list[InventoryObjectType]
+    master_data: bool = Field(
+        default=False,
+        description="Offers locations and manufacturers to import (NetBox).",
+    )
+
+
+class InventoryObject(Schema):
+    """A device or VM in an external inventory, with its link here if any."""
+
+    system: str
+    object_type: str
+    external_id: str
+    name: str
+    detail: str | None = None
+    model: str | None = None
+    manufacturer: str | None = None
+    serial: str | None = None
+    asset_tag: str | None = None
+    status: str | None = None
+    active: bool = True
+    location: str | None = None
+    address: str | None = None
+    url: str | None = None
+    platform: str | None = Field(default=None, description="e.g. Proxmox LXC.")
+    hostname: str | None = None
+    version: str | None = Field(default=None, description="Agent version.")
+    last_seen_at: datetime | None = None
+    link_id: uuid.UUID | None = None
+    linked_to: str | None = Field(
+        default=None, description="Name of the asset or service it is linked to."
+    )
+    same_serial: str | None = Field(
+        default=None,
+        description="Name of an asset with the same serial number (not linked "
+        "yet: link to it instead of creating another).",
+    )
+
+
+class InventoryObjects(Schema):
+    data: list[InventoryObject]
+
+
+class InventoryLinkCreate(Input):
+    system: str = Field(min_length=1, max_length=16)
+    object_type: str = Field(min_length=1, max_length=32)
+    external_id: str = Field(min_length=1, max_length=128)
+    asset_id: uuid.UUID | None = None
+    service_id: uuid.UUID | None = None
+
+    @model_validator(mode="after")
+    def one_target(self) -> InventoryLinkCreate:
+        if (self.asset_id is None) == (self.service_id is None):
+            raise ValueError("Give an asset or a service")
+        return self
+
+
+class InventoryRecordItem(Input):
+    external_id: str = Field(min_length=1, max_length=128)
+    type_id: uuid.UUID | None = Field(
+        default=None, description="Asset type; required except for services."
+    )
+
+
+class InventoryLinkRecord(Input):
+    """Create assets (devices, VMs) or services from external objects and
+    link them. Location, manufacturer and model are taken from the object
+    unless `location_id` is given; services run on their linked host."""
+
+    system: str = Field(min_length=1, max_length=16)
+    object_type: str = Field(min_length=1, max_length=32)
+    items: list[InventoryRecordItem] = Field(min_length=1, max_length=100)
+    location_id: uuid.UUID | None = None
+
+
+class InventoryMasterLocation(Schema):
+    path: str = Field(description='e.g. "Home / Office / Rack A".')
+    kind: str = Field(description="site, location or rack.")
+    devices: int | None = Field(description="Devices there, with nested ones.")
+    exists: bool = Field(description="A location with this path exists here.")
+
+
+class InventoryMasterManufacturer(Schema):
+    name: str
+    devices: int
+    components: int = Field(description="Installed modules and inventory items.")
+    types: int = Field(description="Device and module types (catalog).")
+    platforms: int
+    exists: bool = Field(description="A company with this name exists here.")
+    is_manufacturer: bool = Field(description="It has the manufacturer role.")
+
+
+class InventoryMasterPreview(Schema):
+    locations: list[InventoryMasterLocation]
+    manufacturers: list[InventoryMasterManufacturer]
+
+
+class InventoryMasterImport(Input):
+    system: str = Field(min_length=1, max_length=16)
+    locations: list[str] = Field(
+        default_factory=list, max_length=5000, description="Paths to import."
+    )
+    manufacturers: list[str] = Field(default_factory=list, max_length=5000)
+    dry_run: bool = True
+
+
+class InventoryRecordIssue(Schema):
+    external_id: str
+    name: str | None = None
+    message: str
+
+
+class InventoryRecordResult(Schema):
+    created: list[ExternalLinkPublic]
+    errors: list[InventoryRecordIssue]
+    notes: list[str] = Field(
+        default_factory=list, description="E.g. services whose host is not linked."
+    )
 
 
 class LinkCandidate(Schema):
@@ -1128,3 +1296,26 @@ class StructuredImportResult(Schema):
 
 class ImageFetch(Input):
     url: str = Field(min_length=1, max_length=2048)
+
+
+class HostInventoryOverview(Schema):
+    lists: list[InventoryObjectType]
+    summary: VulnerabilitySummary
+
+
+class AssetVulnerabilitySummary(Schema):
+    asset_id: uuid.UUID
+    summary: VulnerabilitySummary
+
+
+class LinkFillResult(Schema):
+    filled: list[str] = Field(description='Fields filled in, e.g. "serial number".')
+
+
+class InventorySync(Input):
+    """Fill in empty fields of linked assets from their inventories."""
+
+    system: str | None = Field(
+        default=None, max_length=16, description="One inventory; all when empty."
+    )
+    dry_run: bool = True

@@ -1,7 +1,13 @@
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useQuery } from "@tanstack/react-query"
-import { Link } from "@tanstack/react-router"
-import { Building2, ExternalLink, Pencil, Plus, Trash2 } from "lucide-react"
+import {
+  Building2,
+  ExternalLink,
+  Eye,
+  Pencil,
+  Plus,
+  Trash2,
+} from "lucide-react"
 import { useState } from "react"
 import { Controller, useForm } from "react-hook-form"
 import { z } from "zod"
@@ -37,6 +43,7 @@ import {
 } from "./ExtraFields"
 import { ImageSource } from "./ImageSource"
 import { prepareImage } from "./imageFiles"
+import { CompanyDetail } from "./MasterDetails"
 import { MasterImportButton } from "./StructuredImport"
 import { CompanyLogo } from "./Thumbs"
 
@@ -252,6 +259,7 @@ export function CompaniesPanel() {
   const [role, setRole] = useState<Role | "">("")
   const [page, setPage] = useState(0)
   const [dialog, setDialog] = useState<{ company?: CompanyPublic } | null>(null)
+  const [openId, setOpenId] = useState<string | null>(null)
   const companies = useQuery(
     assetsListCompaniesOptions({
       query: {
@@ -267,6 +275,7 @@ export function CompaniesPanel() {
     "Company deleted",
   )
   const canWrite = can("assets:write")
+  const openCompany = companies.data?.data.find((item) => item.id === openId)
   const columns: DataTableColumn<CompanyPublic>[] = [
     {
       header: "Name",
@@ -277,14 +286,13 @@ export function CompaniesPanel() {
               companyId={row.original.id}
               hasLogo={row.original.has_logo}
             />
-            <Link
-              to="/assets"
-              search={{ manufacturer: row.original.id }}
-              className="font-medium underline-offset-4 hover:underline"
-              title="Assets made by this company"
+            <button
+              type="button"
+              className="text-left font-medium underline-offset-4 hover:underline"
+              onClick={() => setOpenId(row.original.id)}
             >
               {row.original.name}
-            </Link>
+            </button>
           </span>
           {!row.original.active && (
             <Badge variant="secondary" className="ml-2">
@@ -345,6 +353,11 @@ export function CompaniesPanel() {
         <RowActionsMenu
           label={`Actions for ${row.original.name}`}
           actions={[
+            {
+              label: "Open",
+              icon: <Eye />,
+              onSelect: () => setOpenId(row.original.id),
+            },
             {
               label: "Edit",
               icon: <Pencil />,
@@ -467,6 +480,13 @@ export function CompaniesPanel() {
         <CompanyDialog
           company={dialog.company}
           onClose={() => setDialog(null)}
+        />
+      )}
+      {openCompany && !dialog && (
+        <CompanyDetail
+          company={openCompany}
+          onClose={() => setOpenId(null)}
+          onEdit={() => setDialog({ company: openCompany })}
         />
       )}
     </div>

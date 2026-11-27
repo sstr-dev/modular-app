@@ -1,11 +1,13 @@
 import { useMutation, useQuery } from "@tanstack/react-query"
 import {
+  Archive,
   Download,
   ExternalLink,
   FilePlus,
   FileText,
   Link2,
   Pencil,
+  RefreshCw,
   Unlink,
 } from "lucide-react"
 import { useState } from "react"
@@ -13,6 +15,7 @@ import { AssetsService, type DocumentPublic } from "@/client"
 import {
   assetsListDocumentsOptions,
   assetsListTargetDocumentsOptions,
+  assetsSearchPaperlessOptions,
 } from "@/client/@tanstack/react-query.gen"
 import { useConfirm } from "@/components/Common/ConfirmProvider"
 import { downloadBlob } from "@/components/Common/CsvExportButton"
@@ -25,9 +28,11 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { NativeSelect } from "@/components/ui/native-select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { useBlobUrl } from "@/hooks/useBlobUrl"
 import useCustomToast from "@/hooks/useCustomToast"
+import { useDebounced, useIntegration } from "@/hooks/useIntegrations"
 import { formatBytes } from "@/lib/utils"
-import { handleError } from "@/utils"
+import { getErrorMessage, handleError } from "@/utils"
 import { useAssetMutation } from "./common"
 import { EditDialog } from "./EditDialog"
 import type { AttachmentTarget } from "./Images"
@@ -105,7 +110,118 @@ function DocumentFields({
   )
 }
 
-type Mode = "upload" | "link" | "existing"
+type Mode = "upload" | "link" | "existing" | "paperless"
+
+/** Paperless search with a choice of one document (stays in Paperless). */
+function PaperlessPicker({
+  value,
+  onChange,
+}: {
+  value: number | null
+  onChange: (id: number) => void
+}) {
+  const [text, setText] = useState("")
+  const q = useDebounced(text.trim())
+  const found = useQuery({
+    ...assetsSearchPaperlessOptions({
+      query: { q: q || undefined, limit: 20 },
+    }),
+    retry: false,
+  })
+  const items = found.data?.data ?? []
+  return (
+    <div className="space-y-2">
+      <Label htmlFor="document-paperless">Search Paperless</Label>
+      <Input
+        id="document-paperless"
+        type="search"
+        value={text}
+        maxLength={200}
+        placeholder="Full text, e.g. invoice NAS"
+        onChange={(event) => setText(event.target.value)}
+      />
+      {found.isError && (
+        <p className="text-sm text-destructive">
+          {getErrorMessage(found.error)}
+        </p>
+      )}
+      {found.isPending && (
+        <p className="text-sm text-muted-foreground">Searching…</p>
+      )}
+      {found.isSuccess && !items.length && (
+        <p className="text-sm text-muted-foreground">No documents found.</p>
+      )}
+      {items.length > 0 && (
+        <ul
+          className="max-h-64 divide-y overflow-y-auto rounded-md border text-sm"
+          aria-label="Paperless documents"
+        >
+          {items.map((item) => (
+            <li key={item.id}>
+              <label className="flex cursor-pointer items-center gap-2 p-2 hover:bg-muted/50">
+                <input
+                  type="radio"
+                  name="paperless-document"
+                  checked={value === item.id}
+                  onChange={() => onChange(item.id)}
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="block break-words font-medium">
+                    {item.title}
+                  </span>
+                  <span className="block text-xs text-muted-foreground">
+                    {[
+                      `#${item.id}`,
+                      date(item.created),
+                      item.filename,
+                      item.attached_document_id ? "already attached" : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                </span>
+                <a
+                  href={item.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-muted-foreground hover:text-foreground"
+                  aria-label={`Open ${item.title} in Paperless`}
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  <ExternalLink className="size-4" />
+                </a>
+              </label>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+/** Paperless preview image, fetched through the app. */
+function PaperlessThumb({ documentId }: { documentId: string }) {
+  const { url } = useBlobUrl(
+    ["paperless-thumb", documentId],
+    async (signal) =>
+      (
+        await AssetsService.getDocumentThumbnail({
+          path: { document_id: documentId },
+          responseType: "blob",
+          signal,
+        })
+      ).data as Blob,
+    true,
+  )
+  if (!url) return <Archive className="size-4 shrink-0 text-muted-foreground" />
+  return (
+    <img
+      src={url}
+      alt=""
+      className="h-10 w-8 shrink-0 rounded-sm border object-cover object-top"
+    />
+  )
+}
 
 function AddDocumentDialog({
   target,
@@ -125,6 +241,8 @@ function AddDocumentDialog({
   const [title, setTitle] = useState("")
   const [type, setType] = useState<DocumentType | "">("")
   const [day, setDay] = useState("")
+  const [paperlessId, setPaperlessId] = useState<number | null>(null)
+  const paperless = useIntegration("paperless")
   const library = useQuery({
     ...assetsListDocumentsOptions({ query: { limit: 200 } }),
     enabled: mode === "existing",
@@ -132,6 +250,14 @@ function AddDocumentDialog({
   const path = { target, target_id: targetId }
   const save = useAssetMutation(
     async () => {
+      if (mode === "paperless")
+        return AssetsService.attachPaperless({
+          path,
+          body: {
+            paperless_document_id: paperlessId ?? 0,
+            document_type: type || null,
+          },
+        })
       if (mode === "existing")
         return AssetsService.attachDocument({
           path: { ...path, document_id: existing },
@@ -151,13 +277,22 @@ function AddDocumentDialog({
     onClose,
   )
   const ready =
-    mode === "upload" ? !!file : mode === "link" ? !!url.trim() : !!existing
+    mode === "upload"
+      ? !!file
+      : mode === "link"
+        ? !!url.trim()
+        : mode === "paperless"
+          ? paperlessId != null
+          : !!existing
   return (
     <EditDialog
       title="Add document"
-      description="Upload a file, store a link, or attach a document that already belongs to another asset (e.g. one invoice for several devices)."
+      wide
+      description={`Upload a file, store a link${paperless ? ", reference a Paperless document" : ""}, or attach a document that already belongs to another asset (e.g. one invoice for several devices).`}
       pending={save.isPending}
-      submitLabel={mode === "existing" ? "Attach" : "Add document"}
+      submitLabel={
+        mode === "existing" || mode === "paperless" ? "Attach" : "Add document"
+      }
       onSubmit={() => {
         if (ready) save.mutate(undefined)
       }}
@@ -168,6 +303,7 @@ function AddDocumentDialog({
           <TabsTrigger value="upload">Upload</TabsTrigger>
           <TabsTrigger value="link">Link</TabsTrigger>
           <TabsTrigger value="existing">Existing</TabsTrigger>
+          {paperless && <TabsTrigger value="paperless">Paperless</TabsTrigger>}
         </TabsList>
         <TabsContent value="upload" className="space-y-4 pt-2">
           <div className="space-y-2">
@@ -227,6 +363,32 @@ function AddDocumentDialog({
             emptyMessage="No other documents."
           />
         </TabsContent>
+        {paperless && (
+          <TabsContent value="paperless" className="space-y-4 pt-2">
+            <PaperlessPicker value={paperlessId} onChange={setPaperlessId} />
+            <div className="space-y-2">
+              <Label htmlFor="document-paperless-type">Kind</Label>
+              <NativeSelect
+                id="document-paperless-type"
+                value={type}
+                onChange={(event) =>
+                  setType(event.target.value as DocumentType | "")
+                }
+              >
+                <option value="">—</option>
+                {Object.entries(documentTypes).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </NativeSelect>
+              <p className="text-xs text-muted-foreground">
+                The document stays in Paperless; title and date are taken from
+                there.
+              </p>
+            </div>
+          </TabsContent>
+        )}
       </Tabs>
     </EditDialog>
   )
@@ -308,7 +470,9 @@ export function DocumentList({
       })
       downloadBlob(
         response.data as unknown as Blob,
-        document.filename ?? "file",
+        document.storage === "paperless"
+          ? `${document.title}.pdf`
+          : (document.filename ?? "file"),
       )
     },
     onError: handleError.bind(showErrorToast),
@@ -319,6 +483,11 @@ export function DocumentList({
         path: { target, target_id: targetId, document_id: document.id },
       }),
     "Document removed",
+  )
+  const refresh = useAssetMutation(
+    (document: DocumentPublic) =>
+      AssetsService.refreshPaperless({ path: { document_id: document.id } }),
+    "Taken from Paperless",
   )
   const data = documents.data?.data ?? []
   return (
@@ -340,13 +509,15 @@ export function DocumentList({
               key={`${document.id}-${document.inherited}`}
               className="flex items-center gap-3 p-2 text-sm"
             >
-              {document.storage === "link" ? (
+              {document.storage === "paperless" ? (
+                <PaperlessThumb documentId={document.id} />
+              ) : document.storage === "link" ? (
                 <Link2 className="size-4 shrink-0 text-muted-foreground" />
               ) : (
                 <FileText className="size-4 shrink-0 text-muted-foreground" />
               )}
               <div className="min-w-0 flex-1">
-                {document.storage === "link" && document.url ? (
+                {document.storage !== "local" && document.url ? (
                   <a
                     href={document.url}
                     target="_blank"
@@ -374,6 +545,7 @@ export function DocumentList({
                     document.size_bytes != null
                       ? formatBytes(document.size_bytes)
                       : null,
+                    document.storage === "paperless" ? "Paperless" : null,
                     document.link_count > 1
                       ? `attached ${document.link_count}×`
                       : null,
@@ -390,7 +562,13 @@ export function DocumentList({
                     label: "Download",
                     icon: <Download />,
                     onSelect: () => download.mutate(document),
-                    hidden: document.storage !== "local",
+                    hidden: document.storage === "link",
+                  },
+                  {
+                    label: "Update from Paperless",
+                    icon: <RefreshCw />,
+                    onSelect: () => refresh.mutate(document),
+                    hidden: !canWrite || document.storage !== "paperless",
                   },
                   {
                     label: "Edit",

@@ -46,7 +46,7 @@ from app.modules.printers.models import (
     PrintJob,
 )
 from app.modules.printers.power import energy
-from app.modules.printers.power.home_assistant import EnergyMeter
+from app.modules.printers.power.smart_plug import EnergyMeter
 from app.modules.rbac.dependencies import require_permission
 
 logger = logging.getLogger(__name__)

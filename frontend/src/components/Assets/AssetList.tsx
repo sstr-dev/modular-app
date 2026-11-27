@@ -34,7 +34,9 @@ import {
   useAssetMutation,
 } from "./common"
 import { ExportMenu } from "./ExportMenu"
+import { useVulnerabilitySummaries, VulnerabilityCounts } from "./HostInventory"
 import { ImportDialog } from "./ImportDialog"
+import { InventoryRecordButton, InventorySyncButton } from "./InventoryLinks"
 import { UnrecordedNotice } from "./Links"
 import { AssetThumb } from "./Thumbs"
 
@@ -90,6 +92,7 @@ export function AssetList({
   const [statusFor, setStatusFor] = useState<AssetPublic | null>(null)
   const [importing, setImporting] = useState(false)
   const page = filters.page ?? 0
+  const vulnerabilities = useVulnerabilitySummaries()
   const assets = useQuery({
     ...assetsListAssetsOptions({
       query: {
@@ -181,6 +184,18 @@ export function AssetList({
       header: "Assigned to",
       cell: ({ row }) => row.original.person_name ?? "—",
     },
+    ...(vulnerabilities.size
+      ? [
+          {
+            header: "Vulnerabilities",
+            cell: ({ row }) => (
+              <VulnerabilityCounts
+                summary={vulnerabilities.get(row.original.id)}
+              />
+            ),
+          } satisfies DataTableColumn<AssetPublic>,
+        ]
+      : []),
     {
       id: "actions",
       header: () => <span className="sr-only">Actions</span>,
@@ -335,6 +350,8 @@ export function AssetList({
               <FileUp /> Import
             </Button>
           )}
+          {canWrite && <InventorySyncButton />}
+          {canWrite && <InventoryRecordButton />}
           {canWrite && (
             <Button onClick={() => setEditing("new")}>
               <Plus /> New asset

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, redirect } from "@tanstack/react-router"
-import { Plus, RefreshCw } from "lucide-react"
+import { List, Network, Plus, RefreshCw } from "lucide-react"
 import { useState } from "react"
 
 import {
@@ -11,6 +11,7 @@ import {
 } from "@/client"
 import { agentsListingOptions } from "@/client/@tanstack/react-query.gen"
 import { AgentDetails } from "@/components/Agents/AgentDetails"
+import { AgentTopology } from "@/components/Agents/AgentTopology"
 import { CreateAgentDialog } from "@/components/Agents/CreateAgentDialog"
 import { agentKeys } from "@/components/Agents/queryKeys"
 import { RegistrationDialog } from "@/components/Agents/RegistrationDialog"
@@ -52,6 +53,7 @@ function Agents() {
     null,
   )
   const [rotateTarget, setRotateTarget] = useState<AgentPublic | null>(null)
+  const [view, setView] = useState<"list" | "topology">("list")
   const refresh = () => invalidate(queryClient, agentKeys)
   const listing = useQuery({
     ...agentsListingOptions({
@@ -164,15 +166,31 @@ function Agents() {
           </div>
         }
       />
+      <fieldset className="inline-flex self-start rounded-md border p-0.5">
+        <legend className="sr-only">View</legend>
+        {(["list", "topology"] as const).map((mode) => (
+          <Button
+            key={mode}
+            size="sm"
+            variant={view === mode ? "secondary" : "ghost"}
+            aria-pressed={view === mode}
+            onClick={() => setView(mode)}
+          >
+            {mode === "list" ? <List /> : <Network />}
+            {mode === "list" ? "List" : "Topology"}
+          </Button>
+        ))}
+      </fieldset>
+      {view === "topology" && <AgentTopology onOpenAgent={setSelected} />}
       <QueryState
-        pending={listing.isPending}
-        error={listing.isError}
+        pending={view === "list" && listing.isPending}
+        error={view === "list" && listing.isError}
         loadingMessage="Loading agents…"
         skeleton="table"
         errorMessage="Unable to load agents."
         onRetry={() => void listing.refetch()}
       />
-      {listing.data && (
+      {view === "list" && listing.data && (
         <DataTable
           columns={columns}
           data={listing.data}
@@ -180,12 +198,14 @@ function Agents() {
           emptyMessage="No agents yet. Create an agent to connect your first device network."
         />
       )}
-      <Pager
-        page={page}
-        onPageChange={setPage}
-        hasNext={!!listing.data && listing.data.length === PAGE_SIZE}
-        busy={listing.isFetching}
-      />
+      {view === "list" && (
+        <Pager
+          page={page}
+          onPageChange={setPage}
+          hasNext={!!listing.data && listing.data.length === PAGE_SIZE}
+          busy={listing.isFetching}
+        />
+      )}
       {createOpen && (
         <CreateAgentDialog
           onClose={() => setCreateOpen(false)}

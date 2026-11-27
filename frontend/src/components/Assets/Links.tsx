@@ -1,6 +1,15 @@
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import { Bot, Boxes, Link2, Printer, Radio, Trash2 } from "lucide-react"
+import {
+  Bot,
+  Boxes,
+  ClipboardCheck,
+  Link2,
+  Network,
+  Printer,
+  Radio,
+  Trash2,
+} from "lucide-react"
 import { useState } from "react"
 import {
   AssetsService,
@@ -22,6 +31,11 @@ import { NativeSelect } from "@/components/ui/native-select"
 import useAuth from "@/hooks/useAuth"
 import { locationOptions, useAssetLookups, useAssetMutation } from "./common"
 import { EditDialog } from "./EditDialog"
+import {
+  ExternalSourceLink,
+  InventoryDialog,
+  useInventorySources,
+} from "./InventoryLinks"
 import { SelectField, usePickerOptions } from "./Pickers"
 
 type ObjectType = LinkCandidate["object_type"]
@@ -179,6 +193,8 @@ export function LinkedObjects({
   const { can } = useAuth()
   const confirm = useConfirm()
   const [picking, setPicking] = useState(false)
+  const [inventory, setInventory] = useState(false)
+  const sources = useInventorySources()
   const links = useQuery(
     assetsListLinksOptions({
       query: { asset_id: assetId, service_id: serviceId },
@@ -187,6 +203,14 @@ export function LinkedObjects({
   const remove = useAssetMutation(
     (id: string) => AssetsService.deleteLink({ path: { link_id: id } }),
     "Link removed",
+  )
+  const fill = useAssetMutation(
+    async (id: string) =>
+      (await AssetsService.fillFromLink({ path: { link_id: id } })).data,
+    (result) =>
+      result?.filled.length
+        ? `Filled in ${result.filled.join(", ")}`
+        : "Nothing to fill in: the asset has these fields already",
   )
   const canWrite = can("assets:write")
   const items = links.data?.data ?? []
@@ -203,6 +227,15 @@ export function LinkedObjects({
                   <RowActionsMenu
                     label={`Actions for ${item.name}`}
                     actions={[
+                      {
+                        label: "Fill in empty fields",
+                        icon: <ClipboardCheck />,
+                        hidden:
+                          !assetId ||
+                          item.system === "internal" ||
+                          item.missing,
+                        onSelect: () => fill.mutate(item.id),
+                      },
                       {
                         label: "Unlink",
                         icon: <Trash2 />,
@@ -229,13 +262,36 @@ export function LinkedObjects({
         </ul>
       ) : (
         <p className="text-sm text-muted-foreground">
-          Not linked to a {serviceId ? "printer agent" : "printer or station"}.
+          Not linked to a {serviceId ? "printer agent" : "printer or station"}
+          {sources.length
+            ? ` or ${sources.map((item) => item.label).join(", ")}`
+            : ""}
+          .
         </p>
       )}
       {canWrite && (
-        <Button size="sm" variant="outline" onClick={() => setPicking(true)}>
-          <Link2 /> Link {serviceId ? "agent" : "printer or station"}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="outline" onClick={() => setPicking(true)}>
+            <Link2 /> Link {serviceId ? "agent" : "printer or station"}
+          </Button>
+          {sources.length > 0 && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setInventory(true)}
+            >
+              <Network /> Link from{" "}
+              {sources.length === 1 ? sources[0].label : "inventory"}
+            </Button>
+          )}
+        </div>
+      )}
+      {inventory && (
+        <InventoryDialog
+          assetId={assetId}
+          serviceId={serviceId}
+          onClose={() => setInventory(false)}
+        />
       )}
       {picking && (
         <PickDialog
@@ -282,9 +338,11 @@ function LinkRow({
   item: ExternalLinkPublic
   actions: React.ReactNode
 }) {
+  const internal = item.system === "internal"
   const type = item.object_type as ObjectType
-  const Icon = objectIcons[type] ?? Boxes
+  const Icon = internal ? (objectIcons[type] ?? Boxes) : Network
   const details = item.details
+  const kind = internal ? (objectLabels[type] ?? item.object_type) : item.label
   return (
     <li className="flex items-center gap-2 p-2">
       <Icon
@@ -293,10 +351,10 @@ function LinkRow({
       />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-muted-foreground">
-            {objectLabels[type] ?? item.object_type}
-          </span>
-          {!item.missing && details ? (
+          <span className="text-muted-foreground">{kind}</span>
+          {!item.missing && !internal && item.url ? (
+            <ExternalSourceLink url={item.url}>{item.name}</ExternalSourceLink>
+          ) : !item.missing && details ? (
             <SourceLink type={type} id={item.external_id}>
               {item.name}
             </SourceLink>
@@ -311,9 +369,19 @@ function LinkRow({
         {details && (
           <p className="text-xs text-muted-foreground">
             {[
-              details.model,
+              details.detail && !internal ? details.detail : null,
+              [details.manufacturer, details.model].filter(Boolean).join(" "),
+              details.platform,
+              details.hostname && details.hostname !== item.name
+                ? `host ${details.hostname}`
+                : null,
+              details.serial ? `S/N ${details.serial}` : null,
               details.version ? `version ${details.version}` : null,
+              details.location,
               details.address,
+              details.status && !internal && details.status !== "active"
+                ? details.status
+                : null,
               details.print_jobs != null
                 ? `${details.print_jobs} jobs, ${details.print_hours} h printed`
                 : null,

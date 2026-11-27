@@ -45,6 +45,7 @@ import {
 } from "./common"
 import { DocumentList } from "./Documents"
 import { ExtraFieldsView } from "./ExtraFields"
+import { HostInventory, hostLinks } from "./HostInventory"
 import { ImageGallery } from "./Images"
 import { AssignedLicenses } from "./Licenses"
 import { LinkedObjects } from "./Links"
@@ -57,6 +58,7 @@ export const ASSET_TABS = [
   "files",
   "dependencies",
   "licenses",
+  "security",
   "history",
 ] as const
 export type AssetTab = (typeof ASSET_TABS)[number]
@@ -264,6 +266,7 @@ function useTabCounts(assetId: string) {
       (links.data?.count ?? 0),
     licenses: (licenses.data?.count ?? 0) + (contracts.data?.count ?? 0),
     children,
+    hosts: hostLinks(links.data?.data ?? []),
   }
 }
 
@@ -517,6 +520,11 @@ export function AssetPage({
                     count={counts.licenses}
                   />
                 </TabsTrigger>
+                {counts.hosts.length > 0 && (
+                  <TabsTrigger value="security">
+                    Software &amp; security
+                  </TabsTrigger>
+                )}
                 <TabsTrigger value="history">History</TabsTrigger>
               </TabsList>
             </div>
@@ -704,13 +712,23 @@ export function AssetPage({
                     </Button>
                   )}
                 </Section>
-                <Section title="Linked printer or station">
+                <Section title="Linked objects">
                   <LinkedObjects assetId={assetId} />
                 </Section>
               </div>
               <Section title="Dependency graph">
                 <CmdbGraph focusId={assetId} className="h-[60vh]" />
               </Section>
+            </TabsContent>
+
+            <TabsContent value="security" className="pt-2">
+              {counts.hosts.length > 0 ? (
+                <HostInventory links={counts.hosts} />
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  No linked host with inventory data (e.g. a Wazuh agent).
+                </p>
+              )}
             </TabsContent>
 
             <TabsContent value="licenses" className="pt-2">

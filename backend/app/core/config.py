@@ -15,6 +15,13 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 ENV_PATH = PROJECT_ROOT / ".env"
 
 
+def http_url(value: str | None) -> str | None:
+    """Validator for base URLs of other services: HTTP(S), no trailing slash."""
+    if value and not value.startswith(("http://", "https://")):
+        raise ValueError("Use an HTTP(S) URL")
+    return value.rstrip("/") if value else value
+
+
 class ModuleSettings(BaseSettings):
     """Common loading rules; domain settings inherit this base separately."""
 

@@ -1,7 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useQuery } from "@tanstack/react-query"
-import { Link } from "@tanstack/react-router"
-import { Pencil, Plus, Trash2, Users } from "lucide-react"
+import { Eye, Pencil, Plus, Trash2, Users } from "lucide-react"
 import { useState } from "react"
 import { Controller, useForm } from "react-hook-form"
 import { z } from "zod"
@@ -36,6 +35,7 @@ import {
   pickDefined,
   usePrefilledDefaults,
 } from "./ExtraFields"
+import { PersonDetail } from "./MasterDetails"
 import { MasterImportButton } from "./StructuredImport"
 
 const text = (max: number) => z.string().trim().max(max)
@@ -224,6 +224,7 @@ export function PeoplePanel() {
   const [search, setSearch] = useState("")
   const [page, setPage] = useState(0)
   const [dialog, setDialog] = useState<{ person?: PersonPublic } | null>(null)
+  const [openId, setOpenId] = useState<string | null>(null)
   const people = useQuery(
     assetsListPeopleOptions({
       query: {
@@ -241,18 +242,19 @@ export function PeoplePanel() {
     (companies.data?.data ?? []).map((item) => [item.id, item.name]),
   )
   const canWrite = can("assets:write")
+  const openPerson = people.data?.data.find((item) => item.id === openId)
   const columns: DataTableColumn<PersonPublic>[] = [
     {
       header: "Name",
       cell: ({ row }) => (
         <div>
-          <Link
-            to="/assets"
-            search={{ person: row.original.id }}
-            className="font-medium underline-offset-4 hover:underline"
+          <button
+            type="button"
+            className="text-left font-medium underline-offset-4 hover:underline"
+            onClick={() => setOpenId(row.original.id)}
           >
             {row.original.display_name}
-          </Link>
+          </button>
           {!row.original.active && (
             <Badge variant="secondary" className="ml-2">
               inactive
@@ -290,6 +292,11 @@ export function PeoplePanel() {
         <RowActionsMenu
           label={`Actions for ${row.original.display_name}`}
           actions={[
+            {
+              label: "Open",
+              icon: <Eye />,
+              onSelect: () => setOpenId(row.original.id),
+            },
             {
               label: "Edit",
               icon: <Pencil />,
@@ -392,6 +399,18 @@ export function PeoplePanel() {
         ))}
       {dialog && (
         <PersonDialog person={dialog.person} onClose={() => setDialog(null)} />
+      )}
+      {openPerson && !dialog && (
+        <PersonDetail
+          person={openPerson}
+          companyName={
+            openPerson.company_id
+              ? companyNames.get(openPerson.company_id)
+              : undefined
+          }
+          onClose={() => setOpenId(null)}
+          onEdit={() => setDialog({ person: openPerson })}
+        />
       )}
     </div>
   )

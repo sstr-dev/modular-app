@@ -5,6 +5,7 @@ from pathlib import Path
 
 import sentry_sdk
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.routing import APIRoute
 
@@ -12,7 +13,11 @@ from app.api.main import api_router
 from app.core.config import get_app_settings, get_database_settings
 from app.core.database import database_scope
 from app.core.domain_events import EVENTS, register_events
-from app.core.exceptions import DomainError, domain_error_handler
+from app.core.exceptions import (
+    DomainError,
+    domain_error_handler,
+    validation_error_handler,
+)
 from app.core.lifecycle import emit_lifecycle, register_lifecycle_events
 from app.core.logging import setup_logging
 from app.modules.app_settings import sections as module_settings
@@ -195,6 +200,7 @@ def create_app() -> FastAPI:
         generate_unique_id_function=custom_generate_unique_id,
     )
     app.add_exception_handler(DomainError, domain_error_handler)
+    app.add_exception_handler(RequestValidationError, validation_error_handler)
 
     if settings.all_cors_origins:
         app.add_middleware(

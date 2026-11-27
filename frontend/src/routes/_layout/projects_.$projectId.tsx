@@ -38,10 +38,22 @@ import useCustomToast from "@/hooks/useCustomToast"
 import { handleError } from "@/utils"
 
 export const Route = createFileRoute("/_layout/projects_/$projectId")({
-  staticData: { breadcrumb: "Project" },
+  staticData: {
+    breadcrumb: <ProjectBreadcrumb />,
+    breadcrumbParent: { label: "Projects", to: "/projects" },
+  },
   component: ProjectPage,
   head: () => ({ meta: [{ title: "Project" }] }),
 })
+
+/** The project's name (from the page's query) instead of "Project". */
+function ProjectBreadcrumb() {
+  const { projectId } = Route.useParams()
+  const project = useQuery(
+    productionGetProjectOptions({ path: { project_id: projectId } }),
+  )
+  return <>{project.data?.name ?? "Project"}</>
+}
 
 function ProjectPage() {
   const { projectId } = Route.useParams()

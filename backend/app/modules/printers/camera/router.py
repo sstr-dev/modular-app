@@ -195,7 +195,7 @@ async def test_camera(
 )
 async def moonraker_webcams(printer_id: uuid.UUID, session: SessionDep) -> Any:
     """Webcams configured in Moonraker (e.g. crowsnest), for the camera form."""
-    from app.modules.printers.inventory.base import request_json
+    from app.integrations.base import request_json
 
     printer = await _printer(session, printer_id)
     base = str(printer.provider_parms.get("url") or "")

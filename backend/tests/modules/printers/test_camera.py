@@ -8,11 +8,11 @@ from cryptography.fernet import Fernet
 
 from app.core import encryption
 from app.core.config import EncryptionSettings
+from app.integrations import base as integration_base
 from app.modules.app_settings import sections
 from app.modules.printers.camera import feed as camera_feed
 from app.modules.printers.camera import router as camera_router
 from app.modules.printers.camera.feed import CameraError, Feed, Source, split_jpegs
-from app.modules.printers.inventory import base
 from app.modules.printers.models import Printer
 from tests.modules.printers.test_inventory import grant
 
@@ -365,7 +365,7 @@ async def test_moonraker_webcams(client, superuser_token_headers, db, monkeypatc
             }
         }
 
-    monkeypatch.setattr(base, "request_json", fake)
+    monkeypatch.setattr(integration_base, "request_json", fake)
     response = await client.get(
         f"{URL}/{printer.id}/moonraker", headers=superuser_token_headers
     )

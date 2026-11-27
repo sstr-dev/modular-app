@@ -27,20 +27,20 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.core.dependencies import SessionDep
 from app.core.exceptions import DomainError
 from app.core.schemas import STRICT_RESPONSE_SCHEMA, ErrorResponse
+from app.integrations.contracts import EntityStates
+from app.integrations.homeassistant import client
 from app.modules.auth.dependencies import get_current_active_superuser
 from app.modules.printers.models import (
     Printer,
     PrinterLogEntry,
     PrintJob,
 )
-from app.modules.printers.power.home_assistant import (
+from app.modules.printers.power.smart_plug import (
     ENERGY_UNITS,
     ENTITY,
     POWER_UNITS,
     SWITCH_ENTITY,
     EnergyMeter,
-    HomeAssistant,
-    client,
     meter_of,
 )
 
@@ -127,7 +127,7 @@ class Measurement:
 
 
 async def measure(
-    ha: HomeAssistant, meter: EnergyMeter, start: datetime, end: datetime
+    ha: EntityStates, meter: EnergyMeter, start: datetime, end: datetime
 ) -> Measurement | None:
     """Energy between start and end; None if the history has too few readings."""
     start, end = _aware(start), _aware(end)
@@ -220,7 +220,7 @@ class EnergyReading(BaseModel):
     power_state: str | None = None
 
 
-async def _required() -> HomeAssistant:
+async def _required() -> EntityStates:
     ha = await client()
     if ha is None:
         raise HTTPException(status_code=409, detail="Home Assistant is not configured")
@@ -291,7 +291,7 @@ async def energy_reading(printer_id: uuid.UUID, session: SessionDep) -> EnergyRe
     return await current_reading(await _required(), meter)
 
 
-async def current_reading(ha: HomeAssistant, meter: EnergyMeter) -> EnergyReading:
+async def current_reading(ha: EntityStates, meter: EnergyMeter) -> EnergyReading:
     """Current meter and power values of the meter's entities."""
     result = EnergyReading()
     if meter.energy_entity:

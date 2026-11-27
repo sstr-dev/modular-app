@@ -204,7 +204,7 @@ async def _suggestions(
     _config: NotificationConfig, session: AsyncSession
 ) -> dict[str, list[sections.FieldOption]]:
     """Notify services of the configured Home Assistant."""
-    from app.modules.printers.power.home_assistant import client
+    from app.integrations.homeassistant import client
 
     ha = await client(session)
     if ha is None:

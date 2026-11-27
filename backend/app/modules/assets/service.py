@@ -381,6 +381,7 @@ async def list_people(
     active: bool | None,
     skip: int,
     limit: int,
+    company_id: uuid.UUID | None = None,
 ) -> dict[str, Any]:
     conditions: list[ColumnElement[bool]] = []
     if (
@@ -389,6 +390,8 @@ async def list_people(
         conditions.append(condition)
     if active is not None:
         conditions.append(col(Person.active).is_(active))
+    if company_id is not None:
+        conditions.append(col(Person.company_id) == company_id)
     total = (
         await session.exec(select(func.count()).select_from(Person).where(*conditions))
     ).one()

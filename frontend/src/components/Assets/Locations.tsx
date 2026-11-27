@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query"
 import { Link, useNavigate } from "@tanstack/react-router"
 import {
   Boxes,
+  Eye,
   List,
   MapPin,
   Network,
@@ -18,11 +19,7 @@ import { assetsAssetTreeOptions } from "@/client/@tanstack/react-query.gen"
 import { useConfirm } from "@/components/Common/ConfirmProvider"
 import { EmptyState } from "@/components/Common/EmptyState"
 import { TextField } from "@/components/Common/FormFields"
-import {
-  Graph,
-  type GraphEdge,
-  type GraphNode,
-} from "@/components/Common/Graph"
+import { Graph, type GraphNode } from "@/components/Common/Graph"
 import { QueryState } from "@/components/Common/QueryState"
 import { RowActionsMenu } from "@/components/Common/RowActionsMenu"
 import { SearchableSelect } from "@/components/Common/SearchableSelect"
@@ -32,8 +29,8 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
 import { NativeSelect } from "@/components/ui/native-select"
 import useAuth from "@/hooks/useAuth"
-import { AssetStatusBadge } from "./AssetLifecycle"
 import {
+  assetGraphStatus,
   type ExtraFields,
   locationKinds,
   locationOptions,
@@ -48,6 +45,7 @@ import {
   pickDefined,
   usePrefilledDefaults,
 } from "./ExtraFields"
+import { LocationDetail } from "./MasterDetails"
 import { MasterImportButton } from "./StructuredImport"
 
 const schema = z.object({
@@ -217,49 +215,69 @@ function LocationDialog({
   )
 }
 
+/** Groups with more members than this start collapsed. */
+const COLLAPSE_ABOVE = 20
+
 /**
- * Locations and the assets placed in them as a tree: location → sub-location
- * → asset → asset installed in it. Click a location to list its assets, an
- * asset to open it.
+ * Locations and the assets placed in them as nested boxes: site → building →
+ * room → rack → asset → asset installed in it. Boxes can be collapsed; large
+ * ones start collapsed. Click a location to list its assets, an asset to open
+ * it; "Find" jumps to an item.
  */
 function LocationGraph({ locations }: { locations: LocationPublic[] }) {
   const navigate = useNavigate()
   const [withAssets, setWithAssets] = useState(true)
+  // Groups the user opened or closed (relative to the default).
+  const [toggled, setToggled] = useState<Set<string>>(new Set())
   const tree = useQuery({ ...assetsAssetTreeOptions(), enabled: withAssets })
   const known = new Set(locations.map((item) => item.id))
   const graphNodes: GraphNode[] = locations.map((item) => ({
     id: item.id,
     label: item.name,
-    sublabel:
+    sublabel: [
       locationKinds[item.kind as keyof typeof locationKinds] ?? item.kind,
+      item.asset_count ? `${item.asset_count} assets` : null,
+    ]
+      .filter(Boolean)
+      .join(" · "),
     icon: MapPin,
+    accent: "var(--chart-3)",
+    parentId:
+      item.parent_id && known.has(item.parent_id) ? item.parent_id : undefined,
   }))
-  const graphEdges: GraphEdge[] = locations
-    .filter((item) => item.parent_id && known.has(item.parent_id))
-    .map((item) => ({ source: item.parent_id as string, target: item.id }))
   const assets = withAssets
     ? (tree.data?.data ?? []).filter(
         (item) => item.parent_id || item.location_id,
       )
     : []
   const assetIds = new Set(assets.map((item) => item.id))
-  for (const asset of assets) {
+  for (const asset of assets)
     graphNodes.push({
       id: asset.id,
       label: asset.name,
       sublabel: asset.type_name,
       icon: Boxes,
       variant: "muted",
-      badge: <AssetStatusBadge status={asset.status} />,
+      accent: "var(--chart-4)",
+      status: assetGraphStatus(asset.status),
+      parentId:
+        asset.parent_id && assetIds.has(asset.parent_id)
+          ? asset.parent_id
+          : asset.location_id && known.has(asset.location_id)
+            ? asset.location_id
+            : undefined,
     })
-    const container =
-      asset.parent_id && assetIds.has(asset.parent_id)
-        ? asset.parent_id
-        : asset.location_id && known.has(asset.location_id)
-          ? asset.location_id
-          : null
-    if (container) graphEdges.push({ source: container, target: asset.id })
-  }
+  const members = new Map<string, number>()
+  for (const node of graphNodes)
+    if (node.parentId)
+      members.set(node.parentId, (members.get(node.parentId) ?? 0) + 1)
+  const collapsed = new Set(
+    graphNodes
+      .map((node) => node.id)
+      .filter(
+        (id) => (members.get(id) ?? 0) > COLLAPSE_ABOVE !== toggled.has(id),
+      ),
+  )
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-3 text-sm">
@@ -279,13 +297,26 @@ function LocationGraph({ locations }: { locations: LocationPublic[] }) {
           </span>
         )}
         <span className="text-muted-foreground">
-          Assets without location are not shown.
+          Assets without location are not shown; boxes with more than{" "}
+          {COLLAPSE_ABOVE} items start collapsed.
         </span>
       </div>
       <Graph
         label="Locations and assets"
+        layout="layers"
+        searchable
         nodes={graphNodes}
-        edges={graphEdges}
+        edges={[]}
+        collapsed={collapsed}
+        onToggleGroup={(id) =>
+          setToggled((previous) => {
+            const next = new Set(previous)
+            if (next.has(id)) next.delete(id)
+            else next.add(id)
+            return next
+          })
+        }
+        storageKey={`locations:${withAssets ? "assets" : "plain"}`}
         onNodeClick={(id) =>
           known.has(id)
             ? void navigate({ to: "/assets", search: { location: id } })
@@ -327,6 +358,8 @@ export function LocationsPanel() {
     parentId?: string
   } | null>(null)
   const [view, setView] = useState<"list" | "graph">("list")
+  const [openId, setOpenId] = useState<string | null>(null)
+  const openLocation = locations.data?.data.find((item) => item.id === openId)
   const remove = useAssetMutation(
     (id: string) => AssetsService.deleteLocation({ path: { location_id: id } }),
     "Location deleted",
@@ -400,7 +433,13 @@ export function LocationsPanel() {
             >
               <MapPin className="size-4 shrink-0 text-muted-foreground" />
               <div className="min-w-0 flex-1">
-                <span className="font-medium">{node.name}</span>{" "}
+                <button
+                  type="button"
+                  className="text-left font-medium underline-offset-4 hover:underline"
+                  onClick={() => setOpenId(node.id)}
+                >
+                  {node.name}
+                </button>{" "}
                 <span className="text-xs text-muted-foreground">
                   {locationKinds[node.kind as keyof typeof locationKinds] ??
                     node.kind}
@@ -417,6 +456,11 @@ export function LocationsPanel() {
               <RowActionsMenu
                 label={`Actions for ${node.name}`}
                 actions={[
+                  {
+                    label: "Open",
+                    icon: <Eye />,
+                    onSelect: () => setOpenId(node.id),
+                  },
                   {
                     label: "Add location inside",
                     icon: <Plus />,
@@ -458,6 +502,13 @@ export function LocationsPanel() {
           location={dialog.location}
           parentId={dialog.parentId}
           onClose={() => setDialog(null)}
+        />
+      )}
+      {openLocation && !dialog && (
+        <LocationDetail
+          location={openLocation}
+          onClose={() => setOpenId(null)}
+          onEdit={() => setDialog({ location: openLocation })}
         />
       )}
     </div>

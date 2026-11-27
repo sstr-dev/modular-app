@@ -8,7 +8,7 @@ their lifecycle, together with locations, people and companies. Open it from
 **Assets** in the sidebar.
 
 Services and their dependencies (a small CMDB) are part of it; integrations
-(NetBox, Wazuh, Paperless, Hetzner) follow later.
+(Hetzner, Proxmox) follow later.
 
 ## Permissions
 
@@ -54,6 +54,22 @@ links and the browser's back button keep it; nothing reloads.
   just that card in place; **Edit** opens the full form.
 - Opened from the asset list, **Previous / Next** (or the keys **K** / **J**)
   step through that list with its filters; **All assets** returns to it.
+
+## Companies, people and locations
+
+Click a name in the list (or **Open** in its menu) for the details:
+
+- **Company:** logo, roles, website, support portal, email and phone (as
+  links), customer number, notes, custom fields, contacts (people of the
+  company), contracts with it and the assets it made.
+- **Person:** contact data, department, company, whether linked to an app
+  user, custom fields, assigned assets, licenses and services they are
+  responsible for.
+- **Location:** path, kind, operator, description, custom fields, locations
+  inside it and the assets placed there.
+
+Asset lists show the first 20 entries with a link to the full, filtered asset
+list. **Edit** opens the form.
 
 ## Lifecycle
 
@@ -105,8 +121,9 @@ your login), a link to somewhere else, or an existing document attached again:
 one invoice for five monitors is stored once and attached to all five. Removing
 a document from an asset keeps it for the others; it is deleted when it is
 attached nowhere any more. Title, kind (invoice, warranty, manual, license,
-contract, other) and date can be edited and apply everywhere. Paperless-ngx
-documents follow with the Paperless integration.
+contract, other) and date can be edited and apply everywhere. With
+[Paperless-ngx](#paperless-ngx) configured, a document can also stay in
+Paperless and only be referenced.
 
 Files are content-addressed in the [file storage](settings.md#file-storage):
 identical files are stored once and removed when nothing uses them. Deleting an
@@ -254,7 +271,7 @@ copying them:
 - When a printer and the agent running it are both linked, the relation
   *printer depends on agent* is added (optional: a printer keeps printing
   without its agent but cannot be controlled).
-- The asset page (**Linked printer or station**) and the service details
+- The asset page (**Dependencies → Linked objects**) and the service details
   (**Linked agent**) show the current state read from the source: model,
   firmware or version, IP, print jobs and hours printed, last contact. These
   details need read access to the source (`printers:read` for printers;
@@ -262,6 +279,164 @@ copying them:
 - Nothing is written back to the printer, station or agent. If one is deleted,
   the link stays marked *deleted* with its last state and the asset's history
   notes it; unlink it when no longer needed.
+
+## Paperless-ngx
+
+When Paperless-ngx is configured (**App settings → Paperless-ngx** or
+`PAPERLESS_*` in the [environment](settings.md#printers)), **Add document**
+has a **Paperless** tab: a full-text search over Paperless (without text the
+newest documents); choose one and attach it. Nothing is copied: the app keeps
+the Paperless id, title, date and file name, and the title opens the document
+in Paperless (`PAPERLESS_PUBLIC_URL` if the browser reaches Paperless under
+another address). The list shows Paperless's preview image; **Download**
+fetches the file through the app, so it also works without a Paperless login.
+A document already attached somewhere is attached again, not duplicated.
+**Update from Paperless** takes title, date and link again after a change
+there. Searching needs `assets:write` (it shows Paperless content); if
+Paperless is unreachable, the document list still works and only preview and
+download fail.
+
+## NetBox
+
+When NetBox is configured (**App settings → NetBox** or `NETBOX_*`), assets
+and services can be linked to NetBox **devices**, **virtual machines** and
+**services**. NetBox stays the source for cabling, IPAM and racks; nothing is
+written back.
+
+- **Import sites & manufacturers…** (in the *From NetBox* dialog of the
+  asset list) opens a choice of what to take over:
+  - **Locations**: NetBox sites, nested locations and racks with their path
+    (e.g. *Home / Office / Wall / RACK-01*) and device count. Preselected are
+    those with devices that do not exist here; *Only with devices* hides
+    empty rooms. Choosing a nested one also creates its parents. Racks get
+    the kind *rack*, sites *site*.
+  - **Manufacturers** with their use in NetBox: devices, installed
+    components (modules and inventory items such as disks, CPUs, memory,
+    power supplies) and types in the device type catalog. A NetBox with the
+    community device type library lists hundreds of manufacturers that are
+    only in the catalog; *Show* filters by use (devices or components by
+    default, devices only, components only, or all) and a search narrows
+    the list. Preselected are the used ones not here yet; existing companies
+    without the manufacturer role get it.
+  - *Hide what exists here already* hides entries that need nothing.
+    Existing entries are never changed otherwise. Run it before creating
+    assets so they get their location and manufacturer.
+- **From NetBox** in the asset list: tick devices or VMs (or *Select all not
+  linked*) and create them in one go. Each gets the name, serial number and
+  asset tag; the location from its site / location / rack when a matching
+  local location exists (or the location chosen in the dialog); manufacturer
+  and model (created when missing, the model under the chosen asset type);
+  VMs also the host name; platform and IP in the notes. An **asset type** is
+  suggested per object from its role, model or platform, e.g. *Server* for a
+  storage device, *Network device* for a switch, and for VMs whose role or
+  platform mentions LXC or container a type named *Container* (create one,
+  category *virtual*, to keep containers apart from VMs); it can be changed
+  per row. Objects that fail are listed with the reason; the others are
+  created.
+- **From NetBox** in the service list: create technical services from NetBox
+  services (protocol and ports in the description). Each *runs on* its device
+  or VM when that is linked to an asset; otherwise a note says the host is
+  not linked (link it and add the relation, or create the host asset first).
+- **Dependencies → Linked objects → Link from NetBox** on an asset (devices,
+  VMs) or in the service details (NetBox services): link one existing object.
+- The link shows role, manufacturer and model, platform, serial number, site
+  and rack (or cluster), primary IP and status, and opens the object in
+  NetBox. The state is read again whenever the links are shown; if NetBox is
+  unreachable the last state stays. A deleted object is marked *deleted* and
+  noted in the asset's history.
+
+Other inventories (Hetzner, Proxmox) are planned the same way.
+
+## Wazuh
+
+Connection: **App settings → Wazuh** (or `WAZUH_*`) with the server API
+(agents) and the indexer (inventory and vulnerabilities, kept there since
+Wazuh 4.8/4.13). **Test** logs in to the API and reports the version and the
+number of visible agents, and with an indexer how many inventory and
+vulnerability entries the indexer user may read.
+
+Wazuh agents are an inventory source like NetBox devices:
+
+- **Assets → From inventory** (or *From Wazuh* when it is the only source):
+  choose agents and an asset type each (suggested from the groups and the
+  operating system: hypervisors → server, clients and Windows →
+  workstation). Name, host name and board serial number are taken over; the
+  operating system and the hardware (CPU, memory) go into the notes.
+- **Dependencies → Linked objects → Link from Wazuh** on an asset links one
+  agent, e.g. the second system of a dual-boot machine. Agents whose serial
+  number already belongs to an asset are marked *same serial* in the list:
+  link them instead of creating a second asset.
+- The link shows groups, operating system, host name, serial number, agent
+  version, status (e.g. *disconnected*) and the last contact, and opens the
+  agent in the Wazuh dashboard when **Dashboard URL** is set.
+
+Host name, serial number and hardware come from the indexer inventory; without
+an indexer from the API syscollector (only when one agent is read, and only
+with `syscollector:read`). Missing rights leave these facts out instead of
+failing.
+
+**Software & security** (asset tab, shown when a Wazuh agent is linked; with
+two agents, e.g. a dual boot, choose the host) reads live from the indexer:
+
+- **Vulnerabilities**, most severe first, with CVE (opens the advisory), CVSS
+  score, affected package and version, and the condition (e.g. *Package less
+  than …*). Filter by severity, search by CVE or package.
+- **Inventory**: packages, open ports, processes, services, interfaces,
+  addresses, users, hotfixes and browser extensions; search by name. Up to
+  200 rows are shown; search to narrow down.
+
+The asset list gets a **Vulnerabilities** column (critical and high per
+asset, both systems of a dual boot added up) once an asset has a linked
+agent. Nothing of this is stored here; without an indexer these views stay
+empty.
+
+### Filling in empty fields and syncing
+
+Linking an object from NetBox or Wazuh fills in what the asset lacks: serial
+number, host name, asset tag (if no other asset has it), model or
+manufacturer, location (matching site / rack), and the asset type's custom
+fields whose key names a spec:
+
+| Field key | NetBox | Wazuh |
+| --- | --- | --- |
+| `cpu` | — | CPU model |
+| `cpu_cores` | — | CPU threads |
+| `vcpu` | VM vCPUs | — |
+| `ram_gb` | VM memory | memory, rounded up to a multiple of 4 GB from 8 GB on (the system reports a little less than installed) |
+| `disk_gb` | VM disk | — |
+| `os` | platform | operating system and version; *Proxmox VE (Debian …)* when the `pve-manager` package is installed |
+
+Text fields take the value as is, number fields numbers, select fields the
+option the value names (e.g. *Debian GNU/Linux 13* → *Debian*; *Other* is
+never chosen). Fields that have a value are never changed; the history notes
+what was filled in.
+
+- **Fill in empty fields** in a link's menu does it for one asset.
+- **Assets → Sync** does it for all linked assets (all inventories or one):
+  a check lists what would be filled in and which links failed (e.g. a
+  deleted NetBox device), **Fill in** applies it.
+
+Use read-only users, not `wazuh` or `wazuh-wui`:
+
+- **Server API** (*Server management → Security*): a role with the actions
+  `agent:read` and (optional, fallback) `syscollector:read` on
+  `agent:id:*` and `agent:group:*`, `group:read` on `group:id:*` and
+  `manager:read` on `*:*:*`. Limit `agent:group:` to restrict which agents
+  the app sees.
+- **Indexer** (*Indexer management → Security*): a role with the cluster
+  permission `cluster_composite_ops_ro` and the index permission `read` on
+  `wazuh-states-inventory-*` and `wazuh-states-vulnerabilities-*`; an
+  internal user mapped to it. Users and roles created in the dashboard are
+  lost when `securityadmin.sh` later applies the YAML files (e.g. the
+  password tool); add them there too or create them again.
+
+A missing permission shows in the test as *denied access (missing
+permission)* with the reason Wazuh gave (e.g. the indexer action it lacks);
+*rejected the credentials* means a wrong user or password.
+
+For a self-signed certificate set **CA file** to the Wazuh root CA (a PEM
+file mounted into the backend container); turning **Check certificates**
+off is the last resort.
 
 ## Reminders
 
@@ -413,10 +588,24 @@ custom fields, and one `Stock: <location path>` column per location (YAML:
 
 ## Graph
 
-**Locations → Graph** shows the location tree with the assets placed in it and
-the assets installed in other assets (drag to rearrange, zoom, minimap). Click
-a location to list its assets, an asset to open it. Assets without location
-are not shown; at most 5000 assets are drawn.
+**Locations → Graph** shows locations as nested boxes (site → building → room
+→ rack) with the assets placed in them and the assets installed in other
+assets; a dot shows each asset's status. The arrow next to a box's name hides
+or shows its content; boxes with more than 20 items start collapsed. Click a
+location to list its assets, an asset to open it. Assets without location are
+not shown; at most 5000 assets are drawn.
+
+All graphs (locations, services, asset page, agent topology) have a **Find**
+box in the top-left corner: it jumps to an item without changing the zoom
+(opening a collapsed box if needed); **Show all** fits the whole graph.
+Dragged items keep their place per view: in this browser, or for all devices
+and users when *Store graph layouts on the server* is on (settings → Graphs;
+saving then needs the right to edit that graph, e.g. `assets:write`).
+**Reset layout** returns to the automatic layout. **Export PNG / SVG** (top
+right) downloads the whole graph as an image in the current theme, or copies
+it to the clipboard (PNG as an image to paste into chats or documents, SVG as
+markup). Copying needs HTTPS or `localhost`; otherwise only download is
+offered.
 
 ## Custom fields
 
@@ -475,3 +664,11 @@ and paging. `GET /assets/cmdb/graph` returns the whole dependency graph, or
 with `focus_id` the items around one asset or service (`direction` `up` =
 impact, `down` = dependencies, `both`), each with its distance and whether it
 is reached through required relations only.
+Paperless: `GET /assets/paperless/documents`, `POST
+/assets/attachments/{target}/{id}/documents/paperless`, `POST
+/assets/documents/{id}/refresh`, `GET /assets/documents/{id}/thumbnail`.
+External inventories: `GET /assets/links/sources`, `GET
+/assets/links/inventory`, `POST /assets/links/inventory` and
+`/assets/links/inventory/record` (up to 100 objects), `GET
+/assets/links/inventory/master` (sites, racks and manufacturers with their use) and `POST` (the chosen ones; `dry_run`). `GET /api/v1/integrations/` lists the
+integrations and whether they are configured.

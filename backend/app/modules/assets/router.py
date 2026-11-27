@@ -206,11 +206,13 @@ async def list_people(
     session: SessionDep,
     q: Search = None,
     active: bool | None = None,
+    company_id: uuid.UUID | None = None,
     skip: Skip = 0,
     limit: Limit = 50,
 ) -> Any:
-    """People assets can be assigned to, with or without an app login."""
-    return await service.list_people(session, q, active, skip, limit)
+    """People assets can be assigned to, with or without an app login;
+    `company_id` lists a company's contacts."""
+    return await service.list_people(session, q, active, skip, limit, company_id)
 
 
 @router.post(

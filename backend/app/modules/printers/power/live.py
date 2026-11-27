@@ -14,6 +14,8 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.core.dependencies import SessionDep
 from app.core.exceptions import DomainError
 from app.core.schemas import STRICT_RESPONSE_SCHEMA, ErrorResponse, Message
+from app.integrations.contracts import EntityStates
+from app.integrations.homeassistant import client
 from app.modules.printers.models import (
     Printer,
     PrinterCostSettings,
@@ -25,11 +27,9 @@ from app.modules.printers.power.energy import (
     current_reading,
     samples,
 )
-from app.modules.printers.power.home_assistant import (
+from app.modules.printers.power.smart_plug import (
     ENERGY_UNITS,
     EnergyMeter,
-    HomeAssistant,
-    client,
     meter_of,
 )
 from app.modules.rbac.dependencies import require_permission
@@ -74,7 +74,7 @@ class PrinterEnergy(BaseModel):
 
 
 async def _start_reading(
-    ha: HomeAssistant, meter: EnergyMeter, job: PrintJob
+    ha: EntityStates, meter: EnergyMeter, job: PrintJob
 ) -> float | None:
     if job.id not in _job_start:
         start = _aware(job.started_at)

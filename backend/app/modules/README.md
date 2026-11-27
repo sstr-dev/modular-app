@@ -21,6 +21,7 @@ from [`_blueprint/`](_blueprint/README.md).
 | `apps` | Browser-app catalog, release jobs, scoped launches, user menus |
 | `notes` | Private and shared notes |
 | `datastore` | Namespaced JSON values for modules and plugins |
+| `layouts` | Saved graph positions per view (`/graph-layouts`, stored in the datastore), optional via the *Graphs* settings section |
 | `plugins` | Plugin manager, loader, user plugin directory ([Plugins](../../../docs/plugins.md)) |
 | `jobs` | Persistent jobs, event rules, schedules, webhooks, cleanup ([Jobs](../../../docs/jobs.md)) |
 | `workers` | Expiring Redis worker/task metadata, superuser monitoring, live events |
@@ -108,3 +109,7 @@ task, which the default worker does not register; it has no automatic retries,
 because SMTP acceptance is ambiguous after a lost connection. Account emails
 (password recovery) are sent from the request in a thread. Templates load from
 `app/email-templates/`.
+
+External systems (Home Assistant, later Paperless, NetBox, …) live outside the
+modules in `app/integrations/` (one package per system, capabilities in
+`contracts.py`).

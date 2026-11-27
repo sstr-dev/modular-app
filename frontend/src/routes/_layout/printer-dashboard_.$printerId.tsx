@@ -16,7 +16,10 @@ import { usePrinterEnergy } from "@/hooks/usePrinterEnergy"
 import { usePrinterOverview } from "@/hooks/usePrinterOverview"
 
 export const Route = createFileRoute("/_layout/printer-dashboard_/$printerId")({
-  staticData: { breadcrumb: <PrinterBreadcrumb /> },
+  staticData: {
+    breadcrumb: <PrinterBreadcrumb />,
+    breadcrumbParent: { label: "Printers", to: "/printer-dashboard" },
+  },
   component: PrinterDetailPage,
   head: () => ({ meta: [{ title: "Printer details" }] }),
 })
@@ -40,7 +43,7 @@ function PrinterBreadcrumb() {
     can("printers:read") && can("printers:details")
       ? data?.data.find((printer) => printer.id === printerId)?.name
       : undefined
-  return <>{name ? `Printer details · ${name}` : "Printer details"}</>
+  return <>{name ?? "Printer details"}</>
 }
 
 function PrinterDetailPage() {

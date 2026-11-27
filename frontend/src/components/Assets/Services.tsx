@@ -43,6 +43,7 @@ import {
   usePrefilledDefaults,
 } from "./ExtraFields"
 import { fieldKey } from "./FieldDefinitionsEditor"
+import { InventoryRecordButton } from "./InventoryLinks"
 import { LinkedObjects } from "./Links"
 import { SelectField, usePickerOptions } from "./Pickers"
 import { CmdbGraph, ciIcon, ImpactList, RelationList } from "./Relations"
@@ -743,6 +744,7 @@ export function ServicesPanel({
         )}
         <div className="ml-auto flex flex-wrap gap-2">
           <ServiceTransferButtons />
+          {canWrite && <InventoryRecordButton purpose="services" />}
           {canWrite && (
             <Button onClick={() => setEditing({})}>
               <Plus /> New service

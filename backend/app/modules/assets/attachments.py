@@ -10,12 +10,13 @@ An asset also shows the images and documents of its model (`inherited`).
 """
 
 import contextlib
+import re
 import uuid
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 from typing import IO, Any
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 from sqlmodel import col, func, select
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -24,6 +25,8 @@ from starlette.responses import Response
 from app.core import storage
 from app.core.database import commit
 from app.core.exceptions import DomainError
+from app.integrations.paperless import Paperless
+from app.integrations.paperless import client as paperless_client
 from app.modules.assets.config import get_settings
 from app.modules.assets.models import (
     Asset,
@@ -43,6 +46,7 @@ from app.modules.assets.schemas import (
     DocumentUpdate,
     ImageTarget,
     ImageUpdate,
+    PaperlessAttach,
 )
 from app.modules.users.models import User
 
@@ -662,7 +666,14 @@ async def update_document(
 
 
 async def document_content(session: AsyncSession, document_id: uuid.UUID) -> Response:
+    """The stored file, or the file fetched from Paperless (not kept)."""
     document = await _get_document(session, document_id)
+    if document.storage == "paperless" and document.paperless_document_id:
+        paperless = await _paperless(session)
+        file = await paperless.download(
+            document.paperless_document_id, get_settings().ASSET_DOCUMENT_MAX_BYTES
+        )
+        return _file_response(file.content, file.content_type, document.title)
     if document.storage != "local" or not document.sha256:
         raise DomainError(status_code=409, detail="This document is an external link")
     return await storage.blob_response(
@@ -670,3 +681,135 @@ async def document_content(session: AsyncSession, document_id: uuid.UUID) -> Res
         document.filename or "document",
         document.content_type or "application/octet-stream",
     )
+
+
+# Paperless-ngx: documents stay there; the app keeps id, title, date and link.
+
+
+async def _paperless(session: AsyncSession) -> Paperless:
+    paperless = await paperless_client(session)
+    if paperless is None:
+        raise DomainError(status_code=409, detail="Paperless is not configured")
+    return paperless
+
+
+PREVIEW_TYPES = {"image/png", "image/jpeg", "image/webp", "image/gif"}
+
+
+def _file_response(
+    content: bytes, content_type: str, name: str, *, inline: bool = False
+) -> Response:
+    """A file fetched from Paperless: downloads as attachment (like stored
+    documents); only raster previews are shown inline."""
+    filename = re.sub(r"[\x00-\x1f/\\]+", "_", name).strip() or "document"
+    if content_type == "application/pdf" and not filename.lower().endswith(".pdf"):
+        filename += ".pdf"
+    disposition = "inline" if inline else "attachment"
+    return Response(
+        content,
+        media_type=content_type,
+        headers={
+            "Content-Disposition": f"{disposition}; filename*=utf-8''{quote(filename[:120])}",
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, max-age=300",
+        },
+    )
+
+
+async def paperless_search(
+    session: AsyncSession, q: str | None, limit: int
+) -> dict[str, Any]:
+    """Paperless documents for attaching, marked if already attached."""
+    found = await (await _paperless(session)).search(q, limit)
+    known = dict(
+        (
+            await session.exec(
+                select(AssetDocument.paperless_document_id, AssetDocument.id).where(
+                    col(AssetDocument.paperless_document_id).in_(
+                        [item.id for item in found]
+                    )
+                )
+            )
+        ).all()
+    )
+    return {
+        "data": [
+            {**item.model_dump(), "attached_document_id": known.get(item.id)}
+            for item in found
+        ]
+    }
+
+
+async def attach_paperless(
+    session: AsyncSession,
+    target: AttachmentTarget,
+    target_id: uuid.UUID,
+    body: PaperlessAttach,
+    actor: User,
+) -> dict[str, Any]:
+    """Attach a Paperless document; one known already is attached again
+    (one invoice for several assets), not duplicated."""
+    await _check_target(session, target, target_id)
+    existing = (
+        await session.exec(
+            select(AssetDocument).where(
+                col(AssetDocument.paperless_document_id) == body.paperless_document_id
+            )
+        )
+    ).first()
+    if existing is not None:
+        return await attach_document(session, target, target_id, existing.id)
+    record = await (await _paperless(session)).document(body.paperless_document_id)
+    document = AssetDocument(
+        storage="paperless",
+        paperless_document_id=record.id,
+        url=record.url,
+        filename=record.filename,
+        title=record.title,
+        document_type=body.document_type,
+        document_date=record.created,
+        uploaded_by_id=actor.id,
+    )
+    session.add(document)
+    await session.flush()
+    session.add(
+        AssetDocumentLink(document_id=document.id, **_target_values(target, target_id))
+    )
+    await commit(session)
+    await session.refresh(document)
+    return _document_public(document)
+
+
+async def refresh_paperless(
+    session: AsyncSession, document_id: uuid.UUID
+) -> dict[str, Any]:
+    """Take title, date, file name and link from Paperless again."""
+    document = await _get_document(session, document_id)
+    if document.storage != "paperless" or not document.paperless_document_id:
+        raise DomainError(status_code=409, detail="Not a Paperless document")
+    record = await (await _paperless(session)).document(document.paperless_document_id)
+    document.title = record.title
+    document.document_date = record.created or document.document_date
+    document.filename = record.filename
+    document.url = record.url
+    await commit(session)
+    await session.refresh(document)
+    links = (
+        await session.exec(
+            select(func.count())
+            .select_from(AssetDocumentLink)
+            .where(col(AssetDocumentLink.document_id) == document_id)
+        )
+    ).one()
+    return _document_public(document, links)
+
+
+async def document_thumbnail(session: AsyncSession, document_id: uuid.UUID) -> Response:
+    """Preview image of a Paperless document."""
+    document = await _get_document(session, document_id)
+    if document.storage != "paperless" or not document.paperless_document_id:
+        raise DomainError(status_code=409, detail="No preview for this document")
+    thumb = await (await _paperless(session)).thumbnail(document.paperless_document_id)
+    if thumb.content_type not in PREVIEW_TYPES:
+        raise DomainError(status_code=502, detail="Paperless returned no image")
+    return _file_response(thumb.content, thumb.content_type, "preview", inline=True)

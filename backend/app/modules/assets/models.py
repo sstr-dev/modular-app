@@ -331,13 +331,14 @@ class AssetDocument(ORMModel, table=True):
     __table_args__ = (
         CheckConstraint(
             "(storage = 'local' AND sha256 IS NOT NULL)"
-            " OR (storage = 'link' AND url IS NOT NULL)",
+            " OR (storage = 'link' AND url IS NOT NULL)"
+            " OR (storage = 'paperless' AND paperless_document_id IS NOT NULL)",
             name="ck_asset_document_storage",
         ),
     )
 
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
-    # local | link (paperless follows with the Paperless integration)
+    # local | link | paperless (stays in Paperless; `url` opens it there)
     storage: str = Field(max_length=16)
     # Blob in the `asset-documents` namespace for `local`.
     sha256: str | None = Field(default=None, max_length=64, index=True)
@@ -345,6 +346,7 @@ class AssetDocument(ORMModel, table=True):
     content_type: str | None = Field(default=None, max_length=128)
     size_bytes: int | None = None
     url: str | None = Field(default=None, max_length=1024)
+    paperless_document_id: int | None = Field(default=None, index=True)
     title: str = Field(max_length=255)
     # invoice | warranty | manual | license | contract | other
     document_type: str | None = Field(default=None, max_length=64)

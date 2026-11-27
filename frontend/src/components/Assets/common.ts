@@ -46,8 +46,11 @@ import {
   assetsListTypesOptions,
   assetsListTypesQueryKey,
   assetsLookupLinkQueryKey,
+  assetsSearchInventoryQueryKey,
+  assetsSearchPaperlessQueryKey,
   assetsServiceCatalogQueryKey,
 } from "@/client/@tanstack/react-query.gen"
+import type { GraphStatus } from "@/components/Common/Graph"
 import type { SearchableOption } from "@/components/Common/SearchableSelect"
 import useAuth from "@/hooks/useAuth"
 import useCustomToast from "@/hooks/useCustomToast"
@@ -77,6 +80,19 @@ export const statusVariant = (status: AssetStatus) =>
       disposed: "danger",
     }) as const
   )[status]
+
+/** Status dot of an asset in graphs. */
+export const assetGraphStatus = (status: string): GraphStatus =>
+  (
+    ({
+      in_use: "ok",
+      ordered: "unknown",
+      in_stock: "unknown",
+      repair: "warn",
+      retired: "off",
+      disposed: "off",
+    }) as Record<string, GraphStatus>
+  )[status] ?? "unknown"
 
 /** Mirrors `TRANSITIONS` in backend/app/modules/assets/lifecycle.py. */
 export const transitions: Record<AssetStatus, AssetStatus[]> = {
@@ -156,6 +172,8 @@ export const refreshAssets = (cache: QueryClient) =>
     allOf(assetsListLinksQueryKey),
     allOf(assetsLookupLinkQueryKey),
     allOf(assetsLinkCandidatesQueryKey),
+    allOf(assetsSearchInventoryQueryKey),
+    allOf(assetsSearchPaperlessQueryKey),
   ])
 
 // Lookups for selects. People and companies are capped at the API maximum;
@@ -213,7 +231,8 @@ export function locationOptions(
 /** Mutation that toasts, refreshes all asset views and then calls `onDone`. */
 export function useAssetMutation<T, R = unknown>(
   mutationFn: (value: T) => Promise<R>,
-  message: string,
+  /** Success toast; a function builds it from the result. */
+  message: string | ((result: R) => string),
   onDone?: (result: R) => void,
 ) {
   const cache = useQueryClient()
@@ -221,7 +240,7 @@ export function useAssetMutation<T, R = unknown>(
   return useMutation({
     mutationFn,
     onSuccess: (result) => {
-      showSuccessToast(message)
+      showSuccessToast(typeof message === "string" ? message : message(result))
       void refreshAssets(cache)
       onDone?.(result)
     },
