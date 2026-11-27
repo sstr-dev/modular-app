@@ -1,6 +1,10 @@
 # Checks, container images and the agent package (docs/operations.md#ci-and-registry).
 #
-# Pull requests and pushes: backend and frontend checks.
+# Pull requests and pushes that change build-relevant files (backend/,
+# frontend/, lock and project files, Dockerfile context, this workflow; not
+# Markdown except backend/README.md): backend and frontend checks. Docs-only
+# and firmware-only changes do not run it (firmware.yml covers firmware/).
+# Tags v* run regardless of paths; workflow_dispatch forces a run.
 # Push to main, tags v*, manual runs: after the checks, images to the container
 # registry of this Forgejo instance:
 #   <host>/<owner>/modular-app        app (no suffix), app-ffmpeg (-ffmpeg)    amd64
@@ -22,7 +26,38 @@ on:
   push:
     branches: [main]
     tags: ["v*"]
+    paths:
+      - "backend/**"
+      - "frontend/**"
+      - "!**/*.md"
+      - "backend/README.md"
+      - "package.json"
+      - "bun.lock"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".python-version"
+      - "LICENSE"
+      - ".dockerignore"
+      - ".forgejo/workflows/build.yml"
+      - ".forgejo/registry-token.mjs"
+      - ".forgejo/link-package.sh"
   pull_request:
+    # Same list as push (no YAML anchors: not every runner parses them).
+    paths:
+      - "backend/**"
+      - "frontend/**"
+      - "!**/*.md"
+      - "backend/README.md"
+      - "package.json"
+      - "bun.lock"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".python-version"
+      - "LICENSE"
+      - ".dockerignore"
+      - ".forgejo/workflows/build.yml"
+      - ".forgejo/registry-token.mjs"
+      - ".forgejo/link-package.sh"
   workflow_dispatch:
 
 concurrency:

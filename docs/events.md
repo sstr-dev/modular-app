@@ -69,7 +69,7 @@ sequenceDiagram
     Plugin->>Bus: Subscribe through context.events
     API->>Bus: Emit app.started
     Bus->>Plugin: Invoke subscribed startup handler
-    Note over API,Plugin: Serve requests; reconcile plugin state periodically
+    Note over API,Plugin: Serve requests, reconcile plugin state periodically
     API->>Bus: Emit app.stopping
     Bus->>Plugin: Invoke subscribed shutdown handler
     API->>Manager: Close manager

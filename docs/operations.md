@@ -268,11 +268,19 @@ Two workflows run on Forgejo Actions (Forgejo 17, runner 13 with the Kubernetes 
 
 | Workflow | Trigger | Work |
 | --- | --- | --- |
-| `.forgejo/workflows/build.yml` | Every push and pull request | ruff (lint, format check), pytest with a Valkey service, Biome, `tsc`, frontend unit tests; mypy is not a gate yet (legacy errors) |
+| `.forgejo/workflows/build.yml` | Pushes and pull requests that change build-relevant files (see below) | ruff (lint, format check), pytest with a Valkey service, Biome, `tsc`, frontend unit tests; mypy is not a gate yet (legacy errors) |
 | | Push to `main`, tags `v*`, manual | After the checks: the four images above, built with Buildx and pushed to the instance's container registry as `<host>/<owner>/modular-app` and `…/modular-app-agent`; amd64 only (the runner nodes have no QEMU/binfmt_misc for arm64) |
 | | Tags `v*` | The agent package `modular-app-agent` (wheel and sdist) to the PyPI registry ([Agents](agents.md#python-package)) |
 | `.forgejo/workflows/firmware.yml` | Pushes and pull requests touching `firmware/` | Native tests and the builds for esp32s3 and esp32 |
 | | Push to `main`, manual | `firmware.bin` of both boards as generic package `station-firmware` ([Devices](devices.md#firmware-updates)) |
+
+The build workflow runs only when a push or pull request changes
+`backend/`, `frontend/`, `package.json`, `bun.lock`, `pyproject.toml`,
+`uv.lock`, `.python-version`, `LICENSE`, `.dockerignore`, or the workflow and
+its helpers in `.forgejo/`; Markdown files do not count, except
+`backend/README.md` (part of the Python package). Changes only to `docs/`, the
+root README, `firmware/` (own workflow) or other files skip it. Tags `v*` and
+manual runs (`workflow_dispatch`) build regardless.
 
 The build workflow uses `UV_LINK_MODE=copy` for container cache compatibility and
 reports the 20 slowest pytest phases. Tests copy an empty SQLite schema built
