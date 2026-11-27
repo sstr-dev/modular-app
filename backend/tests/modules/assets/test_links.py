@@ -119,6 +119,16 @@ async def test_record_link_and_relate(client, db, superuser_token_headers):
     assert none.status_code == 200 and none.json() is None
     left = (await client.get(f"{BASE}/links/candidates", headers=headers)).json()
     assert [item["name"] for item in left["data"]] == ["Ender"]
+    # One request for a whole list
+    targets = (await client.get(f"{BASE}/links/targets", headers=headers,
+                                params={"object_type": "agent"})).json()  # fmt: skip
+    assert targets == [{"external_id": str(agent.id), "asset_id": None,
+                        "service_id": pi["service_id"], "target_name": "Farm Pi"}]  # fmt: skip
+    stations = (await client.get(f"{BASE}/links/targets", headers=headers,
+                                 params={"object_type": "device"})).json()  # fmt: skip
+    assert [(item["external_id"], item["target_name"]) for item in stations] == [
+        (str(station.id), "Voron"),
+    ]  # fmt: skip
 
     # A deleted printer stays visible with its last state, noted once
     await db.delete(await db.get(Printer, printer.id))

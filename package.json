@@ -1,5 +1,5 @@
 {
-  "name": "sstr-dev-apps",
+  "name": "modular-app",
   "private": true,
   "workspaces": [
     "frontend",

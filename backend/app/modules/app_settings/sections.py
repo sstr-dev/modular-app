@@ -47,6 +47,7 @@ SECTION_MODULES = (
     "app.integrations.paperless.settings",
     "app.integrations.netbox.settings",
     "app.integrations.wazuh.settings",
+    "app.integrations.forgejo.settings",
     "app.modules.layouts.settings",
 )
 CACHE_SECONDS = 10.0

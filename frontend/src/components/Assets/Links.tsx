@@ -15,15 +15,20 @@ import {
   AssetsService,
   type ExternalLinkPublic,
   type LinkCandidate,
+  type LinkTarget,
 } from "@/client"
 import {
   assetsLinkCandidatesOptions,
+  assetsLinkTargetsOptions,
   assetsListLinksOptions,
   assetsLookupLinkOptions,
 } from "@/client/@tanstack/react-query.gen"
 import { useConfirm } from "@/components/Common/ConfirmProvider"
 import { WarningNotice } from "@/components/Common/Notice"
-import { RowActionsMenu } from "@/components/Common/RowActionsMenu"
+import {
+  type RowAction,
+  RowActionsMenu,
+} from "@/components/Common/RowActionsMenu"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
@@ -608,4 +613,80 @@ export function AssetLinkButton({
       )}
     </>
   )
+}
+
+/**
+ * For printer, station and agent lists: the asset or service of every
+ * linked object of the type (one request), keyed by object id. Empty
+ * without assets:read.
+ */
+export function useLinkTargets(objectType: ObjectType) {
+  const { can } = useAuth()
+  const targets = useQuery({
+    ...assetsLinkTargetsOptions({ query: { object_type: objectType } }),
+    enabled: can("assets:read"),
+  })
+  return new Map(
+    (targets.data ?? []).map((item) => [item.external_id, item] as const),
+  )
+}
+
+/** Small link to the asset or service, next to an object's name. */
+export function LinkTargetChip({ target }: { target?: LinkTarget }) {
+  if (!target) return null
+  const className =
+    "inline-flex max-w-full items-center gap-1 text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+  const label = target.target_name || (target.asset_id ? "Asset" : "Service")
+  const content = (
+    <>
+      <Boxes className="size-3 shrink-0" aria-hidden="true" />
+      <span className="truncate">{label}</span>
+    </>
+  )
+  return target.asset_id ? (
+    <Link
+      to="/assets/$assetId"
+      params={{ assetId: target.asset_id }}
+      className={className}
+      title={`Asset: ${label}`}
+    >
+      {content}
+    </Link>
+  ) : (
+    <Link
+      to="/assets"
+      search={{ tab: "services", service: target.service_id ?? undefined }}
+      className={className}
+      title={`Service: ${label}`}
+    >
+      {content}
+    </Link>
+  )
+}
+
+/**
+ * Row action "Record as asset/service" for objects without a link, and the
+ * dialog it opens (render `dialog` once in the list).
+ */
+export function useRecordAction(objectType: ObjectType) {
+  const { can } = useAuth()
+  const [recording, setRecording] = useState<Pick<
+    LinkCandidate,
+    "object_type" | "external_id" | "name"
+  > | null>(null)
+  const action = (
+    id: string,
+    name: string,
+    target: LinkTarget | undefined,
+  ): RowAction => ({
+    label: `Record as ${isService(objectType) ? "service" : "asset"}`,
+    icon: <Boxes />,
+    hidden: Boolean(target) || !can("assets:write"),
+    onSelect: () =>
+      setRecording({ object_type: objectType, external_id: id, name }),
+  })
+  const dialog = recording ? (
+    <RecordDialog candidate={recording} onClose={() => setRecording(null)} />
+  ) : null
+  return { action, dialog }
 }

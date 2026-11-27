@@ -11,6 +11,7 @@ import { useEffect } from "react"
 import ErrorComponent from "@/components/Common/ErrorComponent"
 import NotFound from "@/components/Common/NotFound"
 import useAppSettings from "@/hooks/useAppSettings"
+import { PRODUCT_NAME } from "@/lib/product"
 
 export const Route = createRootRoute({
   component: () => (
@@ -27,7 +28,7 @@ export const Route = createRootRoute({
 
 function AppHead() {
   const { data } = useAppSettings()
-  const appName = data?.app_name || "Apps"
+  const appName = data?.app_name || PRODUCT_NAME
   const language = data?.default_language
   useEffect(() => {
     if (language) document.documentElement.lang = language

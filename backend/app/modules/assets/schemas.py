@@ -1319,3 +1319,12 @@ class InventorySync(Input):
         default=None, max_length=16, description="One inventory; all when empty."
     )
     dry_run: bool = True
+
+
+class LinkTarget(Schema):
+    """The asset or service a printer, station or agent is linked to."""
+
+    external_id: str
+    asset_id: uuid.UUID | None
+    service_id: uuid.UUID | None
+    target_name: str

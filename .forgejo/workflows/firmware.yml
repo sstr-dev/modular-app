@@ -6,7 +6,7 @@
 # (src/version.h) to this Forgejo instance:
 #   <server>/api/packages/<owner>/generic/station-firmware/<version>/station-<board>.bin
 # A version that already exists is kept (bump the version for a new upload);
-# the images then go to the server under Administration -> Devices -> Firmware.
+# the server imports them under Administration -> Devices -> Firmware -> From registry.
 # Runner and Authorized Integration: see build.yml (REGISTRY_AUDIENCE).
 name: firmware
 enable-openid-connect: true

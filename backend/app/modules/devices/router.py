@@ -19,7 +19,7 @@ from app.core import storage
 from app.core.dependencies import SessionDep
 from app.core.schemas import ErrorResponse
 from app.modules.auth.dependencies import get_client_ip, get_current_active_superuser
-from app.modules.devices import firmware, service
+from app.modules.devices import firmware, firmware_source, service
 from app.modules.devices.dependencies import CurrentDevice
 from app.modules.devices.schemas import (
     DeviceFirmwarePublic,
@@ -37,6 +37,9 @@ from app.modules.devices.schemas import (
     PairingRequest,
     PairingStarted,
     PairingStatus,
+    RegistryFirmware,
+    RegistryImport,
+    RegistryImportResult,
 )
 from app.modules.users.models import User
 
@@ -215,6 +218,43 @@ async def upload_firmware(
         )
     finally:
         await file.close()
+
+
+@router.get(
+    "/firmware/registry",
+    response_model=RegistryFirmware,
+    summary="Firmware versions in the package registry",
+    responses={
+        **_ADMIN_ERRORS,
+        409: {"model": ErrorResponse, "description": "No registry configured"},
+        502: {"model": ErrorResponse, "description": "The registry failed"},
+    },
+)
+async def registry_firmware(session: SessionDep, _user: Admin) -> Any:
+    """The latest versions of the firmware package (Forgejo, built by CI),
+    each image marked if it is imported (superuser only)."""
+    return await firmware_source.available(session)
+
+
+@router.post(
+    "/firmware/registry/import",
+    response_model=RegistryImportResult,
+    summary="Import a firmware version from the package registry",
+    responses={
+        **_ADMIN_ERRORS,
+        409: {"model": ErrorResponse, "description": "No registry configured"},
+        502: {"model": ErrorResponse, "description": "The registry failed"},
+    },
+)
+async def import_registry_firmware(
+    body: RegistryImport, session: SessionDep, user: Admin, request: Request
+) -> Any:
+    """Download the version's images that are not here yet and store them
+    like an upload (checked against the registry's SHA-256). Nothing is
+    installed; use "Update firmware" on the devices."""
+    return await firmware_source.import_release(
+        session, body.version, user.email, get_client_ip(request)
+    )
 
 
 @router.delete(

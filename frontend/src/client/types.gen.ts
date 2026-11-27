@@ -6502,6 +6502,30 @@ export type LinkRecord = {
 };
 
 /**
+ * LinkTarget
+ *
+ * The asset or service a printer, station or agent is linked to.
+ */
+export type LinkTarget = {
+  /**
+   * External Id
+   */
+  external_id: string;
+  /**
+   * Asset Id
+   */
+  asset_id: string | null;
+  /**
+   * Service Id
+   */
+  service_id: string | null;
+  /**
+   * Target Name
+   */
+  target_name: string;
+};
+
+/**
  * LoadedFilamentInput
  *
  * Both null clears the loaded filament; a color requires a material.
@@ -10204,6 +10228,106 @@ export type RecalculateResult = {
    * Measured
    */
   measured: number;
+};
+
+/**
+ * RegistryFirmware
+ *
+ * Versions of the firmware package in the registry (newest first).
+ */
+export type RegistryFirmware = {
+  /**
+   * Source
+   */
+  source: string;
+  /**
+   * Package
+   */
+  package: string;
+  /**
+   * Releases
+   */
+  releases: Array<RegistryFirmwareRelease>;
+};
+
+/**
+ * RegistryFirmwareFile
+ */
+export type RegistryFirmwareFile = {
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Size
+   */
+  size: number | null;
+  /**
+   * Firmware Id
+   *
+   * The imported image, or null when it is not here yet.
+   */
+  firmware_id: string | null;
+};
+
+/**
+ * RegistryFirmwareRelease
+ */
+export type RegistryFirmwareRelease = {
+  /**
+   * Version
+   */
+  version: string;
+  /**
+   * Created At
+   */
+  created_at: string | null;
+  /**
+   * Url
+   */
+  url: string | null;
+  /**
+   * Files
+   */
+  files: Array<RegistryFirmwareFile>;
+};
+
+/**
+ * RegistryImport
+ */
+export type RegistryImport = {
+  /**
+   * Version
+   */
+  version: string;
+};
+
+/**
+ * RegistryImportResult
+ */
+export type RegistryImportResult = {
+  /**
+   * Created
+   */
+  created: Array<DeviceFirmwarePublic>;
+  /**
+   * Skipped
+   */
+  skipped: Array<RegistryImportSkipped>;
+};
+
+/**
+ * RegistryImportSkipped
+ */
+export type RegistryImportSkipped = {
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Reason
+   */
+  reason: string;
 };
 
 /**
@@ -14511,6 +14635,92 @@ export type devicesUploadFirmwareResponses = {
 };
 
 export type devicesUploadFirmwareResponse = devicesUploadFirmwareResponses[keyof devicesUploadFirmwareResponses];
+
+export type devicesRegistryFirmwareData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/devices/firmware/registry';
+};
+
+export type devicesRegistryFirmwareErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Superuser access required
+   */
+  403: ErrorResponse;
+  /**
+   * Device not found
+   */
+  404: ErrorResponse;
+  /**
+   * No registry configured
+   */
+  409: ErrorResponse;
+  /**
+   * The registry failed
+   */
+  502: ErrorResponse;
+};
+
+export type devicesRegistryFirmwareError = devicesRegistryFirmwareErrors[keyof devicesRegistryFirmwareErrors];
+
+export type devicesRegistryFirmwareResponses = {
+  /**
+   * Successful Response
+   */
+  200: RegistryFirmware;
+};
+
+export type devicesRegistryFirmwareResponse = devicesRegistryFirmwareResponses[keyof devicesRegistryFirmwareResponses];
+
+export type devicesImportRegistryFirmwareData = {
+  body: RegistryImport;
+  path?: never;
+  query?: never;
+  url: '/api/v1/devices/firmware/registry/import';
+};
+
+export type devicesImportRegistryFirmwareErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Superuser access required
+   */
+  403: ErrorResponse;
+  /**
+   * Device not found
+   */
+  404: ErrorResponse;
+  /**
+   * No registry configured
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+  /**
+   * The registry failed
+   */
+  502: ErrorResponse;
+};
+
+export type devicesImportRegistryFirmwareError = devicesImportRegistryFirmwareErrors[keyof devicesImportRegistryFirmwareErrors];
+
+export type devicesImportRegistryFirmwareResponses = {
+  /**
+   * Successful Response
+   */
+  200: RegistryImportResult;
+};
+
+export type devicesImportRegistryFirmwareResponse = devicesImportRegistryFirmwareResponses[keyof devicesImportRegistryFirmwareResponses];
 
 export type devicesDeleteFirmwareData = {
   body?: never;
@@ -26222,6 +26432,46 @@ export type assetsLookupLinkResponses = {
 };
 
 export type assetsLookupLinkResponse = assetsLookupLinkResponses[keyof assetsLookupLinkResponses];
+
+export type assetsLinkTargetsData = {
+  body?: never;
+  path?: never;
+  query: {
+    /**
+     * Object Type
+     */
+    object_type: 'printer' | 'device' | 'agent';
+  };
+  url: '/api/v1/assets/links/targets';
+};
+
+export type assetsLinkTargetsErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Access denied
+   */
+  403: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type assetsLinkTargetsError = assetsLinkTargetsErrors[keyof assetsLinkTargetsErrors];
+
+export type assetsLinkTargetsResponses = {
+  /**
+   * Response Assets-Link Targets
+   *
+   * Successful Response
+   */
+  200: Array<LinkTarget>;
+};
+
+export type assetsLinkTargetsResponse = assetsLinkTargetsResponses[keyof assetsLinkTargetsResponses];
 
 export type assetsLinkCandidatesData = {
   body?: never;

@@ -5,6 +5,7 @@ import uuid
 import httpx2 as httpx
 import pytest
 
+from app.integrations.forgejo.config import get_settings as forgejo_settings
 from app.integrations.homeassistant.config import get_settings as ha_settings
 from app.integrations.netbox.config import get_settings as netbox_settings
 from app.integrations.paperless.config import get_settings as paperless_settings
@@ -33,6 +34,7 @@ def no_integrations(monkeypatch):
                              (netbox_settings(), "NETBOX")):  # fmt: skip
         configure(monkeypatch, settings, prefix, None, token=None)
     monkeypatch.setattr(ha_settings(), "HOMEASSISTANT_URL", None)
+    monkeypatch.setattr(forgejo_settings(), "FORGEJO_URL", None)
     monkeypatch.setattr(wazuh_settings(), "WAZUH_URL", None)
 
 
@@ -44,7 +46,8 @@ async def test_paperless_documents(client, headers, monkeypatch):
     assert (await client.get(search, headers=headers)).status_code == 409
     listed = (await client.get("/api/v1/integrations/", headers=headers)).json()
     assert {item["key"]: item["configured"] for item in listed} == {
-        "homeassistant": False, "netbox": False, "paperless": False, "wazuh": False,
+        "forgejo": False, "homeassistant": False, "netbox": False,
+        "paperless": False, "wazuh": False,
     }  # fmt: skip
 
     configure(monkeypatch, paperless_settings(), "PAPERLESS", "http://paperless:8000")

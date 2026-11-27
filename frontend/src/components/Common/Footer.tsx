@@ -3,6 +3,7 @@ import type { SVGProps } from "react"
 import { utilsReadVersionOptions } from "@/client/@tanstack/react-query.gen"
 import useAppSettings from "@/hooks/useAppSettings"
 import useAuth from "@/hooks/useAuth"
+import { PRODUCT_NAME } from "@/lib/product"
 
 function ForgejoIcon(props: SVGProps<SVGSVGElement>) {
   return (
@@ -36,7 +37,7 @@ export function Footer() {
     <footer className="border-t py-4 px-6">
       <div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
         <p className="text-muted-foreground text-sm">
-          {settings?.app_name || "Apps"} - {currentYear}
+          {settings?.app_name || PRODUCT_NAME} - {currentYear}
           {build && (
             <span
               className="ml-2"

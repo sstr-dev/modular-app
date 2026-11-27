@@ -414,8 +414,9 @@ CI builds both boards on every push to `main` that touches `firmware/` and keeps
 the images as the generic package `station-firmware` (version
 `STATION_FIRMWARE_VERSION` without `station `, files `station-esp32s3.bin` and
 `station-esp32.bin`) in the Forgejo package registry; an existing version is not
-replaced. Download one there and upload it to the server as below, or build and
-upload locally.
+replaced. With the Forgejo integration set up, the server imports it under
+Administration → Devices → Firmware → **From registry**; otherwise download one
+there and upload it as below, or build and upload locally.
 
 From the command line (or the VS Code tasks "Firmware: upload to server …"):
 

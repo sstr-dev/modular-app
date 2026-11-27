@@ -334,6 +334,34 @@ async def lookup(
     return (await publish(session, [ref], user, keys))[0] if ref else None
 
 
+async def targets(
+    session: AsyncSession, object_type: LinkedObjectType
+) -> list[dict[str, Any]]:
+    """Asset or service of every linked printer, station or agent of a type
+    (for lists: one query instead of one lookup per row)."""
+    refs = list(
+        (
+            await session.exec(
+                select(AssetExternalRef).where(
+                    col(AssetExternalRef.system) == SYSTEM,
+                    col(AssetExternalRef.object_type) == object_type,
+                )
+            )
+        ).all()
+    )
+    names = await _target_names(session, refs)
+    result = []
+    for ref in refs:
+        target = ref.asset_id or ref.service_id
+        result.append({
+            "external_id": ref.external_id,
+            "asset_id": ref.asset_id,
+            "service_id": ref.service_id,
+            "target_name": names.get(target, "") if target else "",
+        })  # fmt: skip
+    return result
+
+
 async def candidates(
     session: AsyncSession, user: User, keys: frozenset[str]
 ) -> dict[str, Any]:

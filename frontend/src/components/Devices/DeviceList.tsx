@@ -14,7 +14,11 @@ import { useState } from "react"
 
 import { type DevicePublic, DevicesService } from "@/client"
 import { devicesListDevicesOptions } from "@/client/@tanstack/react-query.gen"
-import { AssetLinkButton } from "@/components/Assets/Links"
+import {
+  LinkTargetChip,
+  useLinkTargets,
+  useRecordAction,
+} from "@/components/Assets/Links"
 import { ConfirmDialog } from "@/components/Common/ConfirmDialog"
 import { DataTable, type DataTableColumn } from "@/components/Common/DataTable"
 import { Pager } from "@/components/Common/Pager"
@@ -115,6 +119,8 @@ export function DeviceList() {
     onError: handleError.bind(showErrorToast),
     onSettled: refresh,
   })
+  const assetLinks = useLinkTargets("device")
+  const recordAsset = useRecordAction("device")
   const columns: DataTableColumn<DevicePublic>[] = [
     {
       accessorKey: "name",
@@ -126,13 +132,7 @@ export function DeviceList() {
             {row.original.kind}
             {row.original.firmware ? ` · ${row.original.firmware}` : ""}
           </p>
-          <div className="mt-1">
-            <AssetLinkButton
-              objectType="device"
-              objectId={row.original.id}
-              name={row.original.name}
-            />
-          </div>
+          <LinkTargetChip target={assetLinks.get(row.original.id)} />
         </div>
       ),
     },
@@ -175,6 +175,11 @@ export function DeviceList() {
                 icon: <Info />,
                 onSelect: () => setSelected(device.id),
               },
+              recordAsset.action(
+                device.id,
+                device.name,
+                assetLinks.get(device.id),
+              ),
               {
                 label: "Rename",
                 icon: <Pencil />,
@@ -253,6 +258,7 @@ export function DeviceList() {
         busy={listing.isFetching}
       />
       {pairOpen && <PairDeviceDialog onClose={() => setPairOpen(false)} />}
+      {recordAsset.dialog}
       {selectedDevice && (
         <DeviceDetails
           device={selectedDevice}

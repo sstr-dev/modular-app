@@ -36,6 +36,7 @@ from app.modules.assets.schemas import (
     LinkedObjectType,
     LinkFillResult,
     LinkRecord,
+    LinkTarget,
     RelationCreate,
     RelationFields,
     RelationPublic,
@@ -284,6 +285,17 @@ async def lookup_link(
 ) -> Any:
     """The asset or service a printer, station or agent is linked to, or null."""
     return await links.lookup(session, user, keys, object_type, external_id)
+
+
+@router.get(
+    "/links/targets",
+    response_model=list[LinkTarget],
+    summary="Linked assets and services of all objects of a type",
+)
+async def link_targets(object_type: LinkedObjectType, session: SessionDep) -> Any:
+    """For printer, station and agent lists: which asset or service each
+    linked object belongs to."""
+    return await links.targets(session, object_type)
 
 
 @router.get(

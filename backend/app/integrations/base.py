@@ -213,6 +213,7 @@ def register(integration: Integration) -> Integration:
 
 
 PACKAGES = (
+    "app.integrations.forgejo",
     "app.integrations.homeassistant",
     "app.integrations.netbox",
     "app.integrations.paperless",

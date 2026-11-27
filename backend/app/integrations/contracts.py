@@ -237,3 +237,33 @@ class HostInventory(Protocol):
     ) -> dict[str, VulnerabilitySummary]:
         """Summaries for many hosts at once (asset list)."""
         ...
+
+
+class FirmwareFile(BaseModel):
+    name: str
+    size: int | None = None
+    #: From the registry, to check the download and to tell imported files.
+    sha256: str | None = None
+
+
+class FirmwareRelease(BaseModel):
+    """One version of a firmware package (e.g. built by CI)."""
+
+    version: str
+    created_at: datetime | None = None
+    #: Page of the version in the registry's web interface.
+    url: str | None = None
+    files: list[FirmwareFile] = []
+
+
+class FirmwareSource(Protocol):
+    """Firmware images published to a package registry (Forgejo)."""
+
+    #: Package name, e.g. "station-firmware".
+    package: str
+
+    async def releases(self, limit: int) -> list[FirmwareRelease]:
+        """Newest first."""
+        ...
+
+    async def download(self, version: str, name: str, max_bytes: int) -> Binary: ...

@@ -115,9 +115,11 @@ Stations update over the air from this server; a USB cable is needed only
 once, to flash a firmware that supports it (station 0.6.0 or newer, which
 reports `ota` in its inventory `actions`).
 
-1. Build the firmware (`pio run -e esp32s3`), or download a released image
-   from the Forgejo package registry (generic package `station-firmware`,
-   built by CI, see [CI and registry](operations.md#ci-and-registry)), and upload
+1. Import a version from the package registry (see
+   [below](#firmware-from-the-package-registry)), or build the firmware
+   (`pio run -e esp32s3`) or download a released image from the Forgejo
+   package registry (generic package `station-firmware`, built by CI, see
+   [CI and registry](operations.md#ci-and-registry)), and upload
    the image (`.pio/build/<board>/firmware.bin` or `station-<board>.bin`) under Administration → Devices →
    **Firmware**. Use the app image, not a merged factory image. The
    server reads the chip from the image header (`esp32s3`, `esp32`, …) and
@@ -146,6 +148,25 @@ reports `ota` in its inventory `actions`).
    **failed** when the station reports an error (wrong hash, download error,
    image rejected; the old firmware keeps running) or nothing is reported
    within `DEVICE_UPDATE_TIMEOUT_MINUTES`.
+
+### Firmware from the package registry
+
+CI publishes every new station version to the Forgejo package registry
+(generic package `station-firmware`). With **App settings → Forgejo
+packages** (or `FORGEJO_*`: URL, owner, package, a `read:package` token only
+for private packages) the server reads it directly:
+
+- Administration → Devices → **Firmware** → **From registry** lists the
+  latest ten versions with their images; images already here are marked.
+- **Import** downloads the version's `.bin` images that are missing, checks
+  them against the registry's SHA-256 and stores them like an upload (same
+  checks: ESP32 app image, version marker, one image per version, chip and
+  board). Nothing is installed; choose **Update firmware** on the devices as
+  before.
+- **Test** in the settings shows the latest version found.
+
+Downloads must come straight from Forgejo (the default package storage);
+redirects to an object store are not followed.
 
 The server must reach the station on port 80 (as for other server requests),
 and the station must reach the server URL it was set up with. Wi-Fi, server

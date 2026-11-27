@@ -268,3 +268,40 @@ class DevicePublic(BaseModel):
             seen = seen.replace(tzinfo=UTC)
         limit = timedelta(seconds=get_settings().offline_after_seconds)
         return seen > datetime.now(UTC) - limit
+
+
+class RegistryFirmwareFile(StrictModel):
+    name: str
+    size: int | None
+    firmware_id: uuid.UUID | None = Field(
+        description="The imported image, or null when it is not here yet."
+    )
+
+
+class RegistryFirmwareRelease(StrictModel):
+    version: str
+    created_at: datetime | None
+    url: str | None
+    files: list[RegistryFirmwareFile]
+
+
+class RegistryFirmware(StrictModel):
+    """Versions of the firmware package in the registry (newest first)."""
+
+    source: str
+    package: str
+    releases: list[RegistryFirmwareRelease]
+
+
+class RegistryImport(StrictModel):
+    version: str = Field(min_length=1, max_length=64)
+
+
+class RegistryImportSkipped(StrictModel):
+    name: str
+    reason: str
+
+
+class RegistryImportResult(StrictModel):
+    created: list[DeviceFirmwarePublic]
+    skipped: list[RegistryImportSkipped]

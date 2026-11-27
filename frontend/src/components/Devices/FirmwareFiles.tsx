@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { FileUp, Trash2 } from "lucide-react"
+import { FileUp, PackageOpen, Trash2 } from "lucide-react"
 import { useState } from "react"
 import { type DeviceFirmwarePublic, DevicesService } from "@/client"
 import { devicesListFirmwareOptions } from "@/client/@tanstack/react-query.gen"
@@ -13,6 +13,7 @@ import { invalidate } from "@/lib/queryKeys"
 import { formatBytes } from "@/lib/utils"
 import { formatTimestamp, handleError } from "@/utils"
 import { firmwareKeys } from "./queryKeys"
+import { RegistryFirmwareDialog } from "./RegistryFirmwareDialog"
 import { UploadFirmwareDialog } from "./UploadFirmwareDialog"
 
 /** Firmware images for over-the-air updates ("Update firmware" per device). */
@@ -20,6 +21,7 @@ export function FirmwareFiles() {
   const queryClient = useQueryClient()
   const { showErrorToast, showSuccessToast } = useCustomToast()
   const [uploading, setUploading] = useState(false)
+  const [fromRegistry, setFromRegistry] = useState(false)
   const [deleting, setDeleting] = useState<DeviceFirmwarePublic | null>(null)
   const listing = useQuery(devicesListFirmwareOptions())
   const remove = useMutation({
@@ -95,15 +97,22 @@ export function FirmwareFiles() {
           <h2 className="text-lg font-semibold">Firmware files</h2>
           <p className="text-sm text-muted-foreground">
             Images for over-the-air updates. Install one with "Update firmware"
-            in a device's actions. From the firmware project,{" "}
+            in a device's actions. Images that CI publishes come in with “From
+            registry”; from the firmware project,{" "}
             <code>pio run -e esp32s3 -t upload_server</code> builds and uploads
             in one step.
           </p>
         </div>
-        <Button variant="outline" onClick={() => setUploading(true)}>
-          <FileUp />
-          Upload firmware
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={() => setFromRegistry(true)}>
+            <PackageOpen />
+            From registry
+          </Button>
+          <Button variant="outline" onClick={() => setUploading(true)}>
+            <FileUp />
+            Upload firmware
+          </Button>
+        </div>
       </div>
       <QueryState
         pending={listing.isPending}
@@ -119,6 +128,9 @@ export function FirmwareFiles() {
           data={listing.data}
           emptyMessage="No firmware files yet."
         />
+      )}
+      {fromRegistry && (
+        <RegistryFirmwareDialog onClose={() => setFromRegistry(false)} />
       )}
       {uploading && (
         <UploadFirmwareDialog onClose={() => setUploading(false)} />

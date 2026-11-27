@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | Root `.env` / process environment | Backend, database, storage, workers, integrations | Getters cache per process; restart affected API/worker/Beat/monitor processes |
 | `frontend/.env` | `VITE_*` | Rebuild the frontend; restart the development server |
-| **App settings** page (superusers) | General (name, public URL, login options), [Notifications](notifications.md), [Spool inventory](filaments.md#spool-inventory-spoolman-or-filaman), [Home Assistant](costs-energy.md#smart-plugs-home-assistant), [Paperless-ngx](assets.md#paperless-ngx), [NetBox](assets.md#netbox), [Wazuh](assets.md#wazuh), [Costs](costs-energy.md#print-costs), Storage (read-only) | Immediately in the saving process, within about 10 seconds in other processes |
+| **App settings** page (superusers) | General (name, public URL, login options), [Notifications](notifications.md), [Spool inventory](filaments.md#spool-inventory-spoolman-or-filaman), [Home Assistant](costs-energy.md#smart-plugs-home-assistant), [Paperless-ngx](assets.md#paperless-ngx), [NetBox](assets.md#netbox), [Wazuh](assets.md#wazuh), [Forgejo packages](devices.md#firmware-from-the-package-registry), [Costs](costs-energy.md#print-costs), Storage (read-only) | Immediately in the saving process, within about 10 seconds in other processes |
 | Database / administration UI | OIDC provider, plugin configuration, event rules, schedules, app catalog, printers, cameras, plugs | Without a restart; configuration changes restart active plugins |
 
 On the App settings page, a field whose environment variable is set to a
@@ -140,6 +140,11 @@ inventory and Home Assistant can also be set under **App settings**.
 | `WAZUH_VERIFY_TLS` | `true` | Check certificates; turn off only for a self-signed certificate without CA file |
 | `WAZUH_CA_FILE` | unset | CA certificate (PEM) inside the backend container for a self-signed certificate |
 | `WAZUH_TIMEOUT_SECONDS` | `10` | Timeout for Wazuh requests |
+| `FORGEJO_URL` | unset | Forgejo instance whose package registry holds the [station firmware](devices.md#firmware-from-the-package-registry), e.g. `https://git.example.com`; requires `FORGEJO_OWNER` |
+| `FORGEJO_OWNER` | unset | User or organization the firmware package belongs to |
+| `FORGEJO_FIRMWARE_PACKAGE` | `station-firmware` | Generic package CI uploads the images to |
+| `FORGEJO_TOKEN` | unset | Access token (scope `read:package`), only for private packages |
+| `FORGEJO_TIMEOUT_SECONDS` | `30` | Timeout for registry requests and image downloads |
 | `PRODUCTION_CHANGEOVER_MINUTES` | `15` | Operator time between plates in the [schedule](production.md#schedule) |
 | `PRODUCTION_STAFFED_HOURS` | `06:00-22:00` | Server-local hours when plates are confirmed; empty means always |
 | `PRODUCTION_DEFAULT_PRINT_MINUTES` | `60` | Assumed duration for files without a slicer estimate |

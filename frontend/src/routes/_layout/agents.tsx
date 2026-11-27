@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, redirect } from "@tanstack/react-router"
-import { List, Network, Plus, RefreshCw } from "lucide-react"
+import { Info, List, Network, Plus, RefreshCw } from "lucide-react"
 import { useState } from "react"
 
 import {
@@ -15,12 +15,17 @@ import { AgentTopology } from "@/components/Agents/AgentTopology"
 import { CreateAgentDialog } from "@/components/Agents/CreateAgentDialog"
 import { agentKeys } from "@/components/Agents/queryKeys"
 import { RegistrationDialog } from "@/components/Agents/RegistrationDialog"
-import { AssetLinkButton } from "@/components/Assets/Links"
+import {
+  LinkTargetChip,
+  useLinkTargets,
+  useRecordAction,
+} from "@/components/Assets/Links"
 import { ConfirmDialog } from "@/components/Common/ConfirmDialog"
 import { DataTable, type DataTableColumn } from "@/components/Common/DataTable"
 import { PageHeader } from "@/components/Common/PageHeader"
 import { Pager } from "@/components/Common/Pager"
 import { QueryState } from "@/components/Common/QueryState"
+import { RowActionsMenu } from "@/components/Common/RowActionsMenu"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import useAuth from "@/hooks/useAuth"
@@ -75,6 +80,8 @@ function Agents() {
     onError: handleError.bind(showErrorToast),
     onSettled: refresh,
   })
+  const assetLinks = useLinkTargets("agent")
+  const recordService = useRecordAction("agent")
   const columns: DataTableColumn<AgentPublic>[] = [
     {
       accessorKey: "name",
@@ -85,13 +92,7 @@ function Agents() {
           <p className="font-mono text-xs text-muted-foreground">
             {row.original.id}
           </p>
-          <div className="mt-1">
-            <AssetLinkButton
-              objectType="agent"
-              objectId={row.original.id}
-              name={row.original.name}
-            />
-          </div>
+          <LinkTargetChip target={assetLinks.get(row.original.id)} />
         </div>
       ),
     },
@@ -136,15 +137,23 @@ function Agents() {
     },
     {
       id: "actions",
-      header: "Actions",
+      header: () => <span className="sr-only">Actions</span>,
       cell: ({ row }) => (
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => setSelected(row.original.id)}
-        >
-          Details
-        </Button>
+        <RowActionsMenu
+          label={`Actions for ${row.original.name}`}
+          actions={[
+            {
+              label: "Details",
+              icon: <Info />,
+              onSelect: () => setSelected(row.original.id),
+            },
+            recordService.action(
+              row.original.id,
+              row.original.name,
+              assetLinks.get(row.original.id),
+            ),
+          ]}
+        />
       ),
     },
   ]
@@ -216,6 +225,7 @@ function Agents() {
           }}
         />
       )}
+      {recordService.dialog}
       {selected && (
         <AgentDetails
           key={selected}

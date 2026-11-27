@@ -68,6 +68,30 @@ Keep materials and resource usage connected to printing workflows.
 See [Filaments, spools and NFC](filaments.md), [Devices](devices.md), and
 [Costs and energy](costs-energy.md).
 
+### Assets, CMDB, and integrations
+
+Keep track of devices, infrastructure, and the services that depend on them.
+
+- Assets with types, models, custom fields, lifecycle, history, images, and
+  documents; locations, people, and companies.
+- Licenses, consumables, and contracts with expiry and notice reminders.
+- Services and their dependencies, impact analysis, and a dependency graph.
+- Link NetBox devices, VMs, and services, Wazuh agents, and Paperless-ngx
+  documents; create assets from them and fill in empty fields (serial number,
+  host name, CPU, RAM, operating system) by sync.
+- Installed software, open ports, and vulnerabilities of hosts linked to Wazuh.
+- Import and export as CSV, Excel, YAML, and JSON.
+
+See [Assets](assets.md).
+
+### Devices and firmware
+
+- Pair ESP32 spool stations, manage their tokens and PINs, and update their
+  firmware over the air; import new images from the Forgejo package registry
+  that CI publishes to.
+
+See [Devices](devices.md).
+
 ### Access and administration
 
 Manage access and configuration across modules from one application.
@@ -106,12 +130,15 @@ These are backlog items, not available features or delivery commitments.
   backend cannot reach the printer network directly.
 - **NFC workflow improvements:** simplify reassigning tags to new spools and open
   spool or profile pages through smartphone scans.
+- **Writing to NetBox:** push serial number, asset tag, status, platform, and VM
+  resources of linked assets back to NetBox, per link and with a preview.
 
 ## Ideas
 
 Possible directions, with scope and priority still open:
 
-- NetBox synchronization and management.
+- Inventory agent for Windows and Linux, license checks against installed
+  software, and Hetzner or Proxmox as further inventory sources.
 - Broader Home Assistant integration.
 - Filament profile exchange with PrusaSlicer and OrcaSlicer.
 - QR labels and spool-label OCR.

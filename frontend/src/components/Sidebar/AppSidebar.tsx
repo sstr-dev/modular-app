@@ -38,6 +38,7 @@ import {
 import useAppSettings from "@/hooks/useAppSettings"
 import useAppsMenu from "@/hooks/useAppsMenu"
 import useAuth from "@/hooks/useAuth"
+import { PRODUCT_NAME } from "@/lib/product"
 import { type Item, Main } from "./Main"
 import { User } from "./User"
 
@@ -167,11 +168,13 @@ export function AppSidebar() {
                 <LogoMark className="size-8! shrink-0" />
                 <div className="grid flex-1 text-left leading-tight">
                   <span className="truncate font-semibold">
-                    {settings?.app_name || "Apps"}
+                    {settings?.app_name || PRODUCT_NAME}
                   </span>
-                  <span className="truncate text-xs text-muted-foreground">
-                    sstr-dev
-                  </span>
+                  {settings?.app_name && settings.app_name !== PRODUCT_NAME && (
+                    <span className="truncate text-xs text-muted-foreground">
+                      {PRODUCT_NAME}
+                    </span>
+                  )}
                 </div>
               </Link>
             </SidebarMenuButton>
