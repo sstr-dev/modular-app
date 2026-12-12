@@ -40,7 +40,7 @@ planned work, and ideas.
 
 ## Get started
 
-- [Installation and operations](docs/operations.md) — setup, Docker, and updates.
+- [Installation and operations](docs/operations/operations.md) — setup, Docker, and updates.
 - [Documentation](docs/README.md) — user, operator, and developer guides.
 - [Security policy](SECURITY.md) — how to report vulnerabilities privately.
 

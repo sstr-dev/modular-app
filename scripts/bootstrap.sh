@@ -8,7 +8,7 @@ fi
 [[ "$#" -eq 0 ]] || { printf '%s\n' 'Unknown arguments; use --help.' >&2; exit 2; }
 if [[ ! -f "$ROOT/.env" ]]; then
   cp "$ROOT/.env.example" "$ROOT/.env"
-  printf '%s\n' 'Created .env. Configure it using docs/settings.md, then rerun bootstrap.' >&2
+  printf '%s\n' 'Created .env. Configure it using docs/reference/settings.md, then rerun bootstrap.' >&2
   exit 1
 fi
 command -v uv >/dev/null 2>&1 || { printf '%s\n' 'uv is required.' >&2; exit 1; }
@@ -20,4 +20,4 @@ uv run --locked python -m app.initial_data
 cd "$ROOT"
 bun install --frozen-lockfile
 bun run --filter frontend build
-printf '%s\n' 'Bootstrap complete. Select services with scripts/start.sh; see docs/operations.md.'
+printf '%s\n' 'Bootstrap complete. Select services with scripts/start.sh; see docs/operations/operations.md.'

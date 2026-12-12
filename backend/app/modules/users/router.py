@@ -19,6 +19,7 @@ from app.modules.rbac.schemas import PermissionsPublic
 from app.modules.users import service
 from app.modules.users.models import User
 from app.modules.users.schemas import (
+    Appearance,
     UpdatePassword,
     UserCreate,
     UserMePublic,
@@ -236,6 +237,23 @@ async def update_password_me(
         session=session,
         body=body,
         current_user=current_user,
+    )
+
+
+@router.put(
+    "/me/appearance",
+    response_model=Appearance,
+    summary="Update appearance me",
+    responses={
+        401: {"model": ErrorResponse, "description": "Authentication required"},
+    },
+)
+async def update_appearance_me(
+    session: SessionDep, body: Appearance, current_user: CurrentUser
+) -> Any:
+    """Save the colour mode, accent, base tint and corner radius of the own UI."""
+    return await service.update_appearance(
+        session=session, user=current_user, appearance=body
     )
 
 

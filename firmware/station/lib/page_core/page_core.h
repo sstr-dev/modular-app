@@ -1,4 +1,4 @@
-// Hardware-free logic of the station's local web page (docs/devices.md,
+// Hardware-free logic of the station's local web page (docs/guide/devices.md,
 // "Local page"), shared by the firmware and the native tests: the HTML of the
 // status and settings pages, PIN login lockout, sessions and cookies.
 //

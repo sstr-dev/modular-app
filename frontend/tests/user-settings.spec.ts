@@ -4,7 +4,14 @@ import { createUser } from "./utils/privateApi.ts"
 import { randomEmail, randomPassword } from "./utils/random"
 import { logInUser, logOutUser } from "./utils/user"
 
-const tabs = ["My profile", "Password", "Sessions", "OIDC accounts", "API keys"]
+const tabs = [
+  "My profile",
+  "Password",
+  "Appearance",
+  "Sessions",
+  "OIDC accounts",
+  "API keys",
+]
 
 test("My profile tab is active by default", async ({ page }) => {
   await page.goto("/settings")
@@ -260,4 +267,35 @@ test("Selected mode is preserved across sessions", async ({ page }) => {
     document.documentElement.classList.contains("dark"),
   )
   expect(isDarkMode).toBe(true)
+})
+
+test("Accent, base and corners are saved to the account", async ({
+  page,
+}) => {
+  await page.goto("/settings?tab=appearance")
+  const html = page.locator("html")
+
+  await page.getByTestId("appearance-accent-violet").click()
+  await page.getByTestId("appearance-base-slate").click()
+  const saved = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/users/me/appearance") &&
+      response.request().postDataJSON()?.radius === "large",
+  )
+  await page.getByTestId("appearance-radius-large").click()
+  expect((await saved).ok()).toBe(true)
+  await expect(html).toHaveAttribute("data-accent", "violet")
+  await expect(html).toHaveAttribute("data-base", "slate")
+  await expect(html).toHaveAttribute("data-radius", "large")
+
+  // A browser without the local copy gets the choice from the profile.
+  await page.evaluate(() => localStorage.removeItem("app-appearance"))
+  await page.reload()
+  await expect(html).toHaveAttribute("data-accent", "violet")
+  await expect(html).toHaveAttribute("data-radius", "large")
+
+  await page.getByTestId("appearance-accent-teal").click()
+  await page.getByTestId("appearance-base-neutral").click()
+  await page.getByTestId("appearance-radius-default").click()
+  await expect(html).toHaveAttribute("data-accent", "teal")
 })

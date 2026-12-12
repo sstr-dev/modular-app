@@ -26,6 +26,7 @@ from app.modules.users.config import get_settings
 from app.modules.users.exceptions import DomainError
 from app.modules.users.models import User
 from app.modules.users.schemas import (
+    Appearance,
     OIDCRolePublic,
     UpdatePassword,
     UserCreate,
@@ -398,6 +399,16 @@ async def handle_update_password_me(
         message="Changed own password",
     )
     return {"message": "Password updated successfully"}
+
+
+async def update_appearance(
+    *, session: AsyncSession, user: User, appearance: Appearance
+) -> Appearance:
+    """Store the UI appearance of a user (cosmetic, therefore not audited)."""
+    user.appearance = appearance.model_dump()
+    session.add(user)
+    await commit(session)
+    return appearance
 
 
 async def handle_read_user_me(*, session: AsyncSession, current_user: User) -> Any:

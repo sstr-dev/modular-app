@@ -1,8 +1,8 @@
 # FastAPI Backend
 
-[Central handbook](../docs/README.md) · [Installation and operations](../docs/operations.md) ·
-[Settings and effects](../docs/settings.md) · [Plugins](../docs/plugins.md) ·
-[Jobs and scheduler](../docs/jobs.md) · [Events/Lifecycle](../docs/events.md)
+[Central handbook](../docs/README.md) · [Installation and operations](../docs/operations/operations.md) ·
+[Settings and effects](../docs/reference/settings.md) · [Plugins](../docs/development/plugins.md) ·
+[Jobs and scheduler](../docs/guide/jobs.md) · [Events/Lifecycle](../docs/reference/events.md)
 
 This page supplements the handbook with backend scripts and technical details.
 Settings defaults and current process workflows are maintained centrally in the handbook.
@@ -73,7 +73,7 @@ Scripts stop when a command fails.
 - `app/modules/registry.py`: explicit loading of domains with ORM tables.
 - `app/workers/`: Celery app, worker, Beat and event monitor ([README](app/workers/README.md)).
 - `app/initial_data.py`: initial administrator and OIDC seeding.
-- `agent/`: the standalone LAN agent ([Agents](../docs/agents.md)); it does not
+- `agent/`: the standalone LAN agent ([Agents](../docs/guide/agents.md)); it does not
   import `app`.
 - `alembic/`: migration environment and versioned revisions.
 - `tests/`: pytest suite (`tests/modules/<domain>/`, real SQLite database per test).
@@ -173,7 +173,7 @@ API, producers and workers must share `CELERY_BROKER_URL`, `WORKER_TRACKING_URL`
 package, migration, result backend or monitoring service is needed.
 
 The `WORKER_*` settings and their defaults are listed in the
-[settings reference](../docs/settings.md#celery-and-monitoring).
+[settings reference](../docs/reference/settings.md#celery-and-monitoring).
 
 **Administration → Workers** is restricted to active superusers. It shows worker instance
 IDs, idle/busy/offline state, last heartbeat, queues, registered task types, and
@@ -307,4 +307,4 @@ other superusers. Shared notes are visible to users with `notes:read`; users wit
 migration seeds read access for `viewer`, and read/write/delete access for
 `user`/`admin`. No Redis is needed.
 
-OIDC/SSO login is described in [Authentication and SSO](../docs/authentication.md).
+OIDC/SSO login is described in [Authentication and SSO](../docs/guide/authentication.md).

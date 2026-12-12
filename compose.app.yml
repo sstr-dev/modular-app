@@ -1,4 +1,4 @@
-# Application containers (docs/operations.md#containers). One application image
+# Application containers (docs/operations/containers-and-ci.md). One application image
 # for every role (api, worker, beat, migrate: the command picks it), plus the
 # agent image. Images come from the registry or are built locally:
 #
@@ -7,7 +7,7 @@
 #   Local:    scripts/build.sh --compose-file compose.app.yml [SERVICE|all]
 #             (agent: --profile agent agent, with NFC: --profile agent-nfc agent-nfc)
 #
-# Settings come from .env (docs/settings.md); x-app below replaces database,
+# Settings come from .env (docs/reference/settings.md); x-app below replaces database,
 # Valkey and data paths with container values. Needed in .env: SECRET_KEY,
 # FIRST_SUPERUSER and its password (migrate runs app.initial_data; a password
 # file must be a path inside the container), DB_ENC_KEY for stored secrets.

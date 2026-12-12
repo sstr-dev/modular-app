@@ -1,4 +1,4 @@
-// Local HTTP server of the station (port 80, docs/devices.md "Local page" and
+// Local HTTP server of the station (port 80, docs/guide/devices.md "Local page" and
 // "Server requests to the device"). Runs in the loop task, so requests that
 // use the NFC reader never race with tag polling.
 //

@@ -1,12 +1,13 @@
 import re
 import uuid
 from datetime import datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from pydantic import (
     ConfigDict,
     EmailStr,
     Field,
+    ValidationError,
     ValidationInfo,
     ValidatorFunctionWrapHandler,
     field_validator,
@@ -66,6 +67,24 @@ class UserUpdateMe(Schema):
     email: EmailStr | None = Field(default=None, max_length=255)
 
 
+class Appearance(Schema):
+    """How the UI looks for one user; the frontend applies it on every device."""
+
+    model_config = ConfigDict(extra="forbid")
+    mode: Literal["light", "dark", "system"] = Field(
+        default="system", description="Colour mode; system follows the device."
+    )
+    accent: Literal["teal", "blue", "violet", "rose", "orange", "green"] = Field(
+        default="teal", description="Colour of buttons, links and highlights."
+    )
+    base: Literal["neutral", "slate", "stone", "zinc"] = Field(
+        default="neutral", description="Tint of backgrounds, borders and grey text."
+    )
+    radius: Literal["none", "small", "default", "large"] = Field(
+        default="default", description="Corner rounding of controls and cards."
+    )
+
+
 class UpdatePassword(Schema):
     current_password: str = Field(min_length=8, max_length=128)
     new_password: str = Field(min_length=8, max_length=128)
@@ -101,6 +120,21 @@ class UserMePublic(UserPublic):
     permissions: list[str] = Field(
         description="Union of role and direct permission keys."
     )
+    appearance: Appearance | None = Field(
+        default=None, description="Saved UI appearance; null if never saved."
+    )
+
+    @field_validator("appearance", mode="wrap")
+    @classmethod
+    def drop_unknown_appearance(
+        cls, value: Any, handler: ValidatorFunctionWrapHandler
+    ) -> Appearance | None:
+        """Ignore a stored appearance with values this version no longer offers."""
+        try:
+            result: Appearance | None = handler(value)
+        except ValidationError:
+            return None
+        return result
 
 
 class OIDCRolePublic(RolePublic):

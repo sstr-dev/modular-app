@@ -1,0 +1,37 @@
+# Documentation checks: relative links and #anchors in all Markdown files
+# (scripts/check-doc-links.py). Runs for changes to Markdown files or the
+# checker; build.yml skips docs-only changes, so this is their only check.
+#
+# Runner: label ubuntu-latest, job in node:24-trixie (Node 24 for the actions;
+# the full Debian image ships python3 and git, so no setup step is needed).
+name: docs
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "**/*.md"
+      - "scripts/check-doc-links.py"
+      - ".forgejo/workflows/docs.yml"
+  pull_request:
+    # Same list as push (no YAML anchors: not every runner parses them).
+    paths:
+      - "**/*.md"
+      - "scripts/check-doc-links.py"
+      - ".forgejo/workflows/docs.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: docs-${{ forgejo.ref }}
+  cancel-in-progress: true
+
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    container: node:24-trixie
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check links
+        # absolute: the k8s runner plugin does not resolve relative paths against the workspace
+        working-directory: ${{ forgejo.workspace }}
+        run: python3 scripts/check-doc-links.py

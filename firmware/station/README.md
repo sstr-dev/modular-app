@@ -3,7 +3,7 @@
 ESP32 firmware for the spool station: scale (HX711 + load cell), NFC tag
 detection (PN532 for now; PN5180 for ISO 15693 tags follows) and an ST7789
 display, connected to the server over Wi-Fi (pairing and heartbeat, see
-[Devices](../../docs/devices.md)). Built with
+[Devices](../../docs/guide/devices.md)). Built with
 [PlatformIO](https://platformio.org/); the Arduino framework keeps sketches from
 the Arduino IDE portable.
 
@@ -325,7 +325,7 @@ credentials can be read out.
 
 ## Server
 
-The station talks to the server's device API ([Devices](../../docs/devices.md))
+The station talks to the server's device API ([Devices](../../docs/guide/devices.md))
 in a task of its own, so a slow or missing server never stalls scale, NFC or
 display.
 
@@ -384,7 +384,7 @@ Once Wi-Fi is connected the station listens on port 80
   URL, unpairs or restarts the station.
 
 The PIN is set on the server when pairing or with **Set PIN** under
-Administration → Devices ([Devices](../../docs/devices.md#local-page)). The
+Administration → Devices ([Devices](../../docs/guide/devices.md#local-page)). The
 station stores only its PBKDF2 hash (NVS namespace `localpin`, `# page: PIN
 set`); unpairing removes it. Sessions live in RAM and end after 15 idle
 minutes or a restart; 5 wrong PINs lock the login for 1 minute, doubling up to
@@ -392,7 +392,7 @@ minutes or a restart; 5 wrong PINs lock the login for 1 minute, doubling up to
 
 The same server answers signed requests from the server (`/api/v1/nfc/read`,
 `/api/v1/nfc/write`, `/api/v1/pin`, `/api/v1/ota`; see
-[Server requests to the device](../../docs/devices.md#server-requests-to-the-device)).
+[Server requests to the device](../../docs/guide/devices.md#server-requests-to-the-device)).
 Reading and writing cover NTAG213/215/216 (only changed pages of the NDEF data
 area are written, each read back; CC, lock and configuration pages are never
 touched); MIFARE Classic tags are reported by UID only.
@@ -405,7 +405,7 @@ a heartbeat right away when they change (e.g. after connecting).
 ## Firmware updates
 
 After one USB flash of 0.6.0 or newer, updates come from the server
-([Firmware updates](../../docs/devices.md#firmware-updates)). Bump
+([Firmware updates](../../docs/guide/devices.md#firmware-updates)). Bump
 `STATION_FIRMWARE_VERSION` in `src/version.h` first: the server marks an
 update done when the heartbeat reports the new version, and it rejects a
 version that is already uploaded with other content.

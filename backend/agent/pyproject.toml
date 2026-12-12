@@ -1,6 +1,6 @@
 # Standalone package of the LAN agent (`pip install modular-app-agent`), built
 # by CI from this directory and uploaded to the Forgejo PyPI registry
-# (docs/agents.md#python-package). Not a uv workspace member: the backend and
+# (docs/guide/agents.md#python-package). Not a uv workspace member: the backend and
 # the agent image use the dependency group "agent" in backend/pyproject.toml,
 # which must list the same dependencies (tests/modules/agents/test_package.py checks it).
 [project]

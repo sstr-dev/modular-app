@@ -1,6 +1,6 @@
 # Domain modules
 
-[Backend reference](../../README.md) · [Plugins and modules](../../../docs/plugins.md#adding-a-domain-module)
+[Backend reference](../../README.md) · [Plugins and modules](../../../docs/development/plugins.md#adding-a-domain-module)
 
 Each folder under `app/modules/` is one domain with its own routers, Pydantic
 schemas, ORM models and services. Routers are registered once in
@@ -11,25 +11,25 @@ from [`_blueprint/`](_blueprint/README.md).
 
 | Module | Owns |
 | --- | --- |
-| `auth` | Password login, bearer/API-key dependencies, JWT, password recovery, OIDC providers and identity links ([Authentication](../../../docs/authentication.md)) |
+| `auth` | Password login, bearer/API-key dependencies, JWT, password recovery, OIDC providers and identity links ([Authentication](../../../docs/guide/authentication.md)) |
 | `users` | User administration, signup, profiles, service accounts, initial administrator (`bootstrap.py`) |
 | `rbac` | Roles and permissions; `require_permission("module:action")` |
 | `api_keys` | API-key lifecycle, validation, cleanup of orphaned service accounts |
 | `audit` | Persistent audit entries (`write_audit_log`), queries, timestamp serialization |
 | `app_settings` | App settings page: general values and registered settings `Section`s (`sections.py`) |
-| `notifications` | Email templates and SMTP, Pushover and Home Assistant channels, the event dispatcher ([Notifications](../../../docs/notifications.md)) |
+| `notifications` | Email templates and SMTP, Pushover and Home Assistant channels, the event dispatcher ([Notifications](../../../docs/guide/notifications.md)) |
 | `apps` | Browser-app catalog, release jobs, scoped launches, user menus |
 | `notes` | Private and shared notes |
 | `datastore` | Namespaced JSON values for modules and plugins |
 | `layouts` | Saved graph positions per view (`/graph-layouts`, stored in the datastore), optional via the *Graphs* settings section |
-| `plugins` | Plugin manager, loader, user plugin directory ([Plugins](../../../docs/plugins.md)) |
-| `jobs` | Persistent jobs, event rules, schedules, webhooks, cleanup ([Jobs](../../../docs/jobs.md)) |
+| `plugins` | Plugin manager, loader, user plugin directory ([Plugins](../../../docs/development/plugins.md)) |
+| `jobs` | Persistent jobs, event rules, schedules, webhooks, cleanup ([Jobs](../../../docs/guide/jobs.md)) |
 | `workers` | Expiring Redis worker/task metadata, superuser monitoring, live events |
-| `agents` | Agent identities, enrollment, configuration, commands, WebSocket, receive buffer ([Agents](../../../docs/agents.md)) |
-| `devices` | LAN devices (spool station): pairing, device tokens, heartbeats, signed requests, firmware ([Devices](../../../docs/devices.md)) |
+| `agents` | Agent identities, enrollment, configuration, commands, WebSocket, receive buffer ([Agents](../../../docs/guide/agents.md)) |
+| `devices` | LAN devices (spool station): pairing, device tokens, heartbeats, signed requests, firmware ([Devices](../../../docs/guide/devices.md)) |
 | `printers` | Print farm: printers, live state, recorded prints, files, filament, inventory, NFC, costs/energy, cameras; subpackages are described in its `__init__.py` |
-| `production` | Projects, parts, dispatches, dispatch runner and schedule projection ([Production](../../../docs/production.md)) |
-| `assets` | Asset management: locations, people, companies, asset types with custom fields (`fields.py`), models, assets, lifecycle (`lifecycle.py`) and history ([Assets](../../../docs/assets.md)) |
+| `production` | Projects, parts, dispatches, dispatch runner and schedule projection ([Production](../../../docs/guide/production.md)) |
+| `assets` | Asset management: locations, people, companies, asset types with custom fields (`fields.py`), models, assets, lifecycle (`lifecycle.py`) and history ([Assets](../../../docs/guide/assets.md)) |
 | `registry.py` | Explicit model loading for every domain with ORM tables |
 
 `app/core/` holds configuration (`ModuleSettings`, `AppSettings`,
@@ -69,7 +69,7 @@ Settings that should be editable in the UI are registered as a `Section` in
 `app_settings/sections.py` (modules listed in `SECTION_MODULES`); environment
 values then win over stored ones and `SecretStr` fields are stored encrypted
 with `DB_ENC_KEY`. All variables and defaults are in the
-[settings reference](../../../docs/settings.md).
+[settings reference](../../../docs/reference/settings.md).
 
 New service accounts get `apikey-<random>@<SERVICE_ACCOUNT_DOMAIN>` addresses
 (default `service-account.internal`); existing addresses stay unchanged. These

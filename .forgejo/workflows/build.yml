@@ -1,4 +1,4 @@
-# Checks, container images and the agent package (docs/operations.md#ci-and-registry).
+# Checks, container images and the agent package (docs/operations/containers-and-ci.md#ci-and-registry).
 #
 # Pull requests and pushes that change build-relevant files (backend/,
 # frontend/, lock and project files, Dockerfile context, this workflow; not

@@ -18,7 +18,7 @@ Extend the application with domain modules and configurable backend plugins.
   shared module blueprint.
 - Bring browser apps and notes into the same interface.
 
-See [Plugins and modules](plugins.md) and the [User guide](user-guide.md).
+See [Plugins and modules](development/plugins.md) and the [User guide](guide/user-guide.md).
 
 ### Events, jobs, and notifications
 
@@ -29,8 +29,8 @@ Connect application activity to background work and external services.
 - Run background work through Celery workers with separate scheduling processes.
 - Receive notifications through email, Pushover, or Home Assistant.
 
-See [Jobs and schedules](jobs.md), [Events](events.md), and
-[Notifications](notifications.md).
+See [Jobs and schedules](guide/jobs.md), [Events](reference/events.md), and
+[Notifications](guide/notifications.md).
 
 ### Printer management and production
 
@@ -47,8 +47,8 @@ Manage printing workflows through agents running in the printers' LAN.
 - View cameras and capture snapshots and timelapses, including MP4 when ffmpeg
   is installed (available in the Docker image variant with ffmpeg).
 
-See [Printers](printers.md), [Print files](print-files.md),
-[Production](production.md), and [Cameras](cameras.md).
+See [Printers](guide/printers.md), [Print files](guide/print-files.md),
+[Production](guide/production.md), and [Cameras](guide/cameras.md).
 
 ### Filament, costs, and energy
 
@@ -65,8 +65,8 @@ Keep materials and resource usage connected to printing workflows.
 - View power and energy charts, control smart plugs, and configure automatic
   switch-off after completed prints.
 
-See [Filaments, spools and NFC](filaments.md), [Devices](devices.md), and
-[Costs and energy](costs-energy.md).
+See [Filaments, spools and NFC](guide/filaments.md), [Devices](guide/devices.md), and
+[Costs and energy](guide/costs-energy.md).
 
 ### Assets, CMDB, and integrations
 
@@ -82,7 +82,7 @@ Keep track of devices, infrastructure, and the services that depend on them.
 - Installed software, open ports, and vulnerabilities of hosts linked to Wazuh.
 - Import and export as CSV, Excel, YAML, and JSON.
 
-See [Assets](assets.md).
+See [Assets](guide/assets.md).
 
 ### Devices and firmware
 
@@ -90,7 +90,7 @@ See [Assets](assets.md).
   firmware over the air; import new images from the Forgejo package registry
   that CI publishes to.
 
-See [Devices](devices.md).
+See [Devices](guide/devices.md).
 
 ### Access and administration
 
@@ -99,9 +99,12 @@ Manage access and configuration across modules from one application.
 - Users, roles, permissions, API keys, and single sign-on through OIDC.
 - Audit logs for recorded actions and centrally managed module settings.
 - Administration pages for plugins, jobs, schedules, workers, and agents.
+- Per-user appearance: light/dark mode, accent colour, base tone and corner
+  radius, saved to the profile.
 
-See [Authentication and SSO](authentication.md),
-[Settings](settings.md), and the [User guide](user-guide.md).
+See [Authentication and SSO](guide/authentication.md),
+[Settings](reference/settings.md), the [User guide](guide/user-guide.md) and
+[Administration](guide/administration.md).
 
 ### Self-hosting
 
@@ -110,10 +113,12 @@ Run the platform on your own infrastructure with independently operated services
 - Container images for the application and LAN agent; separate API, worker,
   scheduler, and migration roles.
 - SQLite or PostgreSQL, Redis/Valkey, and local or S3-compatible file storage.
-- Docker Compose deployment and documented setup, updates, and operations.
+- Docker Compose deployment and documented setup, updates, and operations,
+  with runbooks for backup, updates, migrations and recovery.
 - MIT-licensed source code.
 
-See [Installation and operations](operations.md).
+See [Installation and operations](operations/operations.md) and the
+[Runbooks](runbooks/README.md).
 
 ## Planned
 
@@ -143,5 +148,8 @@ Possible directions, with scope and priority still open:
 - Filament profile exchange with PrusaSlicer and OrcaSlicer.
 - QR labels and spool-label OCR.
 - Additional interface languages.
+- Visual editor for event rules.
+- Tenant isolation for several organisations in one installation.
+- Further tag formats (OpenTag3D, TigerTag) and MIFARE Classic tags.
 - ESPHome-based spool stations and RTSP cameras.
 - Folder/NAS model imports and semantic search.

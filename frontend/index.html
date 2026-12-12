@@ -7,18 +7,25 @@
   <title>Modular App</title>
   <link rel="icon" type="image/png" href="/assets/images/sstr-dev-favicon.png" />
   <script>
-    // Apply the saved theme before first paint to avoid a light/dark flash.
-    // Keep in sync with ThemeProvider (storage keys and "dark" default).
+    // Apply the saved appearance before first paint to avoid a flash.
+    // Keep in sync with src/lib/appearance.ts (storage keys, attributes) and
+    // the "dark" default mode passed to ThemeProvider in main.tsx.
     (() => {
-      let theme = "dark";
+      const root = document.documentElement;
+      let saved = {};
       try {
-        theme = localStorage.getItem("app-theme") || localStorage.getItem("vite-ui-theme") || "dark";
-        if (theme === "system")
-          theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        saved = JSON.parse(localStorage.getItem("app-appearance") || "{}") || {};
+        saved.mode = saved.mode || localStorage.getItem("app-theme") || localStorage.getItem("vite-ui-theme");
       } catch (_) {
-        // Storage unavailable (privacy mode): keep the dark default.
+        // Storage unavailable (privacy mode) or corrupt: keep the defaults.
       }
-      document.documentElement.classList.add(theme === "light" ? "light" : "dark");
+      let mode = saved.mode || "dark";
+      if (mode === "system")
+        mode = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      root.classList.add(mode === "light" ? "light" : "dark");
+      root.dataset.accent = saved.accent || "teal";
+      root.dataset.base = saved.base || "neutral";
+      root.dataset.radius = saved.radius || "default";
     })();
   </script>
 </head>

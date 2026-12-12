@@ -1,4 +1,4 @@
-// Hardware-free logic of the station's local API (docs/devices.md, "Local
+// Hardware-free logic of the station's local API (docs/guide/devices.md, "Local
 // API"), shared by the firmware and the native tests: request signatures,
 // replay protection, the server clock and the JSON answers.
 //
@@ -102,7 +102,7 @@ bool build_read_answer(const TagRead& tag, char* out, size_t out_size);
 bool build_error(const char* message, char* out, size_t out_size);
 
 // Body of POST /api/v1/ota: which image to download from the server and how
-// to check it (docs/devices.md "Firmware updates").
+// to check it (docs/guide/devices.md "Firmware updates").
 constexpr size_t kMaxOtaPathBytes = 96;
 constexpr char kOtaPathPrefix[] = "/devices/firmware/";
 struct OtaRequest {

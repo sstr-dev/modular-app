@@ -9,6 +9,7 @@ import { DataTable } from "@/components/Common/DataTable"
 import { ErrorNotice } from "@/components/Common/Notice"
 import { Pager } from "@/components/Common/Pager"
 import { LoadingState } from "@/components/Common/QueryState"
+import AppearanceSettings from "@/components/UserSettings/AppearanceSettings"
 import ChangePassword from "@/components/UserSettings/ChangePassword"
 import DeleteAccount from "@/components/UserSettings/DeleteAccount"
 import OIDCIdentities from "@/components/UserSettings/OIDCIdentities"
@@ -20,6 +21,7 @@ import useAuth from "@/hooks/useAuth"
 const tabsConfig = [
   { value: "my-profile", title: "My profile", component: UserInformation },
   { value: "password", title: "Password", component: ChangePassword },
+  { value: "appearance", title: "Appearance", component: AppearanceSettings },
   { value: "sessions", title: "Sessions", component: UserSessions },
   { value: "oidc", title: "OIDC accounts", component: OIDCIdentities },
 

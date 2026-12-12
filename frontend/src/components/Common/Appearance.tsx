@@ -1,11 +1,12 @@
-import { Monitor, Moon, Sun } from "lucide-react"
+import { Link } from "@tanstack/react-router"
+import { Monitor, Moon, Palette, Sun } from "lucide-react"
 
 import { IconButton } from "@/components/Common/IconButton"
-import { type Theme, useTheme } from "@/components/theme-provider"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import {
@@ -13,19 +14,38 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar"
+import { useAppearance } from "@/hooks/useAppearance"
+import { MODES, type Theme } from "@/lib/appearance"
 
 type LucideIcon = React.FC<React.SVGProps<SVGSVGElement>>
 
-const ICON_MAP: Record<Theme, LucideIcon> = {
+export const MODE_ICONS: Record<Theme, LucideIcon> = {
   system: Monitor,
   light: Sun,
   dark: Moon,
 }
 
+const ModeItems = () => {
+  const { change } = useAppearance()
+  return MODES.map(({ value, label }) => {
+    const Icon = MODE_ICONS[value]
+    return (
+      <DropdownMenuItem
+        key={value}
+        data-testid={`${value}-mode`}
+        onClick={() => change({ mode: value })}
+      >
+        <Icon className="mr-2 h-4 w-4" />
+        {label}
+      </DropdownMenuItem>
+    )
+  })
+}
+
 export const SidebarAppearance = () => {
   const { isMobile } = useSidebar()
-  const { setTheme, theme } = useTheme()
-  const Icon = ICON_MAP[theme]
+  const { appearance } = useAppearance()
+  const Icon = MODE_ICONS[appearance.mode]
 
   return (
     <SidebarMenuItem>
@@ -42,23 +62,13 @@ export const SidebarAppearance = () => {
           align="end"
           className="w-(--radix-dropdown-menu-trigger-width) min-w-56"
         >
-          <DropdownMenuItem
-            data-testid="light-mode"
-            onClick={() => setTheme("light")}
-          >
-            <Sun className="mr-2 h-4 w-4" />
-            Light
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            data-testid="dark-mode"
-            onClick={() => setTheme("dark")}
-          >
-            <Moon className="mr-2 h-4 w-4" />
-            Dark
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => setTheme("system")}>
-            <Monitor className="mr-2 h-4 w-4" />
-            System
+          <ModeItems />
+          <DropdownMenuSeparator />
+          <DropdownMenuItem asChild>
+            <Link to="/settings" search={{ tab: "appearance" }}>
+              <Palette className="mr-2 h-4 w-4" />
+              Colors and corners…
+            </Link>
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -66,43 +76,23 @@ export const SidebarAppearance = () => {
   )
 }
 
-export const Appearance = () => {
-  const { setTheme } = useTheme()
-
-  return (
-    <div className="flex items-center justify-center">
-      <DropdownMenu modal={false}>
-        <DropdownMenuTrigger asChild>
-          <IconButton
-            data-testid="theme-button"
-            variant="outline"
-            label="Toggle theme"
-          >
-            <Sun className="h-[1.2rem] w-[1.2rem] rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
-            <Moon className="absolute h-[1.2rem] w-[1.2rem] rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
-          </IconButton>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem
-            data-testid="light-mode"
-            onClick={() => setTheme("light")}
-          >
-            <Sun className="mr-2 h-4 w-4" />
-            Light
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            data-testid="dark-mode"
-            onClick={() => setTheme("dark")}
-          >
-            <Moon className="mr-2 h-4 w-4" />
-            Dark
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => setTheme("system")}>
-            <Monitor className="mr-2 h-4 w-4" />
-            System
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </div>
-  )
-}
+/** Mode switch for pages without the sidebar (login, sign-up). */
+export const Appearance = () => (
+  <div className="flex items-center justify-center">
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <IconButton
+          data-testid="theme-button"
+          variant="outline"
+          label="Toggle theme"
+        >
+          <Sun className="h-[1.2rem] w-[1.2rem] rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
+          <Moon className="absolute h-[1.2rem] w-[1.2rem] rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
+        </IconButton>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <ModeItems />
+      </DropdownMenuContent>
+    </DropdownMenu>
+  </div>
+)

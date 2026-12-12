@@ -3,7 +3,7 @@
 A built-in, disabled-by-default example plugin ([activity_bridge.py](activity_bridge.py),
 registered in `plugins/registry.py`). Open **Administration → Plugins → Activity
 Bridge → Start plugin** as a superuser. Plugin development in general:
-[Plugins and modules](../../../../../docs/plugins.md).
+[Plugins and modules](../../../../../docs/development/plugins.md).
 
 The plugin subscribes to `auth.login_succeeded`, `apps.created`,
 `api_keys.created`, `users.updated`, `app.started` and `app.stopping`. Trigger any of these actions, then open
@@ -23,7 +23,7 @@ After saving a snapshot, the plugin emits the schema-free `activity.updated`
 event with a dictionary containing `namespace`, `key`, and `source_event`.
 Its `caller` is `plugin.activity_bridge`. Other plugins can subscribe after this
 plugin has started, and the plugin binds the event to job rules, so
-[event rules](../../../../../docs/jobs.md#webhooks-and-event-rules) (e.g. a webhook)
+[event rules](../../../../../docs/guide/jobs.md#webhooks-and-event-rules) (e.g. a webhook)
 can use it while the plugin runs. The incoming caller is preserved as supplied, including null.
 
 Stopping the plugin removes its subscriptions. Datastore snapshots survive
@@ -75,4 +75,4 @@ The plugin also demonstrates per-endpoint access and route prefixes:
 `GET /api/v1/activity/events` (`apps:read`), both only while the plugin runs.
 Its Celery task `plugin.activity_bridge.summarize_activity` takes a list of
 event names and returns counts per name; publish it with Celery's `send_task`.
-See [public routes and Celery tasks](../../../../../docs/plugins.md#public-routes-and-celery-tasks).
+See [public routes and Celery tasks](../../../../../docs/development/plugins.md#public-routes-and-celery-tasks).

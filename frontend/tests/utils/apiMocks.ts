@@ -32,6 +32,7 @@ export function mockUser(
     password_login_enabled: true,
     created_at: null,
     last_login_at: null,
+    appearance: null,
     ...overrides,
   }
 }

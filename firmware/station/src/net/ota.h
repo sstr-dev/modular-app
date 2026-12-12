@@ -1,4 +1,4 @@
-// Firmware update over the air (docs/devices.md "Firmware updates").
+// Firmware update over the air (docs/guide/devices.md "Firmware updates").
 //
 // The server sends a signed POST /api/v1/ota (web/api_routes.cpp) naming an image;
 // the backend task downloads it from <server>/api/v1<path> with the device

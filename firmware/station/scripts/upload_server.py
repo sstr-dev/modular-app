@@ -19,7 +19,7 @@ platformio.ini (KEY=VALUE lines, ignored by git; environment wins):
     STATION_NOTES        optional notes for the firmware file
 
 Only the standard library is used (PlatformIO's Python has nothing else).
-See docs/devices.md "Firmware updates".
+See docs/guide/devices.md "Firmware updates".
 """
 
 import hashlib

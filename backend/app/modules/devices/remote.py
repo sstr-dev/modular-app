@@ -1,4 +1,4 @@
-"""Signed requests from the server to a device's local API (docs/devices.md).
+"""Signed requests from the server to a device's local API (docs/guide/devices.md).
 
 The device reports its LAN address in the inventory (`ip`, `api_port`) and
 gets a command key in a heartbeat reply. Each request carries

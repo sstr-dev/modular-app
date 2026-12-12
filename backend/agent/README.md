@@ -12,5 +12,5 @@ AGENT_ENROLLMENT_FILE=agent-enrollment.json modular-app-agent
 
 Settings are environment variables (`AGENT_*`, see `.env.example` in the source
 repository); relative paths such as `.agent/credentials.json` resolve against the
-working directory. Setup, systemd example and protocol: `docs/agents.md` in the
+working directory. Setup, systemd example and protocol: `docs/guide/agents.md` in the
 repository. License: MIT.

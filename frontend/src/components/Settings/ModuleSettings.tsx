@@ -213,7 +213,7 @@ export function ModuleSettingsForm({ section }: { section: SettingsSection }) {
       </fieldset>
       {result && (
         <p
-          className={`flex items-center gap-2 text-sm ${result.ok ? "text-green-600 dark:text-green-500" : "text-destructive"}`}
+          className={`flex items-center gap-2 text-sm ${result.ok ? "text-success" : "text-destructive"}`}
         >
           {result.ok ? (
             <CheckCircle2 className="size-4" />

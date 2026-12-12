@@ -42,6 +42,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
+import { useAppearanceSync } from "@/hooks/useAppearance"
 import { readPublicAppSettings } from "@/hooks/useAppSettings"
 import useAppsMenu from "@/hooks/useAppsMenu"
 import useAuth, { isLoggedIn } from "@/hooks/useAuth"
@@ -100,6 +101,7 @@ export const Route = createFileRoute("/_layout")({
 function Layout() {
   const queryClient = useQueryClient()
   const { user } = useAuth()
+  useAppearanceSync()
   // Sliding session: a fresh token while the app is used (hourly, on focus);
   // a session that ended signs out via the query error handler.
   useQuery({

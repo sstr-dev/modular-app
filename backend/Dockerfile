@@ -134,7 +134,7 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
 ENTRYPOINT ["/app/backend/scripts/entrypoint.sh"]
 CMD ["api"]
 
-# Same image plus ffmpeg for MP4 camera timelapses (docs/cameras.md); about
+# Same image plus ffmpeg for MP4 camera timelapses (docs/guide/cameras.md); about
 # 450 MB larger. Only the api role renders timelapses, so run just the api from
 # this variant (tag suffix -ffmpeg); without ffmpeg they are stored as MJPEG.
 FROM app AS app-ffmpeg

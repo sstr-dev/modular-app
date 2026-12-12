@@ -1,7 +1,7 @@
 # Celery workers and monitoring
 
-[Installation and operations](../../../docs/operations.md#starting-processes) ·
-[Jobs](../../../docs/jobs.md) · [Settings](../../../docs/settings.md#celery-and-monitoring)
+[Installation and operations](../../../docs/operations/operations.md#starting-processes) ·
+[Jobs](../../../docs/guide/jobs.md) · [Settings](../../../docs/reference/settings.md#celery-and-monitoring)
 
 ## Processes and files
 
@@ -17,7 +17,7 @@ Run all commands from `backend/`:
 | --- | --- |
 | `celery_app.py` | Celery app, broker, task events, Beat schedule; registers the task modules of `apps`, `jobs` and `plugins` explicitly |
 | `config.py` | `WORKER_*` and `CELERY_BROKER_URL` settings |
-| `lifecycle.py` | Maps worker ready/shutdown to `app.started`/`app.stopping` on a per-process event bus ([Events](../../../docs/events.md#startup-and-shutdown)) |
+| `lifecycle.py` | Maps worker ready/shutdown to `app.started`/`app.stopping` on a per-process event bus ([Events](../../../docs/reference/events.md#startup-and-shutdown)) |
 | `presence.py` | One heartbeat thread per worker supervisor (presence lease in Redis) |
 | `tracking.py` | Celery signal adapters for payload-free task status and worker identity |
 | `event_monitor.py` | Central receiver of native Celery events |

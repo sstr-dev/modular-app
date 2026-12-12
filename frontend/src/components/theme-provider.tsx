@@ -3,108 +3,86 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
 } from "react"
 
-export type Theme = "dark" | "light" | "system"
+import {
+  type Appearance,
+  applyAppearance,
+  loadAppearance,
+  normalizeAppearance,
+  storeAppearance,
+  type Theme,
+} from "@/lib/appearance"
+
+export type { Theme }
 
 type ThemeProviderProps = {
   children: React.ReactNode
   defaultTheme?: Theme
-  storageKey?: string
 }
 
 type ThemeProviderState = {
+  /** Selected colour mode (may be "system"). */
   theme: Theme
+  /** Mode actually shown. */
   resolvedTheme: "dark" | "light"
   setTheme: (theme: Theme) => void
+  appearance: Appearance
+  /** Apply and remember locally; returns the full new appearance. */
+  setAppearance: (change: Partial<Appearance>) => Appearance
 }
 
-const initialState: ThemeProviderState = {
-  theme: "system",
-  resolvedTheme: "light",
-  setTheme: () => null,
-}
+const ThemeProviderContext = createContext<ThemeProviderState | undefined>(
+  undefined,
+)
 
-const ThemeProviderContext = createContext<ThemeProviderState>(initialState)
-
+/**
+ * Colour mode, accent, base tint and corner radius of the UI. The choice is
+ * kept in the browser; `useAppearance` also saves it to the user profile and
+ * `AppearanceSync` loads it from there after login.
+ */
 export function ThemeProvider({
   children,
   defaultTheme = "system",
-  storageKey = "app-theme",
-  ...props
 }: ThemeProviderProps) {
-  const [theme, setTheme] = useState<Theme>(
-    () =>
-      // "vite-ui-theme" is the key used before the rename; read it once.
-      (localStorage.getItem(storageKey) ??
-        localStorage.getItem("vite-ui-theme") ??
-        defaultTheme) as Theme,
+  const [appearance, setState] = useState<Appearance>(() =>
+    loadAppearance(defaultTheme),
   )
-
-  const getResolvedTheme = useCallback((theme: Theme): "dark" | "light" => {
-    if (theme === "system") {
-      return window.matchMedia("(prefers-color-scheme: dark)").matches
-        ? "dark"
-        : "light"
-    }
-    return theme
-  }, [])
-
+  const current = useRef(appearance)
+  current.current = appearance
   const [resolvedTheme, setResolvedTheme] = useState<"dark" | "light">(() =>
-    getResolvedTheme(theme),
+    applyAppearance(appearance),
   )
-
-  const updateTheme = useCallback((newTheme: Theme) => {
-    const root = window.document.documentElement
-
-    root.classList.remove("light", "dark")
-
-    if (newTheme === "system") {
-      const systemTheme = window.matchMedia("(prefers-color-scheme: dark)")
-        .matches
-        ? "dark"
-        : "light"
-
-      root.classList.add(systemTheme)
-      return
-    }
-
-    root.classList.add(newTheme)
-  }, [])
 
   useEffect(() => {
-    updateTheme(theme)
-    setResolvedTheme(getResolvedTheme(theme))
-
+    setResolvedTheme(applyAppearance(appearance))
+    if (appearance.mode !== "system") return
     const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)")
-
-    const handleChange = () => {
-      if (theme === "system") {
-        updateTheme("system")
-        setResolvedTheme(getResolvedTheme("system"))
-      }
-    }
-
+    const handleChange = () => setResolvedTheme(applyAppearance(appearance))
     mediaQuery.addEventListener("change", handleChange)
+    return () => mediaQuery.removeEventListener("change", handleChange)
+  }, [appearance])
 
-    return () => {
-      mediaQuery.removeEventListener("change", handleChange)
-    }
-  }, [theme, updateTheme, getResolvedTheme])
+  const setAppearance = useCallback((change: Partial<Appearance>) => {
+    const next = normalizeAppearance({ ...current.current, ...change })
+    current.current = next
+    storeAppearance(next)
+    setState(next)
+    return next
+  }, [])
 
-  const value = {
-    theme,
+  const value: ThemeProviderState = {
+    theme: appearance.mode,
     resolvedTheme,
-    setTheme: (theme: Theme) => {
-      localStorage.setItem(storageKey, theme)
-      localStorage.removeItem("vite-ui-theme")
-      setTheme(theme)
-    },
+    setTheme: (mode) => setAppearance({ mode }),
+    appearance,
+    setAppearance,
   }
 
   return (
-    <ThemeProviderContext.Provider {...props} value={value}>
+    <ThemeProviderContext.Provider value={value}>
       {children}
     </ThemeProviderContext.Provider>
   )
@@ -112,9 +90,7 @@ export function ThemeProvider({
 
 export const useTheme = () => {
   const context = useContext(ThemeProviderContext)
-
   if (context === undefined)
     throw new Error("useTheme must be used within a ThemeProvider")
-
   return context
 }

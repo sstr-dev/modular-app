@@ -1,5 +1,5 @@
 """Firmware images from a package registry (Forgejo, built by CI): list the
-published versions and import their images like an upload (docs/devices.md).
+published versions and import their images like an upload (docs/guide/devices.md).
 
 Nothing is installed here: an imported image is offered under "Update
 firmware" like an uploaded one.

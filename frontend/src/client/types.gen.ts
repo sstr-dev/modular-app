@@ -368,6 +368,70 @@ export type AppSettingsValues_Output = {
 };
 
 /**
+ * Appearance
+ *
+ * How the UI looks for one user; the frontend applies it on every device.
+ */
+export type Appearance_Input = {
+  /**
+   * Mode
+   *
+   * Colour mode; system follows the device.
+   */
+  mode?: 'light' | 'dark' | 'system';
+  /**
+   * Accent
+   *
+   * Colour of buttons, links and highlights.
+   */
+  accent?: 'teal' | 'blue' | 'violet' | 'rose' | 'orange' | 'green';
+  /**
+   * Base
+   *
+   * Tint of backgrounds, borders and grey text.
+   */
+  base?: 'neutral' | 'slate' | 'stone' | 'zinc';
+  /**
+   * Radius
+   *
+   * Corner rounding of controls and cards.
+   */
+  radius?: 'none' | 'small' | 'default' | 'large';
+};
+
+/**
+ * Appearance
+ *
+ * How the UI looks for one user; the frontend applies it on every device.
+ */
+export type Appearance_Output = {
+  /**
+   * Mode
+   *
+   * Colour mode; system follows the device.
+   */
+  mode: 'light' | 'dark' | 'system';
+  /**
+   * Accent
+   *
+   * Colour of buttons, links and highlights.
+   */
+  accent: 'teal' | 'blue' | 'violet' | 'rose' | 'orange' | 'green';
+  /**
+   * Base
+   *
+   * Tint of backgrounds, borders and grey text.
+   */
+  base: 'neutral' | 'slate' | 'stone' | 'zinc';
+  /**
+   * Radius
+   *
+   * Corner rounding of controls and cards.
+   */
+  radius: 'none' | 'small' | 'default' | 'large';
+};
+
+/**
  * ApplicationCreate
  */
 export type ApplicationCreate = {
@@ -12296,6 +12360,10 @@ export type UserMePublic = {
    * Union of role and direct permission keys.
    */
   permissions: Array<string>;
+  /**
+   * Saved UI appearance; null if never saved.
+   */
+  appearance: Appearance_Output | null;
 };
 
 /**
@@ -17106,6 +17174,35 @@ export type usersUpdatePasswordMeResponses = {
 };
 
 export type usersUpdatePasswordMeResponse = usersUpdatePasswordMeResponses[keyof usersUpdatePasswordMeResponses];
+
+export type usersUpdateAppearanceMeData = {
+  body: Appearance_Input;
+  path?: never;
+  query?: never;
+  url: '/api/v1/users/me/appearance';
+};
+
+export type usersUpdateAppearanceMeErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type usersUpdateAppearanceMeError = usersUpdateAppearanceMeErrors[keyof usersUpdateAppearanceMeErrors];
+
+export type usersUpdateAppearanceMeResponses = {
+  /**
+   * Successful Response
+   */
+  200: Appearance_Output;
+};
+
+export type usersUpdateAppearanceMeResponse = usersUpdateAppearanceMeResponses[keyof usersUpdateAppearanceMeResponses];
 
 export type usersRegisterUserData = {
   body: UserRegister;

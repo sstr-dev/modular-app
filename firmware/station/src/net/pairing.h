@@ -1,4 +1,4 @@
-// Pairing with the server for a station without token (docs/devices.md
+// Pairing with the server for a station without token (docs/guide/devices.md
 // "Pairing"): ask for a 6-digit code, show it, poll until an admin entered
 // it under Administration > Devices, then take the token (and the PIN hash
 // for the local page). Runs in the backend task (net/backend.cpp), which

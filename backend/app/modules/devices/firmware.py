@@ -1,4 +1,4 @@
-"""Firmware images and over-the-air updates for devices (docs/devices.md).
+"""Firmware images and over-the-air updates for devices (docs/guide/devices.md).
 
 An admin uploads an ESP32 app image (`firmware.bin`); chip and version are
 read from the image. "Update firmware" sends the station a signed request

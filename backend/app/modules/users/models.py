@@ -1,9 +1,9 @@
 import uuid
 from datetime import datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from pydantic import EmailStr
-from sqlalchemy import Column, DateTime
+from sqlalchemy import JSON, Column, DateTime
 from sqlmodel import Field, Relationship
 
 from app.core.datetime import get_datetime_utc
@@ -29,6 +29,9 @@ class User(ORMModel, table=True):
         default=None, sa_column=Column(DateTime(timezone=True))
     )
     created_at: datetime | None = Field(default_factory=get_datetime_utc)
+    # UI appearance (colour mode, accent, base tint, radius); see
+    # users.schemas.Appearance. None: the browser keeps its own choice.
+    appearance: dict[str, Any] | None = Field(default=None, sa_column=Column(JSON))
     oauth_identities: list[OAuthIdentity] = Relationship(
         back_populates="user", cascade_delete=True
     )

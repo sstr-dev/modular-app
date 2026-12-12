@@ -1,6 +1,6 @@
 // Hardware-free logic of the server connection, shared by the firmware and the
 // native tests: server URL checks, JSON of the device API
-// (docs/devices.md), retry delays and the display line.
+// (docs/guide/devices.md), retry delays and the display line.
 #pragma once
 
 #include <cstddef>

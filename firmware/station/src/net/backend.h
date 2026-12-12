@@ -1,4 +1,4 @@
-// Connection to the server (device API, docs/devices.md). Runs in its own
+// Connection to the server (device API, docs/guide/devices.md). Runs in its own
 // task, so slow or missing servers never stall scale, NFC or display.
 //
 // The server URL and the device token live in NVS (namespace "backend").
