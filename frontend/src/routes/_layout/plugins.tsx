@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 import { createFileRoute, redirect } from "@tanstack/react-router"
-import { Plug, RefreshCw, SearchX } from "lucide-react"
+import { Code, Plug, RefreshCw, SearchX } from "lucide-react"
 import { useState } from "react"
 
 import { UsersService } from "@/client"
@@ -14,6 +14,7 @@ import { SavedFilters, useSavedFilters } from "@/components/Common/SavedFilters"
 import { PluginDetails } from "@/components/Plugins/PluginDetails"
 import { PluginInstallation } from "@/components/Plugins/PluginInstallation"
 import { PluginStatusBadge } from "@/components/Plugins/PluginStatusBadge"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { cardVariants } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -159,7 +160,15 @@ function Plugins() {
             aria-label={`Open ${plugin.name} details`}
           >
             <h2 className="font-semibold">{plugin.name}</h2>
-            <PluginStatusBadge status={plugin.status} />
+            <div className="flex flex-wrap gap-2">
+              <PluginStatusBadge status={plugin.status} />
+              {plugin.source === "development" && (
+                <Badge variant="outline" title="Loaded from PLUGINS_DEV_DIR">
+                  <Code />
+                  Development
+                </Badge>
+              )}
+            </div>
             <p className="text-sm text-muted-foreground">
               {plugin.description}
             </p>

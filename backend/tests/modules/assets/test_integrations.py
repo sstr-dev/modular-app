@@ -46,7 +46,7 @@ async def test_paperless_documents(client, headers, monkeypatch):
     assert (await client.get(search, headers=headers)).status_code == 409
     listed = (await client.get("/api/v1/integrations/", headers=headers)).json()
     assert {item["key"]: item["configured"] for item in listed} == {
-        "forgejo": False, "homeassistant": False, "netbox": False,
+        "forgejo": False, "github": True, "homeassistant": False, "netbox": False,
         "paperless": False, "wazuh": False,
     }  # fmt: skip
 

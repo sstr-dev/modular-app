@@ -8,15 +8,6 @@ pytestmark = pytest.mark.anyio
 BASE = "/api/v1/plugins"
 
 
-@pytest.fixture
-async def plugin_client(client, manager):
-    app.dependency_overrides[get_manager] = lambda: manager
-    try:
-        yield client
-    finally:
-        app.dependency_overrides.pop(get_manager, None)
-
-
 @pytest.mark.parametrize(
     "method,path",
     [

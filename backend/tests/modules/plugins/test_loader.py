@@ -144,3 +144,67 @@ async def test_relative_import_reload(manager, tmp_path):
     await manager.refresh()
     second = manager.definition("dynamic")
     assert (await second.router.routes[0].endpoint())["version"] == "later"
+
+
+async def test_development_folder_wins_and_reloads(manager, tmp_path):
+    """PLUGINS_DEV_DIR: loaded from the source files (breakpoints apply), wins
+    over an installed package of the same ID and is never installed into."""
+    installed, dev = tmp_path / "installed", tmp_path / "dev"
+    manager.plugins_dir = installed
+    manager.dev_dir = dev
+    await manager.install(archive(package("1")))
+    (dev / "dynamic").mkdir(parents=True)
+    for name, content in package("2").items():
+        (dev / "dynamic" / name).write_text(content)
+    await manager.refresh()
+    definition = manager.definition("dynamic")
+    assert definition.manifest.version == "2"
+    assert (await manager.inspect("dynamic")).source == "development"
+    assert (await manager.inspect("example")).source == "builtin"
+    # Code objects carry the real path, which debuggers match breakpoints by.
+    endpoint = definition.router.routes[0].endpoint
+    assert endpoint.__code__.co_filename == str(dev / "dynamic" / "__init__.py")
+    # Even without the installed copy, the ID stays reserved for the dev one.
+    (installed / "dynamic").rename(installed / ".parked")
+    with pytest.raises(DomainError) as refused:
+        await manager.install(archive(package("3")))
+    assert refused.value.status_code == 409
+    assert not (installed / "dynamic").exists()
+    (installed / ".parked").rename(installed / "dynamic")
+
+    for name, content in package("2.1").items():
+        (dev / "dynamic" / name).write_text(content)
+    await manager.refresh()
+    assert manager.definition("dynamic").manifest.version == "2.1"
+
+    (dev / "dynamic").rename(dev / ".parked")
+    await manager.refresh()
+    assert manager.definition("dynamic").manifest.version == "1"
+    assert (await manager.inspect("dynamic")).source == "installed"
+
+
+async def test_development_folder_alone(manager, tmp_path):
+    manager.dev_dir = tmp_path
+    (tmp_path / "dynamic").mkdir()
+    for name, content in package().items():
+        (tmp_path / "dynamic" / name).write_text(content)
+    await manager.refresh()
+    assert (await manager.inspect("dynamic")).source == "development"
+    with pytest.raises(DomainError) as refused:
+        await manager.install(archive(package()))
+    assert refused.value.status_code == 409  # no installation folder
+
+
+async def test_route_changes_keep_the_lifespan(manager, tmp_path):
+    """Every plugin change remounts routes; the app lifespan must not nest."""
+    app = FastAPI()
+    lifespan = app.router.lifespan_context
+    replace = dynamic_routes(app, "/api/v1")
+    manager.plugins_dir = tmp_path
+    manager.routes_changed = replace
+    await manager.install(archive(package("1")))
+    for version in ("2", "3"):
+        for name, content in package(version).items():
+            (tmp_path / "dynamic" / name).write_text(content)
+        await manager.refresh()
+    assert app.router.lifespan_context is lifespan

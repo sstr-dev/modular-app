@@ -1,3 +1,4 @@
+import uuid
 from collections.abc import Awaitable, Callable
 from typing import Annotated, Any
 
@@ -11,11 +12,19 @@ from app.core.schemas import ErrorResponse
 from app.modules.apps import launch
 from app.modules.auth.dependencies import (
     CurrentUser,
+    get_client_ip,
     get_current_active_superuser,
     get_current_user,
 )
+from app.modules.plugins import catalog
 from app.modules.plugins.base import Plugin
 from app.modules.plugins.schemas import (
+    PluginCatalog,
+    PluginCatalogInstall,
+    PluginCatalogSourceCreate,
+    PluginCatalogSourcePublic,
+    PluginCatalogSourcesPublic,
+    PluginCatalogSourceUpdate,
     PluginConfiguration,
     PluginDirectorySettings,
     PluginMenu,
@@ -92,6 +101,7 @@ async def read_plugin_settings(manager: ManagerDep) -> dict[str, Any]:
         "plugins_dir": str(manager.plugins_dir.resolve())
         if manager.plugins_dir
         else None,
+        "dev_dir": str(manager.dev_dir.resolve()) if manager.dev_dir else None,
         "errors": manager.discovery_errors,
     }
 
@@ -106,6 +116,115 @@ async def install_plugin(file: UploadFile, manager: ManagerDep) -> dict[str, Any
         return {"data": data, "count": len(data)}
     finally:
         await file.close()
+
+
+@router.get(
+    "/catalog",
+    response_model=PluginCatalog,
+    summary="Read the plugin catalog",
+    responses={
+        502: {"model": ErrorResponse, "description": "Catalog unreachable or invalid"}
+    },
+)
+async def read_plugin_catalog(
+    manager: ManagerDep, session: SessionDep
+) -> dict[str, Any]:
+    """Plugins of the default and the added catalogs, with the release that fits
+    this application version and whether each is installed. A catalog that
+    cannot be read reports its error; the others are still listed."""
+    return await catalog.read_catalog(session, manager)
+
+
+@router.post(
+    "/catalog/install",
+    response_model=PluginsPublic,
+    summary="Install a plugin from the catalog",
+    responses={
+        409: {
+            "model": ErrorResponse,
+            "description": "Not configured, installed or incompatible",
+        },
+        502: {
+            "model": ErrorResponse,
+            "description": "Download failed or checksum mismatch",
+        },
+    },
+)
+async def install_catalog_plugin(
+    body: PluginCatalogInstall,
+    manager: ManagerDep,
+    session: SessionDep,
+    user: CurrentUser,
+    request: Request,
+) -> dict[str, Any]:
+    """Download exactly the listed release, compare size and SHA-256 with the
+    catalog and install it like an uploaded ZIP (only plugins not installed yet)."""
+    data = await catalog.install_from_catalog(
+        session,
+        manager,
+        body.catalog,
+        body.id,
+        body.version,
+        actor=user.email,
+        client_ip=get_client_ip(request),
+    )
+    return {"data": data, "count": len(data)}
+
+
+@router.get(
+    "/catalog/sources",
+    response_model=PluginCatalogSourcesPublic,
+    summary="List added plugin catalogs",
+)
+async def list_catalog_sources(session: SessionDep) -> dict[str, Any]:
+    """Catalogs added besides the default one (tokens are never returned)."""
+    return {"data": await catalog.list_sources(session)}
+
+
+@router.post(
+    "/catalog/sources",
+    response_model=PluginCatalogSourcePublic,
+    status_code=201,
+    summary="Add a plugin catalog",
+    responses={
+        409: {"model": ErrorResponse, "description": "Token without DB_ENC_KEY"}
+    },
+)
+async def create_catalog_source(
+    body: PluginCatalogSourceCreate, session: SessionDep, user: CurrentUser
+) -> dict[str, Any]:
+    """A Forgejo repository, or an index URL with a file URL pattern."""
+    return await catalog.create_source(session, body, actor=user.email)
+
+
+@router.put(
+    "/catalog/sources/{source_id}",
+    response_model=PluginCatalogSourcePublic,
+    summary="Change a plugin catalog",
+    responses={
+        409: {"model": ErrorResponse, "description": "Token without DB_ENC_KEY"}
+    },
+)
+async def update_catalog_source(
+    source_id: uuid.UUID,
+    body: PluginCatalogSourceUpdate,
+    session: SessionDep,
+    user: CurrentUser,
+) -> dict[str, Any]:
+    """An empty token keeps the stored one; a new server address drops it."""
+    return await catalog.update_source(session, source_id, body, actor=user.email)
+
+
+@router.delete(
+    "/catalog/sources/{source_id}",
+    status_code=204,
+    summary="Remove a plugin catalog",
+)
+async def delete_catalog_source(
+    source_id: uuid.UUID, session: SessionDep, user: CurrentUser
+) -> None:
+    """Installed plugins stay installed."""
+    await catalog.delete_source(session, source_id, actor=user.email)
 
 
 @router.put("/{plugin_id}/navigation", response_model=PluginPublic)
@@ -210,7 +329,11 @@ def dynamic_routes(
             route for route in app.router.routes if id(route) not in previous
         ]
         start = len(app.router.routes)
+        # include_router also merges the (empty) lifespan of `parent` into the
+        # app's; repeated on every plugin change it would nest without end.
+        lifespan = app.router.lifespan_context
         app.include_router(parent, prefix=prefix)
+        app.router.lifespan_context = lifespan
         mounted[:] = app.router.routes[start:]
         # Plugin APIs must precede a possible SPA catch-all route.
         if mounted:

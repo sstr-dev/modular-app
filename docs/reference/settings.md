@@ -88,6 +88,7 @@ Sources: [Plugins](../../backend/app/modules/plugins/config.py),
 | Setting | Default | Effect |
 | --- | --- | --- |
 | `PLUGINS_DIR` | `./data/plugins` | User plugin packages; resolved relative to the backend working directory |
+| `PLUGINS_DEV_DIR` | unset | Development only (`FASTAPI_ENV=development`): read-only folder whose plugins are loaded from their source files and win over installed ones; see [developing and debugging plugins](../development/plugins.md#developing-and-debugging-plugins) |
 | `WEBAPPS_ROOT` | `./data/webapps` | App files, incoming archives, and rollback versions; share between API and worker |
 | `APP_LAUNCH_TTL_SECONDS` | `900` | Protected app launch session lifetime; 60–3600 seconds |
 | `MAX_ARCHIVE_BYTES` | `104857600` (100 MiB) | Maximum app archive size |
@@ -141,10 +142,15 @@ inventory and Home Assistant can also be set under **App settings**.
 | `WAZUH_CA_FILE` | unset | CA certificate (PEM) inside the backend container for a self-signed certificate |
 | `WAZUH_TIMEOUT_SECONDS` | `10` | Timeout for Wazuh requests |
 | `FORGEJO_URL` | unset | Forgejo instance whose package registry holds the [station firmware](../guide/devices.md#firmware-from-the-package-registry), e.g. `https://git.example.com`; requires `FORGEJO_OWNER` |
-| `FORGEJO_OWNER` | unset | User or organization the firmware package belongs to |
+| `FORGEJO_OWNER` | unset | User or organization the firmware package, the plugin repository and its packages belong to |
 | `FORGEJO_FIRMWARE_PACKAGE` | `station-firmware` | Generic package CI uploads the images to |
-| `FORGEJO_TOKEN` | unset | Access token (scope `read:package`), only for private packages |
+| `FORGEJO_PLUGIN_CATALOG` | `true` | List the default [plugin catalog](../development/plugins.md#plugin-catalog) on the Plugins page |
+| `FORGEJO_PLUGIN_REPOSITORY_URL` | unset | Repository with the default catalog index (`index-v1.json`), e.g. `https://git.example.com/owner/modular-app-plugins`; unset means `modular-app-plugins` of `FORGEJO_OWNER` on `FORGEJO_URL`. `FORGEJO_TOKEN` is sent only if it is on the same host |
+| `FORGEJO_PLUGIN_REF` | `main` | Branch or tag the catalog index is read from |
+| `FORGEJO_TOKEN` | unset | Access token, only for private packages (`read:package`) or a private plugin repository (`read:repository`) |
 | `FORGEJO_TIMEOUT_SECONDS` | `30` | Timeout for registry requests and image downloads |
+| `GITHUB_ACCESS_TOKEN` | unset | Optional token for [GitHub plugin catalogs](../development/plugins.md#plugin-catalog) without their own token: read access (Contents) to private repositories, API limit 5000 instead of 60 requests per hour |
+| `GITHUB_TIMEOUT_SECONDS` | `30` | Timeout for GitHub requests and downloads |
 | `PRODUCTION_CHANGEOVER_MINUTES` | `15` | Operator time between plates in the [schedule](../guide/production.md#schedule) |
 | `PRODUCTION_STAFFED_HOURS` | `06:00-22:00` | Server-local hours when plates are confirmed; empty means always |
 | `PRODUCTION_DEFAULT_PRINT_MINUTES` | `60` | Assumed duration for files without a slicer estimate |

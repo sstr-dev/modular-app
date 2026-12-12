@@ -44,6 +44,68 @@ replicas must see the same package version. Changing the directory path requires
 a restart; changing packages inside it normally does not. Celery workers do not
 automatically scan this directory.
 
+### Developing and debugging plugins
+
+In development (`FASTAPI_ENV=development`) a second folder can be set with
+`PLUGINS_DEV_DIR`, e.g. the `plugins/` folder of a plugin repository checkout.
+Its plugins are loaded straight from their source files: the compiled code
+carries the real file paths, so debugger breakpoints in them apply (VS Code
+configuration "Backend: FastAPI"). They are reloaded within about five seconds
+after a change, like installed ones, and are marked **Development** on the
+Plugins page.
+
+The folder is never written to. A plugin there wins over an installed package
+with the same ID, which makes it possible to test a new version without
+replacing the installed one; removing it from the folder brings the installed
+package back. Uploads and catalog installs of such an ID are refused (409).
+Outside development the setting is ignored with a warning in the log.
+
+### Plugin catalog
+
+The Plugins page lists the plugins of one or more catalogs. A catalog is an
+`index-v1.json` (format of the plugin repository) plus the release files it
+names. The index names no hosts; each kind of catalog says where files live.
+
+| Catalog | Configured in | Index | Release files |
+|---|---|---|---|
+| Default | **Settings → Forgejo packages**: `FORGEJO_PLUGIN_CATALOG` (default on), `FORGEJO_PLUGIN_REPOSITORY_URL` (empty: `modular-app-plugins` of `FORGEJO_OWNER` on `FORGEJO_URL`), `FORGEJO_PLUGIN_REF` (default `main`) | Repository file at the branch or tag | Generic packages of the repository owner, `<package>/<version>/<file>` |
+| Added Forgejo repository | **Plugins → Manage catalogs**: Forgejo URL, owner, repository, branch, optional token | Same as default | Same as default, on that instance and owner |
+| Added GitHub repository | **Plugins → Manage catalogs**: owner, repository, branch, optional token (else the one from **Settings → GitHub**, `GITHUB_ACCESS_TOKEN`) | Without token `raw.githubusercontent.com`, with token the contents API | Asset `<file>` of the release tagged `<id>-v<version>` (without token the `github.com` release download, with token the releases API); the redirect to GitHub's download host carries no token |
+| Added web server | **Plugins → Manage catalogs**: index URL, file URL pattern, optional token | The index URL | The pattern with `{file}` (required), `{id}`, `{package}`, `{version}`, e.g. `https://plugins.example.com/{package}/{version}/{file}` |
+
+`FORGEJO_TOKEN` is sent to the default catalog only when its repository URL is
+on the same host as `FORGEJO_URL`; a repository elsewhere is read without a
+token (add it as a catalog with its own token if it is private). With a
+repository URL the default catalog works without `FORGEJO_URL`.
+
+Added catalogs are stored in the `plugin_catalog` table; their tokens are
+encrypted with `DB_ENC_KEY` (required to store one) and never returned. Forgejo
+tokens are sent as `Authorization: token …`, GitHub and web server tokens as
+`Bearer`. Public GitHub catalogs use no API quota; with a token each install
+takes two API requests.
+Changing a catalog's type or URL drops its stored token, so it is never sent to
+another server. Requests follow no redirects (GitHub only to its download hosts): give direct
+URLs. A catalog that
+cannot be read shows its error; the others are still listed.
+
+For each plugin the list offers the newest release whose `min_app_version` the
+running version meets. Compatibility is checked only for release versions
+(`X.Y.Z`); development and `main-<sha>` builds show "not checked" and may install.
+**Install** downloads exactly the listed release, compares size and SHA-256 with
+the index (mismatch: 502, nothing unpacked), and installs it through the same
+ZIP checks as an upload. The package's manifest must carry the listed ID and
+version. Installations and catalog changes are written to the audit log
+(`plugin.installed`, `plugin.catalog.create|update|delete`).
+
+Only plugins that are not installed yet can be installed from a catalog. For
+installed plugins the list shows the installed version and whether a newer
+release exists; updating still means removing the package and installing again.
+
+API (superuser-only): `GET /api/v1/plugins/catalog`,
+`POST /api/v1/plugins/catalog/install` (`{"catalog", "id", "version"}`, catalog
+`default` or the ID of an added one), and `/api/v1/plugins/catalog/sources`
+(list, add, change, remove).
+
 ## Creating a plugin
 
 Use [Activity Bridge](../../backend/app/modules/plugins/examples/activity_bridge.py)

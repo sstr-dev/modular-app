@@ -150,42 +150,72 @@ async def request_bytes(
     timeout: float,
     max_bytes: int,
     headers: dict[str, str] | None = None,
+    redirect_hosts: frozenset[str] = frozenset(),
     **kwargs: Any,
 ) -> Binary:
     """A file (thumbnail, document) from an external HTTP API, at most
-    `max_bytes`; errors as in `request_json`, too large → 502."""
+    `max_bytes`; errors as in `request_json`, too large → 502.
+
+    Redirects are followed only to HTTPS URLs on `redirect_hosts` (at most
+    three), e.g. a download host; Authorization goes only to the first host.
+    """
     try:
-        async with (
-            httpx.AsyncClient(
-                timeout=timeout, follow_redirects=False, trust_env=False
-            ) as client,
-            client.stream("GET", url, headers=headers, **kwargs) as response,
-        ):
-            if response.status_code == 404:
-                raise DomainError(status_code=404, detail=f"Not found in {label}")
-            if response.status_code in (401, 403):
-                raise denied(label, response.status_code, await response.aread())
-            if response.status_code >= 400:
-                raise IntegrationError(
-                    f"{label} returned HTTP {response.status_code}",
-                    may_have_arrived=False,
-                )
-            chunks: list[bytes] = []
-            size = 0
-            async for chunk in response.aiter_bytes():
-                size += len(chunk)
-                if size > max_bytes:
-                    raise IntegrationError(
-                        f"The file from {label} is too large", may_have_arrived=False
-                    )
-                chunks.append(chunk)
-            content_type = response.headers.get(
-                "content-type", "application/octet-stream"
+        async with httpx.AsyncClient(
+            timeout=timeout, follow_redirects=False, trust_env=False
+        ) as client:
+            first_host = httpx.URL(url).host
+            for _hop in range(4):
+                async with client.stream(
+                    "GET", url, headers=headers, **kwargs
+                ) as response:
+                    if response.is_redirect and redirect_hosts:
+                        target = response.url.join(response.headers["location"])
+                        if (
+                            target.scheme != "https"
+                            or target.host not in redirect_hosts
+                        ):
+                            raise IntegrationError(
+                                f"{label} redirected to an unexpected address",
+                                may_have_arrived=False,
+                            )
+                        url, kwargs = str(target), {}
+                        if headers and target.host != first_host:
+                            headers = {
+                                key: value
+                                for key, value in headers.items()
+                                if key.lower() != "authorization"
+                            }
+                        continue
+                    return await _read(label, response, max_bytes)
+            raise IntegrationError(
+                f"{label}: too many redirects", may_have_arrived=False
             )
     except httpx.HTTPError as exc:
         raise IntegrationError(
             f"{label} is unreachable ({type(exc).__name__})", may_have_arrived=False
         ) from exc
+
+
+async def _read(label: str, response: httpx.Response, max_bytes: int) -> Binary:
+    if response.status_code == 404:
+        raise DomainError(status_code=404, detail=f"Not found in {label}")
+    if response.status_code in (401, 403):
+        raise denied(label, response.status_code, await response.aread())
+    if response.status_code >= 300:
+        raise IntegrationError(
+            f"{label} returned HTTP {response.status_code}",
+            may_have_arrived=False,
+        )
+    chunks: list[bytes] = []
+    size = 0
+    async for chunk in response.aiter_bytes():
+        size += len(chunk)
+        if size > max_bytes:
+            raise IntegrationError(
+                f"The file from {label} is too large", may_have_arrived=False
+            )
+        chunks.append(chunk)
+    content_type = response.headers.get("content-type", "application/octet-stream")
     return Binary(b"".join(chunks), content_type.split(";")[0].strip())
 
 
@@ -214,6 +244,7 @@ def register(integration: Integration) -> Integration:
 
 PACKAGES = (
     "app.integrations.forgejo",
+    "app.integrations.github",
     "app.integrations.homeassistant",
     "app.integrations.netbox",
     "app.integrations.paperless",

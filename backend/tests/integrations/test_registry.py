@@ -27,6 +27,7 @@ def test_document_and_inventory_providers():
     ]
     assert [item.key for item in with_capability(InventoryCatalog)] == ["netbox"]
     keys = {item.key: item.section.key for item in integrations()}
-    assert keys == {"forgejo": "forgejo", "homeassistant": "homeassistant",
+    assert keys == {"forgejo": "forgejo", "github": "github",
+                    "homeassistant": "homeassistant",
                     "netbox": "netbox", "paperless": "paperless",
                     "wazuh": "wazuh"}  # fmt: skip

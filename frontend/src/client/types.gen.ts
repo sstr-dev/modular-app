@@ -8412,6 +8412,262 @@ export type PinHash = {
 };
 
 /**
+ * PluginCatalog
+ */
+export type PluginCatalog = {
+  /**
+   * App Version
+   */
+  app_version: string;
+  /**
+   * Catalogs
+   */
+  catalogs: Array<PluginCatalogListing>;
+};
+
+/**
+ * PluginCatalogEntry
+ */
+export type PluginCatalogEntry = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Description
+   */
+  description: string;
+  /**
+   * License
+   */
+  license: string | null;
+  /**
+   * Homepage
+   */
+  homepage: string | null;
+  /**
+   * Version
+   */
+  version: string;
+  /**
+   * Min App Version
+   */
+  min_app_version: string;
+  /**
+   * Size
+   */
+  size: number;
+  /**
+   * Compatibility
+   */
+  compatibility: 'compatible' | 'incompatible' | 'unknown';
+  /**
+   * Installed Version
+   */
+  installed_version: string | null;
+  /**
+   * Update Available
+   */
+  update_available: boolean;
+};
+
+/**
+ * PluginCatalogInstall
+ */
+export type PluginCatalogInstall = {
+  /**
+   * Catalog
+   */
+  catalog: string;
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Version
+   */
+  version: string;
+};
+
+/**
+ * PluginCatalogListing
+ */
+export type PluginCatalogListing = {
+  /**
+   * Key
+   */
+  key: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Kind
+   */
+  kind: 'forgejo' | 'github' | 'url';
+  /**
+   * Location
+   */
+  location: string;
+  /**
+   * Error
+   */
+  error: string | null;
+  /**
+   * Plugins
+   */
+  plugins: Array<PluginCatalogEntry>;
+};
+
+/**
+ * PluginCatalogSourceCreate
+ */
+export type PluginCatalogSourceCreate = {
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Kind
+   */
+  kind: 'forgejo' | 'github' | 'url';
+  /**
+   * Enabled
+   */
+  enabled?: boolean;
+  /**
+   * Url
+   */
+  url?: string | null;
+  /**
+   * Owner
+   */
+  owner?: string | null;
+  /**
+   * Repository
+   */
+  repository?: string | null;
+  /**
+   * Ref
+   */
+  ref?: string | null;
+  /**
+   * File Url
+   */
+  file_url?: string | null;
+  /**
+   * Token
+   */
+  token?: null;
+};
+
+/**
+ * PluginCatalogSourcePublic
+ */
+export type PluginCatalogSourcePublic = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Kind
+   */
+  kind: 'forgejo' | 'github' | 'url';
+  /**
+   * Enabled
+   */
+  enabled: boolean;
+  /**
+   * Url
+   */
+  url: string;
+  /**
+   * Owner
+   */
+  owner: string | null;
+  /**
+   * Repository
+   */
+  repository: string | null;
+  /**
+   * Ref
+   */
+  ref: string | null;
+  /**
+   * File Url
+   */
+  file_url: string | null;
+  /**
+   * Has Token
+   */
+  has_token: boolean;
+};
+
+/**
+ * PluginCatalogSourceUpdate
+ */
+export type PluginCatalogSourceUpdate = {
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Kind
+   */
+  kind: 'forgejo' | 'github' | 'url';
+  /**
+   * Enabled
+   */
+  enabled?: boolean;
+  /**
+   * Url
+   */
+  url?: string | null;
+  /**
+   * Owner
+   */
+  owner?: string | null;
+  /**
+   * Repository
+   */
+  repository?: string | null;
+  /**
+   * Ref
+   */
+  ref?: string | null;
+  /**
+   * File Url
+   */
+  file_url?: string | null;
+  /**
+   * Token
+   */
+  token?: null;
+  /**
+   * Remove Token
+   */
+  remove_token?: boolean;
+};
+
+/**
+ * PluginCatalogSourcesPublic
+ */
+export type PluginCatalogSourcesPublic = {
+  /**
+   * Data
+   */
+  data: Array<PluginCatalogSourcePublic>;
+};
+
+/**
  * PluginConfiguration
  */
 export type PluginConfiguration = {
@@ -8431,6 +8687,10 @@ export type PluginDirectorySettings = {
    * Plugins Dir
    */
   plugins_dir: string | null;
+  /**
+   * Dev Dir
+   */
+  dev_dir?: string | null;
   /**
    * Errors
    */
@@ -8617,6 +8877,10 @@ export type PluginPublic = {
   config_schema: {
     [key: string]: JsonValue;
   };
+  /**
+   * Source
+   */
+  source: 'builtin' | 'installed' | 'development';
   /**
    * Error
    */
@@ -13578,6 +13842,94 @@ export type OIDCUpdateWritable = {
 };
 
 /**
+ * PluginCatalogSourceCreate
+ */
+export type PluginCatalogSourceCreateWritable = {
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Kind
+   */
+  kind: 'forgejo' | 'github' | 'url';
+  /**
+   * Enabled
+   */
+  enabled?: boolean;
+  /**
+   * Url
+   */
+  url?: string | null;
+  /**
+   * Owner
+   */
+  owner?: string | null;
+  /**
+   * Repository
+   */
+  repository?: string | null;
+  /**
+   * Ref
+   */
+  ref?: string | null;
+  /**
+   * File Url
+   */
+  file_url?: string | null;
+  /**
+   * Token
+   */
+  token?: string | null;
+};
+
+/**
+ * PluginCatalogSourceUpdate
+ */
+export type PluginCatalogSourceUpdateWritable = {
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Kind
+   */
+  kind: 'forgejo' | 'github' | 'url';
+  /**
+   * Enabled
+   */
+  enabled?: boolean;
+  /**
+   * Url
+   */
+  url?: string | null;
+  /**
+   * Owner
+   */
+  owner?: string | null;
+  /**
+   * Repository
+   */
+  repository?: string | null;
+  /**
+   * Ref
+   */
+  ref?: string | null;
+  /**
+   * File Url
+   */
+  file_url?: string | null;
+  /**
+   * Token
+   */
+  token?: string | null;
+  /**
+   * Remove Token
+   */
+  remove_token?: boolean;
+};
+
+/**
  * ProfileList
  */
 export type ProfileListWritable = {
@@ -15270,6 +15622,258 @@ export type pluginsInstallPluginResponses = {
 };
 
 export type pluginsInstallPluginResponse = pluginsInstallPluginResponses[keyof pluginsInstallPluginResponses];
+
+export type pluginsReadPluginCatalogData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/plugins/catalog';
+};
+
+export type pluginsReadPluginCatalogErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Active superuser required
+   */
+  403: ErrorResponse;
+  /**
+   * Plugin not installed
+   */
+  404: ErrorResponse;
+  /**
+   * Invalid configuration
+   */
+  422: unknown;
+  /**
+   * Catalog unreachable or invalid
+   */
+  502: ErrorResponse;
+};
+
+export type pluginsReadPluginCatalogError = pluginsReadPluginCatalogErrors[keyof pluginsReadPluginCatalogErrors];
+
+export type pluginsReadPluginCatalogResponses = {
+  /**
+   * Successful Response
+   */
+  200: PluginCatalog;
+};
+
+export type pluginsReadPluginCatalogResponse = pluginsReadPluginCatalogResponses[keyof pluginsReadPluginCatalogResponses];
+
+export type pluginsInstallCatalogPluginData = {
+  body: PluginCatalogInstall;
+  path?: never;
+  query?: never;
+  url: '/api/v1/plugins/catalog/install';
+};
+
+export type pluginsInstallCatalogPluginErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Active superuser required
+   */
+  403: ErrorResponse;
+  /**
+   * Plugin not installed
+   */
+  404: ErrorResponse;
+  /**
+   * Not configured, installed or incompatible
+   */
+  409: ErrorResponse;
+  /**
+   * Invalid configuration
+   */
+  422: unknown;
+  /**
+   * Download failed or checksum mismatch
+   */
+  502: ErrorResponse;
+};
+
+export type pluginsInstallCatalogPluginError = pluginsInstallCatalogPluginErrors[keyof pluginsInstallCatalogPluginErrors];
+
+export type pluginsInstallCatalogPluginResponses = {
+  /**
+   * Successful Response
+   */
+  200: PluginsPublic;
+};
+
+export type pluginsInstallCatalogPluginResponse = pluginsInstallCatalogPluginResponses[keyof pluginsInstallCatalogPluginResponses];
+
+export type pluginsListCatalogSourcesData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/plugins/catalog/sources';
+};
+
+export type pluginsListCatalogSourcesErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Active superuser required
+   */
+  403: ErrorResponse;
+  /**
+   * Plugin not installed
+   */
+  404: ErrorResponse;
+  /**
+   * Invalid configuration
+   */
+  422: unknown;
+};
+
+export type pluginsListCatalogSourcesError = pluginsListCatalogSourcesErrors[keyof pluginsListCatalogSourcesErrors];
+
+export type pluginsListCatalogSourcesResponses = {
+  /**
+   * Successful Response
+   */
+  200: PluginCatalogSourcesPublic;
+};
+
+export type pluginsListCatalogSourcesResponse = pluginsListCatalogSourcesResponses[keyof pluginsListCatalogSourcesResponses];
+
+export type pluginsCreateCatalogSourceData = {
+  body: PluginCatalogSourceCreateWritable;
+  path?: never;
+  query?: never;
+  url: '/api/v1/plugins/catalog/sources';
+};
+
+export type pluginsCreateCatalogSourceErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Active superuser required
+   */
+  403: ErrorResponse;
+  /**
+   * Plugin not installed
+   */
+  404: ErrorResponse;
+  /**
+   * Token without DB_ENC_KEY
+   */
+  409: ErrorResponse;
+  /**
+   * Invalid configuration
+   */
+  422: unknown;
+};
+
+export type pluginsCreateCatalogSourceError = pluginsCreateCatalogSourceErrors[keyof pluginsCreateCatalogSourceErrors];
+
+export type pluginsCreateCatalogSourceResponses = {
+  /**
+   * Successful Response
+   */
+  201: PluginCatalogSourcePublic;
+};
+
+export type pluginsCreateCatalogSourceResponse = pluginsCreateCatalogSourceResponses[keyof pluginsCreateCatalogSourceResponses];
+
+export type pluginsDeleteCatalogSourceData = {
+  body?: never;
+  path: {
+    /**
+     * Source Id
+     */
+    source_id: string;
+  };
+  query?: never;
+  url: '/api/v1/plugins/catalog/sources/{source_id}';
+};
+
+export type pluginsDeleteCatalogSourceErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Active superuser required
+   */
+  403: ErrorResponse;
+  /**
+   * Plugin not installed
+   */
+  404: ErrorResponse;
+  /**
+   * Invalid configuration
+   */
+  422: unknown;
+};
+
+export type pluginsDeleteCatalogSourceError = pluginsDeleteCatalogSourceErrors[keyof pluginsDeleteCatalogSourceErrors];
+
+export type pluginsDeleteCatalogSourceResponses = {
+  /**
+   * Successful Response
+   */
+  204: void;
+};
+
+export type pluginsDeleteCatalogSourceResponse = pluginsDeleteCatalogSourceResponses[keyof pluginsDeleteCatalogSourceResponses];
+
+export type pluginsUpdateCatalogSourceData = {
+  body: PluginCatalogSourceUpdateWritable;
+  path: {
+    /**
+     * Source Id
+     */
+    source_id: string;
+  };
+  query?: never;
+  url: '/api/v1/plugins/catalog/sources/{source_id}';
+};
+
+export type pluginsUpdateCatalogSourceErrors = {
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse;
+  /**
+   * Active superuser required
+   */
+  403: ErrorResponse;
+  /**
+   * Plugin not installed
+   */
+  404: ErrorResponse;
+  /**
+   * Token without DB_ENC_KEY
+   */
+  409: ErrorResponse;
+  /**
+   * Invalid configuration
+   */
+  422: unknown;
+};
+
+export type pluginsUpdateCatalogSourceError = pluginsUpdateCatalogSourceErrors[keyof pluginsUpdateCatalogSourceErrors];
+
+export type pluginsUpdateCatalogSourceResponses = {
+  /**
+   * Successful Response
+   */
+  200: PluginCatalogSourcePublic;
+};
+
+export type pluginsUpdateCatalogSourceResponse = pluginsUpdateCatalogSourceResponses[keyof pluginsUpdateCatalogSourceResponses];
 
 export type pluginsUpdatePluginNavigationData = {
   body: PluginNavigation;

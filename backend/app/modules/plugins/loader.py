@@ -109,7 +109,17 @@ def load(folder: Path, manifest: PluginManifest, fingerprint: str) -> type[Plugi
         raise
 
 
-def install(root: Path, archive: bytes, reserved: set[str]) -> str:
+def install(
+    root: Path,
+    archive: bytes,
+    reserved: set[str],
+    expected: tuple[str, str] | None = None,
+) -> str:
+    """Unpack, validate and publish a plugin ZIP; returns the plugin id.
+
+    `expected` (id, version): the manifest must name exactly this plugin, e.g.
+    for a package listed in the catalog.
+    """
     if len(archive) > MAX_ARCHIVE_BYTES:
         raise DomainError(status_code=413, detail="Plugin ZIP exceeds 20 MiB")
     root.mkdir(parents=True, exist_ok=True)
@@ -163,6 +173,8 @@ def install(root: Path, archive: bytes, reserved: set[str]) -> str:
             )
             if not (folder / "__init__.py").is_file():
                 raise ValueError("Missing __init__.py")
+            if expected and (manifest.id, manifest.version) != expected:
+                raise ValueError("Package does not match the catalog entry")
             if manifest.id in reserved or (root / manifest.id).exists():
                 raise DomainError(status_code=409, detail="Plugin already installed")
             # Validate the entry point before publishing a package to other workers.

@@ -3,7 +3,9 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import async_sessionmaker
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.main import app
 from app.modules.plugins.base import Plugin, PluginConfig
+from app.modules.plugins.router import get_manager
 from app.modules.plugins.schemas import PluginManifest
 from app.modules.plugins.service import PluginManager
 
@@ -48,3 +50,12 @@ async def manager(db_engine, plugin_type):
     finally:
         plugin_type.fail_stop = False
         await manager.close()
+
+
+@pytest.fixture
+async def plugin_client(client, manager):
+    app.dependency_overrides[get_manager] = lambda: manager
+    try:
+        yield client
+    finally:
+        app.dependency_overrides.pop(get_manager, None)

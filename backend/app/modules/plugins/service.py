@@ -19,7 +19,7 @@ from app.modules.datastore.service import DataStore
 from app.modules.plugins import loader
 from app.modules.plugins.base import Plugin, PluginContext
 from app.modules.plugins.models import PluginSettings
-from app.modules.plugins.schemas import PluginPublic
+from app.modules.plugins.schemas import PluginManifest, PluginPublic
 
 logger = logging.getLogger(__name__)
 
@@ -44,6 +44,7 @@ class PluginManager:
         interval: float = 5,
         hook_timeout: float = 10,
         plugins_dir: Path | None = None,
+        dev_dir: Path | None = None,
         routes_changed: Callable[[tuple[type[Plugin], ...]], None] | None = None,
     ):
         self.events = EventBus()
@@ -52,6 +53,10 @@ class PluginManager:
             raise ValueError("Duplicate plugin IDs")
         self.builtin_ids = set(self.definitions)
         self.plugins_dir = plugins_dir
+        # Development only: plugins edited in place (e.g. a plugin repository);
+        # never written to, and they win over an installed package of that ID.
+        self.dev_dir = dev_dir
+        self.dev_ids: set[str] = set()
         self.routes_changed = routes_changed
         self.fingerprints: dict[str, str] = {}
         self.discovery_errors: dict[str, str] = {}
@@ -228,6 +233,11 @@ class PluginManager:
             show_in_nav=show_in_nav,
             config=config,
             config_schema=plugin.config_model.model_json_schema(),
+            source="builtin"
+            if plugin_id in self.builtin_ids
+            else "development"
+            if plugin_id in self.dev_ids
+            else "installed",
             error=runtime.error,
             status="error"
             if runtime.error
@@ -249,11 +259,31 @@ class PluginManager:
             await self._apply(plugin_id, enabled, config)
             return self._public(plugin_id, enabled, config, show_in_nav)
 
+    async def _discover(
+        self,
+    ) -> tuple[dict[str, tuple[str, Path, PluginManifest]], dict[str, str]]:
+        found: dict[str, tuple[str, Path, PluginManifest]] = {}
+        errors: dict[str, str] = {}
+        if self.plugins_dir is not None:
+            found, errors = await run_in_threadpool(loader.discover, self.plugins_dir)
+        self.dev_ids = set()
+        if self.dev_dir is not None:
+            dev_found, dev_errors = await run_in_threadpool(
+                loader.discover, self.dev_dir
+            )
+            errors.update(dev_errors)
+            for key, entry in dev_found.items():
+                if key in found:
+                    logger.info("Development plugin %s replaces the installed one", key)
+                found[key] = entry
+            self.dev_ids = set(dev_found) - self.builtin_ids
+        return found, errors
+
     async def refresh(self) -> None:
-        if self.plugins_dir is None:
+        if self.plugins_dir is None and self.dev_dir is None:
             return
         async with self.discovery_lock:
-            found, errors = await run_in_threadpool(loader.discover, self.plugins_dir)
+            found, errors = await self._discover()
             async with self.lock:
                 self.discovery_errors = {
                     key: value
@@ -309,13 +339,19 @@ class PluginManager:
                         )
                     )
 
-    async def install(self, archive: bytes) -> list[PluginPublic]:
+    async def install(
+        self, archive: bytes, expected: tuple[str, str] | None = None
+    ) -> list[PluginPublic]:
         if self.plugins_dir is None:
             raise DomainError(
                 status_code=409, detail="User plugin directory is not configured"
             )
         await run_in_threadpool(
-            loader.install, self.plugins_dir, archive, self.builtin_ids
+            loader.install,
+            self.plugins_dir,
+            archive,
+            self.builtin_ids | self.dev_ids,
+            expected,
         )
         return await self.list_plugins()
 
@@ -348,7 +384,7 @@ class PluginManager:
         if self.task is not None:
             return
         await self.list_plugins()
-        if self.definitions or self.plugins_dir is not None:
+        if self.definitions or self.plugins_dir is not None or self.dev_dir:
             self.task = asyncio.create_task(self._watch(), name="plugin-manager")
 
     async def _watch(self) -> None:

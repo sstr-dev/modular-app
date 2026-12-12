@@ -63,6 +63,7 @@ async def test_sections_store_values_and_encrypted_secrets(
         "netbox",
         "wazuh",
         "forgejo",
+        "github",
         "graphs",
     ]
     ha = fields(listed["homeassistant"])

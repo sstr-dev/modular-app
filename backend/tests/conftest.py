@@ -87,6 +87,10 @@ def test_settings(monkeypatch: pytest.MonkeyPatch) -> BootstrapSettings:
     monkeypatch.setattr(mail_settings, "SMTP_USER", None)
     monkeypatch.setattr(mail_settings, "SMTP_PASSWORD", None)
     monkeypatch.setattr(mail_settings, "EMAILS_FROM_EMAIL", "no-reply@example.com")
+    # A developer's PLUGINS_DEV_DIR must not load plugins into every test app.
+    from app.modules.plugins.config import get_settings as plugin_settings
+
+    monkeypatch.setattr(plugin_settings(), "PLUGINS_DEV_DIR", None)
     return BootstrapSettings(
         _env_file=None,
         FIRST_SUPERUSER=TEST_SUPERUSER_EMAIL,

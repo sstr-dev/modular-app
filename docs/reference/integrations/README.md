@@ -14,7 +14,8 @@ flowchart LR
     paperless["Paperless-ngx<br/>asset documents"]
     netbox["NetBox<br/>devices and VMs"]
     wazuh["Wazuh<br/>agents, software, vulnerabilities"]
-    forgejo["Forgejo packages<br/>station firmware"]
+    forgejo["Forgejo<br/>station firmware, plugin catalogs"]
+    github["GitHub<br/>plugin catalogs"]
     mail["SMTP, Pushover<br/>notifications"]
     oidc["OIDC provider<br/>login"]
 
@@ -24,6 +25,7 @@ flowchart LR
     app --> netbox
     app --> wazuh
     app --> forgejo
+    app --> github
     app --> mail
     app --> oidc
 ```
@@ -35,7 +37,8 @@ flowchart LR
 | Paperless-ngx | Asset documents | [Paperless-ngx](paperless.md) |
 | NetBox | Asset master data and links | [NetBox](netbox.md) |
 | Wazuh | Agents as inventory source, software lists, vulnerabilities | [Wazuh](wazuh.md) |
-| Forgejo packages | Station firmware versions | [Devices](../../guide/devices.md#firmware-from-the-package-registry) |
+| Forgejo | Station firmware versions, plugin catalogs | [Devices](../../guide/devices.md#firmware-from-the-package-registry), [Plugin catalog](../../development/plugins.md#plugin-catalog) |
+| GitHub | Plugin catalogs (index file, release assets) | [Plugin catalog](../../development/plugins.md#plugin-catalog) |
 | SMTP, Pushover | Notifications, account emails | [Notifications](../../guide/notifications.md) |
 | OIDC provider | Single sign-on | [Authentication and SSO](../../guide/authentication.md) |
 

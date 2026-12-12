@@ -110,10 +110,16 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         # )
         # scheduler.start()
 
+        plugin_settings = get_plugin_settings()
+        dev_dir = plugin_settings.PLUGINS_DEV_DIR
+        if dev_dir and get_app_settings().FASTAPI_ENV != "development":
+            logger.warning("PLUGINS_DEV_DIR is ignored outside development")
+            dev_dir = None
         manager = PluginManager(
             session_factory,
             INSTALLED_PLUGINS,
-            plugins_dir=get_plugin_settings().PLUGINS_DIR,
+            plugins_dir=plugin_settings.PLUGINS_DIR,
+            dev_dir=dev_dir,
             routes_changed=dynamic_routes(app, get_app_settings().API_V1_STR),
         )
         app.state.plugin_manager = manager

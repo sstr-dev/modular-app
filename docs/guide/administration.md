@@ -12,6 +12,15 @@ must be `running`. On failure, check configuration and backend logs. Stopping do
 not delete configuration or stored data.
 See [installation and the plugin directory](../development/plugins.md#using-plugins).
 
+**Browse catalog** (in the Install plugin section) opens the plugins of the default
+catalog (the `modular-app-plugins` repository on the Forgejo set up under
+Settings → Forgejo packages, or the repository URL set there) and of catalogs added with **Manage catalogs** (another Forgejo
+repository, or a web server with an index URL and a file URL pattern), with
+version, size, license and compatibility. **Install** asks for confirmation,
+checks the download against the catalog checksum and installs the plugin
+disabled; enable it like any other plugin. See
+[plugin catalog](../development/plugins.md#plugin-catalog).
+
 The **Datastore** manages JSON values by namespace and key. Plugins normally use
 `plugin.<id>`. Changes affect the extension reading those values. Deleting a
 namespace or value deletes data; it does not stop a plugin.
