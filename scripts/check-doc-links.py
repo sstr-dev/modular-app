@@ -39,21 +39,28 @@ SKIP_DIRS = {".git", ".local", "node_modules", ".venv", "build", "dist"}
 
 def markdown_files() -> list[str]:
     """Tracked and untracked (not ignored) Markdown files; without git (CI
-    containers may reject the checkout owner) walk the tree instead."""
+    containers may reject the checkout owner) walk the tree instead.
+
+    Runs on the system Python of CI images (3.13): keep it to one exception
+    type per `except`, 3.14's unparenthesized lists do not parse there.
+    """
     try:
-        return subprocess.run(
+        listing = subprocess.run(
             ["git", "ls-files", "--cached", "--others", "--exclude-standard", "*.md"],
             cwd=ROOT,
             capture_output=True,
             text=True,
-            check=True,
-        ).stdout.split()
-    except OSError, subprocess.CalledProcessError:
-        return sorted(
-            str(path.relative_to(ROOT))
-            for path in ROOT.rglob("*.md")
-            if not SKIP_DIRS.intersection(path.relative_to(ROOT).parts)
+            check=False,
         )
+    except OSError:
+        listing = None
+    if listing is not None and listing.returncode == 0:
+        return listing.stdout.split()
+    return sorted(
+        str(path.relative_to(ROOT))
+        for path in ROOT.rglob("*.md")
+        if not SKIP_DIRS.intersection(path.relative_to(ROOT).parts)
+    )
 
 
 def main() -> int:
