@@ -269,9 +269,7 @@ test("Selected mode is preserved across sessions", async ({ page }) => {
   expect(isDarkMode).toBe(true)
 })
 
-test("Accent, base and corners are saved to the account", async ({
-  page,
-}) => {
+test("Accent, base and corners are saved to the account", async ({ page }) => {
   await page.goto("/settings?tab=appearance")
   const html = page.locator("html")
 
