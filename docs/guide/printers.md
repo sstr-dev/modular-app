@@ -160,6 +160,13 @@ plus `<provider>.pause`, `<provider>.resume` and/or `<provider>.cancel` (e.g.
 `moonraker.pause`, `octoprint.cancel`) in the instance's `allowed_actions`. Existing allowlists are not expanded automatically,
 and the agent must be updated to advertise these actions.
 
+## Maintenance
+
+The *Maintenance* tab lists recurring tasks by print hours and/or days, for
+example cleaning the nozzle every 200 print hours. Due tasks are reported once,
+can hold the printer and keep automatic production dispatch away from it; see
+[Maintenance](maintenance.md).
+
 ## Multi-tool printers (Prusa INDX, XL)
 
 Set **Tools** in the printer settings (1–16; e.g. 8 for a Prusa Core One INDX).
@@ -184,7 +191,8 @@ report the active tool (`extruder`, `extruder1`, …), shown as *Active* on the 
 
 **Fleet** (`printers:read`) summarizes active printers for a wall display: live
 state counts (printing, idle, paused, error, offline, held), prints finishing
-soon, printers needing attention (error, paused, held, offline) and statistics
+soon, printers needing attention (error, paused, held, offline, due
+[maintenance](maintenance.md)) and statistics
 for the selected period from recorded prints: completed, failed (including
 interrupted), success rate, utilization (recorded print time ÷ active printers ×
 period), print hours and filament. It refreshes every 15 seconds; **Full screen**

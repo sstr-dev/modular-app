@@ -35,7 +35,7 @@ stateDiagram-v2
 ```mermaid
 flowchart TB
     trigger["Trigger<br/>confirmation, release, filament change,<br/>project change, every 60 s, Dispatch now"]
-    printers["Free printers<br/>active, not held, online, idle, no plate"]
+    printers["Free printers<br/>active, not held, online, idle, no plate,<br/>no due holding maintenance"]
     projects["Active projects with automatic dispatch<br/>by priority"]
     fit{"Group, material and colour match?<br/>Part left and file for the printer model?"}
     send["Send file through the agent<br/>(provider.print_file allowed)"]

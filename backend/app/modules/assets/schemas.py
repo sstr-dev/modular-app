@@ -22,7 +22,7 @@ FieldSetEntity = Literal[
     "company", "person", "location", "license", "consumable_item", "contract",
     "service",
 ]  # fmt: skip
-EventKind = Literal["created", "status", "updated", "note"]
+EventKind = Literal["created", "status", "updated", "note", "maintenance"]
 EventSource = Literal["user", "agent", "wazuh", "netbox", "import", "internal"]
 
 Name = Field(min_length=1, max_length=128)

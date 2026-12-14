@@ -66,7 +66,7 @@ flowchart LR
 
 | Block | Role | Details |
 | --- | --- | --- |
-| API process | HTTP API, built frontend, agent and device hub, background loops (print tracking, production dispatch, automatic switch-off, offline watch, camera capture, asset reminders, usage retry, notifications) | [Starting processes](../operations/operations.md#starting-processes), [Events](../reference/events.md) |
+| API process | HTTP API, built frontend, agent and device hub, background loops (print tracking, production dispatch, automatic switch-off, offline watch, camera capture, asset reminders, maintenance reminders, usage retry, notifications) | [Starting processes](../operations/operations.md#starting-processes), [Events](../reference/events.md) |
 | Celery worker and Beat | Jobs, schedules, webhooks, app installations | [Jobs and schedules](../guide/jobs.md) |
 | SQL database | All domain data; SQLite for small setups, PostgreSQL for production | [Settings](../reference/settings.md#api-database-and-logs) |
 | Redis / Valkey | Celery broker, worker tracking, agent message store | [Celery and monitoring](../reference/settings.md#celery-and-monitoring) |

@@ -20,6 +20,7 @@ from app.modules.datastore import router as datastore
 from app.modules.devices import router as devices
 from app.modules.jobs import router as jobs
 from app.modules.layouts import router as layouts
+from app.modules.maintenance import router as maintenance
 from app.modules.notes import router as notes
 from app.modules.notifications import router as notifications
 from app.modules.plugins import router as plugins
@@ -47,6 +48,7 @@ api_router.include_router(notes.router)
 for printer_router in printer_routes.ROUTERS:
     api_router.include_router(printer_router)
 api_router.include_router(production.router)
+api_router.include_router(maintenance.router)
 # Before assets.router: its /assets/{asset_id} would catch /assets/documents.
 api_router.include_router(asset_attachments.router)
 api_router.include_router(asset_transfer.router)

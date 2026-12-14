@@ -23,6 +23,7 @@ from app.core.logging import setup_logging
 from app.modules.app_settings import sections as module_settings
 from app.modules.assets.reminders import AssetReminders
 from app.modules.jobs.events import RuleReceiver
+from app.modules.maintenance.reminders import MaintenanceReminders
 from app.modules.notifications.dispatcher import NotificationDispatcher
 from app.modules.notifications.event_handlers import register_event_handlers
 from app.modules.plugins.config import get_settings as get_plugin_settings
@@ -139,6 +140,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         notifier = NotificationDispatcher(manager.events, session_factory)
         auto_power = AutoPowerOff(session_factory)
         asset_reminders = AssetReminders(session_factory)
+        maintenance_reminders = MaintenanceReminders(session_factory)
         usage_retry = PendingUsageRetry(session_factory)
         offline_watch = OfflineWatch(session_factory)
         production_runner = ProductionRunner(manager.events, session_factory)
@@ -150,6 +152,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             production_runner.start()
             auto_power.start()
             asset_reminders.start()
+            maintenance_reminders.start()
             usage_retry.start()
             offline_watch.start()
             print_capture.start()
@@ -165,6 +168,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 await notifier.close()
                 await auto_power.close()
                 await asset_reminders.close()
+                await maintenance_reminders.close()
                 await usage_retry.close()
                 await offline_watch.close()
                 await print_capture.close()

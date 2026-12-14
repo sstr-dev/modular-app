@@ -50,7 +50,7 @@ flowchart LR
     ops["Operations"]
 
     serverDocs["architecture/system-overview,<br/>settings-pattern, events-and-notifications,<br/>authentication-flow<br/>reference/events"]
-    farmDocs["architecture/printer-agent-pattern,<br/>device-station-pattern, print-lifecycle,<br/>spool-inventory-and-nfc, production-dispatch<br/>guide/printers, filaments, print-files,<br/>production, cameras, costs-energy,<br/>notifications, agents, devices<br/>development/agent-modules-and-protocol"]
+    farmDocs["architecture/printer-agent-pattern,<br/>device-station-pattern, print-lifecycle,<br/>spool-inventory-and-nfc, production-dispatch<br/>guide/printers, filaments, print-files,<br/>production, maintenance, cameras, costs-energy,<br/>notifications, agents, devices<br/>development/agent-modules-and-protocol"]
     platformDocs["architecture/asset-model<br/>guide/user-guide, assets, authentication,<br/>jobs, administration, apps-repository-files<br/>reference/assets-import-export<br/>development/plugins"]
     dataDocs["reference/settings (storage, database)<br/>runbooks/backup-and-restore,<br/>sqlite-to-postgresql, storage-local-to-s3"]
     integrationsDocs["reference/integrations/*<br/>guide/costs-energy (Home Assistant)<br/>guide/filaments (FilaMan, Spoolman)"]
@@ -75,6 +75,7 @@ components and how they communicate.
 | [Filaments, spools and NFC](guide/filaments.md) | Filament library and profiles, Spoolman/FilaMan, usage booking, weighing, low stock, NFC tags and readers |
 | [Print files](guide/print-files.md) | G-code library, sending to printers, file storage (local/S3) |
 | [Production](guide/production.md) | Projects, parts, automatic dispatch, operator confirmation, schedule |
+| [Maintenance](guide/maintenance.md) | Recurring maintenance of printers and assets: intervals, reminders, holding printers |
 | [Costs, energy and smart plugs](guide/costs-energy.md) | Print costs, Home Assistant plugs, automatic switch-off |
 | [Cameras](guide/cameras.md) | Live view, snapshots and timelapses per print |
 | [Notifications](guide/notifications.md) | Email, Pushover and Home Assistant messages for farm events |

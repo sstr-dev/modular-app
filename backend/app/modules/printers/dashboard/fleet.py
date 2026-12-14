@@ -11,6 +11,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.core.datetime import get_datetime_utc
 from app.core.dependencies import SessionDep
 from app.core.schemas import STRICT_RESPONSE_SCHEMA
+from app.modules.maintenance.service import due_printers
 from app.modules.printers.dashboard.overview import PrinterOverview, overview
 from app.modules.printers.models import Printer, PrintJob
 from app.modules.production.models import Dispatch
@@ -173,6 +174,7 @@ async def fleet_summary(
             )
         ).all()
     )
+    maintenance = await due_printers(session)
     attention = []
     for view in board.data:
         bucket = live_state(view)
@@ -185,7 +187,16 @@ async def fleet_summary(
             attention.append(as_fleet(view, "held"))
         elif bucket == "offline" and board.live_available:
             attention.append(as_fleet(view, "offline"))
-    order = {"error": 0, "confirm": 1, "paused": 2, "held": 3, "offline": 4}
+        elif view.id in maintenance:
+            attention.append(as_fleet(view, "maintenance"))
+    order = {
+        "error": 0,
+        "confirm": 1,
+        "paused": 2,
+        "held": 3,
+        "offline": 4,
+        "maintenance": 5,
+    }
     attention.sort(key=lambda item: (order.get(item.reason or "", 9), item.name))
     soon = sorted(
         (as_fleet(view) for view in board.data if remaining(view) is not None),

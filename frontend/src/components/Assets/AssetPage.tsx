@@ -26,6 +26,7 @@ import {
 } from "@/client/@tanstack/react-query.gen"
 import { useConfirm } from "@/components/Common/ConfirmProvider"
 import { QueryState } from "@/components/Common/QueryState"
+import { MaintenanceTasks } from "@/components/Maintenance/MaintenanceTasks"
 import { formatMoney } from "@/components/Printers/Costs/format"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -59,6 +60,7 @@ export const ASSET_TABS = [
   "dependencies",
   "licenses",
   "security",
+  "maintenance",
   "history",
 ] as const
 export type AssetTab = (typeof ASSET_TABS)[number]
@@ -525,6 +527,7 @@ export function AssetPage({
                     Software &amp; security
                   </TabsTrigger>
                 )}
+                <TabsTrigger value="maintenance">Maintenance</TabsTrigger>
                 <TabsTrigger value="history">History</TabsTrigger>
               </TabsList>
             </div>
@@ -740,6 +743,10 @@ export function AssetPage({
                   <CoveringContracts assetId={assetId} />
                 </Section>
               </div>
+            </TabsContent>
+
+            <TabsContent value="maintenance" className="pt-2">
+              <MaintenanceTasks subject={{ kind: "asset", id: assetId }} />
             </TabsContent>
 
             <TabsContent value="history" className="pt-2">

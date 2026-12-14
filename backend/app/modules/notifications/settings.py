@@ -22,6 +22,7 @@ NotifyEvent = Literal[
     "printers.spool_low",
     "printers.powered_off",
     "printers.offline",
+    "printers.maintenance_due",
     "production.awaiting_confirmation",
     "production.dispatch_failed",
     "production.project_completed",
@@ -30,6 +31,7 @@ NotifyEvent = Literal[
     "assets.contract_notice_due",
     "assets.contract_ending",
     "assets.warranty_ending",
+    "assets.maintenance_due",
 ]
 EVENT_LABELS: dict[str, str] = {
     "printers.print_completed": "Print completed",
@@ -39,6 +41,7 @@ EVENT_LABELS: dict[str, str] = {
     "printers.spool_low": "Spool low",
     "printers.powered_off": "Printer switched off automatically",
     "printers.offline": "Printer offline during a print",
+    "printers.maintenance_due": "Printer maintenance due",
     "production.awaiting_confirmation": "Plate awaiting confirmation",
     "production.dispatch_failed": "Dispatch failed",
     "production.project_completed": "Project completed",
@@ -47,6 +50,7 @@ EVENT_LABELS: dict[str, str] = {
     "assets.contract_notice_due": "Contract notice deadline",
     "assets.contract_ending": "Contract ending",
     "assets.warranty_ending": "Warranty ending",
+    "assets.maintenance_due": "Asset maintenance due",
 }
 CHANNEL_LABELS: dict[str, str] = {
     "email": "Email",

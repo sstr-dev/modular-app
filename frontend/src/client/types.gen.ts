@@ -1083,7 +1083,7 @@ export type AssetEventPublic = {
   /**
    * Kind
    */
-  kind: 'created' | 'status' | 'updated' | 'note';
+  kind: 'created' | 'status' | 'updated' | 'note' | 'maintenance';
   /**
    * Changes
    */
@@ -2066,6 +2066,12 @@ export type Backup = {
    * Printer Log
    */
   printer_log?: Array<{
+    [key: string]: unknown;
+  }>;
+  /**
+   * Maintenance Tasks
+   */
+  maintenance_tasks?: Array<{
     [key: string]: unknown;
   }>;
   /**
@@ -6927,6 +6933,421 @@ export type LogsPublic = {
    * Count
    */
   count: number;
+};
+
+/**
+ * MaintenanceApplyInput
+ */
+export type MaintenanceApplyInput = {
+  /**
+   * Ids
+   *
+   * Printers or assets, by the template's kind
+   */
+  ids: Array<string>;
+};
+
+/**
+ * MaintenanceApplyResult
+ */
+export type MaintenanceApplyResult = {
+  /**
+   * Created
+   *
+   * Tasks added
+   */
+  created: number;
+  /**
+   * Skipped
+   *
+   * Tasks left out: the subject has one of that name
+   */
+  skipped: number;
+  /**
+   * Targets
+   *
+   * Printers or assets the tasks were added to
+   */
+  targets: number;
+};
+
+/**
+ * MaintenanceCopyInput
+ */
+export type MaintenanceCopyInput = {
+  /**
+   * Task Ids
+   */
+  task_ids: Array<string>;
+  targets: MaintenanceTargets;
+};
+
+/**
+ * MaintenanceDoneInput
+ */
+export type MaintenanceDoneInput = {
+  /**
+   * Note
+   */
+  note?: string;
+  /**
+   * Release
+   *
+   * Printers only: release the printer if it is held (needs printers:operate)
+   */
+  release?: boolean;
+};
+
+/**
+ * MaintenanceOverviewItem
+ */
+export type MaintenanceOverviewItem = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Printer Id
+   */
+  printer_id: string | null;
+  /**
+   * Asset Id
+   */
+  asset_id: string | null;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Description
+   */
+  description: string;
+  /**
+   * Interval Hours
+   */
+  interval_hours: number | null;
+  /**
+   * Interval Days
+   */
+  interval_days: number | null;
+  /**
+   * Hold When Due
+   */
+  hold_when_due: boolean;
+  /**
+   * Last Done At
+   */
+  last_done_at: string;
+  /**
+   * Created At
+   */
+  created_at: string;
+  /**
+   * Updated At
+   */
+  updated_at: string;
+  /**
+   * Hours Used
+   *
+   * Print hours since last done
+   */
+  hours_used: number;
+  /**
+   * Days Elapsed
+   *
+   * Days since last done
+   */
+  days_elapsed: number;
+  /**
+   * Progress
+   *
+   * Largest share of an interval used (1 = due)
+   */
+  progress: number;
+  /**
+   * Status
+   */
+  status: 'ok' | 'soon' | 'due';
+  /**
+   * Due At
+   *
+   * When the day interval ends
+   */
+  due_at: string | null;
+  /**
+   * Hours Left
+   *
+   * Print hours until due
+   */
+  hours_left: number | null;
+  /**
+   * Subject Kind
+   */
+  subject_kind: 'printer' | 'asset';
+  /**
+   * Subject Name
+   *
+   * Printer or asset name
+   */
+  subject_name: string;
+  /**
+   * Printer Held
+   *
+   * Printer tasks: whether the printer is held
+   */
+  printer_held: boolean | null;
+};
+
+/**
+ * MaintenanceTargets
+ */
+export type MaintenanceTargets = {
+  /**
+   * Kind
+   */
+  kind: 'printer' | 'asset';
+  /**
+   * Ids
+   */
+  ids: Array<string>;
+};
+
+/**
+ * MaintenanceTaskFields
+ */
+export type MaintenanceTaskFields = {
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Description
+   */
+  description?: string;
+  /**
+   * Interval Hours
+   *
+   * Due after this many print hours (printers only)
+   */
+  interval_hours?: number | null;
+  /**
+   * Interval Days
+   *
+   * Due after this many days
+   */
+  interval_days?: number | null;
+  /**
+   * Hold When Due
+   *
+   * Printers only: hold the printer when the task becomes due; automatic production dispatch skips it while the task is due
+   */
+  hold_when_due?: boolean;
+  /**
+   * Last Done At
+   *
+   * When the task was last done; default now (create) or unchanged (update)
+   */
+  last_done_at?: string | null;
+};
+
+/**
+ * MaintenanceTaskPublic
+ */
+export type MaintenanceTaskPublic = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Printer Id
+   */
+  printer_id: string | null;
+  /**
+   * Asset Id
+   */
+  asset_id: string | null;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Description
+   */
+  description: string;
+  /**
+   * Interval Hours
+   */
+  interval_hours: number | null;
+  /**
+   * Interval Days
+   */
+  interval_days: number | null;
+  /**
+   * Hold When Due
+   */
+  hold_when_due: boolean;
+  /**
+   * Last Done At
+   */
+  last_done_at: string;
+  /**
+   * Created At
+   */
+  created_at: string;
+  /**
+   * Updated At
+   */
+  updated_at: string;
+  /**
+   * Hours Used
+   *
+   * Print hours since last done
+   */
+  hours_used: number;
+  /**
+   * Days Elapsed
+   *
+   * Days since last done
+   */
+  days_elapsed: number;
+  /**
+   * Progress
+   *
+   * Largest share of an interval used (1 = due)
+   */
+  progress: number;
+  /**
+   * Status
+   */
+  status: 'ok' | 'soon' | 'due';
+  /**
+   * Due At
+   *
+   * When the day interval ends
+   */
+  due_at: string | null;
+  /**
+   * Hours Left
+   *
+   * Print hours until due
+   */
+  hours_left: number | null;
+};
+
+/**
+ * MaintenanceTaskSpec
+ *
+ * What a task is, without dates (also the task of a template).
+ */
+export type MaintenanceTaskSpec_Input = {
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Description
+   */
+  description?: string;
+  /**
+   * Interval Hours
+   *
+   * Due after this many print hours (printers only)
+   */
+  interval_hours?: number | null;
+  /**
+   * Interval Days
+   *
+   * Due after this many days
+   */
+  interval_days?: number | null;
+  /**
+   * Hold When Due
+   *
+   * Printers only: hold the printer when the task becomes due; automatic production dispatch skips it while the task is due
+   */
+  hold_when_due?: boolean;
+};
+
+/**
+ * MaintenanceTaskSpec
+ *
+ * What a task is, without dates (also the task of a template).
+ */
+export type MaintenanceTaskSpec_Output = {
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Description
+   */
+  description: string;
+  /**
+   * Interval Hours
+   *
+   * Due after this many print hours (printers only)
+   */
+  interval_hours: number | null;
+  /**
+   * Interval Days
+   *
+   * Due after this many days
+   */
+  interval_days: number | null;
+  /**
+   * Hold When Due
+   *
+   * Printers only: hold the printer when the task becomes due; automatic production dispatch skips it while the task is due
+   */
+  hold_when_due: boolean;
+};
+
+/**
+ * MaintenanceTemplateFields
+ */
+export type MaintenanceTemplateFields = {
+  /**
+   * Kind
+   */
+  kind: 'printer' | 'asset';
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Tasks
+   */
+  tasks: Array<MaintenanceTaskSpec_Input>;
+};
+
+/**
+ * MaintenanceTemplatePublic
+ */
+export type MaintenanceTemplatePublic = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Kind
+   */
+  kind: 'printer' | 'asset';
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Tasks
+   */
+  tasks: Array<MaintenanceTaskSpec_Output>;
+  /**
+   * Created At
+   */
+  created_at: string;
+  /**
+   * Updated At
+   */
+  updated_at: string;
 };
 
 /**
@@ -23634,6 +24055,712 @@ export type productionScheduleResponses = {
 };
 
 export type productionScheduleResponse = productionScheduleResponses[keyof productionScheduleResponses];
+
+export type maintenanceListMaintenanceOverviewData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Status
+     */
+    status?: Array<'ok' | 'soon' | 'due'> | null;
+    /**
+     * Kind
+     */
+    kind?: Array<'printer' | 'asset'> | null;
+  };
+  url: '/api/v1/maintenance/tasks';
+};
+
+export type maintenanceListMaintenanceOverviewErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type maintenanceListMaintenanceOverviewError = maintenanceListMaintenanceOverviewErrors[keyof maintenanceListMaintenanceOverviewErrors];
+
+export type maintenanceListMaintenanceOverviewResponses = {
+  /**
+   * Response Maintenance-List Maintenance Overview
+   *
+   * Successful Response
+   */
+  200: Array<MaintenanceOverviewItem>;
+};
+
+export type maintenanceListMaintenanceOverviewResponse = maintenanceListMaintenanceOverviewResponses[keyof maintenanceListMaintenanceOverviewResponses];
+
+export type maintenanceListPrinterMaintenanceData = {
+  body?: never;
+  path: {
+    /**
+     * Printer Id
+     */
+    printer_id: string;
+  };
+  query?: never;
+  url: '/api/v1/maintenance/printers/{printer_id}/tasks';
+};
+
+export type maintenanceListPrinterMaintenanceErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type maintenanceListPrinterMaintenanceError = maintenanceListPrinterMaintenanceErrors[keyof maintenanceListPrinterMaintenanceErrors];
+
+export type maintenanceListPrinterMaintenanceResponses = {
+  /**
+   * Response Maintenance-List Printer Maintenance
+   *
+   * Successful Response
+   */
+  200: Array<MaintenanceTaskPublic>;
+};
+
+export type maintenanceListPrinterMaintenanceResponse = maintenanceListPrinterMaintenanceResponses[keyof maintenanceListPrinterMaintenanceResponses];
+
+export type maintenanceCreatePrinterMaintenanceData = {
+  body: MaintenanceTaskFields;
+  path: {
+    /**
+     * Printer Id
+     */
+    printer_id: string;
+  };
+  query?: never;
+  url: '/api/v1/maintenance/printers/{printer_id}/tasks';
+};
+
+export type maintenanceCreatePrinterMaintenanceErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Unprocessable Content
+   */
+  422: ErrorResponse;
+};
+
+export type maintenanceCreatePrinterMaintenanceError = maintenanceCreatePrinterMaintenanceErrors[keyof maintenanceCreatePrinterMaintenanceErrors];
+
+export type maintenanceCreatePrinterMaintenanceResponses = {
+  /**
+   * Successful Response
+   */
+  201: MaintenanceTaskPublic;
+};
+
+export type maintenanceCreatePrinterMaintenanceResponse = maintenanceCreatePrinterMaintenanceResponses[keyof maintenanceCreatePrinterMaintenanceResponses];
+
+export type maintenanceListPrinterLinkedMaintenanceData = {
+  body?: never;
+  path: {
+    /**
+     * Printer Id
+     */
+    printer_id: string;
+  };
+  query?: never;
+  url: '/api/v1/maintenance/printers/{printer_id}/linked-tasks';
+};
+
+export type maintenanceListPrinterLinkedMaintenanceErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type maintenanceListPrinterLinkedMaintenanceError = maintenanceListPrinterLinkedMaintenanceErrors[keyof maintenanceListPrinterLinkedMaintenanceErrors];
+
+export type maintenanceListPrinterLinkedMaintenanceResponses = {
+  /**
+   * Response Maintenance-List Printer Linked Maintenance
+   *
+   * Successful Response
+   */
+  200: Array<MaintenanceOverviewItem>;
+};
+
+export type maintenanceListPrinterLinkedMaintenanceResponse = maintenanceListPrinterLinkedMaintenanceResponses[keyof maintenanceListPrinterLinkedMaintenanceResponses];
+
+export type maintenanceListAssetMaintenanceData = {
+  body?: never;
+  path: {
+    /**
+     * Asset Id
+     */
+    asset_id: string;
+  };
+  query?: never;
+  url: '/api/v1/maintenance/assets/{asset_id}/tasks';
+};
+
+export type maintenanceListAssetMaintenanceErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type maintenanceListAssetMaintenanceError = maintenanceListAssetMaintenanceErrors[keyof maintenanceListAssetMaintenanceErrors];
+
+export type maintenanceListAssetMaintenanceResponses = {
+  /**
+   * Response Maintenance-List Asset Maintenance
+   *
+   * Successful Response
+   */
+  200: Array<MaintenanceTaskPublic>;
+};
+
+export type maintenanceListAssetMaintenanceResponse = maintenanceListAssetMaintenanceResponses[keyof maintenanceListAssetMaintenanceResponses];
+
+export type maintenanceCreateAssetMaintenanceData = {
+  body: MaintenanceTaskFields;
+  path: {
+    /**
+     * Asset Id
+     */
+    asset_id: string;
+  };
+  query?: never;
+  url: '/api/v1/maintenance/assets/{asset_id}/tasks';
+};
+
+export type maintenanceCreateAssetMaintenanceErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Unprocessable Content
+   */
+  422: ErrorResponse;
+};
+
+export type maintenanceCreateAssetMaintenanceError = maintenanceCreateAssetMaintenanceErrors[keyof maintenanceCreateAssetMaintenanceErrors];
+
+export type maintenanceCreateAssetMaintenanceResponses = {
+  /**
+   * Successful Response
+   */
+  201: MaintenanceTaskPublic;
+};
+
+export type maintenanceCreateAssetMaintenanceResponse = maintenanceCreateAssetMaintenanceResponses[keyof maintenanceCreateAssetMaintenanceResponses];
+
+export type maintenanceListAssetLinkedMaintenanceData = {
+  body?: never;
+  path: {
+    /**
+     * Asset Id
+     */
+    asset_id: string;
+  };
+  query?: never;
+  url: '/api/v1/maintenance/assets/{asset_id}/linked-tasks';
+};
+
+export type maintenanceListAssetLinkedMaintenanceErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type maintenanceListAssetLinkedMaintenanceError = maintenanceListAssetLinkedMaintenanceErrors[keyof maintenanceListAssetLinkedMaintenanceErrors];
+
+export type maintenanceListAssetLinkedMaintenanceResponses = {
+  /**
+   * Response Maintenance-List Asset Linked Maintenance
+   *
+   * Successful Response
+   */
+  200: Array<MaintenanceOverviewItem>;
+};
+
+export type maintenanceListAssetLinkedMaintenanceResponse = maintenanceListAssetLinkedMaintenanceResponses[keyof maintenanceListAssetLinkedMaintenanceResponses];
+
+export type maintenanceDeleteMaintenanceTaskData = {
+  body?: never;
+  path: {
+    /**
+     * Task Id
+     */
+    task_id: string;
+  };
+  query?: never;
+  url: '/api/v1/maintenance/tasks/{task_id}';
+};
+
+export type maintenanceDeleteMaintenanceTaskErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type maintenanceDeleteMaintenanceTaskError = maintenanceDeleteMaintenanceTaskErrors[keyof maintenanceDeleteMaintenanceTaskErrors];
+
+export type maintenanceDeleteMaintenanceTaskResponses = {
+  /**
+   * Successful Response
+   */
+  200: Message;
+};
+
+export type maintenanceDeleteMaintenanceTaskResponse = maintenanceDeleteMaintenanceTaskResponses[keyof maintenanceDeleteMaintenanceTaskResponses];
+
+export type maintenanceUpdateMaintenanceTaskData = {
+  body: MaintenanceTaskFields;
+  path: {
+    /**
+     * Task Id
+     */
+    task_id: string;
+  };
+  query?: never;
+  url: '/api/v1/maintenance/tasks/{task_id}';
+};
+
+export type maintenanceUpdateMaintenanceTaskErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Unprocessable Content
+   */
+  422: ErrorResponse;
+};
+
+export type maintenanceUpdateMaintenanceTaskError = maintenanceUpdateMaintenanceTaskErrors[keyof maintenanceUpdateMaintenanceTaskErrors];
+
+export type maintenanceUpdateMaintenanceTaskResponses = {
+  /**
+   * Successful Response
+   */
+  200: MaintenanceTaskPublic;
+};
+
+export type maintenanceUpdateMaintenanceTaskResponse = maintenanceUpdateMaintenanceTaskResponses[keyof maintenanceUpdateMaintenanceTaskResponses];
+
+export type maintenanceCompleteMaintenanceTaskData = {
+  body: MaintenanceDoneInput;
+  path: {
+    /**
+     * Task Id
+     */
+    task_id: string;
+  };
+  query?: never;
+  url: '/api/v1/maintenance/tasks/{task_id}/done';
+};
+
+export type maintenanceCompleteMaintenanceTaskErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type maintenanceCompleteMaintenanceTaskError = maintenanceCompleteMaintenanceTaskErrors[keyof maintenanceCompleteMaintenanceTaskErrors];
+
+export type maintenanceCompleteMaintenanceTaskResponses = {
+  /**
+   * Successful Response
+   */
+  200: MaintenanceTaskPublic;
+};
+
+export type maintenanceCompleteMaintenanceTaskResponse = maintenanceCompleteMaintenanceTaskResponses[keyof maintenanceCompleteMaintenanceTaskResponses];
+
+export type maintenanceCopyMaintenanceTasksData = {
+  body: MaintenanceCopyInput;
+  path?: never;
+  query?: never;
+  url: '/api/v1/maintenance/tasks/copy';
+};
+
+export type maintenanceCopyMaintenanceTasksErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Unprocessable Content
+   */
+  422: ErrorResponse;
+};
+
+export type maintenanceCopyMaintenanceTasksError = maintenanceCopyMaintenanceTasksErrors[keyof maintenanceCopyMaintenanceTasksErrors];
+
+export type maintenanceCopyMaintenanceTasksResponses = {
+  /**
+   * Successful Response
+   */
+  200: MaintenanceApplyResult;
+};
+
+export type maintenanceCopyMaintenanceTasksResponse = maintenanceCopyMaintenanceTasksResponses[keyof maintenanceCopyMaintenanceTasksResponses];
+
+export type maintenanceListMaintenanceTemplatesData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Kind
+     */
+    kind?: 'printer' | 'asset' | null;
+  };
+  url: '/api/v1/maintenance/templates';
+};
+
+export type maintenanceListMaintenanceTemplatesErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type maintenanceListMaintenanceTemplatesError = maintenanceListMaintenanceTemplatesErrors[keyof maintenanceListMaintenanceTemplatesErrors];
+
+export type maintenanceListMaintenanceTemplatesResponses = {
+  /**
+   * Response Maintenance-List Maintenance Templates
+   *
+   * Successful Response
+   */
+  200: Array<MaintenanceTemplatePublic>;
+};
+
+export type maintenanceListMaintenanceTemplatesResponse = maintenanceListMaintenanceTemplatesResponses[keyof maintenanceListMaintenanceTemplatesResponses];
+
+export type maintenanceCreateMaintenanceTemplateData = {
+  body: MaintenanceTemplateFields;
+  path?: never;
+  query?: never;
+  url: '/api/v1/maintenance/templates';
+};
+
+export type maintenanceCreateMaintenanceTemplateErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Unprocessable Content
+   */
+  422: ErrorResponse;
+};
+
+export type maintenanceCreateMaintenanceTemplateError = maintenanceCreateMaintenanceTemplateErrors[keyof maintenanceCreateMaintenanceTemplateErrors];
+
+export type maintenanceCreateMaintenanceTemplateResponses = {
+  /**
+   * Successful Response
+   */
+  201: MaintenanceTemplatePublic;
+};
+
+export type maintenanceCreateMaintenanceTemplateResponse = maintenanceCreateMaintenanceTemplateResponses[keyof maintenanceCreateMaintenanceTemplateResponses];
+
+export type maintenanceDeleteMaintenanceTemplateData = {
+  body?: never;
+  path: {
+    /**
+     * Template Id
+     */
+    template_id: string;
+  };
+  query?: never;
+  url: '/api/v1/maintenance/templates/{template_id}';
+};
+
+export type maintenanceDeleteMaintenanceTemplateErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Validation Error
+   */
+  422: HTTPValidationError;
+};
+
+export type maintenanceDeleteMaintenanceTemplateError = maintenanceDeleteMaintenanceTemplateErrors[keyof maintenanceDeleteMaintenanceTemplateErrors];
+
+export type maintenanceDeleteMaintenanceTemplateResponses = {
+  /**
+   * Successful Response
+   */
+  200: Message;
+};
+
+export type maintenanceDeleteMaintenanceTemplateResponse = maintenanceDeleteMaintenanceTemplateResponses[keyof maintenanceDeleteMaintenanceTemplateResponses];
+
+export type maintenanceUpdateMaintenanceTemplateData = {
+  body: MaintenanceTemplateFields;
+  path: {
+    /**
+     * Template Id
+     */
+    template_id: string;
+  };
+  query?: never;
+  url: '/api/v1/maintenance/templates/{template_id}';
+};
+
+export type maintenanceUpdateMaintenanceTemplateErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Unprocessable Content
+   */
+  422: ErrorResponse;
+};
+
+export type maintenanceUpdateMaintenanceTemplateError = maintenanceUpdateMaintenanceTemplateErrors[keyof maintenanceUpdateMaintenanceTemplateErrors];
+
+export type maintenanceUpdateMaintenanceTemplateResponses = {
+  /**
+   * Successful Response
+   */
+  200: MaintenanceTemplatePublic;
+};
+
+export type maintenanceUpdateMaintenanceTemplateResponse = maintenanceUpdateMaintenanceTemplateResponses[keyof maintenanceUpdateMaintenanceTemplateResponses];
+
+export type maintenanceApplyMaintenanceTemplateData = {
+  body: MaintenanceApplyInput;
+  path: {
+    /**
+     * Template Id
+     */
+    template_id: string;
+  };
+  query?: never;
+  url: '/api/v1/maintenance/templates/{template_id}/apply';
+};
+
+export type maintenanceApplyMaintenanceTemplateErrors = {
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse;
+  /**
+   * Forbidden
+   */
+  403: ErrorResponse;
+  /**
+   * Not Found
+   */
+  404: ErrorResponse;
+  /**
+   * Conflict
+   */
+  409: ErrorResponse;
+  /**
+   * Unprocessable Content
+   */
+  422: ErrorResponse;
+};
+
+export type maintenanceApplyMaintenanceTemplateError = maintenanceApplyMaintenanceTemplateErrors[keyof maintenanceApplyMaintenanceTemplateErrors];
+
+export type maintenanceApplyMaintenanceTemplateResponses = {
+  /**
+   * Successful Response
+   */
+  200: MaintenanceApplyResult;
+};
+
+export type maintenanceApplyMaintenanceTemplateResponse = maintenanceApplyMaintenanceTemplateResponses[keyof maintenanceApplyMaintenanceTemplateResponses];
 
 export type assetsListImagesData = {
   body?: never;

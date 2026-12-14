@@ -2,6 +2,8 @@ import pytest
 from sqlmodel import select
 
 from app.core.datetime import get_datetime_utc
+from app.modules.assets.models import Asset, AssetType
+from app.modules.maintenance.models import MaintenanceTask
 from app.modules.printers.models import (
     FilamentColor,
     FilamentProfile,
@@ -28,7 +30,11 @@ async def test_backup_export_and_additive_restore(
         provider_parms={"url": "http://alpha:7125", "api_key": "secret-key"},
         loaded_material="PLA",
     )
-    db.add_all([pla, printer])
+    fan_type = AssetType(key="fan", name="Fan")
+    db.add_all([pla, printer, fan_type])
+    await db.flush()
+    fan = Asset(type_id=fan_type.id, name="Fan")
+    db.add(fan)
     await db.flush()
     now = get_datetime_utc()
     db.add_all(
@@ -42,6 +48,9 @@ async def test_backup_export_and_additive_restore(
                 last_observed_at=now,
             ),
             PrinterLogEntry(printer_id=printer.id, kind="note", note="hello"),
+            MaintenanceTask(printer_id=printer.id, name="Belts", interval_days=30),
+            # Asset tasks are not part of the printer backup.
+            MaintenanceTask(asset_id=fan.id, name="Filter", interval_days=30),
             SpoolThreshold(provider="spoolman", spool_id=7, low_stock_g=300),
             FilamentProfile(name="Galaxy Black", material="PLA", drying_temp=50),
             LocalSpool(name="Shelf spool", material="PLA", remaining_weight=420),
@@ -57,6 +66,7 @@ async def test_backup_export_and_additive_restore(
     backup = plain.json()
     assert backup["printers"][0]["provider_parms"] == {"url": "http://alpha:7125"}
     assert len(backup["print_jobs"]) == 1 and len(backup["filament_colors"]) == 1
+    assert [task["name"] for task in backup["maintenance_tasks"]] == ["Belts"]
     full = (
         await client.get(
             BASE + "/", headers=headers, params={"include_credentials": True}
@@ -79,6 +89,7 @@ async def test_backup_export_and_additive_restore(
         FilamentProfile,
         SpoolThreshold,
         PrinterLogEntry,
+        MaintenanceTask,
         PrintJob,
         Printer,
         FilamentColor,
@@ -101,6 +112,7 @@ async def test_backup_export_and_additive_restore(
         "print_jobs": 1,
         "print_media": 0,
         "printer_log": 1,
+        "maintenance_tasks": 1,
         "print_files": 0,
         "spool_thresholds": 1,
         "tag_bindings": 0,

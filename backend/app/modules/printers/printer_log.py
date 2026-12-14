@@ -29,6 +29,7 @@ LOG_EVENTS = {
     "command": "printers.command_sent",
     "material": "printers.material_changed",
     "power_off": "printers.powered_off",
+    "maintenance": "printers.maintenance_done",
 }
 
 

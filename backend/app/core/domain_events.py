@@ -105,6 +105,18 @@ class SpoolLow(PrinterEvent):
     threshold_g: float
 
 
+class MaintenanceDue(PrinterEvent):
+    """A recurring maintenance task of a printer reached its interval."""
+
+    task_id: UUID
+    task_name: str
+    hours_used: float
+    interval_hours: float | None = None
+    days_elapsed: float
+    interval_days: int | None = None
+    held: bool = False
+
+
 class AssetReminder(DomainEvent):
     """Something in asset management needs attention (stock, expiry, notice)."""
 
@@ -120,6 +132,7 @@ ASSET_REMINDERS = (
     "assets.contract_notice_due",
     "assets.contract_ending",
     "assets.warranty_ending",
+    "assets.maintenance_due",
 )
 
 
@@ -168,6 +181,7 @@ PRINTER_OPERATION_EVENTS = (
     "printers.material_changed",
     "printers.powered_off",
     "printers.offline",
+    "printers.maintenance_done",
 )
 
 EVENTS: dict[str, type[DomainEvent]] = {
@@ -182,6 +196,7 @@ EVENTS: dict[str, type[DomainEvent]] = {
     **dict.fromkeys(PRINTER_OPERATION_EVENTS, PrinterOperation),
     **dict.fromkeys(PRODUCTION_EVENTS, ProductionEvent),
     "printers.spool_low": SpoolLow,
+    "printers.maintenance_due": MaintenanceDue,
     **dict.fromkeys(ASSET_REMINDERS, AssetReminder),
 }
 

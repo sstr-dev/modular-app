@@ -15,9 +15,14 @@ from app.core import domain_events
 from app.core.datetime import get_datetime_utc
 from app.core.event_bus import EventBus
 from app.core.exceptions import DomainError
+from app.modules.maintenance.models import MaintenanceTask
 from app.modules.printers import control
 from app.modules.printers.history.tracking import PrintTracker, record_state
-from app.modules.printers.models import Printer, PrinterLogEntry, PrintJob
+from app.modules.printers.models import (
+    Printer,
+    PrinterLogEntry,
+    PrintJob,
+)
 from app.modules.printers.wire import PrinterState
 from app.modules.rbac.models import Permission, UserPermission
 from app.modules.users.models import User
@@ -430,6 +435,16 @@ async def test_fleet_summary(client, normal_user_token_headers, db, monkeypatch)
         ]
         return Dashboard(data=views, count=3)
 
+    # Due maintenance puts an otherwise fine printer on the attention list.
+    db.add(
+        MaintenanceTask(
+            printer_id=busy.id,
+            name="Clean nozzle",
+            interval_days=1,
+            last_done_at=now - timedelta(days=2),
+        )
+    )
+    await db.commit()
     monkeypatch.setattr(fleet, "overview", fake_overview)
     response = await client.get(
         BASE + "/summary", headers=normal_user_token_headers, params={"group": "Lab"}
@@ -439,7 +454,11 @@ async def test_fleet_summary(client, normal_user_token_headers, db, monkeypatch)
     assert body["active"] == 3 and body["decommissioned"] == 1 and body["held"] == 1
     assert body["states"]["printing"] == 1 and body["states"]["error"] == 1
     assert body["states"]["idle"] == 1
-    assert [item["reason"] for item in body["attention"]] == ["error", "held"]
+    assert [item["reason"] for item in body["attention"]] == [
+        "error",
+        "held",
+        "maintenance",
+    ]
     assert body["finishing_soon"][0]["name"] == "Busy"
     assert body["finishing_soon"][0]["remaining_seconds"] == 600
     stats = body["stats"]

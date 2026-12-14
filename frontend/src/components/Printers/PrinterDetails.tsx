@@ -5,7 +5,9 @@ import {
   NotebookPen,
   Spool,
   Video,
+  Wrench,
 } from "lucide-react"
+import { MaintenanceTasks } from "@/components/Maintenance/MaintenanceTasks"
 import { CameraTab } from "@/components/Printers/Camera/PrinterCamera"
 import { HistoryTab } from "@/components/Printers/Details/HistoryTab"
 import { PrinterLog } from "@/components/Printers/Details/LogTab"
@@ -22,15 +24,18 @@ import useAuth from "@/hooks/useAuth"
 export function PrinterDetails({
   printer,
   userId,
+  initialTab = "status",
 }: {
   printer: Printer
   userId: string
+  /** Tab shown first, e.g. "maintenance" from a link. */
+  initialTab?: string
 }) {
   const { user } = useAuth()
   // Superusers see the tab to add a camera.
   const showCameras = printer.cameras.length > 0 || user?.is_superuser === true
   return (
-    <Tabs key={printer.id} defaultValue="status" className="gap-4">
+    <Tabs key={printer.id} defaultValue={initialTab} className="gap-4">
       <TabsList
         className="h-auto w-full justify-start gap-2 overflow-x-auto rounded-none border-b bg-transparent p-0 pb-2 [&>button]:flex-none"
         aria-label="Printer details"
@@ -49,6 +54,9 @@ export function PrinterDetails({
         )}
         <TabsTrigger value="history">
           <History aria-hidden="true" className="size-4" /> Job history
+        </TabsTrigger>
+        <TabsTrigger value="maintenance">
+          <Wrench aria-hidden="true" className="size-4" /> Maintenance
         </TabsTrigger>
         <TabsTrigger value="log">
           <NotebookPen aria-hidden="true" className="size-4" /> Log
@@ -70,6 +78,11 @@ export function PrinterDetails({
       )}
       <TabsContent value="history">
         <HistoryTab printer={printer} userId={userId} />
+      </TabsContent>
+      <TabsContent value="maintenance">
+        <MaintenanceTasks
+          subject={{ kind: "printer", id: printer.id, isHeld: printer.is_held }}
+        />
       </TabsContent>
       <TabsContent value="log">
         <PrinterLog printerId={printer.id} />

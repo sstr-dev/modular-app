@@ -31,6 +31,7 @@ const logKinds: Record<string, string> = {
   spool: "Spool",
   production: "Production",
   power_off: "Power off",
+  maintenance: "Maintenance",
 }
 
 /** Operator notes and actions, newest first. */

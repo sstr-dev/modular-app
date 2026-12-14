@@ -53,6 +53,19 @@ def notice_for(event: str, data: Any) -> channels.Notice:
             message=f"#{data.spool_id} {data.spool_name}: {data.remaining_g:.0f} g "
             f"left (threshold {data.threshold_g:.0f} g)",
         )
+    if isinstance(data, domain_events.MaintenanceDue):
+        used = []
+        if data.interval_hours:
+            used.append(f"{data.hours_used:g} of {data.interval_hours:g} print hours")
+        if data.interval_days:
+            used.append(f"{data.days_elapsed:.0f} of {data.interval_days} days")
+        lines = [data.task_name, ", ".join(used)]
+        if data.held:
+            lines.append("Printer held until released.")
+        return channels.Notice(
+            title=f"{data.printer_name}: maintenance due",
+            message="\n".join(line for line in lines if line),
+        )
     if isinstance(data, domain_events.AssetReminder):
         due = f"Due {data.due_date.isoformat()}" if data.due_date else None
         return channels.Notice(

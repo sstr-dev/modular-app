@@ -31,6 +31,7 @@ import { Route as LayoutFleetRouteImport } from './routes/_layout/fleet'
 import { Route as LayoutJobsRouteImport } from './routes/_layout/jobs'
 import { Route as LayoutKeysRouteImport } from './routes/_layout/keys'
 import { Route as LayoutLogsRouteImport } from './routes/_layout/logs'
+import { Route as LayoutMaintenanceRouteImport } from './routes/_layout/maintenance'
 import { Route as LayoutNotesRouteImport } from './routes/_layout/notes'
 import { Route as LayoutOidcRouteImport } from './routes/_layout/oidc'
 import { Route as LayoutPluginsRouteImport } from './routes/_layout/plugins'
@@ -155,6 +156,11 @@ const LayoutLogsRoute = LayoutLogsRouteImport.update({
   path: '/logs',
   getParentRoute: () => LayoutRoute,
 } as any)
+const LayoutMaintenanceRoute = LayoutMaintenanceRouteImport.update({
+  id: '/maintenance',
+  path: '/maintenance',
+  getParentRoute: () => LayoutRoute,
+} as any)
 const LayoutNotesRoute = LayoutNotesRouteImport.update({
   id: '/notes',
   path: '/notes',
@@ -249,6 +255,7 @@ export interface FileRoutesByFullPath {
   '/jobs': typeof LayoutJobsRoute
   '/keys': typeof LayoutKeysRoute
   '/logs': typeof LayoutLogsRoute
+  '/maintenance': typeof LayoutMaintenanceRoute
   '/notes': typeof LayoutNotesRoute
   '/oidc': typeof LayoutOidcRoute
   '/plugins': typeof LayoutPluginsRoute
@@ -285,6 +292,7 @@ export interface FileRoutesByTo {
   '/jobs': typeof LayoutJobsRoute
   '/keys': typeof LayoutKeysRoute
   '/logs': typeof LayoutLogsRoute
+  '/maintenance': typeof LayoutMaintenanceRoute
   '/notes': typeof LayoutNotesRoute
   '/oidc': typeof LayoutOidcRoute
   '/plugins': typeof LayoutPluginsRoute
@@ -324,6 +332,7 @@ export interface FileRoutesById {
   '/_layout/jobs': typeof LayoutJobsRoute
   '/_layout/keys': typeof LayoutKeysRoute
   '/_layout/logs': typeof LayoutLogsRoute
+  '/_layout/maintenance': typeof LayoutMaintenanceRoute
   '/_layout/notes': typeof LayoutNotesRoute
   '/_layout/oidc': typeof LayoutOidcRoute
   '/_layout/plugins': typeof LayoutPluginsRoute
@@ -364,6 +373,7 @@ export interface FileRouteTypes {
     | '/jobs'
     | '/keys'
     | '/logs'
+    | '/maintenance'
     | '/notes'
     | '/oidc'
     | '/plugins'
@@ -400,6 +410,7 @@ export interface FileRouteTypes {
     | '/jobs'
     | '/keys'
     | '/logs'
+    | '/maintenance'
     | '/notes'
     | '/oidc'
     | '/plugins'
@@ -438,6 +449,7 @@ export interface FileRouteTypes {
     | '/_layout/jobs'
     | '/_layout/keys'
     | '/_layout/logs'
+    | '/_layout/maintenance'
     | '/_layout/notes'
     | '/_layout/oidc'
     | '/_layout/plugins'
@@ -619,6 +631,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutLogsRouteImport
       parentRoute: typeof LayoutRoute
     }
+    '/_layout/maintenance': {
+      id: '/_layout/maintenance'
+      path: '/maintenance'
+      fullPath: '/maintenance'
+      preLoaderRoute: typeof LayoutMaintenanceRouteImport
+      parentRoute: typeof LayoutRoute
+    }
     '/_layout/notes': {
       id: '/_layout/notes'
       path: '/notes'
@@ -737,6 +756,7 @@ interface LayoutRouteChildren {
   LayoutJobsRoute: typeof LayoutJobsRoute
   LayoutKeysRoute: typeof LayoutKeysRoute
   LayoutLogsRoute: typeof LayoutLogsRoute
+  LayoutMaintenanceRoute: typeof LayoutMaintenanceRoute
   LayoutNotesRoute: typeof LayoutNotesRoute
   LayoutOidcRoute: typeof LayoutOidcRoute
   LayoutPluginsRoute: typeof LayoutPluginsRoute
@@ -771,6 +791,7 @@ const LayoutRouteChildren: LayoutRouteChildren = {
   LayoutJobsRoute: LayoutJobsRoute,
   LayoutKeysRoute: LayoutKeysRoute,
   LayoutLogsRoute: LayoutLogsRoute,
+  LayoutMaintenanceRoute: LayoutMaintenanceRoute,
   LayoutNotesRoute: LayoutNotesRoute,
   LayoutOidcRoute: LayoutOidcRoute,
   LayoutPluginsRoute: LayoutPluginsRoute,

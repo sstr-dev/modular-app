@@ -82,7 +82,7 @@ to the trusted proxy addresses when deploying behind a reverse proxy.
 
 Run **one API process** per deployment: it holds the agent and device
 connections and runs the print-farm background loops (print tracking,
-production dispatch, automatic switch-off, offline watch, camera capture,
+production dispatch, automatic switch-off, offline watch, camera capture, maintenance reminders,
 notifications). Run Beat **exactly once per deployment**. Its PID protection applies only to the
 local state path `backend/data/celery/`; it does not replace deployment coordination.
 Beat still needs a worker. An API process alone does not execute jobs. The event

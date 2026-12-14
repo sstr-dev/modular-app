@@ -37,7 +37,8 @@ completes the project, lowering a count below a target reactivates it.
 ## Automatic dispatch
 
 For active projects with automatic dispatch, the backend fills printers that are
-active, not held, online, idle and without a production plate. For each printer,
+active, not held, online, idle, without a production plate and without a due
+[maintenance task that holds the printer](maintenance.md#reminders-and-holding-printers). For each printer,
 projects are tried by priority; the first part with remaining quantity and a
 fitting file is sent. Conditions:
 

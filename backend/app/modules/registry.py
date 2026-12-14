@@ -15,6 +15,7 @@ def load_models() -> None:
         "devices",
         "printers",
         "production",
+        "maintenance",
         "datastore",
         "plugins",
         "rbac",

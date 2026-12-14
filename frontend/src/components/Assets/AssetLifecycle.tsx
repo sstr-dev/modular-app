@@ -139,6 +139,7 @@ const eventLabels: Record<AssetEventPublic["kind"], string> = {
   status: "Status changed",
   updated: "Updated",
   note: "Note",
+  maintenance: "Maintenance",
 }
 
 const fieldLabels: Record<string, string> = {

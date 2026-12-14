@@ -274,7 +274,7 @@ class AssetEvent(ORMModel, table=True):
             Uuid(), ForeignKey("asset.id", ondelete="CASCADE"), nullable=False
         )
     )
-    # created | status | updated | note
+    # created | status | updated | note | maintenance
     kind: str = Field(max_length=32)
     changes: dict[str, Any] = Field(default_factory=dict, sa_column=_json({}))
     # user | agent | wazuh | netbox | import

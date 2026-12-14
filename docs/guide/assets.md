@@ -47,7 +47,8 @@ inactive linked printer, or how many items depend on the asset. Below are
 tabs: **Overview** (general data and recent activity), **Details** (purchase,
 dates, custom fields), **Files** (images, documents), **Dependencies**
 (relations, impact, installed assets, linked printer or station, graph),
-**Licenses & contracts** and **History**. The tab is part of the address, so
+**Licenses & contracts**, **Maintenance** (recurring tasks, see
+[Maintenance](maintenance.md)) and **History**. The tab is part of the address, so
 links and the browser's back button keep it; nothing reloads.
 
 - The pencil on *General*, *Purchase & dates* and the custom fields card edits
@@ -89,7 +90,8 @@ dates are already set. Editing an asset never changes its status.
 ## History
 
 Every asset has a history: creation, status changes, edits (old and new value
-per field) and free-text notes with time and user. Deleting an asset removes its
+per field), free-text notes and completed [maintenance](maintenance.md) with
+time and user. Deleting an asset removes its
 history too; prefer the status *Disposed* to keep the record. Deletions of
 assets and master data are also written to the audit log.
 

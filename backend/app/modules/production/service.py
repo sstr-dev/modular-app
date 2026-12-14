@@ -15,6 +15,7 @@ from app.core import domain_events
 from app.core.database import SessionFactory, commit
 from app.core.datetime import get_datetime_utc
 from app.core.exceptions import DomainError
+from app.modules.maintenance.service import due_printers
 from app.modules.printers import printer_log
 from app.modules.printers import service as printers
 from app.modules.printers.config import get_settings as printer_settings
@@ -828,6 +829,9 @@ async def plan(
     ).all()
     if not projects:
         return []
+    # Due maintenance that holds the printer also blocks automatic dispatch,
+    # even after a production confirmation released the printer.
+    maintenance = await due_printers(session, holding_only=True)
     busy = {
         item.printer_id
         for item in (
@@ -846,7 +850,9 @@ async def plan(
                 )
             )
         ).all()
-        if printer.id not in busy and _idle(live.get(printer.id))
+        if printer.id not in busy
+        and printer.id not in maintenance
+        and _idle(live.get(printer.id))
     ]
     parts = await _parts(session, [project.id for project in projects])
     remaining = {

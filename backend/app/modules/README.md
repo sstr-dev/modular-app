@@ -19,6 +19,7 @@ from [`_blueprint/`](_blueprint/README.md).
 | `app_settings` | App settings page: general values and registered settings `Section`s (`sections.py`) |
 | `notifications` | Email templates and SMTP, Pushover and Home Assistant channels, the event dispatcher ([Notifications](../../../docs/guide/notifications.md)) |
 | `apps` | Browser-app catalog, release jobs, scoped launches, user menus |
+| `maintenance` | Recurring maintenance tasks of printers and assets, due state, hourly reminders ([Maintenance](../../../docs/guide/maintenance.md)) |
 | `notes` | Private and shared notes |
 | `datastore` | Namespaced JSON values for modules and plugins |
 | `layouts` | Saved graph positions per view (`/graph-layouts`, stored in the datastore), optional via the *Graphs* settings section |

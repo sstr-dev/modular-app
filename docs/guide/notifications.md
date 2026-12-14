@@ -31,6 +31,7 @@ failed, spool low, plate awaiting confirmation):
 | `printers.spool_low` | A booked print takes a spool to its low-stock threshold ([Filaments](filaments.md#spool-inventory-spoolman-or-filaman)) |
 | `printers.powered_off` | [Automatic switch-off](costs-energy.md#automatic-switch-off) cut the power |
 | `printers.offline` | A printer lost its connection for five minutes while printing or paused |
+| `printers.maintenance_due`, `assets.maintenance_due` | A [maintenance task](maintenance.md) of a printer or asset reached its interval (once per due period) |
 | `production.awaiting_confirmation`, `production.dispatch_failed`, `production.project_completed` | [Production](production.md) progress |
 | `assets.consumable_low` | A consumable dropped below its minimum stock ([Assets](../reference/assets-import-export.md#consumables)) |
 | `assets.license_expiring`, `assets.contract_notice_due`, `assets.contract_ending`, `assets.warranty_ending` | A license expiry, contract notice deadline, contract end or warranty end is within `ASSET_REMINDER_DAYS` ([Assets](assets.md#reminders)) |

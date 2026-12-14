@@ -20,6 +20,8 @@ export const Route = createFileRoute("/_layout/printer-dashboard_/$printerId")({
     breadcrumb: <PrinterBreadcrumb />,
     breadcrumbParent: { label: "Printers", to: "/printer-dashboard" },
   },
+  validateSearch: (search: Record<string, unknown>): { tab?: string } =>
+    typeof search.tab === "string" ? { tab: search.tab } : {},
   component: PrinterDetailPage,
   head: () => ({ meta: [{ title: "Printer details" }] }),
 })
@@ -48,6 +50,7 @@ function PrinterBreadcrumb() {
 
 function PrinterDetailPage() {
   const { printerId } = Route.useParams()
+  const { tab } = Route.useSearch()
   const { user, can } = useAuth()
   const { overview, connected } = usePrinterOverview(0, "", printerId)
   const energy = usePrinterEnergy()
@@ -136,7 +139,12 @@ function PrinterDetailPage() {
               </div>
             ))}
           </dl>
-          <PrinterDetails key={printer.id} printer={printer} userId={user.id} />
+          <PrinterDetails
+            key={printer.id}
+            printer={printer}
+            userId={user.id}
+            initialTab={tab}
+          />
         </>
       )}
     </div>

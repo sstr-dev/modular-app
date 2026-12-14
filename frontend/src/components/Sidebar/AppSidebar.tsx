@@ -20,6 +20,7 @@ import {
   Printer,
   ShieldCheck,
   StickyNote,
+  Wrench,
 } from "lucide-react"
 import { pluginsReadPluginMenuOptions } from "@/client/@tanstack/react-query.gen"
 import { ADMIN_PATHS, useAdminSections } from "@/components/Admin/sections"
@@ -131,6 +132,8 @@ export function AppSidebar() {
       ],
     })
   items.push({ icon: LibraryBig, title: "Service catalog", path: "/catalog" })
+  if ((can("printers:read") && can("printers:details")) || can("assets:read"))
+    items.push({ icon: Wrench, title: "Maintenance", path: "/maintenance" })
   const printerItems: Item[] = []
   if (can("printers:read"))
     printerItems.push(

@@ -47,6 +47,7 @@ const reasons: Record<string, string> = {
   paused: "Paused",
   held: "Held",
   offline: "Offline",
+  maintenance: "Maintenance due",
 }
 
 const hoursMinutes = (seconds: number | null | undefined) =>
@@ -210,7 +211,8 @@ function Fleet() {
                   <PrinterRow key={printer.id} printer={printer}>
                     <Badge
                       variant={
-                        printer.reason === "confirm"
+                        printer.reason === "confirm" ||
+                        printer.reason === "maintenance"
                           ? "warning"
                           : statusVariant(printer.reason ?? "")
                       }

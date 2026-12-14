@@ -21,7 +21,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import inspect as sa_inspect
-from sqlmodel import select
+from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 from starlette.background import BackgroundTask
 
@@ -32,6 +32,7 @@ from app.core.dependencies import SessionDep
 from app.core.models import ORMModel
 from app.core.schemas import STRICT_RESPONSE_SCHEMA, ErrorResponse
 from app.modules.auth.dependencies import get_current_active_superuser
+from app.modules.maintenance.models import MaintenanceTask
 from app.modules.printers.agent_config import refresh_assignments
 from app.modules.printers.config import get_settings
 from app.modules.printers.files import service as print_files
@@ -66,6 +67,7 @@ TABLES: dict[str, type[ORMModel]] = {
     "print_jobs": PrintJob,
     "print_media": PrintMedia,
     "printer_log": PrinterLogEntry,
+    "maintenance_tasks": MaintenanceTask,
     "print_files": PrintFile,
     "spool_thresholds": SpoolThreshold,
     "tag_bindings": TagBinding,
@@ -120,6 +122,7 @@ class Backup(BaseModel):
     print_jobs: list[dict[str, Any]] = Field(default_factory=list)
     print_media: list[dict[str, Any]] = Field(default_factory=list)
     printer_log: list[dict[str, Any]] = Field(default_factory=list)
+    maintenance_tasks: list[dict[str, Any]] = Field(default_factory=list)
     print_files: list[dict[str, Any]] = Field(default_factory=list)
     spool_thresholds: list[dict[str, Any]] = Field(default_factory=list)
     tag_bindings: list[dict[str, Any]] = Field(default_factory=list)
@@ -162,7 +165,11 @@ def export_printer(printer: Printer, credentials: bool) -> dict[str, Any]:
 async def export_backup(session: AsyncSession, credentials: bool) -> Backup:
     values: dict[str, list[dict[str, Any]]] = {}
     for key, model in TABLES.items():
-        rows = (await session.exec(select(model))).all()
+        query = select(model)
+        if model is MaintenanceTask:
+            # Asset tasks belong to asset management, not to this backup.
+            query = query.where(col(MaintenanceTask.printer_id).is_not(None))
+        rows = (await session.exec(query)).all()
         values[key] = [
             export_printer(row, credentials)
             if isinstance(row, Printer)
