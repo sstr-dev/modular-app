@@ -48,7 +48,7 @@ sequenceDiagram
 | Signed client | [`devices/remote.py`](../../backend/app/modules/devices/remote.py) | HMAC-signed requests to the station's local API |
 | Firmware store | [`devices/firmware.py`](../../backend/app/modules/devices/firmware.py), blob namespace `device-firmware` | Uploaded or imported images, one per version, chip and board |
 | Registry import | [`devices/firmware_source.py`](../../backend/app/modules/devices/firmware_source.py) | Versions from the Forgejo package registry |
-| Station firmware | [`firmware/station/`](../../firmware/station/README.md) | NFC (PN532), scale, display, local page, OTA |
+| Station firmware | repository `modular-app-station` | NFC (PN532), scale, display, local page, OTA |
 
 ## Signed Server Request
 
@@ -97,5 +97,5 @@ sequenceDiagram
 ## Related Documents
 
 - [Devices](../guide/devices.md): pairing, tokens, local page, firmware updates
-- [Spool station firmware](../../firmware/station/README.md): build, flash, wiring
+- Station firmware: build, flash, wiring in the README of the repository `modular-app-station`
 - [Spool inventory and NFC](spool-inventory-and-nfc.md): station scans and tag writes

@@ -4,7 +4,6 @@
     "ms-python.debugpy",
     "charliermarsh.ruff",
     "tamasfe.even-better-toml",
-    "biomejs.biome",
-    "llvm-vs-code-extensions.vscode-clangd"
+    "biomejs.biome"
   ]
 }

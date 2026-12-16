@@ -131,7 +131,7 @@ components and how they communicate.
 | Frontend development, generated client, Playwright | [Frontend reference](../frontend/README.md) |
 | Agent modules and protocol | [Agents → module development](development/agent-modules-and-protocol.md#module-development) |
 | Job handlers and Celery tasks | [Jobs → new handlers](guide/jobs.md#new-handlers-and-worker-tasks) |
-| Spool station firmware: build, flash, wiring | [Spool station firmware](../firmware/station/README.md) |
+| Station firmware: build, flash, wiring | README of the repository `modular-app-station` |
 
 ## Keeping the docs current
 

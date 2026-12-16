@@ -2,7 +2,7 @@
 
 **Administration → Devices** lists LAN devices that report to this server over
 HTTP, today the ESP32 spool station
-([firmware](../../firmware/station/README.md)). Only superusers see the page.
+(firmware in the repository `modular-app-station`). Only superusers see the page.
 
 ## Pairing
 
@@ -53,7 +53,7 @@ without a server update (at most 40 entries, texts up to 128 characters).
 ## Setting up the spool station
 
 Over the station's serial console (115200 baud), see the
-[firmware README](../../firmware/station/README.md#server):
+firmware README (section *Server* in the repository `modular-app-station`):
 
 ```
 w "<ssid>" "<password>"
@@ -129,7 +129,7 @@ reports `ota` in its inventory `actions`).
    `device-firmware`), at most `DEVICE_FIRMWARE_MAX_BYTES`. A version names
    one image per chip and board: uploading the same image again or the same
    version with other content is rejected (409), so raise the version for
-   each build you want to install. From the firmware project,
+   each build you want to install. In the station repository,
    `pio run -e esp32s3 -t upload_server` builds and uploads in one step with
    a superuser API key, and can start the update too (see the firmware
    README).

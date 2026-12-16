@@ -45,8 +45,9 @@ and check whether the problem still exists.
 
 ## Scope
 
-In scope: the backend, the web interface, the LAN agent, the station firmware,
-and the container images built from this repository.
+In scope: the backend, the web interface, the LAN agent, the station firmware
+(repository `modular-app-station`), and the container images built from this
+repository.
 
 Out of scope:
 

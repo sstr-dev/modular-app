@@ -3,7 +3,7 @@
 # Pull requests and pushes that change build-relevant files (backend/,
 # frontend/, lock and project files, Dockerfile context, this workflow; not
 # Markdown except backend/README.md): backend and frontend checks. Docs-only
-# and firmware-only changes do not run it (firmware.yml covers firmware/).
+# changes do not run it. Station firmware: repository modular-app-station.
 # Tags v* run regardless of paths; workflow_dispatch forces a run.
 # Push to main, tags v*, manual runs: after the checks, images to the container
 # registry of this Forgejo instance:

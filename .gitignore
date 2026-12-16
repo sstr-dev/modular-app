@@ -30,7 +30,3 @@ backend/app/frontend/
 /playwright/.cache/
 logs/
 
-# Firmware (PlatformIO build output, local secrets)
-firmware/**/.pio/
-firmware/**/compile_commands.json
-firmware/**/include/secrets.h

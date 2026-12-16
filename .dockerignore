@@ -37,6 +37,4 @@ frontend/test-results
 frontend/playwright-report
 .coverage
 **/.coverage
-# Firmware is built with PlatformIO, not part of the container images
-firmware
 .forgejo

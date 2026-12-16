@@ -1,6 +1,6 @@
 # Re-pair a Station or Recover an Update
 
-[Runbooks](README.md) · [Devices](../guide/devices.md) · [Device station pattern](../architecture/device-station-pattern.md) · [Station firmware](../../firmware/station/README.md)
+[Runbooks](README.md) · [Devices](../guide/devices.md) · [Device station pattern](../architecture/device-station-pattern.md)
 
 A station pairs again after its token is gone (device deleted, `u unpair`,
 full flash erase). A failed over-the-air update leaves the old firmware
