@@ -51,6 +51,17 @@ it as skipped. Print hours and *Hold the printer when due* only go to printers.
 A template keeps the task fields without dates; tasks added from it are not
 linked to it, so changing or deleting the template changes no task.
 
+New installations start with templates to adapt (intervals are rules of
+thumb, not manufacturer values; none holds the printer):
+
+| Kind | Templates |
+| --- | --- |
+| Printers | *FDM printer – routine* (plate, nozzle, belts, extruder, fans), *FDM printer – service* (rails, frame, wiring, nozzle and PTFE replacement, firmware), *Multi-material unit*, *Enclosed printer* (carbon filter, chamber fans) |
+| Assets | *Filament dry box* (desiccant, seals, hygrometer), *Enclosure / air filter*, *UPS*, *Server / NAS*, *Smoke detector / fire safety* |
+
+They are added by a database migration, which skips a template whose name
+already exists; edit, rename or delete them like your own.
+
 The *Templates* tab of the **Maintenance** page lists all templates: **Apply…**
 to several printers or assets at once, rename, delete. To change a template's
 tasks, apply it to an object, adjust the tasks there and save them under the

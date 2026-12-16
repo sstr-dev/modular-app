@@ -114,13 +114,14 @@ Runner and repository setup:
   …); Forgejo resolves them on data.forgejo.org, which mirrors all of them, so
   no full URLs are needed. The runner needs outbound access to it.
 - Configure a Forgejo Authorized Integration of type **Forgejo Actions (Local)**
-  for this repository, with package read/write (`write:package`). Leave the
-  workflow filename empty to cover both workflows; set the Git reference to
+  for this repository, with package read/write (`write:package`). Set the
+  workflow filename to `build.yml` (or leave it empty); set the Git reference to
   `{refs/heads/main,refs/tags/v*}` and allow `push` and `workflow_dispatch`.
 - Store its generated Audience as the Actions variable `REGISTRY_AUDIENCE`.
-  Both workflows request masked, short-lived OIDC tokens before publishing;
+  The workflow requests masked, short-lived OIDC tokens before publishing;
   no personal token or `REGISTRY_USER` is needed. Without the audience, image
-  and agent-package jobs and firmware upload steps are skipped; checks still run.
+  and agent-package jobs are skipped; checks still run. The station repository
+  needs an integration and variable of its own (README there).
   The integration owner must have write access to the package namespace.
   See [Authorized Integrations](https://forgejo.org/docs/latest/user/api/authorized-integrations/).
 - OIDC credentials normally expire after one hour. Container builds and pushes

@@ -603,3 +603,35 @@ async def test_templates_need_manage(client, normal_user_token_headers):
     assert (
         await client.get(f"{BASE}/templates", headers=normal_user_token_headers)
     ).status_code == 403
+
+
+def test_seeded_templates_are_valid():
+    """The templates seeded by the migration pass the API's rules."""
+    import importlib.util
+    from pathlib import Path
+
+    from app.modules.maintenance.service import check_fields
+    from app.modules.maintenance.templates import MaintenanceTemplateFields
+
+    path = next(
+        Path(__file__)
+        .parents[3]
+        .glob("alembic/versions/**/*_seed_maintenance_templates.py")
+    )
+    spec = importlib.util.spec_from_file_location("seed_templates", path)
+    assert spec and spec.loader
+    migration = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migration)
+
+    seen = set()
+    for template_id, kind, name, tasks in migration.TEMPLATES:
+        body = MaintenanceTemplateFields.model_validate(
+            {"kind": kind, "name": name, "tasks": tasks}
+        )
+        for item in body.tasks:
+            check_fields(body.kind, item)
+        # Stored as the API stores it.
+        assert [item.model_dump(mode="json") for item in body.tasks] == tasks
+        seen.add((kind, name.lower()))
+        uuid.UUID(template_id)
+    assert len(seen) == len(migration.TEMPLATES) == 9
